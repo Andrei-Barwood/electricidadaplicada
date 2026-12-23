@@ -1,0 +1,206 @@
+<% @page_title = (@mode == :new ? "Nuevo artículo" : "Editar: #{@post[:title]}") + " · CMS Subestaciones" %>
+
+<div class="header-row">
+  <div>
+    <h1><%= @mode == :new ? "Nuevo artículo para #subestaciones" : "Editar artículo" %></h1>
+    <p class="subtitle">
+      <% if @post[:filename] %>
+        Archivo: <span class="mono">subestaciones_posts/<%= h(@post[:filename]) %></span>
+      <% else %>
+        Se guardará como <span class="mono">subestaciones_posts/YYYY-MM-DD-slug.md</span>
+      <% end %>
+    </p>
+  </div>
+  <div class="topbar-actions">
+    <a class="btn" href="/">← Volver al panel</a>
+  </div>
+</div>
+
+<% if @job_id && !@job_id.to_s.empty? %>
+  <div class="terminal-box" id="deploy-panel" data-job-id="<%= h(@job_id) %>">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+      <strong id="deploy-status-text">Ejecutando compilación y despliegue en Netlify…</strong>
+      <a id="deploy-live-link" class="btn sm success" href="https://electricidadaplicada.app/#subestaciones" target="_blank" rel="noopener" style="display:none;">
+        Abrir https://electricidadaplicada.app/#subestaciones ↗
+      </a>
+    </div>
+    <pre class="terminal-log" id="deploy-log"></pre>
+  </div>
+  <br />
+<% end %>
+
+<div class="split-pane">
+  <div class="card">
+    <form id="post-form" method="post" action="<%= @mode == :new ? '/posts' : "/posts/#{u(@post[:filename])}" %>">
+      <div class="form-grid">
+        <div class="form-full">
+          <label class="field-label" for="post-title">Título *</label>
+          <input type="text" id="post-title" name="title" value="<%= h(@post[:title]) %>" required placeholder="Ej. Criterios SEC para puesta a tierra en subestaciones" />
+        </div>
+
+        <div>
+          <label class="field-label" for="post-slug">Slug * (URL / archivo)</label>
+          <input type="text" id="post-slug" name="slug" value="<%= h(@post[:slug]) %>" required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="criterios-sec-puesta-a-tierra" />
+        </div>
+
+        <div>
+          <label class="field-label" for="post-date">Fecha *</label>
+          <input type="date" id="post-date" name="date" value="<%= h(@post[:date]) %>" required />
+        </div>
+
+        <div>
+          <label class="field-label" for="post-tags">Etiquetas (separadas por coma)</label>
+          <input type="text" id="post-tags" name="tags" value="<%= h(@post[:tags].join(', ')) %>" placeholder="subestaciones, malla, pu, protecciones" />
+        </div>
+
+        <div class="checkbox-row">
+          <input type="hidden" name="draft" value="0" />
+          <input type="checkbox" id="post-draft" name="draft" value="1" <%= @post[:draft] ? "checked" : "" %> />
+          <label for="post-draft">Marcar como borrador (draft)</label>
+        </div>
+
+        <div class="form-full">
+          <label class="field-label" for="post-description">Descripción breve</label>
+          <input type="text" id="post-description" name="description" value="<%= h(@post[:description]) %>" placeholder="Resumen técnico visible en la tarjeta de #subestaciones" />
+        </div>
+      </div>
+
+      <% extra_str = format_extra_yaml(@post[:extra_front_matter]) %>
+      <details class="extra-yaml" <%= extra_str.empty? ? "" : "open" %>>
+        <summary>Front matter YAML adicional (claves personalizadas preservadas)</summary>
+        <div style="margin-top:8px;">
+          <textarea class="code" id="post-extra-yaml" name="extra_yaml" rows="3" placeholder="author: Andres Barbudo"><%= h(extra_str) %></textarea>
+        </div>
+      </details>
+
+      <div style="margin-top:12px;">
+        <label class="field-label" for="post-body">Cuerpo Markdown (GFM)</label>
+        <textarea class="code" id="post-body" name="body" rows="20"><%= h(@post[:body]) %></textarea>
+      </div>
+
+      <div class="editor-actions">
+        <button type="submit" name="intent" value="save_draft" class="btn">Guardar borrador (.md)</button>
+        <button type="submit" name="intent" value="save_build" class="btn primary">Guardar y compilar local</button>
+        <button
+          type="submit"
+          name="intent"
+          value="publish"
+          class="btn success"
+          onclick="return confirm('¿Publicar este artículo en vivo en Netlify (https://electricidadaplicada.app/#subestaciones)? Se marcará como publicado (draft: false), se compilará dist/ y se ejecutará netlify deploy --prod.');"
+        >
+          Publicar en sitio en vivo (Netlify)
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card preview-pane">
+    <div class="preview-header">
+      <strong>Vista previa en vivo</strong>
+      <span class="mono" id="preview-meta">Markdown GFM</span>
+    </div>
+    <h2 id="preview-title" style="margin-top:0;"><%= h(@post[:title].empty? ? "Sin título" : @post[:title]) %></h2>
+    <p id="preview-desc" class="subtitle" style="margin-bottom:16px;"><%= h(@post[:description]) %></p>
+    <div id="preview-html" class="markdown-body"><%= @preview_html %></div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const titleEl = document.getElementById("post-title");
+    const slugEl = document.getElementById("post-slug");
+    const descEl = document.getElementById("post-description");
+    const bodyEl = document.getElementById("post-body");
+    const previewTitle = document.getElementById("preview-title");
+    const previewDesc = document.getElementById("preview-desc");
+    const previewHtml = document.getElementById("preview-html");
+    const previewMeta = document.getElementById("preview-meta");
+
+    let slugTouched = <%= @mode == :edit || !@post[:slug].to_s.empty? ? "true" : "false" %>;
+
+    function slugify(str) {
+      return str
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+    }
+
+    if (slugEl) {
+      slugEl.addEventListener("input", () => {
+        slugTouched = slugEl.value.trim().length > 0;
+      });
+    }
+
+    if (titleEl) {
+      titleEl.addEventListener("input", () => {
+        previewTitle.textContent = titleEl.value.trim() || "Sin título";
+        if (!slugTouched && slugEl) {
+          slugEl.value = slugify(titleEl.value);
+        }
+      });
+    }
+
+    if (descEl) {
+      descEl.addEventListener("input", () => {
+        previewDesc.textContent = descEl.value;
+      });
+    }
+
+    let timer = null;
+    async function refreshPreview() {
+      try {
+        const res = await fetch("/preview", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ body: bodyEl.value })
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        previewHtml.innerHTML = data.html;
+        previewMeta.textContent = `Lectura ~${data.reading_minutes} min`;
+      } catch (err) {
+        // Ignore transient preview errors while typing
+      }
+    }
+
+    if (bodyEl) {
+      bodyEl.addEventListener("input", () => {
+        clearTimeout(timer);
+        timer = setTimeout(refreshPreview, 220);
+      });
+    }
+
+    const deployPanel = document.getElementById("deploy-panel");
+    if (deployPanel) {
+      const jobId = deployPanel.dataset.jobId;
+      const logEl = document.getElementById("deploy-log");
+      const statusText = document.getElementById("deploy-status-text");
+      const liveLink = document.getElementById("deploy-live-link");
+
+      const es = new EventSource(`/jobs/${encodeURIComponent(jobId)}/stream`);
+      es.addEventListener("log", (ev) => {
+        const data = JSON.parse(ev.data);
+        logEl.textContent += (logEl.textContent ? "\n" : "") + data.line;
+        logEl.scrollTop = logEl.scrollHeight;
+      });
+      es.addEventListener("done", (ev) => {
+        const data = JSON.parse(ev.data);
+        if (data.status === "succeeded") {
+          statusText.textContent = "✓ Publicado en vivo en Netlify";
+          statusText.style.color = "#4ade80";
+          liveLink.href = data.live_url || "https://electricidadaplicada.app/#subestaciones";
+          liveLink.style.display = "inline-flex";
+        } else {
+          statusText.textContent = "✗ Error al publicar: " + (data.error || "revisa la salida");
+          statusText.style.color = "#f87171";
+        }
+        es.close();
+      });
+      es.onerror = () => {
+        es.close();
+      };
+    }
+  })();
+</script>

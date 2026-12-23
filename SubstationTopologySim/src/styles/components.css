@@ -1,0 +1,1188 @@
+/* ==========================================================================
+   UI Components - SubstationTopologySim
+   Elementos interactivos, paneles laterales, inputs y bibliotecas.
+   ========================================================================== */
+
+/* Secciones de panel */
+.panel-section {
+  padding: var(--space-md);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-sm);
+}
+
+.panel-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-secondary);
+}
+
+.panel-subtitle {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  margin-bottom: var(--space-md);
+}
+
+/* Biblioteca de componentes (Paleta) */
+.component-palette {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.palette-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: 8px 10px;
+  background-color: var(--color-bg-surface-elevated);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  cursor: grab;
+  user-select: none;
+  transition: all 0.15s ease;
+}
+
+.palette-item:hover {
+  background-color: var(--color-bg-surface-hover);
+  border-color: var(--color-border-medium);
+  transform: translateX(2px);
+}
+
+.palette-item:active {
+  cursor: grabbing;
+}
+
+.palette-item-icon {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--color-bg-base);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-subtle);
+  flex-shrink: 0;
+}
+
+.palette-item-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.palette-item-info {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.palette-item-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+
+.palette-item-desc {
+  font-size: 10px;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+
+/* Botones */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-medium);
+  background-color: var(--color-bg-surface-elevated);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn:hover {
+  background-color: var(--color-bg-surface-hover);
+  border-color: var(--color-border-active);
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn-primary {
+  background-color: var(--color-accent);
+  border-color: var(--color-accent);
+  color: #ffffff;
+}
+
+.btn-primary:hover {
+  background-color: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
+}
+
+.btn-danger {
+  background-color: rgba(220, 38, 38, 0.15);
+  border-color: rgba(220, 38, 38, 0.4);
+  color: #fca5a5;
+}
+
+.btn-danger:hover {
+  background-color: var(--color-danger);
+  border-color: var(--color-danger);
+  color: #ffffff;
+}
+
+.btn-icon {
+  padding: 6px;
+  width: 28px;
+  height: 28px;
+}
+
+.btn-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.btn-icon.active {
+  background-color: var(--color-accent);
+  border-color: var(--color-accent);
+  color: #ffffff;
+}
+
+.btn-sm {
+  padding: 3px 8px;
+  font-size: 11px;
+}
+
+.btn-group {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.btn-group .btn {
+  border-radius: 0;
+  border: none;
+  border-right: 1px solid var(--color-border-subtle);
+}
+
+.btn-group .btn:last-child {
+  border-right: none;
+}
+
+/* Formularios del Inspector de Propiedades */
+.prop-group {
+  margin-bottom: var(--space-md);
+}
+
+.prop-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  margin-bottom: var(--space-xs);
+}
+
+.prop-input, .prop-select {
+  width: 100%;
+  padding: 6px 8px;
+  font-size: 12px;
+  font-family: var(--font-family-sans);
+  background-color: var(--color-bg-base);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-primary);
+  transition: border-color 0.15s ease;
+}
+
+.prop-input:focus, .prop-select:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-accent-focus);
+}
+
+.prop-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-sm);
+}
+
+.prop-readonly {
+  background-color: rgba(0, 0, 0, 0.2);
+  color: var(--color-text-muted);
+  font-family: var(--font-family-mono);
+  font-size: 11px;
+}
+
+/* Badges e indicadores visuales */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  font-size: 10px;
+  font-family: var(--font-family-mono);
+  font-weight: 600;
+}
+
+.badge-closed {
+  background-color: rgba(237, 67, 41, 0.16);
+  color: var(--color-state-closed);
+  border: 1px solid rgba(237, 67, 41, 0.35);
+}
+
+.badge-open {
+  background-color: rgba(146, 194, 29, 0.16);
+  color: var(--color-state-open);
+  border: 1px solid rgba(146, 194, 29, 0.35);
+}
+
+.badge-energized {
+  background-color: rgba(237, 67, 41, 0.18);
+  color: var(--color-state-closed);
+  border: 1px solid rgba(237, 67, 41, 0.4);
+}
+
+.badge-deenergized {
+  background-color: rgba(136, 135, 160, 0.16);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border-subtle);
+}
+
+.badge-oos {
+  background-color: rgba(249, 115, 22, 0.16);
+  color: var(--color-state-maintenance);
+  border: 1px solid rgba(249, 115, 22, 0.35);
+}
+
+/* Estado vacío en Inspector */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-xl) var(--space-md);
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+.empty-state-icon {
+  width: 40px;
+  height: 40px;
+  stroke: var(--color-border-medium);
+  margin-bottom: var(--space-sm);
+}
+
+.empty-state-text {
+  font-size: 12px;
+}
+
+/* ==========================================================================
+   Selector de Topologías Predefinidas y Ficha Técnica (Fase 3)
+   ========================================================================== */
+.preset-tag-badge {
+  background: rgba(14, 209, 255, 0.15);
+  color: var(--color-accent);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  font-family: var(--font-family-mono);
+}
+
+.presets-filter-container {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: var(--space-sm);
+}
+
+.presets-search-input {
+  width: 100%;
+  padding: 6px 10px;
+  background-color: var(--color-bg-main);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-main);
+  font-size: 11px;
+  font-family: var(--font-family-sans);
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.presets-search-input:focus {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.2);
+}
+
+.presets-category-tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: thin;
+}
+
+.preset-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  background-color: var(--color-bg-surface-elevated);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.preset-tab-btn:hover {
+  background-color: var(--color-bg-surface-hover);
+  color: var(--color-text-main);
+}
+
+.preset-tab-btn.active {
+  background-color: rgba(56, 189, 248, 0.15);
+  border-color: #38bdf8;
+  color: #38bdf8;
+}
+
+.presets-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 380px;
+  overflow-y: auto;
+  padding-right: 2px;
+  margin-bottom: var(--space-md);
+  scrollbar-width: thin;
+}
+
+.preset-card-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  width: 100%;
+  padding: 8px 10px;
+  background-color: var(--color-bg-surface-elevated);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  color: var(--color-text-main);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.preset-card-btn:hover {
+  background-color: var(--color-bg-surface-hover);
+  border-color: var(--color-border-medium);
+  transform: translateX(2px);
+}
+
+.preset-card-btn.active {
+  border-color: #38bdf8;
+  background-color: rgba(56, 189, 248, 0.08);
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.3);
+}
+
+.preset-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-bottom: 2px;
+}
+
+.preset-card-name {
+  font-size: 11px;
+  font-weight: 700;
+  color: #f1f5f9;
+}
+
+.preset-card-badges {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.preset-card-voltage {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: var(--radius-sm);
+  background: rgba(148, 163, 184, 0.15);
+  color: #cbd5e1;
+  font-family: var(--font-family-mono);
+}
+
+.preset-card-badge {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: var(--radius-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.preset-card-sub {
+  font-size: 10px;
+  color: var(--color-text-muted);
+  font-family: var(--font-family-sans);
+}
+
+/* Ficha Técnica de Topología */
+.preset-tech-sheet {
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-sm) var(--space-md);
+  margin-top: var(--space-sm);
+  animation: fadeIn 0.2s ease-in;
+}
+
+.tech-sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--color-border-subtle);
+  padding-bottom: 4px;
+  margin-bottom: 6px;
+}
+
+.tech-sheet-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #38bdf8;
+}
+
+.tech-sheet-std {
+  font-size: 9px;
+  color: var(--color-text-muted);
+  font-family: var(--font-family-mono);
+}
+
+.tech-sheet-desc {
+  font-size: 10px;
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+  margin-bottom: 8px;
+}
+
+.tech-sheet-meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  background: var(--color-bg-main);
+  border-radius: var(--radius-sm);
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  font-size: 10px;
+}
+
+.tech-meta-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.meta-label {
+  color: var(--color-text-muted);
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.meta-val {
+  font-weight: 700;
+  color: #f1f5f9;
+}
+
+.tech-sheet-points {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.points-col {
+  font-size: 10px;
+}
+
+.points-title {
+  font-weight: 700;
+  font-size: 10px;
+  margin-bottom: 3px;
+  display: block;
+}
+
+.points-col.pros .points-title {
+  color: #34d399;
+}
+
+.points-col.cons .points-title {
+  color: #f87171;
+}
+
+.points-col ul {
+  padding-left: 14px;
+  margin: 0;
+  line-height: 1.4;
+  color: var(--color-text-secondary);
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ==========================================================================
+   Pestañas del Panel Derecho (Inspector vs Maniobras SOE)
+   ========================================================================== */
+.sidebar-tabs-nav {
+  display: flex;
+  background-color: var(--color-bg-base);
+  border-bottom: 1px solid var(--color-border-subtle);
+  padding: 4px 6px 0 6px;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.sidebar-tab-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 10px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.sidebar-tab-btn:hover {
+  color: var(--color-text-primary);
+  background-color: rgba(255, 255, 255, 0.02);
+}
+
+.sidebar-tab-btn.active {
+  color: #38bdf8;
+  border-bottom-color: #38bdf8;
+  background-color: var(--color-bg-surface);
+}
+
+.tab-badge-counter {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--color-text-secondary);
+  font-size: 9px;
+  font-family: var(--font-family-mono);
+  padding: 1px 5px;
+  border-radius: 10px;
+  transition: all 0.2s ease;
+}
+
+.tab-badge-counter.badge-alert {
+  background: #ef4444;
+  color: #ffffff;
+  animation: pulse-alert 0.6s ease-in-out 3;
+}
+
+.sidebar-tab-content {
+  display: none;
+  flex: 1;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.sidebar-tab-content.active {
+  display: flex;
+}
+
+/* ==========================================================================
+   Motor de Maniobras, SOE y Switch de Enclavamientos (Fase 4)
+   ========================================================================== */
+.interlock-switch-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background-color: var(--color-bg-surface-elevated);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  padding: 8px 10px;
+  margin-top: 6px;
+}
+
+.switch-container {
+  position: relative;
+  display: inline-block;
+  width: 36px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.switch-container input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.switch-slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background-color: #475569;
+  transition: .3s;
+  border-radius: 20px;
+}
+
+.switch-slider:before {
+  position: absolute;
+  content: "";
+  height: 14px;
+  width: 14px;
+  left: 3px;
+  bottom: 3px;
+  background-color: white;
+  transition: .3s;
+  border-radius: 50%;
+}
+
+input:checked + .switch-slider {
+  background-color: #10b981;
+}
+
+input:checked + .switch-slider:before {
+  transform: translateX(16px);
+}
+
+.switch-text-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.switch-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #f1f5f9;
+}
+
+.switch-desc {
+  font-size: 9px;
+  color: var(--color-text-muted);
+}
+
+/* Acciones rápidas de maniobra en Inspector */
+.maneuver-quick-actions {
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.btn-action-toggle {
+  background: var(--color-bg-surface-hover);
+  border: 1px solid var(--color-border-medium);
+  color: #f1f5f9;
+}
+
+.btn-action-open {
+  background: rgba(16, 185, 129, 0.15);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  color: #6ee7b7;
+}
+
+.btn-action-open:hover {
+  background: rgba(16, 185, 129, 0.3);
+}
+
+.btn-action-close {
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #fca5a5;
+}
+
+.btn-action-close:hover {
+  background: rgba(239, 68, 68, 0.3);
+}
+
+.maneuver-feedback {
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 10px;
+  line-height: 1.35;
+  animation: fadeIn 0.2s ease;
+}
+
+.maneuver-feedback.fb-success {
+  background: rgba(16, 185, 129, 0.15);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  color: #6ee7b7;
+}
+
+.maneuver-feedback.fb-blocked {
+  background: rgba(239, 68, 68, 0.2);
+  border: 1px solid rgba(239, 68, 68, 0.5);
+  color: #fca5a5;
+}
+
+/* Secuencia de Eventos (SOE) */
+.soe-section {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.soe-counter-badge {
+  background: rgba(56, 189, 248, 0.15);
+  color: #38bdf8;
+  font-size: 9px;
+  font-family: var(--font-family-mono);
+  padding: 1px 6px;
+  border-radius: 10px;
+  font-weight: 700;
+}
+
+.soe-filters-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.soe-filter-chips {
+  display: flex;
+  gap: 4px;
+}
+
+.soe-chip {
+  flex: 1;
+  padding: 3px 6px;
+  background: var(--color-bg-surface-elevated);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  font-size: 10px;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.soe-chip.active {
+  background: var(--color-border-medium);
+  color: #f1f5f9;
+  border-color: #38bdf8;
+}
+
+.soe-chip.chip-blocked.active {
+  background: rgba(239, 68, 68, 0.25);
+  border-color: #ef4444;
+  color: #fca5a5;
+}
+
+.soe-chip.chip-alarm.active {
+  background: rgba(245, 158, 11, 0.25);
+  border-color: #f59e0b;
+  color: #fde68a;
+}
+
+.soe-chip.chip-success.active {
+  background: rgba(16, 185, 129, 0.25);
+  border-color: #10b981;
+  color: #6ee7b7;
+}
+
+.soe-search-input {
+  font-size: 11px;
+  padding: 4px 8px;
+}
+
+.soe-table-container {
+  flex: 1;
+  max-height: 480px;
+  overflow-y: auto;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-base);
+}
+
+.soe-events-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.soe-empty-msg {
+  padding: 16px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.soe-item {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  font-size: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.soe-item:hover {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.soe-item-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.soe-time {
+  font-family: var(--font-family-mono);
+  color: var(--color-text-muted);
+  font-size: 9px;
+}
+
+.soe-comp {
+  font-weight: 700;
+  color: #f1f5f9;
+}
+
+.soe-sev-badge {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: var(--radius-sm);
+  text-transform: uppercase;
+}
+
+.soe-sev-badge.sev-blocked {
+  background: rgba(239, 68, 68, 0.25);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.5);
+}
+
+.soe-sev-badge.sev-alarm {
+  background: rgba(245, 158, 11, 0.25);
+  color: #fde68a;
+  border: 1px solid rgba(245, 158, 11, 0.5);
+}
+
+.soe-sev-badge.sev-success {
+  background: rgba(16, 185, 129, 0.25);
+  color: #6ee7b7;
+  border: 1px solid rgba(16, 185, 129, 0.5);
+}
+
+.soe-sev-badge.sev-info {
+  background: rgba(56, 189, 248, 0.15);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.3);
+}
+
+.soe-msg {
+  color: var(--color-text-secondary);
+  line-height: 1.35;
+}
+
+.soe-rule-code {
+  font-size: 9px;
+  font-family: var(--font-family-mono);
+  color: #f87171;
+}
+
+/* Animación de destello al bloquear componente en SVG */
+@keyframes interlock-blocked-glow {
+  0% { filter: drop-shadow(0 0 12px #ef4444); stroke: #ef4444; }
+  50% { filter: drop-shadow(0 0 24px #ef4444); stroke: #ffffff; }
+  100% { filter: none; stroke: inherit; }
+}
+
+.substation-component.interlock-flash-blocked {
+  animation: interlock-blocked-glow 0.8s ease-in-out;
+}
+
+@keyframes pulse-alert {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.3); }
+}
+
+/* ==========================================================================
+   Panel de Confiabilidad y Contingencias N-1 (Fase 5)
+   ========================================================================== */
+.reliability-actions-bar {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.kpi-card {
+  display: flex;
+  flex-direction: column;
+  background-color: var(--color-bg-base);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+}
+
+.kpi-title {
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  letter-spacing: 0.04em;
+  margin-bottom: 2px;
+}
+
+.kpi-value {
+  font-size: 16px;
+  font-weight: 700;
+  font-family: var(--font-family-mono);
+  color: #38bdf8;
+  line-height: 1.2;
+}
+
+.kpi-unit {
+  font-size: 9px;
+  color: var(--color-text-muted);
+}
+
+.worst-contingency-box {
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  font-size: 11px;
+}
+
+.worst-title {
+  font-weight: 700;
+  color: #fca5a5;
+  display: block;
+  margin-bottom: 2px;
+}
+
+.worst-desc {
+  color: var(--color-text-secondary);
+  line-height: 1.4;
+}
+
+/* Lista de Contingencias */
+.contingencies-count-badge {
+  background: rgba(56, 189, 248, 0.15);
+  color: #38bdf8;
+  font-size: 9px;
+  font-family: var(--font-family-mono);
+  padding: 1px 6px;
+  border-radius: 10px;
+}
+
+.contingencies-table-container {
+  max-height: 380px;
+  overflow-y: auto;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-base);
+}
+
+.contingencies-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.contingency-item {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.contingency-item:hover {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.cont-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cont-asset-name {
+  font-weight: 700;
+  color: #f1f5f9;
+  font-size: 11px;
+}
+
+.cont-lost-mw {
+  font-size: 10px;
+  font-family: var(--font-family-mono);
+  font-weight: 700;
+}
+
+.lost-red {
+  color: #f87171;
+}
+
+.lost-green {
+  color: #34d399;
+}
+
+.cont-item-details {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9px;
+  color: var(--color-text-muted);
+}
+
+.cont-item-action {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 2px;
+}
+
+.btn-xs {
+  font-size: 9px;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-surface-elevated);
+  border: 1px solid var(--color-border-subtle);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.btn-xs:hover {
+  background: var(--color-bg-surface-hover);
+  color: #f1f5f9;
+}
+
+/* Benchmark comparativo */
+.benchmark-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.benchmark-item {
+  background: var(--color-bg-surface-elevated);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  padding: 8px 10px;
+}
+
+.bm-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.bm-rank {
+  font-weight: 700;
+  color: #38bdf8;
+  font-size: 11px;
+  margin-right: 6px;
+}
+
+.bm-name {
+  font-weight: 700;
+  color: #f1f5f9;
+  font-size: 11px;
+  flex: 1;
+}
+
+.bm-metrics {
+  display: flex;
+  gap: 10px;
+  font-size: 10px;
+  color: var(--color-text-secondary);
+  margin-bottom: 6px;
+}
+
+.bm-bar-track {
+  width: 100%;
+  height: 6px;
+  background: var(--color-bg-base);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.bm-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #38bdf8, #ef4444);
+  border-radius: 3px;
+  transition: width 0.3s ease;
+}
+
+/* ==========================================================================
+   Fase 6: Panel de Evaluación Tecnoeconómica (LCC, CAPEX, OPEX, CENS)
+   ========================================================================== */
+.econ-params-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-sm);
+  background: var(--color-bg-main);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-sm);
+  margin-top: var(--space-xs);
+}
+
+.econ-breakdown-box {
+  background: var(--color-bg-base);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  margin-top: 10px;
+}
+
+.breakdown-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  padding: 4px 0;
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.06);
+  color: var(--color-text-secondary);
+}
+
+.breakdown-row:last-child {
+  border-bottom: none;
+}
+
+.breakdown-row strong {
+  color: #f1f5f9;
+  font-family: var(--font-family-mono);
+  font-size: 10.5px;
+}

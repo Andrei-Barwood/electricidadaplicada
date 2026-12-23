@@ -1,0 +1,3 @@
+[build]
+  command = "ruby cms/build_site.rb"
+  publish = "dist"

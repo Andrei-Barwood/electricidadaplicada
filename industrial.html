@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simulador Industrial | Electricidad Aplicada</title>
+  <meta name="description" content="Veinticuatro conexiones domiciliarias en cuatro dificultades: 9/12, 9/15, 9/32, 9/24, cruce, enchufes y timbre.">
+  <link rel="stylesheet" href="simulador.css">
+  <script src="https://cdn.jsdelivr.net/npm/p5@1.11.1/lib/p5.min.js"></script>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      
+      <p class="eyebrow">Electricidad Aplicada · laboratorio</p>
+      <h1>Simulador Industrial</h1>
+      <p class="intro">Automatización industrial: Fuerza, Control, Contactores y Motores Trifásicos. Arrastra de un borne a otro para tender la fase o el neutro.</p>
+      <a href="simulador.html" class="button ready" style="position:absolute; top:20px; right:20px; text-decoration:none;">🏠 Modo Domiciliario</a>
+    </header>
+
+    <section class="catalog" aria-label="Dificultad y plantilla">
+      <div class="tier-tabs" role="radiogroup" aria-label="Dificultad">
+        <button type="button" data-tier="control" data-first="arranque-directo" data-blurb="Lógica cableada, tableros de fuerza con barras y contactores." aria-pressed="true">
+          Control & Fuerza
+          <small>24 plantillas</small>
+        </button>
+        <button type="button" data-tier="plc" data-first="plc-1" data-blurb="Automatización, PLC Ladder, VFD y Tablero Escuela." aria-pressed="false">
+          PLC & Variador
+          <small>14 plantillas</small>
+        </button>
+      </div>
+      <label class="level-picker">Plantilla
+        <select id="level-select" aria-label="Plantilla industrial">
+          <optgroup label="Control y Fuerza Industrial">
+            <option value="arranque-directo" data-tier="control" data-tier-label="Control" data-index="1" selected>1 · Arranque Directo con Tablero y Barras</option>
+            <option value="control-fuerza-2" data-tier="control" data-tier-label="Control" data-index="2">2 · Arranque desde dos estaciones (Pulsadores Dobles)</option>
+            <option value="control-fuerza-3" data-tier="control" data-tier-label="Control" data-index="3">3 · Inversión de giro manual (K1 / K2)</option>
+            <option value="control-fuerza-4" data-tier="control" data-tier-label="Control" data-index="4">4 · Arranque Secuencial Temporizado (2 Motores)</option>
+            <option value="control-fuerza-5" data-tier="control" data-tier-label="Control" data-index="5">5 · Arranque Estrella-Triángulo (Y-Δ)</option>
+            <option value="control-fuerza-6" data-tier="control" data-tier-label="Control" data-index="6">6 · Tablero de Distribución Tetrapolar con 2 Cargas</option>
+            <option value="control-fuerza-7" data-tier="control" data-tier-label="Control" data-index="7">7 · Práctica Industrial 7</option>
+            <option value="control-fuerza-8" data-tier="control" data-tier-label="Control" data-index="8">8 · Práctica Industrial 8</option>
+            <option value="control-fuerza-9" data-tier="control" data-tier-label="Control" data-index="9">9 · Práctica Industrial 9</option>
+            <option value="control-fuerza-10" data-tier="control" data-tier-label="Control" data-index="10">10 · Práctica Industrial 10</option>
+            <option value="control-fuerza-11" data-tier="control" data-tier-label="Control" data-index="11">11 · Práctica Industrial 11</option>
+            <option value="control-fuerza-12" data-tier="control" data-tier-label="Control" data-index="12">12 · Práctica Industrial 12</option>
+            <option value="control-fuerza-13" data-tier="control" data-tier-label="Control" data-index="13">13 · Práctica Industrial 13</option>
+            <option value="control-fuerza-14" data-tier="control" data-tier-label="Control" data-index="14">14 · Práctica Industrial 14</option>
+            <option value="control-fuerza-15" data-tier="control" data-tier-label="Control" data-index="15">15 · Práctica Industrial 15</option>
+            <option value="control-fuerza-16" data-tier="control" data-tier-label="Control" data-index="16">16 · Práctica Industrial 16</option>
+            <option value="control-fuerza-17" data-tier="control" data-tier-label="Control" data-index="17">17 · Práctica Industrial 17</option>
+            <option value="control-fuerza-18" data-tier="control" data-tier-label="Control" data-index="18">18 · Práctica Industrial 18</option>
+            <option value="control-fuerza-19" data-tier="control" data-tier-label="Control" data-index="19">19 · Práctica Industrial 19</option>
+            <option value="control-fuerza-20" data-tier="control" data-tier-label="Control" data-index="20">20 · Práctica Industrial 20</option>
+            <option value="control-fuerza-21" data-tier="control" data-tier-label="Control" data-index="21">21 · Práctica Industrial 21</option>
+            <option value="control-fuerza-22" data-tier="control" data-tier-label="Control" data-index="22">22 · Práctica Industrial 22</option>
+            <option value="control-fuerza-23" data-tier="control" data-tier-label="Control" data-index="23">23 · Práctica Industrial 23</option>
+            <option value="control-fuerza-24" data-tier="control" data-tier-label="Control" data-index="24">24 · Práctica Industrial 24</option>
+          </optgroup>
+          <optgroup label="PLC y Automatización Industrial">
+            <option value="plc-1" data-tier="plc" data-tier-label="PLC" data-index="25">25 · Automatización PLC 1: Marcha / Paro Básico</option>
+            <option value="plc-2" data-tier="plc" data-tier-label="PLC" data-index="26">26 · Automatización PLC 2: Control con 2 Sensores</option>
+            <option value="plc-3" data-tier="plc" data-tier-label="PLC" data-index="27">27 · Automatización PLC 3: Enclavamiento Interno</option>
+            <option value="plc-4" data-tier="plc" data-tier-label="PLC" data-index="28">28 · Automatización PLC 4</option>
+            <option value="plc-5" data-tier="plc" data-tier-label="PLC" data-index="29">29 · Automatización PLC 5</option>
+            <option value="plc-6" data-tier="plc" data-tier-label="PLC" data-index="30">30 · Automatización PLC 6</option>
+            <option value="plc-7" data-tier="plc" data-tier-label="PLC" data-index="31">31 · Automatización PLC 7</option>
+            <option value="plc-8" data-tier="plc" data-tier-label="PLC" data-index="32">32 · Automatización PLC 8</option>
+            <option value="plc-9" data-tier="plc" data-tier-label="PLC" data-index="33">33 · Automatización PLC 9</option>
+            <option value="plc-10" data-tier="plc" data-tier-label="PLC" data-index="34">34 · Automatización PLC 10</option>
+            <option value="plc-11" data-tier="plc" data-tier-label="PLC" data-index="35">35 · Automatización PLC 11</option>
+            <option value="plc-12" data-tier="plc" data-tier-label="PLC" data-index="36">36 · Automatización PLC 12</option>
+            <option value="plc-13" data-tier="plc" data-tier-label="PLC" data-index="37">37 · Variador de Frecuencia (VFD) y Motor</option>
+            <option value="plc-escuela" data-tier="plc" data-tier-label="PLC" data-index="38">38 · Tablero Escuela Proyecto Futuro (Híbrido + Barras)</option>
+          </optgroup>
+        </select>
+      </label>
+      <p id="level-difficulty" class="difficulty" data-tier="control">Control · plantilla 1 de 38</p>
+      <p id="tier-blurb" class="tier-note">Lógica cableada y contactores.</p>
+    </section>
+
+    <section class="board-card" aria-label="Tablero del simulador">
+      <div id="simulator-canvas"></div>
+      <div class="toolbar">
+        <div class="wire-tools" role="group" aria-label="Selector de cables">
+          <span class="toolbar-label">Cable</span>
+          <button class="wire-tool active" data-wire-type="L1" type="button"><i class="swatch fase"></i> L1 (R)</button>
+          <button class="wire-tool" data-wire-type="L2" type="button"><i class="swatch" style="background:#000;"></i> L2 (S)</button>
+          <button class="wire-tool" data-wire-type="L3" type="button"><i class="swatch" style="background:#555;"></i> L3 (T)</button>
+          <button class="wire-tool" data-wire-type="N" type="button"><i class="swatch neutro"></i> Neutro</button>
+          <button class="wire-tool" data-wire-type="eraser" type="button"><span style="margin-right: 4px;">✂</span> Borrador</button>
+        </div>
+        <div class="toolbar-actions">
+          <button id="theme-toggle" class="button secondary" type="button">◑ Tema</button>
+          <button id="undo-wire" class="button secondary" type="button">↩ Deshacer</button>
+          <button id="clear-wires" class="button secondary" type="button">Limpiar todo</button>
+          <button id="btn-export-pdf" class="button secondary" type="button" title="Exportar diagrama de conexiones a PDF">📄 PDF</button>
+          <button id="btn-copy-diag" class="button secondary" type="button" title="Copiar diagnóstico técnico al portapapeles">📋 Reporte</button>
+          <button id="btn-autocomplete" class="button ready" type="button" title="Completar circuito de ejemplo para la plantilla actual">⚡ Solución</button>
+          <button id="next-level" class="button" type="button">Siguiente plantilla</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="status-grid">
+      <article class="status-card">
+        <span class="status-label">Estado del circuito</span>
+        <strong id="circuit-status" aria-live="polite">Pendiente de conexión</strong>
+        <p id="circuit-help">Cablea desde el tablero, de borne a borne.</p>
+      </article>
+      <article class="status-card instructions">
+        <span class="status-label">Objetivo</span>
+        <strong id="level-title">Dormitorio · interruptor 9/12</strong>
+        <p id="level-objective">Lleva la fase desde el tablero al 9/12, de su salida a la lámpara, y el neutro de la lámpara de vuelta al tablero. Cierra el interruptor.</p>
+        
+        <details class="tutorial-box" style="margin-top: 12px; background: var(--card-bg, rgba(0,0,0,0.2)); border: 1px solid var(--line); border-radius: 8px; padding: 10px;">
+          <summary style="cursor: pointer; color: var(--cyan); font-weight: bold; font-size: 0.9em;">📖 Ver tutorial paso a paso</summary>
+          <ol id="level-tutorial" style="margin: 8px 0 0 16px; padding: 0; color: var(--muted); font-size: 0.85em; line-height: 1.6;"></ol>
+        </details>
+    
+        <p id="level-parts" class="legend">Un interruptor 9/12 y una lámpara.</p>
+        <p class="legend"><span class="dot fase"></span> Fase <span class="dot neutro"></span> Neutro <span class="dot carga"></span> Carga <span class="dot mando"></span> Mando</p>
+      </article>
+    </section>
+    <p class="disclaimer">Simulación lógica de continuidad para el taller. No representa una instalación energizada, no cablea la tierra de protección y no reemplaza una memoria de cálculo.</p>
+  </main>
+  
+
+<div id="plc-modal" class="hidden" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.8); z-index: 1000; display: flex; justify-content: center; align-items: center;">
+  <div class="plc-splash" id="plc-splash" style="background: #ff8c00; width: 600px; height: 400px; display: flex; flex-direction: column; justify-content: center; align-items: center; color: black; font-family: monospace; border: 4px solid black; box-shadow: 0 0 20px rgba(255, 140, 0, 0.5); transition: opacity 1s ease-out;">
+    <div style="font-size: 48px; font-weight: 900; letter-spacing: 2px;">SNOCOMM ELECTRICAL</div>
+    <div style="font-size: 18px; margin-top: 10px;">LOGIC CONTROLLER OS v1.0</div>
+    <div style="margin-top: 40px; font-size: 14px; animation: blink 1s infinite;">BOOTING...</div>
+  </div>
+  
+  <div class="plc-editor-ui hidden" id="plc-editor-ui" style="background: #ff8c00; width: 800px; height: 600px; border: 4px solid black; display: flex; flex-direction: column; color: black; font-family: monospace;">
+    <div style="background: black; color: #ff8c00; padding: 10px; font-size: 20px; font-weight: bold; text-align: center;">SNOCOMM ELECTRICAL - LADDER EDITOR</div>
+    <div style="padding: 10px; border-bottom: 2px solid black; display: flex; gap: 10px; background: #e67e00;" id="plc-toolbar">
+      <button data-tool="NO" style="background: black; color: #ff8c00; border: 2px solid black; padding: 8px 16px; cursor: pointer; font-weight: bold; font-family: monospace;">-| |- NO</button>
+      <button data-tool="NC" style="background: black; color: #ff8c00; border: 2px solid black; padding: 8px 16px; cursor: pointer; font-weight: bold; font-family: monospace;">-|/|- NC</button>
+      <button data-tool="COIL" style="background: black; color: #ff8c00; border: 2px solid black; padding: 8px 16px; cursor: pointer; font-weight: bold; font-family: monospace;">-( )- OUT</button>
+      <button data-tool="WIRE" style="background: black; color: #ff8c00; border: 2px solid black; padding: 8px 16px; cursor: pointer; font-weight: bold; font-family: monospace;">--- WIRE</button>
+      <button data-tool="ERASE" style="background: black; color: #ff8c00; border: 2px solid black; padding: 8px 16px; cursor: pointer; font-weight: bold; font-family: monospace;">✂ ERASER</button>
+      <button id="btn-plc-autocomplete" style="background: #22c55e; color: black; border: 2px solid black; padding: 8px 16px; cursor: pointer; font-weight: bold; font-family: monospace;" title="Autocompletar programa Ladder según la plantilla activa">⚡ AUTOCOMPLETAR LADDER</button>
+      <span style="margin-left: auto; align-self: center; font-size: 12px; font-weight: bold;">(Click repetido cambia el operando)</span>
+    </div>
+    <div id="plc-grid" style="flex: 1; padding: 20px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; background: #ff8c00;">
+      <!-- grid injected by JS -->
+    </div>
+    <div style="padding: 10px; border-top: 2px solid black; display: flex; justify-content: flex-end; gap: 10px; background: #e67e00;">
+      <button id="plc-close" onclick="closePLC()" style="background: transparent; color: black; border: 2px solid black; padding: 10px 20px; cursor: pointer; font-weight: bold; font-family: monospace;">CANCELAR</button>
+      <button id="plc-save" onclick="savePLC()" style="background: black; color: #ff8c00; border: 2px solid black; padding: 10px 20px; cursor: pointer; font-weight: bold; font-family: monospace;">COMPILAR Y SUBIR</button>
+    </div>
+  </div>
+</div>
+<style>
+  .hidden { display: none !important; }
+  @keyframes blink { 0% { opacity: 1; } 50% { opacity: 0; } 100% { opacity: 1; } }
+  .plc-cell { width: 80px; height: 60px; background: #e67e00; border: 1px dashed black; position: relative; cursor: pointer; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+  .plc-cell:hover { background: #ffd085; }
+  .plc-symbol { font-size: 20px; font-weight: bold; }
+  .plc-operand { font-size: 14px; margin-top: 2px; color: #000; font-weight: 900; }
+  .plc-toolbar button.active { background: white !important; color: black !important; }
+</style>
+
+<script src="industrial.js?v=2.4_plc_latching"></script>
+</body>
+</html>

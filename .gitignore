@@ -1,0 +1,44 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# Dependencies
+node_modules/
+
+_pdf_out/
+_pdf_verify.py
+_tpl_verify.py
+_tpl_*.png
+_batch_queseria.py
+reportes/
+magia/_qa/
+magia/_check.py
+magia/assets/raw_crops/
+magia/assets/keyed_raw/
+
+# Ruby / Bundler
+scada_ruby/.bundle/
+scada_ruby/vendor/
+scada_ruby/Gemfile.lock
+cms/.bundle/
+cms/vendor/
+
+# Static build output (Netlify)
+dist/
+
+# Root temp packages
+package.json
+package-lock.json
+
+# Local patch scripts
+patch*.py
+fix*.py
+add*.py
+export_pdfs.py
+process_toys.py
+
+# Local Netlify folder
+.netlify

@@ -1,0 +1,89 @@
+<% @page_title = "Panel · CMS Subestaciones" %>
+
+<div class="header-row">
+  <div>
+    <h1>Artículos de Subestaciones</h1>
+    <p class="subtitle">
+      Fuente Markdown: <span class="mono">subestaciones_posts/</span> · Salida pública:
+      <a href="https://electricidadaplicada.app/#subestaciones" target="_blank" rel="noopener">https://electricidadaplicada.app/#subestaciones</a>
+    </p>
+  </div>
+  <div class="topbar-actions">
+    <form method="post" action="/build" style="margin:0;">
+      <button type="submit" class="btn">Compilar local (dist/)</button>
+    </form>
+    <a href="/posts/new" class="btn primary">+ Nuevo artículo</a>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:16px;">
+  <div class="status-bar">
+    <span><strong>Netlify CLI:</strong>
+      <% if @netlify[:linked] %>
+        Vinculado (<span class="mono"><%= h(@netlify[:site_id]) %></span>)
+      <% else %>
+        <span style="color:var(--danger);">No vinculado (.netlify/state.json ausente)</span>
+      <% end %>
+    </span>
+    <span><strong>Total:</strong> <%= @posts.size %> artículo(s)</span>
+    <span><strong>Publicados:</strong> <%= @posts.count { |p| !p[:draft] } %></span>
+    <span><strong>Borradores:</strong> <%= @posts.count { |p| p[:draft] } %></span>
+    <% if @deploy_running %>
+      <span class="pill draft">Publicación en curso…</span>
+    <% end %>
+  </div>
+</div>
+
+<% if @posts.empty? %>
+  <div class="card">
+    <p style="margin:0 0 12px;">Aún no hay entradas en <span class="mono">subestaciones_posts/</span>.</p>
+    <a class="btn primary" href="/posts/new">Crear el primer artículo</a>
+  </div>
+<% else %>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Título</th>
+          <th>Fecha</th>
+          <th>Estado</th>
+          <th>Etiquetas</th>
+          <th>Archivo</th>
+          <th style="text-align:right;">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @posts.each do |post| %>
+          <tr>
+            <td>
+              <strong><%= h(post[:title].empty? ? "(Sin título)" : post[:title]) %></strong>
+              <% unless post[:description].empty? %>
+                <div class="subtitle" style="margin-top:2px;"><%= h(post[:description]) %></div>
+              <% end %>
+            </td>
+            <td class="mono"><%= h(post[:date]) %></td>
+            <td>
+              <% if post[:draft] %>
+                <span class="pill draft">Borrador</span>
+              <% else %>
+                <span class="pill live">Publicado</span>
+              <% end %>
+            </td>
+            <td>
+              <% post[:tags].each do |tag| %>
+                <span class="pill tag"><%= h(tag) %></span>
+              <% end %>
+            </td>
+            <td class="mono"><%= h(post[:filename]) %></td>
+            <td style="text-align:right; white-space:nowrap;">
+              <a class="btn sm" href="/posts/<%= u(post[:filename]) %>/edit">Editar</a>
+              <form method="post" action="/posts/<%= u(post[:filename]) %>/delete" style="display:inline;" onsubmit="return confirm('¿Eliminar permanentemente <%= h(post[:filename]) %>?');">
+                <button type="submit" class="btn sm danger">Eliminar</button>
+              </form>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+<% end %>

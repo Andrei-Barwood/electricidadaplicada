@@ -1,0 +1,94 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+ENV["BUNDLE_GEMFILE"] ||= File.expand_path("Gemfile", __dir__)
+require "bundler/setup"
+require "fileutils"
+require_relative "lib/post_store"
+
+module SubestacionesCMS
+  module SiteBuilder
+    ROOT_DIR = PostStore::ROOT_DIR
+    DIST_DIR = PostStore::DIST_DIR
+
+    ROOT_FILES = %w[
+      index.html
+      simulador.html
+      simulador.css
+      sketch.js
+      industrial.js
+      _headers
+      favicon.jpeg
+    ].freeze
+
+    module_function
+
+    def build!
+      payload = PostStore.compile_published_posts
+
+      index_src = File.join(ROOT_DIR, "index.html")
+      sync_src = File.join(ROOT_DIR, "electricidad-aplicada.html")
+      FileUtils.cp(index_src, sync_src) if File.file?(index_src)
+
+      FileUtils.rm_rf(DIST_DIR)
+      FileUtils.mkdir_p(DIST_DIR)
+
+      ROOT_FILES.each do |file|
+        src = File.join(ROOT_DIR, file)
+        FileUtils.cp(src, File.join(DIST_DIR, file)) if File.file?(src)
+      end
+
+      FileUtils.cp(sync_src, File.join(DIST_DIR, "electricidad-aplicada.html")) if File.file?(sync_src)
+
+      copy_dir_clean(File.join(ROOT_DIR, "vendor"), File.join(DIST_DIR, "vendor"))
+      copy_dir_clean(
+        File.join(ROOT_DIR, "magia"),
+        File.join(DIST_DIR, "magia"),
+        exclude_names: %w[_qa _check.py _key_sprites.py raw_crops keyed_raw .DS_Store]
+      )
+      copy_dir_clean(
+        File.join(ROOT_DIR, "SubstationTopologySim"),
+        File.join(DIST_DIR, "SubstationTopologySim"),
+        exclude_names: %w[node_modules .DS_Store]
+      )
+
+      dist_posts = File.join(DIST_DIR, "subestaciones_posts")
+      FileUtils.mkdir_p(dist_posts)
+      %w[posts.json posts.js].each do |fname|
+        src = File.join(PostStore::POSTS_DIR, fname)
+        FileUtils.cp(src, File.join(dist_posts, fname)) if File.file?(src)
+      end
+
+      assets_src = File.join(PostStore::POSTS_DIR, "assets")
+      copy_dir_clean(assets_src, File.join(dist_posts, "assets")) if Dir.exist?(assets_src)
+
+      {
+        published_posts: payload[:count],
+        dist_dir: DIST_DIR
+      }
+    end
+
+    def copy_dir_clean(src, dst, exclude_names: %w[.DS_Store])
+      return unless Dir.exist?(src)
+
+      FileUtils.mkdir_p(dst)
+      Dir.children(src).each do |entry|
+        next if exclude_names.include?(entry)
+
+        src_entry = File.join(src, entry)
+        dst_entry = File.join(dst, entry)
+        if File.directory?(src_entry)
+          copy_dir_clean(src_entry, dst_entry, exclude_names: exclude_names)
+        else
+          FileUtils.cp(src_entry, dst_entry)
+        end
+      end
+    end
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  result = SubestacionesCMS::SiteBuilder.build!
+  puts "[build] Compilados #{result[:published_posts]} artículo(s) publicados para #subestaciones."
+  puts "[build] Directorio listo para Netlify: #{result[:dist_dir]} (/cms excluido)."
+end

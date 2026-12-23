@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+CMS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PORT="${PORT:-4567}"
+
+cd "$CMS_DIR"
+
+if ! bundle check >/dev/null 2>&1; then
+  echo "[cms] Instalando dependencias Ruby en cms/..."
+  bundle install
+fi
+
+echo "[cms] Iniciando CMS local de #subestaciones en http://127.0.0.1:${PORT}"
+exec env PORT="$PORT" bundle exec ruby app.rb

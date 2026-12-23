@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Electricidad Aplicada · Simuladores</title>
+  <meta name="description" content="Simulador de conexiones eléctricas de hogar (normativa SEC / Pliegos RIC) y simulador de topologías de subestaciones eléctricas (IEEE C37 / IEC 61936)." />
+  <link rel="icon" href="favicon.jpeg?v=1" type="image/jpeg" />
+  <link rel="apple-touch-icon" href="favicon.jpeg?v=1" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://electricidadaplicada.app/" />
+  <meta property="og:title" content="Electricidad Aplicada · Simuladores" />
+  <meta property="og:description" content="Simulador de conexiones de hogar y simulador de subestaciones eléctricas." />
+  <meta property="og:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta property="og:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Electricidad Aplicada · Simuladores" />
+  <meta name="twitter:description" content="Simulador de conexiones de hogar y simulador de subestaciones eléctricas." />
+  <meta name="twitter:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta name="twitter:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    (function () {
+      var t;
+      try { t = localStorage.getItem("ea-theme"); } catch (e) { t = null; }
+      if (t !== "day" && t !== "night") {
+        t = window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
+      }
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <style>
+    :root, html[data-theme="night"] {
+      color-scheme: dark;
+      --line: rgba(195, 206, 222, 0.22);
+      --foam: #EAEEF4;
+      --muted: #ADBAD1;
+      --cyan: #0ED1FF;
+      --cyan-2: #A5E1FA;
+      --gold: #E3CA75;
+      --shadow: 0 18px 50px rgba(0, 0, 0, 0.42);
+      --bg0: #303030;
+      --bg1: #262636;
+      --bg2: #1c1c28;
+      --glow-cyan: rgba(14, 209, 255, 0.16);
+      --glow-gold: rgba(227, 202, 117, 0.10);
+      --grid-line: rgba(195, 206, 222, 0.07);
+      --nav-bg: rgba(48, 48, 48, 0.90);
+      --nav-hover: rgba(72, 81, 153, 0.45);
+      --nav-active: linear-gradient(180deg, rgba(14, 209, 255, 0.18), rgba(90, 100, 191, 0.22));
+      --nav-active-border: rgba(165, 225, 250, 0.35);
+      --card-bg: linear-gradient(180deg, rgba(79, 79, 79, 0.94), rgba(72, 81, 153, 0.52));
+      --btn-bg: rgba(48, 48, 48, 0.65);
+      --serif: "Fraunces", "Iowan Old Style", Palatino, serif;
+      --sans: "IBM Plex Sans", "Avenir Next", "Segoe UI", sans-serif;
+      --mono: "IBM Plex Mono", "SF Mono", ui-monospace, monospace;
+      --radius: 16px;
+    }
+    html[data-theme="day"] {
+      color-scheme: light;
+      --line: rgba(72, 81, 153, 0.18);
+      --foam: #303030;
+      --muted: #63627C;
+      --cyan: #0ED1FF;
+      --cyan-2: #5A64BF;
+      --gold: #CEB143;
+      --shadow: 0 18px 40px rgba(72, 81, 153, 0.12);
+      --bg0: #FFFFFF;
+      --bg1: #EAEEF4;
+      --bg2: #D7E0EC;
+      --glow-cyan: rgba(14, 209, 255, 0.14);
+      --glow-gold: rgba(227, 202, 117, 0.22);
+      --grid-line: rgba(153, 171, 199, 0.38);
+      --nav-bg: rgba(255, 255, 255, 0.92);
+      --nav-hover: rgba(215, 224, 236, 0.95);
+      --nav-active: linear-gradient(180deg, rgba(14, 209, 255, 0.18), rgba(90, 100, 191, 0.10));
+      --nav-active-border: rgba(90, 100, 191, 0.35);
+      --card-bg: linear-gradient(180deg, #FFFFFF, #EAEEF4);
+      --btn-bg: rgba(255, 255, 255, 0.85);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(1200px 700px at 8% -10%, var(--glow-cyan), transparent 55%),
+        radial-gradient(900px 600px at 100% 0%, var(--glow-gold), transparent 46%),
+        linear-gradient(180deg, var(--bg0) 0%, var(--bg1) 48%, var(--bg2) 100%);
+      color: var(--foam);
+      font-family: var(--sans);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+    body::before {
+      content: "";
+      position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      background-image:
+        linear-gradient(var(--grid-line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+      background-size: 48px 48px;
+      mask-image: linear-gradient(180deg, rgba(0,0,0,.5), transparent 88%);
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      max-width: 1600px;
+      margin: 0 auto;
+      padding: 16px 24px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-height: 100vh;
+    }
+
+    header.topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding: 14px 18px;
+      border-radius: var(--radius);
+      border: 1px solid var(--line);
+      background: var(--nav-bg);
+      backdrop-filter: blur(10px);
+      box-shadow: var(--shadow);
+    }
+    .brand { display: flex; flex-direction: column; gap: 2px; }
+    .brand .kicker {
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--gold);
+    }
+    .brand h1 {
+      font-family: var(--serif);
+      font-size: clamp(20px, 2.2vw, 26px);
+      font-weight: 650;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+    }
+
+    .tabs-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .nav-btn {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: var(--btn-bg);
+      color: var(--muted);
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-family: var(--sans);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      gap: 8px;
+      align-items: center;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .nav-btn:hover { color: var(--foam); background: var(--nav-hover); border-color: var(--cyan); }
+    .nav-btn.active {
+      color: var(--foam);
+      background: var(--nav-active);
+      border-color: var(--nav-active-border);
+    }
+
+    .theme-switch { display: inline-flex; gap: 6px; }
+    button.btn, a.btn {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: var(--btn-bg);
+      color: var(--foam);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .theme-switch .btn { border-radius: 10px; padding: 7px 11px; font-size: 12px; }
+    button.btn.primary, a.btn.primary {
+      background: var(--nav-active);
+      border-color: var(--nav-active-border);
+      font-weight: 600;
+    }
+    button.btn:hover, a.btn:hover { border-color: var(--cyan); color: var(--cyan-2); }
+    .theme-switch .btn[aria-pressed="true"] {
+      background: var(--nav-active);
+      border-color: var(--nav-active-border);
+      font-weight: 600;
+    }
+
+    main { flex: 1; min-width: 0; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .hero {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      margin-bottom: 14px;
+    }
+    h2 {
+      font-family: var(--serif);
+      font-size: clamp(24px, 2.8vw, 34px);
+      font-weight: 650;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+    }
+    h2 span { color: var(--cyan-2); }
+    .lede { color: var(--muted); max-width: 72ch; margin-top: 4px; font-size: 14px; }
+    .hero-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    #panel-simulador .simulador-frame-card,
+    #panel-substat .simulador-frame-card {
+      padding: 0;
+      overflow: hidden;
+      border-radius: 12px;
+      height: min(1050px, calc(100vh - 190px));
+      min-height: 640px;
+      background: #1c1c28;
+      border: 1px solid var(--line);
+    }
+
+    footer.site {
+      margin-top: auto;
+      padding: 12px 4px 0;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12.5px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    @media (max-width: 900px) {
+      .app-shell { padding: 12px 12px 20px; }
+      header.topbar { padding: 12px; }
+      .tabs-bar { width: 100%; }
+      .nav-btn { flex: 1 1 auto; justify-content: center; font-size: 13px; padding: 9px 12px; }
+      #panel-simulador .simulador-frame-card,
+      #panel-substat .simulador-frame-card {
+        height: 82vh;
+        min-height: 520px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="kicker">Laboratorio eléctrico</div>
+        <h1>Electricidad Aplicada</h1>
+      </div>
+
+      <nav class="tabs-bar" role="tablist" aria-label="Simuladores">
+        <button class="nav-btn active" type="button" role="tab" aria-selected="true" aria-controls="panel-simulador" data-panel="simulador">
+          <span>⚡</span> Simulador de conexiones de hogar
+        </button>
+        <button class="nav-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-substat" data-panel="substat">
+          <span>🏭</span> Simulador de subestaciones
+        </button>
+      </nav>
+
+      <div class="theme-switch" role="group" aria-label="Tema de color">
+        <button type="button" class="btn" id="theme-day">Día</button>
+        <button type="button" class="btn" id="theme-night">Noche</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="panel active" id="panel-simulador" role="tabpanel">
+        <div class="hero">
+          <div>
+            <h2>Simulador de <span>conexiones de hogar</span></h2>
+            <p class="lede">Setenta y dos conexiones domiciliarias en cuatro dificultades: 9/12, 9/15, 9/32, 9/24, cruzamientos, timbres y enchufes con tierra PE bajo normativa chilena SEC (Pliegos RIC).</p>
+          </div>
+          <div class="hero-actions">
+            <a href="simulador.html" target="_blank" rel="noopener" class="btn primary">
+              <span>↗</span> Abrir en pantalla completa
+            </a>
+          </div>
+        </div>
+        <div class="card simulador-frame-card">
+          <iframe id="simulador-iframe" src="simulador.html" title="Simulador de Conexiones Eléctricas de Hogar" style="width:100%; height:100%; border:none; display:block;" allow="fullscreen"></iframe>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-substat" role="tabpanel">
+        <div class="hero">
+          <div>
+            <h2>Simulador <span>de subestaciones</span></h2>
+            <p class="lede">Simulador interactivo de topologías y maniobras unifilares: 18 esquemas normalizados IEEE C37.100 e IEC 61936-1, enclavamientos de seguridad, análisis de contingencias N-1, evaluación tecnoeconómica LCC y exportación CAD DXF.</p>
+          </div>
+          <div class="hero-actions">
+            <a href="SubstationTopologySim/index.html" target="_blank" rel="noopener" class="btn primary">
+              <span>↗</span> Abrir en pantalla completa
+            </a>
+          </div>
+        </div>
+        <div class="card simulador-frame-card">
+          <iframe id="substat-iframe" src="SubstationTopologySim/index.html" title="Simulador de Topologías de Subestaciones" style="width:100%; height:100%; border:none; display:block;" allow="fullscreen"></iframe>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site">
+      <span>Electricidad Aplicada · Simulador de conexiones de hogar y Simulador de subestaciones.</span>
+      <span>Material de apoyo académico.</span>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      function applyTheme(t) {
+        document.documentElement.setAttribute("data-theme", t);
+        try { localStorage.setItem("ea-theme", t); } catch (e) {}
+        var dayBtn = document.getElementById("theme-day");
+        var nightBtn = document.getElementById("theme-night");
+        if (dayBtn) dayBtn.setAttribute("aria-pressed", String(t === "day"));
+        if (nightBtn) nightBtn.setAttribute("aria-pressed", String(t === "night"));
+      }
+      applyTheme(document.documentElement.getAttribute("data-theme") || "night");
+      document.getElementById("theme-day").addEventListener("click", function () { applyTheme("day"); });
+      document.getElementById("theme-night").addEventListener("click", function () { applyTheme("night"); });
+
+      function resolvePanel(raw) {
+        var key = (raw || "").replace(/^#/, "").split("/")[0].toLowerCase();
+        if (key === "substat" || key === "subestaciones") return "substat";
+        return "simulador";
+      }
+
+      function showPanel(id, updateHash) {
+        var target = resolvePanel(id);
+        document.querySelectorAll(".panel").forEach(function (p) {
+          p.classList.toggle("active", p.id === "panel-" + target);
+        });
+        document.querySelectorAll(".nav-btn").forEach(function (b) {
+          var isActive = b.dataset.panel === target;
+          b.classList.toggle("active", isActive);
+          b.setAttribute("aria-selected", String(isActive));
+        });
+        if (updateHash !== false) {
+          try { history.replaceState(null, "", "#" + target); } catch (e) {}
+        }
+        window.scrollTo(0, 0);
+      }
+
+      document.querySelectorAll(".nav-btn").forEach(function (b) {
+        b.addEventListener("click", function () { showPanel(b.dataset.panel, true); });
+      });
+      window.addEventListener("hashchange", function () {
+        showPanel(location.hash, false);
+      });
+
+      var initial = location.hash ? resolvePanel(location.hash) : "simulador";
+      showPanel(initial, !!location.hash);
+    })();
+  </script>
+</body>
+</html>

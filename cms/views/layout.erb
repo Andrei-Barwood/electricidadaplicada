@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><%= h(@page_title || "CMS Subestaciones · Electricidad Aplicada") %></title>
+  <link rel="stylesheet" href="/cms.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <a href="/" style="color:inherit;text-decoration:none;">⚡ CMS Subestaciones</a>
+      <span class="brand-badge">#subestaciones</span>
+    </div>
+    <div class="topbar-actions">
+      <a class="btn sm" href="/">Panel</a>
+      <a class="btn sm primary" href="/posts/new">+ Nuevo artículo</a>
+      <a class="btn sm" href="https://electricidadaplicada.app/#subestaciones" target="_blank" rel="noopener">Ver en vivo ↗</a>
+      <button type="button" class="btn sm" id="theme-toggle" title="Cambiar tema">Tema</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <% if @notice && !@notice.to_s.empty? %>
+      <div class="banner ok" role="status"><%= h(@notice) %></div>
+    <% end %>
+    <% if @error && !@error.to_s.empty? %>
+      <div class="banner err" role="alert"><%= h(@error) %></div>
+    <% end %>
+
+    <%= yield %>
+  </main>
+
+  <script>
+    (function () {
+      const btn = document.getElementById("theme-toggle");
+      const saved = localStorage.getItem("ea-cms-theme");
+      if (saved === "dark" || saved === "light") {
+        document.documentElement.setAttribute("data-theme", saved);
+      }
+      if (btn) {
+        btn.addEventListener("click", () => {
+          const cur = document.documentElement.getAttribute("data-theme");
+          const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+          const next = cur ? (cur === "dark" ? "light" : "dark") : (prefersDark ? "light" : "dark");
+          document.documentElement.setAttribute("data-theme", next);
+          localStorage.setItem("ea-cms-theme", next);
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
