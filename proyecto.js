@@ -23,11 +23,12 @@ const Proyecto = (() => {
   const archivo = (nombre) => (nombre || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "proyecto";
 
   // Pasos del proyecto, en orden. El menú de cada página sale de aquí.
-  const PASOS = [["documentos", "Documentos"], ["cargas", "Cargas"], ["alimentadores", "Alimentadores"], ["cortocircuito", "Cortocircuito"]];
+  const PASOS = [["documentos", "Documentos"], ["cargas", "Cargas"], ["alimentadores", "Alimentadores"], ["cortocircuito", "Cortocircuito"], ["tierra", "Tierra"]];
   const menu = document.getElementById("pasos"), actual = location.pathname.split("/").pop().replace(".html", "");
   menu.innerHTML = PASOS.map(([f, n]) => `<a href="${f}.html"${f === actual ? ' aria-current="page"' : ""}>${n}</a>`).join("");
   const aqui = menu.querySelector("[aria-current]");
-  if (aqui) menu.scrollLeft = aqui.offsetLeft - menu.clientWidth / 2 + aqui.offsetWidth / 2; // en teléfono el menú se desliza
+  const centrar = () => { if (aqui) menu.scrollLeft = aqui.offsetLeft - menu.clientWidth / 2 + aqui.offsetWidth / 2; }; // en teléfono el menú se desliza
+  centrar(); document.fonts.ready.then(centrar); addEventListener("load", centrar); addEventListener("resize", centrar);
 
   // Número como se escribe en Chile: 12,5
   const numero = (v, dec = 1) => Number(v).toLocaleString("es-CL", { maximumFractionDigits: dec });
@@ -94,9 +95,12 @@ const Proyecto = (() => {
           y += alto;
         };
         y -= 2;
+        if (filas.length < 7) espacio((filas.length + 1) * 7); // una tabla corta no se parte entre páginas
         fila(cols.map((c) => c[0]), "bold", true); filas.forEach((f) => fila(f, "normal")); if (total) fila(total, "bold");
         y += 3;
       },
+      // Dibujo de alto fijo: fn recibe el documento, la esquina y el ancho disponible
+      figura(alto, fn) { espacio(alto); fn(doc, X, y, ANCHO); y += alto; },
       bajar(archivo) {
         const n = doc.getNumberOfPages();
         for (let i = 1; i <= n; i++) { doc.setPage(i); letra(8.5, "normal", 120); doc.text(CREDITO, X, 287); doc.text(`Página ${i} de ${n}`, X + ANCHO, 287, { align: "right" }); }

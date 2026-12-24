@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Puesta a tierra: sondeo, electrodo y contactos</title>
+  <meta name="description" content="Interpreta el sondeo eléctrico del terreno, calcula barras o malla de puesta a tierra y verifica los contactos indirectos según los pliegos RIC, con informe en PDF." />
+  <link rel="icon" href="favicon.jpeg?v=1" type="image/jpeg" />
+  <link rel="apple-touch-icon" href="favicon.jpeg?v=1" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://electricidadaplicada.app/tierra.html" />
+  <meta property="og:title" content="Puesta a tierra: sondeo, electrodo y contactos" />
+  <meta property="og:description" content="Interpreta el sondeo eléctrico del terreno, calcula barras o malla de puesta a tierra y verifica los contactos indirectos según los pliegos RIC, con informe en PDF." />
+  <meta property="og:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta property="og:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Puesta a tierra: sondeo, electrodo y contactos" />
+  <meta name="twitter:description" content="Interpreta el sondeo eléctrico del terreno, calcula barras o malla de puesta a tierra y verifica los contactos indirectos según los pliegos RIC, con informe en PDF." />
+  <meta name="twitter:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta name="twitter:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,650&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    (function () {
+      var t;
+      try { t = localStorage.getItem("ea-theme"); } catch (e) { t = null; }
+      if (t !== "day" && t !== "night") {
+        t = window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
+      }
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="portada.css" />
+  <link rel="stylesheet" href="proyecto.css" />
+  <link rel="stylesheet" href="cargas.css" />
+  <link rel="stylesheet" href="tierra.css" />
+</head>
+<body class="pagina">
+  <div class="lamina" aria-hidden="true"></div>
+
+  <header class="barra">
+    <a class="marca" href="index.html">Electricidad Aplicada</a>
+    <nav class="capitulos" aria-label="Diagnósticos del proyecto" id="pasos"></nav>
+    <div class="tema" role="group" aria-label="Tema de color">
+      <button type="button" id="theme-day">Día</button>
+      <button type="button" id="theme-night">Noche</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="entrada">
+      <h1>Puesta a tierra</h1>
+      <p class="bajada">El sondeo abre anillos cada vez más anchos y con eso alcanza capas más hondas. De ahí sale cuánto resiste el terreno y qué electrodo necesita.</p>
+    </div>
+
+    <section class="bloque" aria-labelledby="t-suelo">
+      <h2 id="t-suelo">El terreno</h2>
+      <div class="ajustes">
+          <fieldset class="campo ancho"><legend>Qué sabes del terreno</legend><div class="par"><label><input type="radio" name="modo" data-c="modo" value="suelo" /><span>El tipo de suelo</span></label><label><input type="radio" name="modo" data-c="modo" value="sondeo" /><span>El sondeo medido</span></label></div></fieldset>
+          <div class="campo ancho" data-si="suelo"><label for="terreno">Tipo de suelo</label><select id="terreno" data-c="terreno"></select></div>
+          <div class="campo corto" data-si="suelo"><label for="rho">Otra resistividad, ohm·m</label><input type="text" inputmode="decimal" id="rho" data-c="rho" autocomplete="off" placeholder="Opcional" /></div>
+          <fieldset class="campo ancho" data-si="sondeo"><legend>Método</legend><div class="par"><label><input type="radio" name="metodo" data-c="metodo" value="S" /><span>Schlumberger</span></label><label><input type="radio" name="metodo" data-c="metodo" value="W" /><span>Wenner</span></label></div></fieldset>
+          <div class="campo corto" data-si="sondeo"><label for="fecha">Fecha de medición</label><input type="date" id="fecha" data-c="fecha" /></div>
+          <div class="campo corto" data-si="sondeo"><label for="capas">Capas</label><select id="capas" data-c="capas"><option value="0">Automático</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></div>
+      </div>
+      <p class="suave" data-si="suelo">Es una primera aproximación, con el valor alto del rango que da la tabla 6.2 del RIC N°06. <span id="exige" hidden>Tu proyecto exige medir el terreno, porque supera los 20 kW o se conecta en media tensión.</span></p>
+
+      <div data-si="sondeo">
+        <div class="medicion">
+          <div>
+            <div class="planilla"><table><thead><tr><th></th><th scope="col" id="col-s"></th><th scope="col" id="col-m">MN/2, m</th><th scope="col">Lectura, ohm</th><th scope="col" class="sale">ohm·m</th><th></th></tr></thead><tbody id="lecturas"></tbody></table></div>
+            <div class="acciones"><button type="button" class="boton segundo" id="mas">Agregar lectura</button><button type="button" class="boton segundo" id="ejemplo">Usar un ejemplo</button></div>
+          </div>
+          <div>
+            <p class="error" id="falta-sondeo" hidden></p>
+            <div class="figuras" id="figuras">
+              <svg viewBox="-158 -158 316 316" aria-hidden="true"><g id="mandala"></g></svg>
+              <svg viewBox="0 0 440 306" role="img" aria-label="Curva de resistividad aparente: lecturas y modelo"><g id="curva"></g></svg>
+            </div>
+            <dl class="estratos" id="estratos"></dl>
+            <p class="suave" id="error-ajuste" aria-live="polite"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-electrodo">
+      <h2 id="t-electrodo">El electrodo</h2>
+      <div class="ajustes">
+          <fieldset class="campo"><legend>Forma</legend><div class="par"><label><input type="radio" name="electrodo" data-c="electrodo" value="barras" /><span>Barras</span></label><label><input type="radio" name="electrodo" data-c="electrodo" value="malla" /><span>Malla</span></label></div></fieldset>
+          <div class="campo corto" data-si="barras"><label for="b-n">Barras</label><input type="text" inputmode="decimal" id="b-n" data-c="barras.n" autocomplete="off" /></div>
+          <div class="campo corto" data-si="barras"><label for="b-L">Largo, m</label><input type="text" inputmode="decimal" id="b-L" data-c="barras.L" autocomplete="off" /></div>
+          <div class="campo corto" data-si="barras"><label for="b-d">Diámetro, mm</label><input type="text" inputmode="decimal" id="b-d" data-c="barras.d" autocomplete="off" /></div>
+          <div class="campo corto" data-si="barras"><label for="b-s">Separación, m</label><input type="text" inputmode="decimal" id="b-s" data-c="barras.s" autocomplete="off" /></div>
+          <div class="campo corto" data-si="malla"><label for="m-a">Largo, m</label><input type="text" inputmode="decimal" id="m-a" data-c="malla.a" autocomplete="off" /></div>
+          <div class="campo corto" data-si="malla"><label for="m-b">Ancho, m</label><input type="text" inputmode="decimal" id="m-b" data-c="malla.b" autocomplete="off" /></div>
+          <div class="campo corto" data-si="malla"><label for="m-nx">Cuadros a lo largo</label><input type="text" inputmode="decimal" id="m-nx" data-c="malla.nx" autocomplete="off" /></div>
+          <div class="campo corto" data-si="malla"><label for="m-ny">Cuadros a lo ancho</label><input type="text" inputmode="decimal" id="m-ny" data-c="malla.ny" autocomplete="off" /></div>
+          <div class="campo corto" data-si="malla"><label for="m-h">Profundidad, m</label><input type="text" inputmode="decimal" id="m-h" data-c="malla.h" autocomplete="off" /></div>
+          <div class="campo corto" data-si="malla"><label for="m-sec">Conductor desnudo</label><select id="m-sec" data-c="malla.sec"><option value="25">25 mm²</option><option value="35">35 mm²</option><option value="50">50 mm²</option><option value="70">70 mm²</option><option value="95">95 mm²</option><option value="120">120 mm²</option></select></div>
+          <div class="campo corto" data-si="malla"><label for="m-nb">Barras en el perímetro</label><input type="text" inputmode="decimal" id="m-nb" data-c="malla.nb" autocomplete="off" /></div>
+          <div class="campo corto" data-si="malla"><label for="m-Lb">Largo de las barras, m</label><input type="text" inputmode="decimal" id="m-Lb" data-c="malla.Lb" autocomplete="off" /></div>
+          <div class="campo ancho"><label for="limite">Resistencia máxima</label><select id="limite" data-c="limite"><option value="20">20 ohm: caso general</option><option value="80a">80 ohm: hasta 10 kW, con diferenciales en todo</option><option value="80b">80 ohm: con protección de sobretensión en todos los tableros</option><option value="5">5 ohm: red interna con subestación propia</option></select></div>
+          <label class="casilla"><input type="checkbox" id="mt" data-c="mt" /><span>Subestación propia<small>Agrega las tensiones de paso y de contacto</small></span></label>
+      </div>
+      <div class="ajustes" data-si="mt malla">
+          <div class="campo corto"><label for="f-Ig">Falla a tierra en MT, A</label><input type="text" inputmode="decimal" id="f-Ig" data-c="falla.Ig" autocomplete="off" /></div>
+          <div class="campo corto"><label for="f-t">Duración, s</label><input type="text" inputmode="decimal" id="f-t" data-c="falla.t" autocomplete="off" /></div>
+          <div class="campo corto"><label for="f-rs">Superficie, ohm·m</label><input type="text" inputmode="decimal" id="f-rs" data-c="falla.rhoS" autocomplete="off" /></div>
+          <div class="campo corto"><label for="f-hs">Espesor, m</label><input type="text" inputmode="decimal" id="f-hs" data-c="falla.hs" autocomplete="off" /></div>
+          <div class="campo corto"><label for="f-p">Persona</label><select id="f-p" data-c="falla.peso"><option value="50">50 kg</option><option value="70">70 kg</option></select></div>
+      </div>
+
+      <div class="balance">
+        <svg viewBox="-165 -118 330 252" aria-hidden="true"><g id="planta"></g></svg>
+        <div aria-live="polite">
+          <p class="cifra" id="resistencia"></p>
+          <h3 id="veredicto"></h3>
+          <p id="nota"></p>
+          <ul id="avisos"></ul>
+          <dl class="cifras" id="tensiones"></dl>
+          <p class="suave" id="medir"></p>
+        </div>
+      </div>
+      <div class="acciones">
+        <button type="button" class="boton" id="bajar">Descargar informe PDF</button>
+        <button type="button" class="boton segundo" id="proponer">Proponer un electrodo</button>
+      </div>
+      <p class="error" id="propuesta" role="status" hidden></p>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-contactos">
+      <h2 id="t-contactos">Contactos indirectos</h2>
+      <p class="intro">Si una fase toca una carcasa, la protección tiene que abrir antes de que la tensión sea peligrosa. Los diferenciales de la tabla son supuestos: déjalos como están en tus tableros.</p>
+      <div id="sin-fallas"><p class="suave">Para revisarlos hacen falta los tramos y la red del paso de cortocircuito.</p><a class="boton segundo" href="cortocircuito.html">Ir a cortocircuito</a></div>
+      <div id="con-fallas">
+        <div class="ajustes">
+          <fieldset class="campo ancho"><legend>Esquema de tierra</legend><div class="par"><label><input type="radio" name="esquema" data-c="esquema" value="TN" /><span>TN, neutralización</span></label><label><input type="radio" name="esquema" data-c="esquema" value="TT" /><span>TT</span></label></div></fieldset>
+          <label class="casilla"><input type="checkbox" id="humedo" data-c="humedo" /><span>Lugar húmedo<small>La tensión de seguridad baja de 50 a 24 V</small></span></label>
+        </div>
+        <div class="planilla"><table><thead><tr><th scope="col">Tramo</th><th scope="col">Protección</th><th scope="col" class="sale">Impedancia, ohm</th><th scope="col" class="sale">Tensión, V</th><th scope="col">Resultado</th></tr></thead><tbody id="contactos"></tbody></table></div>
+      </div>
+    </section>
+
+    <p class="suave norma">Electrodo, límites y tensiones tolerables según el RIC N°06; contactos indirectos según el RIC N°05 (8.7.6 y 8.7.7); contenido del estudio según el RIC N°18 (6.2.3.2.8). Es una guía académica: antes de declarar, revisa los pliegos vigentes en <a href="https://www.sec.cl/reglamento-de-seguridad-de-las-instalaciones-de-consumo-de-energia-electrica-decreto-08/" target="_blank" rel="noopener">sec.cl</a>.</p>
+  </main>
+
+  <footer class="pie">
+      <p>Andres Barbudo Rodriguez, CFT de Paillaco</p>
+      <p>Contacto personal: <a href="https://wa.me/56975622259" target="_blank" rel="noopener">WhatsApp +56 9 7562 2259</a></p>
+      <p>Material de apoyo académico.</p>
+  </footer>
+
+  <script src="vendor/jspdf.umd.min.js" defer></script>
+  <script src="proyecto.js" defer></script>
+  <script src="calculo-cargas.js" defer></script>
+  <script src="calculo-alimentadores.js" defer></script>
+  <script src="calculo-cortocircuito.js" defer></script>
+  <script src="calculo-tierra.js" defer></script>
+  <script src="tierra.js" defer></script>
+</body>
+</html>
