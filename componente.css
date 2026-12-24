@@ -4,7 +4,7 @@
   --bg0: #303030; --bg1: #262636; --bg2: #1c1c28;
   --tinta: #EAEEF4; --suave: #ADBAD1; --linea: rgba(195, 206, 222, .28);
   --vivo: #0ED1FF; --oro: #E3CA75; --papel: rgba(38, 38, 54, .92);
-  --brasa: #FF7A3C; --boton: #0ED1FF; --boton-tinta: #1c1c28;
+  --brasa: #FF7A3C; --peligro: #FF8A75; --boton: #0ED1FF; --boton-tinta: #1c1c28;
   --serif: "Fraunces", "Iowan Old Style", Palatino, serif;
   --sans: "IBM Plex Sans", "Avenir Next", "Segoe UI", sans-serif;
   --alto-escena: 100svh;
@@ -14,7 +14,7 @@
   --bg0: #FFFFFF; --bg1: #EAEEF4; --bg2: #D7E0EC;
   --tinta: #303030; --suave: #5A5970; --linea: rgba(72, 81, 153, .28);
   --vivo: #485199; --oro: #7A6410; --papel: rgba(255, 255, 255, .92);
-  --brasa: #C9471A; --boton: #485199; --boton-tinta: #FFFFFF;
+  --brasa: #C9471A; --peligro: #B52A14; --boton: #485199; --boton-tinta: #FFFFFF;
 }
 * { box-sizing: border-box; min-width: 0; }
 body {
@@ -69,7 +69,7 @@ p { margin: 0 0 12px; }
 .bajada { font-size: 20px; line-height: 1.45; }
 .nota { color: var(--suave); font-size: 15px; }
 dl { margin: 0; }
-dl div + div { margin-top: 14px; }
+dl div + div, dl + .nota { margin-top: 14px; }
 dt { font-weight: 600; }
 dd { margin: 0; color: var(--suave); }
 
@@ -87,6 +87,9 @@ dd { margin: 0; color: var(--suave); }
 #circuito rect.vivo { fill: var(--vivo); stroke: var(--vivo); }
 #circuito circle { fill: none; stroke: var(--suave); stroke-width: 2.5; }
 #circuito circle.falla { fill: #E3CA75; }
+#circuito .peligro { fill: none; stroke: var(--peligro); stroke-width: 3; stroke-dasharray: 5 5; }
+#circuito text.peligro { fill: var(--peligro); stroke: none; font-weight: 600; }
+#estado.peligro { color: var(--peligro); }
 .mandos { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 button, .boton {
   display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px; border-radius: 10px;
