@@ -1,0 +1,38 @@
+/* Alimentadores. Los campos, botones y el pie vienen de proyecto.css. */
+.ajustes { display: flex; flex-wrap: wrap; gap: 18px 22px; align-items: flex-end; margin-bottom: 32px; }
+.ajustes .campo { flex: 0 1 210px; } .ajustes .ancho { flex: 0 1 380px; }
+.ajustes [hidden] { display: none; }
+#sin-cargas p { margin-bottom: 18px; font-size: 18px; }
+.balance { display: grid; grid-template-columns: minmax(220px, 360px) minmax(0, 1fr); gap: 24px clamp(28px, 5vw, 72px); align-items: center; }
+.balance svg { display: block; width: 100%; height: auto; }
+.balance h2 { font-size: clamp(28px, 3.2vw, 46px); }
+.balance p { margin-top: 12px; max-width: 60ch; }
+.aro { fill: none; stroke: var(--line); } .aro.limite { stroke: var(--muted); stroke-dasharray: 5 5; }
+.marca-aro { fill: var(--muted); font: 500 12px var(--sans); }
+.tronco { fill: #CEB143; fill-opacity: .3; stroke: #CEB143; stroke-width: 2; }
+#arbol line { stroke: var(--cyan); stroke-width: 2; } .nodo { fill: var(--cyan); }
+#arbol line.mala { stroke: var(--falla); } .nodo.mala { fill: var(--falla); }
+#avisos { margin: 14px 0 0; padding: 0; list-style: none; }
+#avisos li { padding: 9px 0; border-top: 1px solid var(--line); color: var(--falla); font-weight: 500; max-width: 66ch; }
+a.boton.segundo { background: transparent; color: var(--foam); border: 1px solid var(--muted); }
+
+#tramos { display: grid; border-bottom: 1px solid var(--muted); }
+.tramo { padding: 20px 0 22px; border-top: 1px solid var(--muted); }
+.tramo header { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 14px; }
+.tramo h3, .tramo .nombre { margin: 0; font: 650 23px/1.2 var(--serif); }
+.tramo .nombre { flex: 0 1 380px; min-height: 42px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--papel); color: var(--foam); }
+.tramo header p { color: var(--muted); font-size: 15px; }
+.tramo header button { margin-left: auto; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--foam); font: 500 14px var(--sans); cursor: pointer; }
+.datos { display: grid; grid-template-columns: 100px 130px minmax(200px, 1.6fr) 150px 180px minmax(150px, 1fr); gap: 12px; align-items: end; }
+.dato span { display: block; margin-bottom: 5px; color: var(--muted); font-size: 14px; }
+.dato input, .dato select { width: 100%; min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--papel); color: var(--foam); font: 400 16px var(--sans); }
+.dato input { font-variant-numeric: tabular-nums; } .dato input:focus, .dato select:focus { border-color: var(--cyan); }
+.salida dl { display: flex; flex-wrap: wrap; gap: 10px 34px; margin: 16px 0 0; }
+.salida dt { color: var(--muted); font-size: 14px; } .salida dd { margin: 0; font-weight: 600; font-size: 18px; font-variant-numeric: tabular-nums; }
+.salida .porque { margin-top: 8px; color: var(--muted); font-size: 14px; }
+.salida .mal { margin-top: 10px; color: var(--falla); font-weight: 500; } .salida small { color: var(--muted); font-weight: 400; font-size: 14px; }
+@media (max-width: 1000px) { .datos { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dato:nth-child(3) { grid-column: 1 / -1; order: 5; } }
+@media (max-width: 640px) {
+  .balance { grid-template-columns: minmax(0, 1fr); } .balance svg { max-width: 300px; margin: 0 auto; }
+  .ajustes .campo, .ajustes .ancho { flex: 1 1 100%; } .salida dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; } .salida dd { font-size: 16px; }
+}
