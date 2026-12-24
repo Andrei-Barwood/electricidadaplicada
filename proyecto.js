@@ -1,0 +1,76 @@
+/* Lo que comparten las páginas de proyecto eléctrico: tema, datos guardados e informe en PDF.
+   Los datos quedan solo en este navegador, y cada paso retoma lo que se ingresó en el anterior. */
+const Proyecto = (() => {
+  "use strict";
+
+  const CLAVE = "ea-proyecto";
+
+  function leer() {
+    try { return JSON.parse(localStorage.getItem(CLAVE)) || {}; } catch (e) { return {}; }
+  }
+  function guardar(cambios) {
+    const datos = { ...leer(), ...cambios };
+    try { localStorage.setItem(CLAVE, JSON.stringify(datos)); } catch (e) { /* sin almacenamiento: vale para esta visita */ }
+    return datos;
+  }
+  function borrar() { try { localStorage.removeItem(CLAVE); } catch (e) { /* nada que borrar */ } }
+
+  // Número como se escribe en Chile: 12,5
+  const numero = (v, dec = 1) => Number(v).toLocaleString("es-CL", { maximumFractionDigits: dec });
+
+  const dia = document.getElementById("theme-day"), noche = document.getElementById("theme-night");
+  function ponerTema(t, recordar) {
+    document.documentElement.setAttribute("data-theme", t);
+    dia.setAttribute("aria-pressed", String(t === "day"));
+    noche.setAttribute("aria-pressed", String(t === "night"));
+    if (recordar) try { localStorage.setItem("ea-theme", t); } catch (e) { /* sin almacenamiento */ }
+  }
+  dia.addEventListener("click", () => ponerTema("day", true));
+  noche.addEventListener("click", () => ponerTema("night", true));
+  ponerTema(document.documentElement.getAttribute("data-theme") === "day" ? "day" : "night", false);
+
+  /* Informe A4 con los márgenes del RIC N°18 (tabla 18.1.1): 30 mm a la izquierda y 10 en los demás lados.
+     Las fuentes incluidas en jsPDF cubren el español, pero no símbolos como ≥ o Δ. */
+  function informe(titulo) {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit: "mm", format: "a4" });
+    const X = 30, ANCHO = 170, TOPE = 277;
+    let y = 24;
+    const letra = (tam, peso = "normal", gris = 48) => { doc.setFont("helvetica", peso); doc.setFontSize(tam); doc.setTextColor(gris); };
+    const espacio = (alto) => { if (y + alto > TOPE) { doc.addPage(); y = 20; } };
+
+    letra(18, "bold"); doc.text(titulo, X, y); y += 4;
+    doc.setDrawColor(206, 177, 67); doc.setLineWidth(0.8); doc.line(X, y, X + ANCHO, y); y += 8;
+
+    const api = {
+      dato(nombre, valor) {
+        letra(10); const l = doc.splitTextToSize(String(valor), ANCHO - 48);
+        espacio(l.length * 4.6 + 1);
+        letra(10, "normal", 110); doc.text(nombre, X, y); letra(10, "bold"); doc.text(l, X + 48, y); y += l.length * 4.6 + 1;
+      },
+      titulo(texto) { espacio(28); y += 5; letra(12.5, "bold"); doc.text(texto, X, y); y += 2; doc.setDrawColor(173, 186, 209); doc.setLineWidth(0.2); doc.line(X, y, X + ANCHO, y); y += 5.5; },
+      parrafo(texto, gris = 48) { letra(10, "normal", gris); const l = doc.splitTextToSize(texto, ANCHO); espacio(l.length * 4.6); doc.text(l, X, y); y += l.length * 4.6 + 1.5; },
+      casilla(texto, detalle, punto, lista) {
+        letra(10, "bold"); const t = doc.splitTextToSize(texto, 124);
+        letra(9); const d = detalle ? doc.splitTextToSize(detalle, 124) : [];
+        const alto = t.length * 4.6 + d.length * 4.1 + 2.4;
+        espacio(alto);
+        doc.setDrawColor(90); doc.setLineWidth(0.3); doc.rect(X, y - 3.2, 3.6, 3.6);
+        if (lista) { doc.setLineWidth(0.6); doc.line(X + 0.7, y - 1.4, X + 1.5, y - 0.5); doc.line(X + 1.5, y - 0.5, X + 3, y - 2.7); }
+        letra(10, "bold"); doc.text(t, X + 7, y);
+        letra(9, "normal", 110); doc.text(punto, X + ANCHO, y, { align: "right" });
+        y += t.length * 4.6;
+        if (d.length) { letra(9, "normal", 90); doc.text(d, X + 7, y - 0.4); y += d.length * 4.1; }
+        y += 2.4;
+      },
+      bajar(archivo) {
+        const n = doc.getNumberOfPages();
+        for (let i = 1; i <= n; i++) { doc.setPage(i); letra(8.5, "normal", 120); doc.text("Snocomm", X, 287); doc.text(`Página ${i} de ${n}`, X + ANCHO, 287, { align: "right" }); }
+        doc.save(archivo);
+      },
+    };
+    return api;
+  }
+
+  return { leer, guardar, borrar, numero, informe };
+})();

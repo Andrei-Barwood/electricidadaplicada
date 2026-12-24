@@ -15,6 +15,10 @@ module SubestacionesCMS
       index.html
       portada.css
       portada.js
+      documentos.html
+      documentos.css
+      documentos.js
+      proyecto.js
       simulador.html
       simulador.css
       sketch.js
