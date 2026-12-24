@@ -241,7 +241,15 @@ class Motor3Phase extends Component {
     this.v2 = this.addNode(id+"-V2", 0, 70, "load", "V2");
     this.w2 = this.addNode(id+"-W2", 40, 70, "load", "W2");
     this.running = false;
+    this.direction = 0; // 1 = horario mirando el eje (L1-L2-L3), -1 = antihorario
   }
+  // Gira si U1, V1 y W1 reciben tres fases distintas; el orden de las fases fija el sentido.
+  evaluateRotation() {
+    const orden = [this.u1, this.v1, this.w1].map(n => ["L1", "L2", "L3"].findIndex(p => n.potentials.has(p)));
+    this.running = orden.every(f => f >= 0) && new Set(orden).size === 3;
+    this.direction = this.running ? ((orden[1] - orden[0] + 3) % 3 === 1 ? 1 : -1) : 0;
+  }
+  get forward() { return this.running && this.direction === 1; }
   draw() {
     const { s } = this.getScale();
     this.drawBox(this.running ? COLORS.green : COLORS.switch);
@@ -250,6 +258,11 @@ class Motor3Phase extends Component {
     textAlign(CENTER, CENTER);
     textSize(Math.max(14, Math.round(28 * s)));
     text("M", this.x, this.y);
+    if (this.running) {
+      noStroke();
+      textSize(Math.max(9, Math.round(13 * s)));
+      text(this.direction === 1 ? "HORARIO" : "ANTIHORARIO", this.x, this.y + 30 * s);
+    }
     pop();
   }
 }
@@ -993,6 +1006,8 @@ class MotorDC extends Component {
   }
 }
 
+const GIRO_INVERSO = "El motor gira en sentido antihorario: hay dos fases cambiadas entre las barras y el motor.";
+
 const LEVELS = [
   {
     id: "arranque-directo",
@@ -1009,7 +1024,7 @@ const LEVELS = [
       const k1 = new Contactor("k1", 580, 360, "Contactor K1");
       const m1 = new Motor3Phase("m1", 920, 360, "Motor Trifásico M1");
       
-      return { check: () => k1.active && m1.running };
+      return { check: () => k1.active && m1.forward };
     }
   },
   {
@@ -1029,7 +1044,7 @@ const LEVELS = [
       const k1 = new Contactor("k1", 580, 360, "Contactor K1");
       const m1 = new Motor3Phase("m1", 920, 360, "Motor M1");
 
-      return { check: () => k1.active && m1.running };
+      return { check: () => k1.active && m1.forward };
     }
   },
   {
@@ -1049,7 +1064,20 @@ const LEVELS = [
       const k2 = new Contactor("k2", 700, 360, "K2 (Antihorario)");
       const m1 = new Motor3Phase("m1", 960, 360, "Motor 3~");
 
-      return { check: () => (k1.active || k2.active) && m1.running };
+      return {
+        check: () => (k1.active || k2.active) && m1.running,
+        help: () => {
+          if (!m1.running) {
+            return k1.active || k2.active ? "Hay un contactor cerrado, pero el motor no recibe las tres fases en U1, V1 y W1."
+              : "Motor detenido. Pulsa Marcha FWD o Marcha REV.";
+          }
+          const activo = k1.active ? k1 : k2, otra = k1.active ? "Marcha REV" : "Marcha FWD";
+          if (activo === k1 !== (m1.direction === 1)) {
+            return `${activo.label} está cerrado, pero el motor gira al revés de lo que indica su nombre: revisa el orden de las fases.`;
+          }
+          return `Giro ${m1.direction === 1 ? "horario" : "antihorario"} con ${activo.label}. Para invertir, pulsa Parada General y después ${otra}.`;
+        }
+      };
     }
   },
   {
@@ -1136,7 +1164,7 @@ const LEVELS = [
           ["L1", "L2", "L3"].some(p => c.potentials.has(p)) && unidos(d, a)));
 
       return {
-        check: () => k1.active && m1.running && !f2.tripped && enFuerza() && enMando() && enSenal(),
+        check: () => k1.active && m1.forward && !f2.tripped && enFuerza() && enMando() && enSenal(),
         help: () => {
           if (f2.tripped) {
             if (m1.running) return "F2 disparó, pero el motor sigue girando: el contacto 95-96 no está en serie con la bobina de K1.";
@@ -1146,6 +1174,7 @@ const LEVELS = [
           }
           if (!k1.active) return "Cablea fuerza, mando y señal. Con todo conectado, pulsa Marcha.";
           if (!m1.running) return "K1 está cerrado, pero el motor no recibe L1, L2 y L3 en U1, V1 y W1.";
+          if (!m1.forward) return GIRO_INVERSO;
           if (!enFuerza()) return "El motor gira, pero hay fases que no pasan por F2: el relé no las mide.";
           if (!enMando()) return "El motor gira, pero 95-96 no está en serie con la bobina: F2 no podría detenerlo.";
           if (!enSenal()) return "Fuerza y mando están bien. Falta H1 a través del contacto 97-98.";
@@ -1267,7 +1296,7 @@ function generateLevelFallback(id) {
         const pStart = new Pushbutton("pStart", 350, 320, "Start", "NO");
         const k1 = new Contactor("k1", 600, 360, "Contactor K1");
         const m1 = new Motor3Phase("m1", 940, 360, "Motor 3~");
-        return { check: () => k1.active && m1.running };
+        return { check: () => k1.active && m1.forward };
       }
     }
   };
@@ -1351,7 +1380,7 @@ function registrarCorto(enCorto) {
   nodes.forEach(n => n.potentials.clear());
   components.forEach(c => {
     c.evaluateElectromagnetics();
-    if (c instanceof Motor3Phase) c.running = false;
+    if (c instanceof Motor3Phase) c.evaluateRotation();
   });
 }
 
@@ -1398,11 +1427,11 @@ function analizarCircuito() {
   }
 
   // Evaluate goal
-  components.filter(c => c instanceof Motor3Phase).forEach(motor => {
-    motor.running = motor.u1.potentials.has("L1") && motor.v1.potentials.has("L2") && motor.w1.potentials.has("L3");
-  });
+  components.filter(c => c instanceof Motor3Phase).forEach(motor => motor.evaluateRotation());
   circuitAnalysis.complete = activeLevel.rules.check();
-  const ayuda = activeLevel.rules.help ? activeLevel.rules.help() : "Cablea desde el tablero, de borne a borne.";
+  const alReves = !circuitAnalysis.complete && components.some(c => c instanceof Motor3Phase && c.direction === -1);
+  const ayuda = activeLevel.rules.help ? activeLevel.rules.help()
+    : alReves ? GIRO_INVERSO : "Cablea desde el tablero, de borne a borne.";
   if (circuitAnalysis.complete) mostrarEstado("¡Plantilla completa!", COLORS.green, "--ok-bg", "--green", ayuda);
   else mostrarEstado("Circuito incompleto o apagado.", COLORS.cyan, "--micro-bg", "--cyan", ayuda);
 }
@@ -1580,9 +1609,10 @@ function mouseReleased() {
     draggingComponent = null;
     // Release momentary pushbuttons (preserve toggle sensors/switches)
     const previo = circuitAnalysis;
-    components.filter(c => c instanceof Pushbutton && !c.isToggle).forEach(c => {
-      if (c.pressed) { c.pressed = false; analizarCircuito(); }
-    });
+    // Todos a la vez: de a uno, una marcha que Solución dejó apretada volvía a cerrar el contactor tras la parada.
+    const soltados = components.filter(c => c instanceof Pushbutton && !c.isToggle && c.pressed);
+    soltados.forEach(c => { c.pressed = false; });
+    if (soltados.length > 0) analizarCircuito();
     // Si el pulsador provocó un corto, el aviso sigue a la vista aunque ya se haya soltado.
     if (previo.short && !circuitAnalysis.short) {
       circuitAnalysis = previo;
@@ -1992,7 +2022,7 @@ function copySystemReport() {
       report += `  Estado: ${c.powered ? 'ENCENDIDO (Alimentación OK)' : 'APAGADO'}\n`;
     }
     if (c instanceof Motor3Phase) {
-      report += `  Estado Motor 3~: ${c.running ? 'GIRANDO A VELOCIDAD NOMINAL' : 'DETENIDO'}\n`;
+      report += `  Estado Motor 3~: ${c.running ? `GIRANDO A VELOCIDAD NOMINAL (${c.direction === 1 ? 'horario' : 'antihorario'})` : 'DETENIDO'}\n`;
     }
     if (c instanceof ReleTermico) {
       report += `  Relé térmico: ${c.tripped ? 'DISPARADO (95-96 abierto, 97-98 cerrado)' : 'NORMAL (95-96 cerrado, 97-98 abierto)'}\n`;
@@ -2253,6 +2283,30 @@ function autocompleteCurrentLevel() {
       activePLC = plc;
       window.savePLC();
     }
+  } else if (activeLevel.id === "control-fuerza-3") {
+    const src = getC("source"), tm = getC("tm"), dif = getC("dif"), bus = getC("bus");
+    const pStop = getC("pStop"), pFwd = getC("pFwd"), pRev = getC("pRev"), k1 = getC("k1"), k2 = getC("k2"), m1 = getC("m1");
+    connect(src.l1, tm.inL1, "L1"); connect(src.l2, tm.inL2, "L2"); connect(src.l3, tm.inL3, "L3"); connect(src.n, tm.inN, "N");
+    connect(tm.outL1, dif.inL1, "L1"); connect(tm.outL2, dif.inL2, "L2"); connect(tm.outL3, dif.inL3, "L3"); connect(tm.outN, dif.inN, "N");
+    connect(dif.outN, bus.bars[0][0], "N");
+    connect(dif.outL1, bus.bars[1][0], "L1");
+    connect(dif.outL2, bus.bars[2][0], "L2");
+    connect(dif.outL3, bus.bars[3][0], "L3");
+    // Fuerza: K1 directo, K2 con L1 y L3 cambiadas a la salida
+    connect(bus.bars[1][1], k1.l1, "L1"); connect(bus.bars[2][1], k1.l2, "L2"); connect(bus.bars[3][1], k1.l3, "L3");
+    connect(k1.t1, m1.u1, "L1"); connect(k1.t2, m1.v1, "L2"); connect(k1.t3, m1.w1, "L3");
+    connect(bus.bars[1][2], k2.l1, "L1"); connect(bus.bars[2][2], k2.l2, "L2"); connect(bus.bars[3][2], k2.l3, "L3");
+    connect(k2.t1, m1.w1, "L1"); connect(k2.t2, m1.v1, "L2"); connect(k2.t3, m1.u1, "L3");
+    // Mando: una parada común y una marcha con retención para cada sentido
+    connect(bus.bars[1][0], pStop.n1, "L1");
+    [[pFwd, k1, 1], [pRev, k2, 2]].forEach(([marcha, k, borne]) => {
+      connect(pStop.n2, marcha.n1, "L1");
+      connect(marcha.n2, k.a1, "L1");
+      connect(marcha.n1, k.no13, "L1");
+      connect(marcha.n2, k.no14, "L1");
+      connect(k.a2, bus.bars[0][borne], "N");
+    });
+    pFwd.pressed = true;
   } else if (activeLevel.id === "control-fuerza-4") {
     const src = getC("source"), tm = getC("tm"), dif = getC("dif"), bus = getC("bus");
     const pStop = getC("pStop"), pStart = getC("pStart"), k1 = getC("k1"), t1 = getC("t1"), k2 = getC("k2"), m1 = getC("m1"), m2 = getC("m2");
