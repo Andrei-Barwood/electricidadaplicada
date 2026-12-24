@@ -101,6 +101,6 @@ summary .punto { padding-top: 0; }
   #lista li { gap: 10px; } .punto { max-width: 5.6em; font-size: 13px; }
 }
 @media (max-width: 820px) { .pagina .capitulos { position: relative; justify-content: flex-start; gap: 24px; overflow-x: auto; scrollbar-width: none; } .pagina .capitulos a { flex: none; } }
-/* Con doce pasos el menú necesita su propia fila antes de lo que pide la portada, y en pantallas medianas se desliza */
-@media (max-width: 1660px) and (min-width: 821px) { .pagina .barra { flex-wrap: wrap; padding-block: 4px 0; } .pagina .capitulos { order: 3; width: 100%; justify-content: flex-start; gap: 24px; } .pagina main { padding-top: 124px; } }
-@media (max-width: 1200px) and (min-width: 821px) { .pagina .capitulos { gap: 18px; overflow-x: auto; scrollbar-width: none; position: relative; } .pagina .capitulos a { flex: none; } }
+/* Con trece pasos el menú necesita su propia fila antes de lo que pide la portada, y en pantallas medianas se desliza */
+@media (max-width: 1800px) and (min-width: 821px) { .pagina .barra { flex-wrap: wrap; padding-block: 4px 0; } .pagina .capitulos { order: 3; width: 100%; justify-content: flex-start; gap: 24px; } .pagina main { padding-top: 124px; } }
+@media (max-width: 1360px) and (min-width: 821px) { .pagina .capitulos { gap: 18px; overflow-x: auto; scrollbar-width: none; position: relative; } .pagina .capitulos a { flex: none; } }

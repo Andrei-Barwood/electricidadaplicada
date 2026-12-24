@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mantenimiento eléctrico: programa, fechas y registro, RIC N°17</title>
+  <meta name="description" content="Arma el programa de mantenimiento y seguridad eléctrica de una instalación según el RIC N°17: tareas y fechas a partir del proyecto, registro, riesgos, cinco reglas de oro, PDF y calendario para el teléfono." />
+  <link rel="icon" href="favicon.jpeg?v=1" type="image/jpeg" />
+  <link rel="apple-touch-icon" href="favicon.jpeg?v=1" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://electricidadaplicada.app/mantenimiento.html" />
+  <meta property="og:title" content="Mantenimiento eléctrico: programa, fechas y registro, RIC N°17" />
+  <meta property="og:description" content="Arma el programa de mantenimiento y seguridad eléctrica de una instalación según el RIC N°17: tareas y fechas a partir del proyecto, registro, riesgos, cinco reglas de oro, PDF y calendario para el teléfono." />
+  <meta property="og:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta property="og:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Mantenimiento eléctrico: programa, fechas y registro, RIC N°17" />
+  <meta name="twitter:description" content="Arma el programa de mantenimiento y seguridad eléctrica de una instalación según el RIC N°17: tareas y fechas a partir del proyecto, registro, riesgos, cinco reglas de oro, PDF y calendario para el teléfono." />
+  <meta name="twitter:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta name="twitter:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,650&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    (function () {
+      var t;
+      try { t = localStorage.getItem("ea-theme"); } catch (e) { t = null; }
+      if (t !== "day" && t !== "night") {
+        t = window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
+      }
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="portada.css" />
+  <link rel="stylesheet" href="proyecto.css" />
+  <link rel="stylesheet" href="mantenimiento.css" />
+</head>
+<body class="pagina">
+  <div class="lamina" aria-hidden="true"></div>
+
+  <header class="barra">
+    <a class="marca" href="index.html">Electricidad Aplicada</a>
+    <nav class="capitulos" aria-label="Diagnósticos del proyecto" id="pasos"></nav>
+    <div class="tema" role="group" aria-label="Tema de color">
+      <button type="button" id="theme-day">Día</button>
+      <button type="button" id="theme-night">Noche</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="entrada">
+      <h1>Mantenimiento</h1>
+      <p class="bajada">El año como un círculo: cada anillo es un sistema de tu instalación, y cada punto, un mes en que le toca. Lo que se cuida a tiempo casi nunca falla de golpe.</p>
+    </div>
+
+    <section class="vista" aria-labelledby="veredicto">
+      <svg viewBox="-178 -172 356 344" role="img" aria-label="Meses en que toca cada tarea durante el próximo año"><g id="rueda"></g></svg>
+      <div>
+        <div aria-live="polite">
+          <h2 id="veredicto"></h2>
+          <ul id="avisos"></ul>
+          <dl class="datos-g" id="resumen"></dl>
+        </div>
+        <h3 id="t-prox">Lo que viene</h3>
+        <ul id="proximas"></ul>
+      </div>
+    </section>
+
+    <div class="acciones">
+      <button type="button" class="boton" id="bajar">Descargar programa</button>
+      <button type="button" class="boton segundo" id="ics">Llevar al calendario</button>
+    </div>
+    <p class="suave" id="ics-nota">El calendario se abre en el teléfono o en el computador, con aviso un día antes.</p>
+
+    <section class="bloque" aria-labelledby="t-inst">
+      <h2 id="t-inst">La instalación</h2>
+      <div class="ajustes">
+        <div class="campo"><label for="inicio">Puesta en servicio o última mantención</label><input type="date" id="inicio" data-k="inicio" /></div>
+        <div class="campo"><label for="ambiente">Ambiente</label><select id="ambiente" data-k="ambiente"></select></div>
+      </div>
+      <fieldset class="campo"><legend>Qué tiene</legend><div id="sistemas" class="casillas"></div></fieldset>
+      <ul id="exige"></ul>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-tareas">
+      <h2 id="t-tareas">Tareas</h2>
+      <p class="suave">El RIC N°17 pide una frecuencia programada, pero no la fija. Estas son las habituales: cámbialas según los manuales de tus equipos. Las que dicen «máximo» sí tienen un tope en la norma.</p>
+      <div id="tareas"></div>
+      <details><summary>Agregar una tarea propia</summary><div class="ajustes">
+        <div class="campo"><label for="x-t">Tarea</label><input type="text" id="x-t" autocomplete="off" /></div>
+        <div class="campo corto"><label for="x-m">Cada cuántos meses</label><input type="text" inputmode="numeric" id="x-m" autocomplete="off" /></div>
+        <div class="campo corto"><label for="x-q">Quién</label><select id="x-q"><option value="i">Instalador</option><option value="u">Usuario</option></select></div>
+        <button type="button" class="boton segundo" id="x-agregar">Agregar</button>
+      </div></details>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-reglas">
+      <h2 id="t-reglas">Antes de tocar: cinco reglas de oro</h2>
+      <ol id="reglas"></ol>
+      <div class="ajustes">
+        <div class="campo"><label for="tclaro">La protección despeja la falla en, s</label><input type="text" inputmode="decimal" id="tclaro" data-k="tclaro" autocomplete="off" /></div>
+        <p class="dato" id="temporal"></p>
+      </div>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-riesgos">
+      <h2 id="t-riesgos">Peligros y riesgos</h2>
+      <p class="suave">Una propuesta para partir. Ajusta la probabilidad y la consecuencia a tu realidad: el control debe bajar el riesgo antes de empezar.</p>
+      <ul id="riesgos"></ul>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-contacto">
+      <h2 id="t-contacto">A quién llamar</h2>
+      <div class="ajustes">
+        <div class="campo"><label for="responsable">Responsable de la instalación</label><input type="text" id="responsable" data-k="contacto.responsable" autocomplete="off" /></div>
+        <div class="campo corto"><label for="fono">Su teléfono</label><input type="tel" id="fono" data-k="contacto.fono" autocomplete="off" /></div>
+        <div class="campo"><label for="instalador">Instalador o empresa</label><input type="text" id="instalador" data-k="contacto.instalador" autocomplete="off" /></div>
+        <div class="campo corto"><label for="instFono">Su teléfono</label><input type="tel" id="instFono" data-k="contacto.instFono" autocomplete="off" /></div>
+        <div class="campo corto"><label for="distribuidora">Distribuidora, teléfono</label><input type="tel" id="distribuidora" data-k="contacto.distribuidora" autocomplete="off" /></div>
+      </div>
+      <p>Ambulancia 131, Bomberos 132, Carabineros 133.</p>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-registro">
+      <h2 id="t-registro">Registro</h2>
+      <p class="suave" id="registro-nota"></p>
+      <ul id="registro"></ul>
+    </section>
+
+    <p class="suave norma">Según el RIC N°17, el RIC N°06, 12, y el RIC N°08, 6.9 a 6.11. Todo queda guardado solo en este navegador: descarga el programa para conservarlo. En atmósferas explosivas, minería y media tensión desde 5 MW rige además la NFPA 70E. Es una guía académica: antes de aplicarla, revisa los textos vigentes en <a href="https://www.sec.cl/" target="_blank" rel="noopener">sec.cl</a>.</p>
+  </main>
+
+  <footer class="pie">
+      <p>Andres Barbudo Rodriguez, CFT de Paillaco</p>
+      <p>Contacto personal: <a href="https://wa.me/56975622259" target="_blank" rel="noopener">WhatsApp +56 9 7562 2259</a></p>
+      <p>Material de apoyo académico.</p>
+  </footer>
+
+  <script src="vendor/jspdf.umd.min.js" defer></script>
+  <script src="vendor/fuente-formulas.js" defer></script>
+  <script src="proyecto.js" defer></script>
+  <script src="calculo-cargas.js" defer></script>
+  <script src="calculo-alimentadores.js" defer></script>
+  <script src="calculo-cortocircuito.js" defer></script>
+  <script src="calculo-tierra.js" defer></script>
+  <script src="calculo-iluminacion.js" defer></script>
+  <script src="calculo-protecciones.js" defer></script>
+  <script src="calculo-solar.js" defer></script>
+  <script src="calculo-eolica.js" defer></script>
+  <script src="calculo-emergencia.js" defer></script>
+  <script src="formulas.js" defer></script>
+  <script src="memoria.js" defer></script>
+  <script src="memoria-capitulos.js" defer></script>
+  <script src="calculo-mantenimiento.js" defer></script>
+  <script src="mantenimiento.js" defer></script>
+</body>
+</html>

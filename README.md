@@ -141,6 +141,7 @@ solar.html · .js · .css       generación fotovoltaica; cálculo y clima en ca
 eolica.html · .js · .css      generación eólica; cálculo y viento en calculo-eolica.js
 verificacion.html · .js · .css  verificación inicial (RIC N°19); criterios en calculo-verificacion.js
 explicativa.html · .js · .css   memoria explicativa (RIC N°18); distancias y cubicación en calculo-explicativa.js
+mantenimiento.html · .js · .css programa de mantenimiento (RIC N°17); tareas y fechas en calculo-mantenimiento.js
 simulador-solar.html · .js · .css   24 instalaciones solares para cablear; equipos, análisis y casos en casos-solares.js
 simulador-eolico.html        24 instalaciones eólicas; usa simulador-solar.js y .css, y sus casos están en casos-eolicos.js
 memoria.js                  documento PDF de las memorias: numeración, tablas, fórmulas y crédito
