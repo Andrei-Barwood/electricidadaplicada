@@ -31,6 +31,10 @@ module SubestacionesCMS
       cortocircuito.css
       cortocircuito.js
       calculo-cortocircuito.js
+      tierra.html
+      tierra.css
+      tierra.js
+      calculo-tierra.js
       simulador.html
       simulador.css
       sketch.js
