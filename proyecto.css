@@ -101,5 +101,5 @@ summary .punto { padding-top: 0; }
   #lista li { gap: 10px; } .punto { max-width: 5.6em; font-size: 13px; }
 }
 @media (max-width: 820px) { .pagina .capitulos { position: relative; justify-content: flex-start; gap: 24px; overflow-x: auto; scrollbar-width: none; } .pagina .capitulos a { flex: none; } }
-/* Con siete pasos el menú necesita su propia fila antes de lo que pide la portada */
-@media (max-width: 1180px) and (min-width: 821px) { .pagina .barra { flex-wrap: wrap; padding-block: 4px 0; } .pagina .capitulos { order: 3; width: 100%; justify-content: flex-start; gap: 24px; } .pagina main { padding-top: 124px; } }
+/* Con ocho pasos el menú necesita su propia fila antes de lo que pide la portada */
+@media (max-width: 1290px) and (min-width: 821px) { .pagina .barra { flex-wrap: wrap; padding-block: 4px 0; } .pagina .capitulos { order: 3; width: 100%; justify-content: flex-start; gap: 24px; } .pagina main { padding-top: 124px; } }

@@ -65,7 +65,7 @@
     if (fichas.length) notas.push(`En ${fichas.length === 1 ? "un tramo" : `${fichas.length} tramos`} hay que revisar la energía que deja pasar la protección, en la ficha del fabricante.`);
     $("notas").replaceChildren(...notas.map((t) => Object.assign(document.createElement("p"), { textContent: t })));
     $("avisos").innerHTML = malos.map((f) => `<li>${escapar(f.q.t.nombre)}: ${f.error || f.avisos.join(" ")}</li>`).join("");
-    r.filas.forEach((f) => { const { t } = f.q; $(`sal-${t.id}`).innerHTML = salida(f); $(`res-${t.id}`).textContent = f.error ? "" : `${numero(f.q.r.s)} mm²${f.q.f.largo ? `, ${numero(f.q.f.largo)} m` : ""}${t.in ? `, protección de ${t.in} A` : t.tipo === "motor" ? `, motor de ${numero(t.i)} A` : ""}`; });
+    r.filas.forEach((f) => { const { t } = f.q; $(`sal-${t.id}`).innerHTML = salida(f); $(`res-${t.id}`).textContent = f.error ? "" : `${A.nombreSeccion(f.q.f.cable, f.q.r.s)}${f.q.f.largo ? `, ${numero(f.q.f.largo)} m` : ""}${t.in ? `, protección de ${t.in} A` : t.tipo === "motor" ? `, motor de ${numero(t.i)} A` : ""}`; });
     plano();
   }
 

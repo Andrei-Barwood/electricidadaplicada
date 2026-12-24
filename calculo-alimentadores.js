@@ -1,5 +1,5 @@
 /* Sección, caída de tensión y canalización según los RIC N°03, N°04 y N°06. Solo cálculo, sin página.
-   Secciones milimétricas de cobre; corrientes en A, largos en m, caídas en % de la tensión nominal. */
+   Cobre, en serie milimétrica o AWG; corrientes en A, largos en m, caídas en % de la tensión nominal. */
 const CalculoAlimentadores = (() => {
   "use strict";
 
@@ -26,10 +26,11 @@ const CalculoAlimentadores = (() => {
   };
   // Tabla 4.2. alimenta: se permite como alimentador o subalimentador. libre: sin halógenos
   const CABLES = {
-    H07V: { nombre: "H07V-K", temp: 70, r: "flexible", alimenta: true, libre: false, metodos: ["A1", "B1"], ductos: "interior" },
-    H07Z1: { nombre: "H07Z1-K", temp: 70, r: "flexible", alimenta: false, libre: true, metodos: ["A1", "B1"], ductos: "interior" },
-    RVK: { nombre: "RV-K", temp: 90, r: "flexible", alimenta: true, libre: false, metodos: ["A1", "A2", "B1", "B2", "D1", "D2", "E", "F"], ductos: "fuerza" },
-    RZ1K: { nombre: "RZ1-K", temp: 90, r: "flexible", alimenta: true, libre: true, metodos: ["A1", "A2", "B1", "B2", "D1", "E", "F"], ductos: "fuerza" },
+    H07V: { nombre: "H07V-K", temp: 70, k: 115, r: "flexible", alimenta: true, libre: false, metodos: ["A1", "B1"], ductos: "interior" },
+    H07Z1: { nombre: "H07Z1-K", temp: 70, k: 115, r: "flexible", alimenta: false, libre: true, metodos: ["A1", "B1"], ductos: "interior" },
+    RVK: { nombre: "RV-K", temp: 90, k: 143, r: "flexible", alimenta: true, libre: false, metodos: ["A1", "A2", "B1", "B2", "D1", "D2", "E", "F"], ductos: "fuerza" },
+    THHN: { nombre: "THHN", temp: 90, k: 100, awg: true, r: "concentrico", alimenta: true, libre: false, metodos: ["A1", "B1"], ductos: "thhn" },
+    RZ1K: { nombre: "RZ1-K", temp: 90, k: 143, r: "flexible", alimenta: true, libre: true, metodos: ["A1", "A2", "B1", "B2", "D1", "E", "F"], ductos: "fuerza" },
   };
   // Tablas 4.17 y 4.19: diámetro nominal del ducto para 1 a 5 conductores, de 1,5 a 240 mm²
   const DUCTOS = {
@@ -37,22 +38,40 @@ const CalculoAlimentadores = (() => {
     fuerza: [[16, 16, 16, 20, 25], [16, 20, 20, 32, 32], [16, 25, 25, 32, 40], [16, 25, 32, 32, 40], [20, 32, 32, 40, 50], [25, 32, 40, 50, 50], [25, 40, 50, 50, 63], [32, 40, 50, 63, 63], [32, 50, 63, 63, 75], [40, 50, 63, 75, 75], [40, 63, 75, 100, 100], [50, 63, 75, 100, 100], [50, 75, 100, 100, 125], [63, 75, 100, 125, 125], [63, 100, 125, 125, 150]],
   };
 
+  /* Serie americana para THHN: tabla 4.1 (cableado concéntrico), 4.4 (90 °C, métodos A1 y B1) y 4.18.
+     El 3 AWG queda fuera porque la tabla de ductos no lo trae. */
+  const CALIBRES = ["14", "12", "10", "8", "6", "4", "2", "1", "1/0", "2/0", "3/0", "4/0", "250", "300", "350", "400", "500"];
+  const AWG = {
+    S: [2.08, 3.31, 5.26, 8.37, 13.3, 21.1, 33.6, 42.4, 53.5, 67.4, 85, 107.2, 126.7, 152, 177.3, 202.7, 253.3],
+    R20: { concentrico: [8.62, 5.43, 3.41, 2.14, 1.35, 0.85, 0.53, 0.42, 0.34, 0.27, 0.21, 0.17, 0.14, 0.11, 0.1, 0.09, 0.07] },
+    CAPACIDAD: { 90: { A1: [21, 28, 37, 49, 65, 86, 114, 132, 152, 175, 201, 232, 257, 287, 316, 342, 392], B1: [24, 31, 39, 59, 79, 105, 141, 163, 188, 217, 251, 290, 322, 344, 374, 405, 464] } },
+    DUCTOS: { thhn: [[16, 16, 16, 20, 20], [16, 16, 20, 20, 20], [16, 16, 20, 20, 25], [16, 25, 25, 25, 32], [16, 25, 25, 32, 32], [20, 32, 32, 40, 50], [25, 32, 40, 50, 50], [25, 40, 50, 50, 63], [32, 40, 50, 63, 63], [32, 50, 63, 63, 75], [32, 50, 63, 75, 75], [40, 50, 63, 75, 100], [40, 63, 75, 100, 100], [50, 63, 75, 100, 100], [50, 63, 75, 100, 100], [50, 75, 100, 100, 125], [63, 75, 100, 125, 125]] },
+  };
+  const METRICA = { S, R20, CAPACIDAD, DUCTOS };
+  const serie = (cable) => (CABLES[cable].awg ? AWG : METRICA);
+  // "10 mm²" o "8 AWG"; con detalle, "8 AWG (8,37 mm²)"
+  function nombreSeccion(cable, v, detalle) {
+    const mm = `${Number(v).toLocaleString("es-CL", { maximumFractionDigits: 2 })} mm²`; if (!CABLES[cable].awg) return mm;
+    const c = CALIBRES[AWG.S.indexOf(+v)]; return `${c} ${+c >= 250 ? "kcmil" : "AWG"}${detalle ? ` (${mm})` : ""}`;
+  }
+  const resistencia = (cable, v) => { const q = serie(cable); return q.R20[CABLES[cable].r][q.S.indexOf(+v)]; };
+
   // Tabla 4.6
   const factorAgrupacion = (activos) => (activos <= 3 ? 1 : activos <= 6 ? 0.8 : activos <= 24 ? 0.7 : activos <= 42 ? 0.6 : 0.5);
   // Tabla 4.7: [hasta °C, 70 °C al aire, 90 °C al aire, enterrado]
   const TEMPERATURAS = [[10, 1.22, 1.15, 1.07], [15, 1.17, 1.12, 1.04], [20, 1.12, 1.08, 1], [25, 1.06, 1.04, 0.96], [30, 1, 1, 0.93], [35, 0.94, 0.96, 0.89], [40, 0.87, 0.91, 0.85], [45, 0.79, 0.87, 0.8], [50, 0.71, 0.82, 0.76], [55, 0.61, 0.76, 0.71], [60, 0.5, 0.71, 0.65]];
   function factorTemperatura(t, servicio, enterrado) { const f = TEMPERATURAS.find(([h]) => t <= h); return f ? f[enterrado ? 3 : servicio === 70 ? 1 : 2] : null; }
 
-  // RIC N°06, anexo 6.7, llevado a la sección normalizada siguiente
-  const siguiente = (v) => S.find((q) => q >= v - 1e-9) || null;
-  const proteccionPE = (s) => (s <= 25 ? s : s <= 50 ? 25 : siguiente(s / 2));
+  // RIC N°06, anexo 6.7, llevado a la sección siguiente de la misma serie
+  const siguiente = (v, l = S) => l.find((q) => q >= v - 1e-9) || null;
+  const proteccionPE = (s, l = S) => (s <= 25 ? s : s <= 50 ? siguiente(25, l) : siguiente(s / 2, l));
 
   const MINIMA = { alimentador: 4, sub: 2.5, iluminacion: 1.5, enchufes: 2.5, clima: 2.5, motor: 2.5 }; // RIC N°04, 5.4; RIC N°07, 5.5.1 y 7.3.4
   const PROTECCIONES = [6, 10, 16, 20, 25, 30, 32, 35, 40, 50, 63, 80, 90, 100, 125, 150, 160, 200, 225, 250, 320, 350, 400, 450, 500, 630];
 
   // Caída en % para una sección. b = 2 en monofásico (ida y vuelta), 1 en trifásico
   function caida({ i, largo, tres, fp, cable, k }) {
-    const c = CABLES[cable], r = R20[c.r][k] * (1 + 0.00393 * (c.temp - 20)), sen = Math.sqrt(1 - fp * fp);
+    const c = CABLES[cable], r = serie(cable).R20[c.r][k] * (1 + 0.00393 * (c.temp - 20)), sen = Math.sqrt(1 - fp * fp);
     const v = ((tres ? 1 : 2) * i * (r * fp + X * sen) * largo) / 1000; // volts entre fase y neutro
     return { volts: tres ? v * RAIZ3 : v, pct: (v / VF) * 100 };
   }
@@ -60,7 +79,7 @@ const CalculoAlimentadores = (() => {
   /* t = { tipo, i (corriente que circula), idis (corriente de diseño, con el 1,25 de motores y climatización), in (protección),
            tres, largo, cable, metodo, temp, circuitos, neutro: "lineal" | "nolineal" | "filtros", conNeutro, fp, forzada, previa (% aguas arriba) } */
   function dimensionar(t) {
-    const cable = CABLES[t.cable], tabla = CAPACIDAD[cable.temp][t.metodo], enterrado = t.metodo[0] === "D";
+    const cable = CABLES[t.cable], { S, CAPACIDAD, DUCTOS } = serie(t.cable), tabla = CAPACIDAD[cable.temp][t.metodo], enterrado = t.metodo[0] === "D";
     const activos = (t.tres ? 3 : 2) * Math.max(1, t.circuitos || 1), enDucto = ["A1", "A2", "B1", "B2", "D1"].includes(t.metodo);
     const fn = enDucto ? factorAgrupacion(activos) : 1, ft = factorTemperatura(t.temp, cable.temp, enterrado);
     const pide = Math.max(t.idis || t.i, t.in || 0), minimo = Math.max(MINIMA[t.tipo], 0), previa = t.previa || 0, avisos = [];
@@ -72,17 +91,17 @@ const CalculoAlimentadores = (() => {
     const auto = k, porque = [];
     if (k >= 0) {
       const soloCapacidad = S.findIndex((s, n) => capacidad(n) >= pide - 1e-6);
-      if (k > soloCapacidad) porque.push(S[k] === minimo && todos(cumple(k)) && (k === 0 || !cumple(k - 1).minima) ? "minima" : "caida"); else porque.push("capacidad");
+      if (k > soloCapacidad) porque.push(!cumple(k - 1).minima ? "minima" : "caida"); else porque.push("capacidad");
     }
     if (t.forzada) k = S.indexOf(+t.forzada);
-    if (k < 0) return { error: previa >= MAX_TOTAL ? "El tramo anterior ya ocupa toda la caída permitida." : "No basta con 300 mm²: se requieren conductores en paralelo o un tramo más corto.", avisos, fn, ft, pide };
+    if (k < 0) return { error: previa >= MAX_TOTAL ? "El tramo anterior ya ocupa toda la caída permitida." : `No basta con ${nombreSeccion(t.cable, S[S.length - 1])}: se requieren conductores en paralelo o un tramo más corto.`, avisos, fn, ft, pide };
     const s = S[k], q = cumple(k), d = con(k);
-    const neutro = t.tres && t.conNeutro === false ? null : t.tres && t.neutro === "nolineal" ? siguiente(s * 1.5) : s; // RIC N°03, 6.4
-    const pe = proteccionPE(s);
+    const neutro = t.tres && t.conNeutro === false ? null : t.tres && t.neutro === "nolineal" ? siguiente(s * 1.5, S) : s; // RIC N°03, 6.4
+    const pe = proteccionPE(s, S);
     if (["alimentador", "sub"].includes(t.tipo) && !cable.alimenta) avisos.push(["El cable H07Z1 no se permite como alimentador ni subalimentador.", "RIC N°04, tabla 4.2"]);
     if (t.reunion && !cable.libre) avisos.push(["En un local de reunión de personas el cable debe ser libre de halógenos.", "RIC N°04, 5.5"]);
     if (!q.capacidad) avisos.push([`Transporta ${Math.floor(capacidad(k) * 10) / 10} A y necesita ${Math.ceil(pide * 10) / 10} A.`, "RIC N°04, 6.2"]);
-    if (!q.minima) avisos.push([`La sección mínima es ${minimo} mm².`, "RIC N°04, 5.4"]);
+    if (!q.minima) avisos.push([`La sección mínima es ${String(minimo).replace(".", ",")} mm².`, "RIC N°04, 5.4"]);
     if (!q.tramo) avisos.push(["La caída del tramo supera el 3 %.", "RIC N°03, 5.1.3"]);
     if (!q.total) avisos.push(["La caída acumulada supera el 5 %.", "RIC N°03, 5.1.3"]);
 
@@ -126,10 +145,10 @@ const CalculoAlimentadores = (() => {
     return { kw, i, idis, in: idis ? elegirProteccion(idis) || 0 : 0 };
   }
 
-  const NUEVO = { temp: 30, neutro: "lineal", reunion: false, filas: {}, subs: [] };
+  const NUEVO = { habitual: "", temp: 30, neutro: "lineal", reunion: false, filas: {}, subs: [] };
   // Lo elegido para un tramo, o lo habitual si no se ha tocado
   function ajuste(t, e) {
-    const grueso = t.tipo === "alimentador" || t.tipo === "sub", d = e.reunion ? (grueso ? "RZ1K" : "H07Z1") : grueso ? "RVK" : "H07V";
+    const grueso = t.tipo === "alimentador" || t.tipo === "sub", d = e.reunion ? (grueso ? "RZ1K" : "H07Z1") : e.habitual === "THHN" ? "THHN" : grueso ? "RVK" : "H07V";
     const f = { largo: "", cable: d, metodo: grueso ? "B1" : "A1", circuitos: 1, seccion: "", desde: "general", ...(e.filas[t.id] || {}) }, m = CABLES[f.cable].metodos;
     return { ...f, metodo: m.includes(f.metodo) ? f.metodo : m[0] };
   }
@@ -144,6 +163,6 @@ const CalculoAlimentadores = (() => {
     return [general, ...subs.flatMap((s) => [s, ...circuitos.filter((t) => padre(t) === s.t.id).map((t) => ({ ...dim({ ...t, desde: s.t.nombre }, s.r.total || g), padre: s.t.id }))]), ...circuitos.filter((t) => padre(t) === "general").map((t) => ({ ...dim(t, g), padre: "general" }))];
   }
 
-  return { PROTECCIONES, X, cargaDe, NUEVO, ajuste, arbol, S, CABLES, METODOS, CAPACIDAD, DUCTOS, R20, MAX_TRAMO, MAX_TOTAL, factorAgrupacion, factorTemperatura, proteccionPE, caida, dimensionar, desdeCargas };
+  return { serie, nombreSeccion, resistencia, CALIBRES, PROTECCIONES, X, cargaDe, NUEVO, ajuste, arbol, S, CABLES, METODOS, CAPACIDAD, DUCTOS, R20, MAX_TRAMO, MAX_TOTAL, factorAgrupacion, factorTemperatura, proteccionPE, caida, dimensionar, desdeCargas };
 })();
 if (typeof module !== "undefined") module.exports = CalculoAlimentadores;

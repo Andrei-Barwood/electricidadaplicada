@@ -62,6 +62,7 @@
     <div id="con-cargas">
       <div class="ajustes">
         <div class="campo"><label for="temp">Temperatura ambiente, °C</label><input type="text" inputmode="decimal" id="temp" autocomplete="off" /></div>
+        <div class="campo"><label for="habitual">Cable que usas</label><select id="habitual"><option value="">H07V-K y RV-K, en mm²</option><option value="THHN">THHN, en AWG</option></select></div>
         <div class="campo ancho"><label for="neutro">Cargas de los tramos trifásicos</label><select id="neutro">
           <option value="lineal">Lineales: calefacción, motores directos</option><option value="nolineal">No lineales: LED, variadores, computación</option><option value="filtros">No lineales, con filtro en cada carga</option></select></div>
         <label class="casilla"><input type="checkbox" id="reunion" /><span>Local de reunión de personas<small>Exige cable libre de halógenos</small></span></label>
@@ -105,6 +106,7 @@
   <script src="calculo-tierra.js" defer></script>
   <script src="calculo-iluminacion.js" defer></script>
   <script src="calculo-protecciones.js" defer></script>
+  <script src="calculo-solar.js" defer></script>
   <script src="formulas.js" defer></script>
   <script src="memoria.js" defer></script>
   <script src="memoria-capitulos.js" defer></script>

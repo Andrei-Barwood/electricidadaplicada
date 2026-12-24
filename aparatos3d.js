@@ -498,8 +498,9 @@ const Aparatos3D = (() => {
   const conTension = (n) => Boolean(circuitAnalysis.hot && circuitAnalysis.hot.has(n));
   const simple = (c) => ({ nombre: "", lee: () => c.closed, vivo: () => [conTension(c.a), conTension(c.b)] });
 
-  function ampolleta(c, T) {
-    const { K, X, eje, fundir, letrero } = T, { M, grupo, malla, mat } = K;
+  // Ampolleta encendida o apagada: vidrio, halo y portalámparas
+  function foco(c, T) {
+    const { K, X, eje } = T, { M, malla, mat } = K;
     const vidrio = mat("#EAEEF4", 0, 0.25, { emissive: "#ffd76a", emissiveIntensity: 0, transparent: true, opacity: 0.8 });
     const bulbo = malla(new THREE.SphereGeometry(1.15, 32, 24), vidrio, 0, 0.25, 3.0);
     const halo = malla(new THREE.PlaneGeometry(7.5, 7.5), new THREE.ShaderMaterial({
@@ -508,12 +509,19 @@ const Aparatos3D = (() => {
       fragmentShader: "varying vec2 v; uniform float f; void main(){ float d = max(0.0, 1.0 - 2.0 * length(v)); gl_FragColor = vec4(1.0, 0.84, 0.42, f * d * d * 0.75); }",
     }), 0, 0.25, 3.2);
     halo.castShadow = halo.receiveShadow = false;
-    const { piezas, lista } = orejas(c, T, 2.4);
-    const base = grupo(eje(M.claro, 2.0, 0, 0.6, 0, 0.25, 40), eje(M.carrete, 1.0, 0.6, 1.5, 0, 0.25), eje(X.estano, 0.72, 1.5, 2.1, 0, 0.25), letrero(c.label, 4, 0.75, 0, -2.45, 0.5, { fondo: CLARA }), ...piezas);
     const est = { on: 0 };
     return {
-      grupo: grupo(fundir(base), bulbo, halo), medidas: [8.6, 4.8], bornes: bornes(...lista),
+      luz: [bulbo, halo], base: [eje(M.claro, 2.0, 0, 0.6, 0, 0.25, 40), eje(M.carrete, 1.0, 0.6, 1.5, 0, 0.25), eje(X.estano, 0.72, 1.5, 2.1, 0, 0.25)],
       animar(seguir) { seguir(est, "on", c.on ? 1 : 0, 14); vidrio.emissiveIntensity = 1.5 * est.on; halo.material.uniforms.f.value = est.on; halo.visible = est.on > 0.01; },
+    };
+  }
+  function ampolleta(c, T) {
+    const { K, fundir, letrero } = T, { grupo } = K, f = foco(c, T);
+    const { piezas, lista } = orejas(c, T, 2.4);
+    const base = grupo(...f.base, letrero(c.label, 4, 0.75, 0, -2.45, 0.5, { fondo: CLARA }), ...piezas);
+    return {
+      grupo: grupo(fundir(base), ...f.luz), medidas: [8.6, 4.8], bornes: bornes(...lista),
+      animar: f.animar,
     };
   }
   // Enchufe chileno de 10 A: tres alvéolos en línea, la tierra al medio
@@ -554,7 +562,92 @@ const Aparatos3D = (() => {
     return { grupo: fundir(g), medidas: [1.1, 1.1], bornes: bornes([nodo, [0, 0, 1.15], tierra ? ARRIBA : ABAJO]) };
   }
 
+  /* ================= Solar domiciliario ================= */
+
+  // Protección modular de dos o cuatro polos: termomagnético, diferencial, seccionador o portafusibles
+  function modular(c, T) {
+    const { K, X, fundir, letrero } = T, { M, grupo, bloque, tornillo, mat } = K, tipo = c.tipo, cuatro = /4$/.test(tipo), xs = cuatro ? POLO4 : [-0.9, 0.9], ancho = xs.length * 1.8;
+    const sube = c.nodes.filter((n) => n.initialDy < 0), baja = c.nodes.filter((n) => n.initialDy > 0), dif = tipo.startsWith("id");
+    const dice = { tm2: `C${c.o.a} 2P`, tm4: `C${c.o.a} 4P`, id2: `${c.o.ma} mA tipo A`, id4: `${c.o.ma} mA tipo A`, seccionador: "600 V CC", fusibles: "gPV" }[tipo];
+    const q = CajaRiel.crear(K, { ancho, polos: xs, largoRiel: ancho + 1 }), fijo = grupo(q.riel, q.costado, q.cuerpo, letrero(tipo === "fusibles" && !/gPV/.test(c.label) ? "Fusible CC" : dice, ancho - 0.4, 0.6, 0, -1.55, 6.01));
+    xs.forEach((x, i) => fijo.add(tornillo(x, 3.35, 4.42, 0.3), tornillo(x, -3.35, 4.42, 0.3), letrero(sube[i].label, 0.9, 0.5, x, 2.62, 4.42), letrero(baja[i].label, 0.9, 0.5, x, -2.62, 4.42)));
+    fijo.add(bloque(M.hueco, [0.4 - ancho / 2, ancho / 2 - 0.4], [-0.8, 1.6], [4.5, 4.55]));
+    const zonas = []; if (dif) { const bx = ancho / 2 - 0.55; fijo.add(bloque(M.carrete, [bx - 0.32, bx + 0.32], [0.08, 0.72], [5.9, 6.25]), letrero("T", 0.5, 0.5, bx, 0.4, 6.26)); zonas.push({ p: [bx, 0.4, 6.25], r: 0.5, texto: "Botón de prueba", al: () => { c.closed = false; } }); }
+    // El portafusibles bascula el cajón completo; los demás, una palanca
+    const eje0 = dif ? [cuatro ? 0 : -0.5] : xs, mano = tipo === "fusibles" ? grupo(...xs.flatMap((x) => [bloque(X.negro, [x - 0.6, x + 0.6], [-0.7, 1.1], [0.2, 1.25]), bloque(mat("#CEB143", 0, 0.5), [x - 0.35, x + 0.35], [0.55, 0.85], [1.25, 1.35])])) : palanca(T, eje0);
+    const gira = grupo(fundir(mano)); gira.position.set(0, 0.4, 5.2);
+    return { grupo: grupo(fundir(fijo), gira), medidas: [ancho + 0.1, 8.6], alza: ALZA, zonas, bornes: bornes(...sube.map((n, i) => [n, [xs[i], 3.35, 4.6], ARRIBA]), ...baja.map((n, i) => [n, [xs[i], -3.35, 4.6], ABAJO])), animar: animarMano(c, gira), estado: () => (c.closed ? "" : "Abierto") };
+  }
+  function descargador(c, T) {
+    const { K, fundir, letrero } = T, { M, grupo, bloque, tornillo, mat } = K, xs = [-0.9, 0.9], q = CajaRiel.crear(K, { ancho: 3.6, polos: xs, largoRiel: 4.6 }), g = grupo(q.riel, q.costado, q.cuerpo, letrero("DPS tipo 2", 3.1, 0.6, 0, -1.55, 6.01), tornillo(0, -3.35, 4.42, 0.3), letrero("PE", 0.9, 0.5, 0, -2.62, 4.42));
+    [c.n.p, c.n.n].forEach((n, i) => g.add(tornillo(xs[i], 3.35, 4.42, 0.3), letrero(n.label, 0.9, 0.5, xs[i], 2.62, 4.42), bloque(M.base, [xs[i] - 0.7, xs[i] + 0.7], [-0.9, 1.7], [4.5, 6.4]), bloque(mat("#92C21D", 0, 0.5), [xs[i] - 0.25, xs[i] + 0.25], [0.7, 1.2], [6.4, 6.45])));
+    return { grupo: fundir(g), medidas: [3.7, 8.6], alza: ALZA, bornes: bornes([c.n.p, [xs[0], 3.35, 4.6], ARRIBA], [c.n.n, [xs[1], 3.35, 4.6], ARRIBA], [c.n.pe, [0, -3.35, 4.6], ABAJO]) };
+  }
+  function moduloFV(c, T) {
+    const { K, X, fundir, borne, letrero } = T, { grupo, bloque, mat } = K, W = 4.1, celda = mat("#262f7a", 0.5, 0.25), g = grupo(bloque(X.estano, [-W, W], [-2.75, 1.45], [0, 0.4]), bloque(celda, [0.14 - W, W - 0.14], [-2.6, 1.3], [0.35, 0.44])), hilo = K.M.claro, y = 2.15;
+    for (let i = 1; i < 12; i++) g.add(bloque(hilo, [(i * 2 * (W - 0.14)) / 12 - W + 0.12, (i * 2 * (W - 0.14)) / 12 - W + 0.16], [-2.6, 1.3], [0.44, 0.45])); for (let j = 1; j < 6; j++) g.add(bloque(hilo, [0.14 - W, W - 0.14], [(j * 3.9) / 6 - 2.62, (j * 3.9) / 6 - 2.58], [0.44, 0.45]));
+    const lista = c.nodes.map((n) => { const x = n.initialDx / PX; g.add(...borne(x, y, 1, n.papel === "PE" ? X.tierra : X.laton), letrero(n.label, 0.62, 0.62, x + 0.85, y, 0.05, { fondo: CLARA })); return [n, [x, y, 1.15], ARRIBA]; });
+    g.add(letrero(c.tipo === "panel" ? "550 W" : "180 W", 1.8, 0.55, W - 1.1, -2.25, 0.47, { fondo: CLARA }));
+    return { grupo: fundir(g), medidas: [W * 2 + 0.1, 5.6], bornes: bornes(...lista) };
+  }
+  // Inversores, regulador, medidor y conmutador: caja con pantalla
+  function conPantalla(c, T) {
+    const W = c.initialW / PX - 0.6, H = c.initialH / PX - 2.2, alto = Math.min(2.2, H - 2.6), dosLineas = alto > 1.4, p = T.pantalla(Math.min(6, W - 0.8), Math.max(0.9, alto), 0, c.nodes.some((n) => n.initialDy > 0) ? -0.35 : 0.3, 2.62), { extra, final } = equipo(c, T, { cuerpo: "claro" }); extra.add(p.o);
+    const lee = () => {
+      const e = c.est, cc = (e.pv || []).filter((q) => q.ok), v = cc.map((q) => Math.round(q.t)).join(" / ");
+      if (circuitAnalysis.faltas.length) return ["Falla", "Revisa el cableado", true];
+      if (c.tipo === "medidor") return [c.n.iL.dueno && circuitAnalysis.vivos.size ? "0 W a la red" : "Sin tensión", "Inyección cero", circuitAnalysis.vivos.size > 0];
+      if (c.tipo === "conmutador") return [["0", "1 Red", "2 Sol"][c.q.pos], "Toca para girar", c.q.pos > 0];
+      if (c.tipo === "aislado") return [e.marcha ? "220 V" : "Sin batería", e.marcha ? "50 Hz" : "", e.marcha];
+      if (c.tipo === "regulador") return [e.marcha ? "Cargando" : e.bat && e.bat.ok ? "Espera el sol" : "Sin batería", v ? `${v} V` : "", e.marcha];
+      if (c.tipo === "hibrido") return [e.red ? "En la red" : e.respaldo ? "Respaldo" : "Detenido", v ? `${v} V CC` : e.bat && e.bat.ok ? "Batería" : "", e.respaldo];
+      return [e.marcha ? "Generando" : e.sol ? "Espera la red" : "Sin sol", v ? `${v} V CC` : "", e.marcha];
+    };
+    return { ...final, animar() { const [a, b, viva] = lee(); p.escribir(dosLineas ? [a, b] : [a], Boolean(viva)); } };
+  }
+  function bateriaCC(c, T) {
+    const { K, X, fundir, borne, letrero } = T, { grupo, placa, bloque } = K, g = grupo(placa(X.negro, 6.6, 4, 0.3, 0, 3), placa(K.M.claro, 5.8, 1.9, 0.2, 3, 3.05), letrero(c.label, 5.4, 0.75, 0, 0.25, 3.06), letrero(c.o.v > 40 ? "Litio" : "Ciclo profundo", 4, 0.55, 0, -0.5, 3.06));
+    const lista = c.nodes.map((n) => { const x = n.initialDx / PX, rojo = n.papel === "pos"; g.add(...borne(x, 2.6, 1.6), bloque(rojo ? X.rojo : X.indigo, [x - 0.5, x + 0.5], [1.55, 1.95], [2.9, 3.2]), letrero(n.label, 0.62, 0.62, x + 0.95, 2.6, 0.05, { fondo: CLARA })); return [n, [x, 2.6, 1.75], ARRIBA]; });
+    return { grupo: fundir(g), medidas: [6.8, 6.2], bornes: bornes(...lista) };
+  }
+  // Dos barras: la de arriba saca sus cables hacia arriba, y la de abajo, hacia abajo
+  function dosBarras(c, T) {
+    const { K, X, fundir, letrero } = T, { grupo, placa, bloque, tornillo } = K, medio = 5.2, cc = c.tipo === "repartidor", g = grupo(placa(X.negro, 11.2, 4.4, 0.2, 0, 0.35), letrero(c.label, 5, 0.55, 0, 0, 0.36, { color: CLARA }));
+    const lista = c.nodes.map((n) => { const x = n.initialDx / PX, s = n.initialDy < 0 ? 1 : -1; g.add(tornillo(x, s * 1.3, 1, 0.28)); return [n, [x, s * 1.3, 1.2], [0, s]]; });
+    [1, -1].forEach((s) => g.add(bloque(s > 0 ? X.cobre : X.estano, [-medio, medio], [s * 1.3 - 0.4, s * 1.3 + 0.4], [0.65, 0.9]), letrero(cc ? (s > 0 ? "+" : "−") : s > 0 ? "L" : "N", 0.7, 0.6, -medio + 0.4, s * 1.3, 0.91)));
+    return { grupo: fundir(g), medidas: [11.3, 4.6], bornes: bornes(...lista) };
+  }
+  function empalme(c, T) {
+    const { K, X, fundir, letrero, borne, eje } = T, { grupo, placa, mat } = K, W = c.initialW / PX - 0.3, g = grupo(placa(K.M.base, W, 4.8, 0.25, 0, 1.4), letrero(c.label, W - 0.8, 0.75, 0, 1.6, 1.41, { color: CLARA }), letrero(c.tipo === "red3" ? "380/220 V" : "220 V", 3, 0.6, 0, 0.75, 1.41, { color: CLARA })), piloto = mat("#1c1c28", 0, 0.4, { emissive: "#92C21D", emissiveIntensity: 0 });
+    const lista = c.nodes.map((n) => { const x = n.initialDx / PX; g.add(...borne(x, -1.6, 2), letrero(n.label, 0.9, 0.5, x, -0.75, 1.41, { color: CLARA })); return [n, [x, -1.6, 2.2], ABAJO]; }); void X;
+    return { grupo: grupo(fundir(g), eje(piloto, 0.24, 1.3, 1.6, W / 2 - 0.6, 0.75)), medidas: [W + 0.1, 5], bornes: bornes(...lista), animar() { piloto.emissiveIntensity = c.closed ? 1.8 : 0; }, estado: () => (c.closed ? "" : "Red cortada") };
+  }
+  function barraTierra(c, T) {
+    const { K, X, fundir, letrero } = T, { grupo, bloque, tornillo } = K, m = c.initialW / PX / 2 - 0.1, g = grupo(bloque(X.indigo, [-m, -m + 0.5], [-0.5, 0.5], [0, 0.6]), bloque(X.indigo, [m - 0.5, m], [-0.5, 0.5], [0, 0.6]), bloque(X.cobre, [-m, m], [-0.4, 0.4], [0.6, 0.9]), letrero("Barra de tierra", Math.min(4, m * 2), 0.5, 0, -0.85, 0.06, { fondo: CLARA }));
+    const lista = c.nodes.map((n) => { const x = n.initialDx / PX; g.add(tornillo(x, 0, 1, 0.28)); return [n, [x, 0, 1.2], ARRIBA]; });
+    return { grupo: fundir(g), medidas: [m * 2 + 0.1, 2.3], bornes: bornes(...lista) };
+  }
+  // Cargas: ampolleta, enchufe y cargador, con los bornes arriba
+  function carga(c, T) {
+    const { K, X, eje, fundir, letrero, borne } = T, { M, grupo, placa, bloque, mat } = K, y = c.initialH / PX / 2 - 0.6, g = grupo(), extra = grupo();
+    const lista = c.nodes.map((n) => { const x = n.initialDx / PX; g.add(...borne(x, y, 1, n.papel === "PE" ? X.tierra : X.laton), letrero(n.label, 1, 0.45, x, y - 0.78, 0.06, { fondo: CLARA })); return [n, [x, y, 1.15], ARRIBA]; });
+    let animar; g.add(letrero(c.label, 4.8, 0.62, 0, -c.initialH / PX / 2 + 0.35, 0.06, { fondo: CLARA }));
+    if (c.tipo.startsWith("luz")) { const f = foco(c, T), b = grupo(...f.base), l = grupo(...f.luz); [b, l].forEach((o) => { o.position.y = -0.35; o.scale.setScalar(0.82); }); g.add(b); extra.add(l); animar = f.animar; }
+    else {
+      const testigo = mat("#1c1c28", 0, 0.4, { emissive: "#92C21D", emissiveIntensity: 0 }); animar = () => { testigo.emissiveIntensity = c.on ? 1.8 : 0; };
+      if (c.tipo === "enchufe") { g.add(...[placa(M.base, 4.5, 2.7, 0.2, 0, 1.1), placa(M.claro, 4.8, 3, 0.3, 1.1, 1.5, [-0.95, 0, 0.95].map((x) => ({ x, y: 0, r: 0.21 })))].map((o) => { o.position.y -= 0.5; return o; })); extra.add(eje(testigo, 0.14, 1.4, 1.62, 1.95, 0.55)); }
+      else { g.add(...[placa(M.claro, 5.4, 3.7, 0.7, 0, 2.2), bloque(M.base, [-1.5, 1.5], [-0.9, 0.1], [2.2, 2.3]), letrero("7,4 kW", 2.6, 0.7, 0, -0.4, 2.31, { color: CLARA }), eje(X.negro, 0.55, 2.2, 3, 0, -1.25)].map((o) => { o.position.y -= 0.6; return o; })); extra.add(eje(testigo, 0.2, 2.1, 2.35, 0, 0.6)); }
+    }
+    return { grupo: grupo(fundir(g), extra), medidas: [Math.max(5.6, c.initialW / PX), c.initialH / PX - 0.1], bornes: bornes(...lista), animar };
+  }
+  const SOLAR = {
+    panel: moduloFV, panel12: moduloFV, seccionador: modular, fusibles: modular, tm2: modular, id2: modular, tm4: modular, id4: modular, dpscc: descargador, repartidor: dosBarras, tablero: dosBarras,
+    inversor: conPantalla, inversor3: conPantalla, hibrido: conPantalla, micro: conPantalla, aislado: conPantalla, regulador: conPantalla, medidor: conPantalla, conmutador: conPantalla,
+    bateria: bateriaCC, red: empalme, red3: empalme, tierra: barraTierra, luz: carga, luzcc: carga, enchufe: carga, auto: carga,
+  };
+
   const FABRICA = {
+    EquipoSolar: (c, T) => SOLAR[c.tipo](c, T),
     Contactor: contactor, ReleTermico: releTermico, Motor3Phase: motor, Pushbutton: mando22, LamparaPiloto: mando22,
     Source3Phase: alimentacion, BarraTetrapolar: barras, BarraBipolar: barras, VFD: variador, PLCLogo: plc, Timer: temporizador, PanelSolar: panelSolar,
     TermomagneticoIndustrial: (c, T) => industrial4P(c, T, { diferencial: false }),

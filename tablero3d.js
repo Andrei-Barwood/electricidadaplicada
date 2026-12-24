@@ -8,18 +8,26 @@ const Tablero3D = (() => {
   const { PX } = Aparatos3D;
   const quieto = matchMedia("(prefers-reduced-motion: reduce)");
   const tactil = matchMedia("(pointer: coarse)");
-  const INDUSTRIAL = typeof Motor3Phase !== "undefined";
+  const INDUSTRIAL = typeof Motor3Phase !== "undefined", SOLAR = typeof CasosSolares !== "undefined";
   const GRADO = Math.PI / 180;
 
   const estado = { activo: false };
 
   /* ---------- Lo que cambia entre simuladores ---------- */
 
-  const COLOR = INDUSTRIAL
+  const COLOR = SOLAR ? { pos: ["#ED4329", "#ED4329"], neg: ["#15151d", "#15151d"], L1: ["#6D78DB", "#5A64BF"], L2: ["#15151d", "#15151d"], L3: ["#ED4329", "#ED4329"], N: ["#F4F6FA", "#FFFFFF"], PE: ["#3E9B4F", "#3E9B4F"], dato: ["#CEB143", "#CEB143"] } : INDUSTRIAL
     ? { L1: ["#ED4329", "#ED4329"], L2: ["#15151d", "#15151d"], L3: ["#8E9BB5", "#7c86a3"], N: ["#F4F6FA", "#FFFFFF"] }
     : { fase: ["#ED4329", "#ED4329"], neutro: ["#F4F6FA", "#FFFFFF"], tierra: ["#3E9B4F", "#3E9B4F"] };
 
-  const motor = INDUSTRIAL ? {
+  const motor = SOLAR ? {
+    sueltos: () => [],
+    energizado: (w) => circuitAnalysis.vivos.has(w),
+    enFalla: () => new Set(circuitAnalysis.culpable ? [circuitAnalysis.culpable] : []),
+    guardar: () => recordar(),
+    repetido: (a, b) => repetido(a, b),
+    apretar() {}, soltar() {},
+    accionar(c) { c.onPress(); analizarCircuito(); },
+  } : INDUSTRIAL ? {
     sueltos: () => [],
     energizado: (w) => w.from.potentials.size > 0,
     enFalla: () => (circuitAnalysis.shortWire ? new Set([circuitAnalysis.shortWire]) : new Set()),
@@ -329,7 +337,7 @@ const Tablero3D = (() => {
       fondo.children.slice().forEach((o) => { fondo.remove(o); o.geometry.dispose(); });
       const m = 1.6;
       fondo.add(K.placa(plancha, ancho + m * 2, alto + m * 2, 0.8, -0.9, 0), K.placa(canto, ancho + m * 2 + 0.7, alto + m * 2 + 0.7, 1, -1.5, -0.35));
-      if (!INDUSTRIAL) { // recuadro del tablero de la casa
+      if (!INDUSTRIAL && !SOLAR) { // recuadro del tablero de la casa
         const t = tableroBox, cx = (t.x + t.w / 2 - width / 2) / PX, cy = (height / 2 - t.y - t.h / 2) / PX;
         const caja = K.placa(K.M.claro, t.w / PX + 0.5, t.h / PX + 0.5, 0.4, 0, 0.95, [{ w: t.w / PX, h: t.h / PX }]);
         caja.position.x = cx; caja.position.y = cy;
@@ -726,5 +734,5 @@ const Tablero3D = (() => {
   const pdf = document.getElementById("btn-export-pdf");
   if (pdf) pdf.addEventListener("click", () => { if (estado.activo) redraw(); }, true);
 
-  return { estado, get vista() { return vista; } };
+  return { estado, crearRuteador, get vista() { return vista; } };
 })();

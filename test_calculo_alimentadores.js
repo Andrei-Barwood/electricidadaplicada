@@ -11,7 +11,7 @@ Object.values(A.R20).forEach((l) => { assert.strictEqual(l.length, 16); l.reduce
 // Factores
 assert.deepStrictEqual([3, 4, 6, 7, 24, 25, 42, 43].map(A.factorAgrupacion), [1, 0.8, 0.8, 0.7, 0.7, 0.6, 0.6, 0.5]);
 assert.deepStrictEqual([A.factorTemperatura(30, 70), A.factorTemperatura(31, 70), A.factorTemperatura(40, 90), A.factorTemperatura(20, 90, true), A.factorTemperatura(61, 90)], [1, 0.94, 0.91, 1, null]);
-assert.deepStrictEqual([2.5, 25, 35, 50, 70, 95, 120, 240].map(A.proteccionPE), [2.5, 25, 25, 25, 35, 50, 70, 120]);
+assert.deepStrictEqual([2.5, 25, 35, 50, 70, 95, 120, 240].map((s) => A.proteccionPE(s)), [2.5, 25, 25, 25, 35, 50, 70, 120]);
 
 // 16 A en ducto embutido: 1,5 mm² da 14 A; 2,5 mm² da 18 A
 let r = A.dimensionar(base);
@@ -45,4 +45,14 @@ cerca(t[0].idis, c.iMax + 0.25 * 15.6); cerca(t[4].idis, 19.5); assert(t[0].in >
 // Subalimentador con dos circuitos en fases distintas y un motor: 10 + 15,6 en la fase mayor, más 25 % del motor
 r = A.cargaDe([{ i: 10, idis: 10, fase: "L1", kw: 2, tipo: "enchufes" }, { i: 6, idis: 6, fase: "L2", kw: 1, tipo: "enchufes" }, { i: 15.6, idis: 19.5, tres: true, kw: 7.5, tipo: "motor", cuantos: 1 }], true);
 cerca(r.i, 25.6); cerca(r.idis, 29.5); assert.strictEqual(r.in, 30); cerca(r.kw, 10.5);
+// THHN: 16 A en ducto embutido y 30 °C → 14 AWG admite 21 A, pero en enchufes el mínimo de 2,5 mm² lleva a 12 AWG (28 A)
+r = A.dimensionar({ tipo: "enchufes", i: 9.8, idis: 9.8, in: 16, tres: false, largo: 0, cable: "THHN", metodo: "A1", temp: 30, circuitos: 1, neutro: "lineal", fp: 0.93 });
+assert.strictEqual(A.nombreSeccion("THHN", r.s), "12 AWG"); assert.strictEqual(r.capacidad, 28); assert.strictEqual(r.ducto, 20); assert.strictEqual(r.pe, 3.31); assert.strictEqual(r.porque, "minima");
+assert.strictEqual(A.dimensionar({ tipo: "iluminacion", i: 8.8, idis: 8.8, in: 10, tres: false, largo: 0, cable: "THHN", metodo: "A1", temp: 30, circuitos: 1, neutro: "lineal", fp: 0.93 }).s, 2.08);
+// Caída: 2 × 9,8 A × 40 m con 5,43 × (1 + 0,00393 × 70) = 6,924 ohm/km → 5,07 V, 2,3 %
+r = A.dimensionar({ tipo: "enchufes", i: 9.8, idis: 9.8, in: 16, tres: false, largo: 40, cable: "THHN", metodo: "A1", temp: 30, circuitos: 1, neutro: "lineal", fp: 0.93 }); cerca(r.volts, 5.07, 0.01);
+// Alimentador trifásico de 63 A en ducto a la vista: 8 AWG admite 59 y 6 AWG admite 79. El neutro no lineal, 1,5 × 13,3 = 19,95 → 4 AWG
+r = A.dimensionar({ tipo: "alimentador", i: 47, idis: 51, in: 63, tres: true, largo: 18, cable: "THHN", metodo: "B1", temp: 30, circuitos: 1, neutro: "nolineal", fp: 0.93 });
+assert.strictEqual(A.nombreSeccion("THHN", r.s, true), "6 AWG (13,3 mm²)"); assert.strictEqual(A.nombreSeccion("THHN", r.neutro), "4 AWG"); assert.strictEqual(A.nombreSeccion("THHN", 126.7), "250 kcmil");
+assert.strictEqual(A.serie("THHN").S.length, A.CALIBRES.length); assert(["A1", "B1"].every((m) => A.serie("THHN").CAPACIDAD[90][m].length === 17) && A.serie("THHN").DUCTOS.thhn.length === 17 && A.serie("THHN").R20.concentrico.length === 17);
 console.log("Cálculo de alimentadores: todo correcto.");

@@ -43,6 +43,10 @@ module SubestacionesCMS
       protecciones.css
       protecciones.js
       calculo-protecciones.js
+      solar.html
+      solar.css
+      solar.js
+      calculo-solar.js
       formulas.js
       memoria.js
       memoria-capitulos.js
@@ -51,6 +55,10 @@ module SubestacionesCMS
       sketch.js
       industrial.html
       industrial.js
+      simulador-solar.html
+      simulador-solar.css
+      simulador-solar.js
+      casos-solares.js
       componente.css
       visor3d.js
       aparatos3d.js

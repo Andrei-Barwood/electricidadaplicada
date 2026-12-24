@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Generación solar domiciliaria: módulos, inversor y producción</title>
+  <meta name="description" content="Dimensiona una instalación fotovoltaica conectada a la red: producción por ciudad, strings, conductores y protecciones según la RGR N°02/2024 de la SEC, con memoria de cálculo en PDF." />
+  <link rel="icon" href="favicon.jpeg?v=1" type="image/jpeg" />
+  <link rel="apple-touch-icon" href="favicon.jpeg?v=1" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://electricidadaplicada.app/solar.html" />
+  <meta property="og:title" content="Generación solar domiciliaria: módulos, inversor y producción" />
+  <meta property="og:description" content="Dimensiona una instalación fotovoltaica conectada a la red: producción por ciudad, strings, conductores y protecciones según la RGR N°02/2024 de la SEC, con memoria de cálculo en PDF." />
+  <meta property="og:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta property="og:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Generación solar domiciliaria: módulos, inversor y producción" />
+  <meta name="twitter:description" content="Dimensiona una instalación fotovoltaica conectada a la red: producción por ciudad, strings, conductores y protecciones según la RGR N°02/2024 de la SEC, con memoria de cálculo en PDF." />
+  <meta name="twitter:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta name="twitter:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,650&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    (function () {
+      var t;
+      try { t = localStorage.getItem("ea-theme"); } catch (e) { t = null; }
+      if (t !== "day" && t !== "night") {
+        t = window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
+      }
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="portada.css" />
+  <link rel="stylesheet" href="proyecto.css" />
+  <link rel="stylesheet" href="solar.css" />
+</head>
+<body class="pagina">
+  <div class="lamina" aria-hidden="true"></div>
+
+  <header class="barra">
+    <a class="marca" href="index.html">Electricidad Aplicada</a>
+    <nav class="capitulos" aria-label="Diagnósticos del proyecto" id="pasos"></nav>
+    <div class="tema" role="group" aria-label="Tema de color">
+      <button type="button" id="theme-day">Día</button>
+      <button type="button" id="theme-night">Noche</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="entrada">
+      <h1>Generación solar</h1>
+      <p class="bajada">El sol recorre un arco bajo en junio y otro alto en diciembre. El panel mira a un solo punto de ese cielo, y de ese punto depende cuánta energía junta en el año.</p>
+      <p><a href="simulador-solar.html">Cablear 24 instalaciones en el simulador solar</a></p>
+    </div>
+
+    <section class="solar" aria-labelledby="veredicto">
+      <svg viewBox="-168 -166 336 336" role="img" aria-label="Recorrido del sol visto desde arriba, con la dirección del panel"><g id="cielo"></g></svg>
+      <div>
+        <div aria-live="polite">
+          <p class="cifra"><span id="energia"></span> <small>al año</small></p>
+          <h2 id="veredicto"></h2>
+          <ul id="avisos"></ul>
+          <dl class="datos-g" id="resumen"></dl>
+        </div>
+        <svg viewBox="0 -14 420 184" role="img" aria-label="Energía generada cada mes"><g id="barras"></g></svg>
+        <p class="suave">kWh generados por mes<span id="n-consumo" hidden>. La línea es tu consumo mensual</span>.</p>
+      </div>
+    </section>
+
+    <div class="acciones">
+      <button type="button" class="boton" id="bajar">Descargar memoria de cálculo</button>
+      <button type="button" class="boton segundo" data-memoria-completa>Memoria completa</button>
+      <button type="button" class="boton segundo" id="proponer">Proponer según consumo</button>
+    </div>
+    <p class="error" id="propuesta" role="status" hidden></p>
+
+    <section class="bloque" aria-labelledby="t-lugar">
+      <h2 id="t-lugar">El lugar y el consumo</h2>
+      <div class="ajustes">
+            <div class="campo"><label for="ciudad">Ciudad</label><select id="ciudad" data-k="ciudad"></select></div>
+            <div class="campo"><label for="inc">Inclinación: <output id="inc-v" for="inc"></output></label><input type="range" id="inc" data-k="inc" min="0" max="90" step="1" /></div>
+            <div class="campo"><label for="az">Hacia dónde mira</label><select id="az" data-k="az"><option value="0">Norte</option><option value="45">Nororiente</option><option value="-45">Norponiente</option><option value="90">Oriente</option><option value="-90">Poniente</option><option value="135">Suroriente</option><option value="-135">Surponiente</option><option value="180">Sur</option></select></div>
+            <div class="campo corto"><label for="area">Superficie disponible, m²</label><input type="text" inputmode="decimal" id="area" data-k="area" autocomplete="off" placeholder="Opcional" /></div>
+            <div class="campo corto"><label for="consumo">Consumo mensual, kWh</label><input type="text" inputmode="decimal" id="consumo" data-k="consumo" autocomplete="off" /></div>
+            <div class="campo corto" data-si="modo=red"><label for="autoconsumo">Se usa al instante, %</label><input type="text" inputmode="decimal" id="autoconsumo" data-k="autoconsumo" autocomplete="off" /></div>
+            <div class="campo corto"><label for="tarifa">Precio de compra, $/kWh</label><input type="text" inputmode="decimal" id="tarifa" data-k="tarifa" autocomplete="off" placeholder="Opcional" /></div>
+            <div class="campo corto" data-si="modo=red"><label for="inyeccion">Precio de inyección, $/kWh</label><input type="text" inputmode="decimal" id="inyeccion" data-k="inyeccion" autocomplete="off" placeholder="Opcional" /></div>
+            <fieldset class="campo ancho"><legend>Los excedentes</legend><div class="par"><label><input type="radio" name="modo" data-k="modo" value="red" /><span>Se inyectan a la red</span></label><label><input type="radio" name="modo" data-k="modo" value="sin" /><span>No se inyectan</span></label></div></fieldset>
+      </div>
+      <details><summary>Afinar la producción</summary><div class="ajustes">
+            <div class="campo corto"><label for="perdidas">Pérdidas del sistema, %</label><input type="text" inputmode="decimal" id="perdidas" data-k="perdidas" autocomplete="off" /></div>
+            <div class="campo "><label for="explorador">Valor del Explorador Solar, kWh/kWp al año</label><input type="text" inputmode="decimal" id="explorador" data-k="explorador" autocomplete="off" placeholder="Opcional" /></div>
+      </div><p class="suave">La radiación viene de NASA POWER, en celdas de 50 a 100 km: no ve cerros, árboles ni nieblas. Para declarar, usa el valor de tu punto exacto en el <a href="https://solar.minenergia.cl/" target="_blank" rel="noopener">Explorador Solar</a>.</p></details>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-equipo">
+      <h2 id="t-equipo">Los equipos</h2>
+      <div class="ajustes">
+            <div class="campo"><label for="modulo">Módulo</label><select id="modulo" data-k="modulo"></select></div>
+            <div class="campo corto"><label for="n">Cantidad de módulos</label><input type="text" inputmode="decimal" id="n" data-k="n" autocomplete="off" /></div>
+            <div class="campo"><label for="inversor">Inversor</label><select id="inversor" data-k="inversor"></select></div>
+            <div class="campo corto"><label for="empalme">Empalme, kW</label><input type="text" inputmode="decimal" id="empalme" data-k="empalme" autocomplete="off" /></div>
+      </div>
+      <div class="ajustes" data-si="modulo=otro">
+            <div class="campo corto"><label for="m-p">Potencia, W</label><input type="text" inputmode="decimal" id="m-p" data-k="modPropio.p" autocomplete="off" /></div>
+            <div class="campo corto"><label for="m-voc">Voc, V</label><input type="text" inputmode="decimal" id="m-voc" data-k="modPropio.voc" autocomplete="off" /></div>
+            <div class="campo corto"><label for="m-isc">Isc, A</label><input type="text" inputmode="decimal" id="m-isc" data-k="modPropio.isc" autocomplete="off" /></div>
+            <div class="campo corto"><label for="m-vmp">Vmp, V</label><input type="text" inputmode="decimal" id="m-vmp" data-k="modPropio.vmp" autocomplete="off" /></div>
+            <div class="campo corto"><label for="m-imp">Imp, A</label><input type="text" inputmode="decimal" id="m-imp" data-k="modPropio.imp" autocomplete="off" /></div>
+            <div class="campo corto"><label for="m-beta">Coef. de Voc, %/°C</label><input type="text" inputmode="decimal" id="m-beta" data-k="modPropio.beta" autocomplete="off" /></div>
+            <div class="campo corto"><label for="m-gama">Coef. de Pmax, %/°C</label><input type="text" inputmode="decimal" id="m-gama" data-k="modPropio.gama" autocomplete="off" /></div>
+            <div class="campo corto"><label for="m-largo">Largo, m</label><input type="text" inputmode="decimal" id="m-largo" data-k="modPropio.largo" autocomplete="off" /></div>
+            <div class="campo corto"><label for="m-ancho">Ancho, m</label><input type="text" inputmode="decimal" id="m-ancho" data-k="modPropio.ancho" autocomplete="off" /></div>
+            <div class="campo corto"><label for="m-fusible">Fusible máximo, A</label><input type="text" inputmode="decimal" id="m-fusible" data-k="modPropio.fusible" autocomplete="off" /></div>
+      </div>
+      <div class="ajustes" data-si="inversor=otro">
+            <div class="campo corto"><label for="i-kw">Potencia, kW</label><input type="text" inputmode="decimal" id="i-kw" data-k="invPropio.kw" autocomplete="off" /></div>
+            <div class="campo corto"><label for="i-vmax">Tensión máxima, V</label><input type="text" inputmode="decimal" id="i-vmax" data-k="invPropio.vmax" autocomplete="off" /></div>
+            <div class="campo corto"><label for="i-vmin">MPPT desde, V</label><input type="text" inputmode="decimal" id="i-vmin" data-k="invPropio.vmin" autocomplete="off" /></div>
+            <div class="campo corto"><label for="i-vsup">MPPT hasta, V</label><input type="text" inputmode="decimal" id="i-vsup" data-k="invPropio.vsup" autocomplete="off" /></div>
+            <div class="campo corto"><label for="i-mppt">Entradas MPPT</label><input type="text" inputmode="decimal" id="i-mppt" data-k="invPropio.mppt" autocomplete="off" /></div>
+            <div class="campo corto"><label for="i-iin">Corriente por MPPT, A</label><input type="text" inputmode="decimal" id="i-iin" data-k="invPropio.iin" autocomplete="off" /></div>
+            <div class="campo corto"><label for="i-isc">Isc por MPPT, A</label><input type="text" inputmode="decimal" id="i-isc" data-k="invPropio.isc" autocomplete="off" /></div>
+            <div class="campo corto"><label for="i-tres">Sistema</label><select id="i-tres" data-k="invPropio.tres"><option value="">Monofásico</option><option value="si">Trifásico</option></select></div>
+      </div>
+      <div class="ajustes">
+            <div class="campo corto"><label for="lcc">Módulos a inversor, m</label><input type="text" inputmode="decimal" id="lcc" data-k="lcc" autocomplete="off" /></div>
+            <div class="campo corto"><label for="techo">Techo al sol, °C</label><input type="text" inputmode="decimal" id="techo" data-k="techo" autocomplete="off" /></div>
+            <div class="campo corto"><label for="lca">Inversor a empalme, m</label><input type="text" inputmode="decimal" id="lca" data-k="lca" autocomplete="off" /></div>
+            <div class="campo corto"><label for="cable">Cable de alterna</label><select id="cable" data-k="cable"></select></div>
+            <div class="campo"><label for="rcd">Diferencial</label><select id="rcd" data-k="rcd"><option value="A">Tipo A, hasta 1 % de CC</option><option value="B">Tipo B, sobre 1 % de CC</option></select></div>
+      </div>
+      <dl class="equipos" id="equipos"></dl>
+    </section>
+
+    <p class="suave norma">Con inyección rigen la instrucción RGR N°02/2024 de la SEC, con su modificación de 2025, y la norma técnica Netbilling de la CNE. Sin inyección, el RIC N°09. Los equipos de la lista son valores típicos: usa los de tu ficha, y verifica que estén autorizados por la SEC. Es una guía académica: antes de declarar, revisa los textos vigentes en <a href="https://www.sec.cl/" target="_blank" rel="noopener">sec.cl</a>.</p>
+  </main>
+
+  <footer class="pie">
+      <p>Andres Barbudo Rodriguez, CFT de Paillaco</p>
+      <p>Contacto personal: <a href="https://wa.me/56975622259" target="_blank" rel="noopener">WhatsApp +56 9 7562 2259</a></p>
+      <p>Material de apoyo académico.</p>
+  </footer>
+
+  <script src="vendor/jspdf.umd.min.js" defer></script>
+  <script src="vendor/fuente-formulas.js" defer></script>
+  <script src="proyecto.js" defer></script>
+  <script src="calculo-cargas.js" defer></script>
+  <script src="calculo-alimentadores.js" defer></script>
+  <script src="calculo-cortocircuito.js" defer></script>
+  <script src="calculo-tierra.js" defer></script>
+  <script src="calculo-iluminacion.js" defer></script>
+  <script src="calculo-protecciones.js" defer></script>
+  <script src="calculo-solar.js" defer></script>
+  <script src="formulas.js" defer></script>
+  <script src="memoria.js" defer></script>
+  <script src="memoria-capitulos.js" defer></script>
+  <script src="solar.js" defer></script>
+</body>
+</html>
