@@ -734,21 +734,21 @@ class DisyuntorDiferencialIndustrial extends Component {
 
 class ReleTermico extends Component {
   constructor(id, x, y, label="Relé Térmico F2") {
-    super(id, x, y, label, 140, 100);
+    super(id, x, y, label, 190, 130);
     this.interactive = true;
     this.tripped = false;
     // Potencia principal
-    this.l1 = this.addNode(id+"-L1", -40, -40, "main", "1");
-    this.l2 = this.addNode(id+"-L2", 0, -40, "main", "3");
-    this.l3 = this.addNode(id+"-L3", 40, -40, "main", "5");
-    this.t1 = this.addNode(id+"-T1", -40, 40, "main", "2");
-    this.t2 = this.addNode(id+"-T2", 0, 40, "main", "4");
-    this.t3 = this.addNode(id+"-T3", 40, 40, "main", "6");
+    this.l1 = this.addNode(id+"-L1", -50, -50, "main", "1/L1");
+    this.l2 = this.addNode(id+"-L2", 0, -50, "main", "3/L2");
+    this.l3 = this.addNode(id+"-L3", 50, -50, "main", "5/L3");
+    this.t1 = this.addNode(id+"-T1", -50, 50, "main", "2/T1");
+    this.t2 = this.addNode(id+"-T2", 0, 50, "main", "4/T2");
+    this.t3 = this.addNode(id+"-T3", 50, 50, "main", "6/T3");
     // Contactos auxiliares de mando
-    this.nc95 = this.addNode(id+"-95", -50, 0, "aux", "95");
-    this.nc96 = this.addNode(id+"-96", -25, 0, "aux", "96");
-    this.no97 = this.addNode(id+"-97", 25, 0, "aux", "97");
-    this.no98 = this.addNode(id+"-98", 50, 0, "aux", "98");
+    this.nc95 = this.addNode(id+"-95", -78, 5, "aux", "95");
+    this.nc96 = this.addNode(id+"-96", -44, 5, "aux", "96");
+    this.no97 = this.addNode(id+"-97", 44, 5, "aux", "97");
+    this.no98 = this.addNode(id+"-98", 78, 5, "aux", "98");
   }
   internalEdges() {
     let edges = [ [this.l1, this.t1], [this.l2, this.t2], [this.l3, this.t3] ];
@@ -759,23 +759,54 @@ class ReleTermico extends Component {
     }
     return edges;
   }
-  onPress() {
+  onPress(mx, my) {
+    // Solo el botón central dispara o repone; el resto del cuerpo sirve para mover el relé.
+    const { sx, sy } = this.getScale();
+    if (Math.abs(mx - this.x) > 24 * sx || Math.abs(my - this.y) > 14 * sy) return;
     this.tripped = !this.tripped;
     analizarCircuito();
   }
   reset() { this.tripped = false; }
   draw() {
     const { sx, sy, s } = this.getScale();
-    this.drawBox(this.tripped ? COLORS.red : COLORS.panel);
+    this.drawBox(this.tripped ? COLORS.red : COLORS.green);
     push();
     rectMode(CENTER);
-    fill(this.tripped ? COLORS.red : COLORS.muted);
+    // El rótulo dice lo que hará el botón: probar el disparo o reponer.
+    fill(this.tripped ? "#0369a1" : "#b91c1c");
     noStroke();
-    rect(this.x, this.y, 24 * sx, 12 * sy, Math.max(2, 3 * s));
+    rect(this.x, this.y, 46 * sx, 24 * sy, Math.max(2, 4 * s));
     fill("#ffffff");
     textAlign(CENTER, CENTER);
-    textSize(Math.max(7, Math.round(9 * s)));
-    text(this.tripped ? "TRIP" : "RESET", this.x, this.y);
+    textSize(Math.max(8, Math.round(11 * s)));
+    text(this.tripped ? "RESET" : "TEST", this.x, this.y);
+    pop();
+  }
+}
+
+class LamparaPiloto extends Component {
+  constructor(id, x, y, label="Lámpara H1") {
+    super(id, x, y, label, 110, 90);
+    this.x1 = this.addNode(id+"-X1", -38, 0, "load", "X1");
+    this.x2 = this.addNode(id+"-X2", 38, 0, "load", "X2");
+  }
+  get lit() {
+    const fase = n => ["L1", "L2", "L3"].some(p => n.potentials.has(p));
+    const neutro = n => n.potentials.has("N");
+    return (fase(this.x1) && neutro(this.x2)) || (fase(this.x2) && neutro(this.x1));
+  }
+  draw() {
+    const { s } = this.getScale();
+    this.drawBox(this.lit ? COLORS.amber : COLORS.switch);
+    push();
+    stroke(this.lit ? COLORS.amber : COLORS.muted);
+    strokeWeight(Math.max(1.5, 2 * s));
+    fill(this.lit ? COLORS.amber : COLORS.panel);
+    circle(this.x, this.y, 34 * s);
+    if (this.lit) stroke(COLORS.bg);
+    const d = 12 * s;
+    line(this.x - d, this.y - d, this.x + d, this.y + d);
+    line(this.x - d, this.y + d, this.x + d, this.y - d);
     pop();
   }
 }
@@ -1068,6 +1099,50 @@ const LEVELS = [
     }
   },
   {
+    id: "control-fuerza-7",
+    headline: "7 · Arranque Directo con Relé Térmico F2",
+    objective: "Protección contra Sobrecarga del Motor:\n1. Alimenta las Barras Tetrapolares a través del Magnetotérmico y el Diferencial.\n2. Fuerza: lleva las Barras a K1 (L1, L2, L3), la salida de K1 a la entrada del relé F2 (1/L1, 3/L2, 5/L3) y la salida de F2 (2/T1, 4/T2, 6/T3) al motor (U1, V1, W1).\n3. Mando: intercala el contacto 95-96 de F2 en serie con la Parada, la Marcha y la bobina A1-A2, con retención 13-14.\n4. Señal: alimenta la lámpara H1 a través del contacto 97-98 de F2.\n5. Prueba: da Marcha y pulsa TEST en F2, que debe detener el motor y encender H1.\n6. Reposición: pulsa RESET y comprueba que el motor no parte hasta dar Marcha de nuevo.",
+    build() {
+      const src = new Source3Phase(180, 80);
+      const tm = new TermomagneticoIndustrial("tm", 400, 80, "Magnetotérmico General");
+      const dif = new DisyuntorDiferencialIndustrial("dif", 620, 80, "Diferencial General");
+      const bus = new BarraTetrapolar("bus", 920, 110, "Barras Distribución 3P+N");
+
+      const pStop = new Pushbutton("pStop", 180, 340, "Parada S0 (NC)", "NC");
+      const pStart = new Pushbutton("pStart", 340, 340, "Marcha S1 (NO)", "NO");
+      const k1 = new Contactor("k1", 600, 360, "Contactor K1");
+      const f2 = new ReleTermico("f2", 600, 660, "Relé Térmico F2");
+      const m1 = new Motor3Phase("m1", 940, 640, "Motor Trifásico M1");
+      const h1 = new LamparaPiloto("h1", 260, 660, "H1 Falla térmica");
+
+      // F2 protege solo si, al quitarlo, se quedan sin alimentación el motor y la bobina.
+      const enFuerza = () => ![m1.u1, m1.v1, m1.w1].some(n => llegaTension(n, f2));
+      const enMando = () => !(llegaTension(k1.a1, f2) && llegaTension(k1.a2, f2));
+      // H1 debe encender al disparar: un lado en 97-98 y el otro en neutro.
+      const enSenal = () => [[h1.x1, h1.x2], [h1.x2, h1.x1]].some(([a, b]) =>
+        b.potentials.has("N") && [[f2.no97, f2.no98], [f2.no98, f2.no97]].some(([c, d]) =>
+          ["L1", "L2", "L3"].some(p => c.potentials.has(p)) && unidos(d, a)));
+
+      return {
+        check: () => k1.active && m1.running && !f2.tripped && enFuerza() && enMando() && enSenal(),
+        help: () => {
+          if (f2.tripped) {
+            if (m1.running) return "F2 disparó, pero el motor sigue girando: el contacto 95-96 no está en serie con la bobina de K1.";
+            return h1.lit
+              ? "F2 disparó: 95-96 soltó K1 y 97-98 encendió H1. Pulsa RESET en F2 y después Marcha."
+              : "F2 disparó y el motor está detenido. H1 no enciende: revisa 97-98 y el neutro de la lámpara.";
+          }
+          if (!k1.active) return "Cablea fuerza, mando y señal. Con todo conectado, pulsa Marcha.";
+          if (!m1.running) return "K1 está cerrado, pero el motor no recibe L1, L2 y L3 en U1, V1 y W1.";
+          if (!enFuerza()) return "El motor gira, pero hay fases que no pasan por F2: el relé no las mide.";
+          if (!enMando()) return "El motor gira, pero 95-96 no está en serie con la bobina: F2 no podría detenerlo.";
+          if (!enSenal()) return "Fuerza y mando están bien. Falta H1 a través del contacto 97-98.";
+          return "F2 mide las tres fases y manda sobre K1. Pulsa TEST en F2 para probar el disparo.";
+        }
+      };
+    }
+  },
+  {
     id: "plc-1",
     headline: "25 · Automatización PLC 1: Marcha / Paro Básico",
     objective: "Control Automatizado con Siemens LOGO!:\n1. Alimenta el PLC (L1 y N) desde la Barra Tetrapolar o Tablero.\n2. Conecta el pulsador de marcha a la entrada digital I1 del PLC.\n3. Conecta la salida a relé Q1 para activar el Contactor K1 del motor.\n4. Carga el programa Ladder: I1 -> ( Q1 ).",
@@ -1186,6 +1261,25 @@ function generateLevelFallback(id) {
   };
 }
 
+// Recorre cables y contactos cerrados desde un borne. Omite los contactos internos del componente indicado.
+function bornesUnidos(inicio, omitir) {
+  const vistos = new Set([inicio]), cola = [inicio];
+  const tramos = wires.map(w => [w.from, w.to]);
+  components.forEach(c => { if (c !== omitir) tramos.push(...c.internalEdges()); });
+  while (cola.length > 0) {
+    const actual = cola.shift();
+    tramos.forEach(([a, b]) => {
+      const otro = a === actual ? b : (b === actual ? a : null);
+      if (otro && !vistos.has(otro)) { vistos.add(otro); cola.push(otro); }
+    });
+  }
+  return vistos;
+}
+function unidos(a, b) { return bornesUnidos(a).has(b); }
+function llegaTension(borne, omitir) {
+  return Array.from(bornesUnidos(borne, omitir)).some(n => n.type.startsWith("source-"));
+}
+
 function analizarCircuito() {
   circuitAnalysis = { short: false, shortDetails: "", complete: false };
   let changed = true;
@@ -1264,6 +1358,8 @@ function analizarCircuito() {
       statEl.style.color = COLORS.cyan;
       if (statCard) { statCard.style.background = "var(--micro-bg)"; statCard.style.borderColor = "var(--cyan)"; }
     }
+    const helpEl = document.getElementById("circuit-help");
+    if (helpEl) helpEl.textContent = activeLevel.rules.help ? activeLevel.rules.help() : "Cablea desde el tablero, de borne a borne.";
   }
 }
 
@@ -1282,7 +1378,10 @@ function setup() {
   const nextBtn = document.getElementById("next-level");
   if (nextBtn) nextBtn.addEventListener("click", () => nextLevelTemplate());
 
-  loadLevel("arranque-directo");
+  // industrial.html#control-fuerza-7 abre directamente esa plantilla.
+  const pedida = location.hash.slice(1);
+  const existe = Array.from(document.querySelectorAll("#level-select option")).some(o => o.value === pedida);
+  loadLevel(existe ? pedida : "arranque-directo");
   
   document.querySelectorAll(".wire-tool").forEach(btn => {
     btn.addEventListener("click", () => {
@@ -1843,6 +1942,12 @@ function copySystemReport() {
     if (c instanceof Motor3Phase) {
       report += `  Estado Motor 3~: ${c.running ? 'GIRANDO A VELOCIDAD NOMINAL' : 'DETENIDO'}\n`;
     }
+    if (c instanceof ReleTermico) {
+      report += `  Relé térmico: ${c.tripped ? 'DISPARADO (95-96 abierto, 97-98 cerrado)' : 'NORMAL (95-96 cerrado, 97-98 abierto)'}\n`;
+    }
+    if (c instanceof LamparaPiloto) {
+      report += `  Lámpara: ${c.lit ? 'ENCENDIDA' : 'APAGADA'}\n`;
+    }
     if (c instanceof VFD) {
       report += `  Variador VFD: ${c.running ? `OPERANDO (${c.frequency.toFixed(1)} Hz, Dir: ${c.direction})` : 'DETENIDO'}\n`;
     }
@@ -2145,6 +2250,33 @@ function autocompleteCurrentLevel() {
       connect(k3.a2, bus.bars[0][1], "N");
       pStart.pressed = true;
     }
+  } else if (activeLevel.id === "control-fuerza-7") {
+    const src = getC("source"), tm = getC("tm"), dif = getC("dif"), bus = getC("bus");
+    const pStop = getC("pStop"), pStart = getC("pStart"), k1 = getC("k1"), f2 = getC("f2"), m1 = getC("m1"), h1 = getC("h1");
+    f2.reset();
+    connect(src.l1, tm.inL1, "L1"); connect(src.l2, tm.inL2, "L2"); connect(src.l3, tm.inL3, "L3"); connect(src.n, tm.inN, "N");
+    connect(tm.outL1, dif.inL1, "L1"); connect(tm.outL2, dif.inL2, "L2"); connect(tm.outL3, dif.inL3, "L3"); connect(tm.outN, dif.inN, "N");
+    connect(dif.outN, bus.bars[0][0], "N");
+    connect(dif.outL1, bus.bars[1][0], "L1");
+    connect(dif.outL2, bus.bars[2][0], "L2");
+    connect(dif.outL3, bus.bars[3][0], "L3");
+    // Fuerza: barras -> K1 -> F2 -> motor
+    connect(bus.bars[1][1], k1.l1, "L1"); connect(bus.bars[2][1], k1.l2, "L2"); connect(bus.bars[3][1], k1.l3, "L3");
+    connect(k1.t1, f2.l1, "L1"); connect(k1.t2, f2.l2, "L2"); connect(k1.t3, f2.l3, "L3");
+    connect(f2.t1, m1.u1, "L1"); connect(f2.t2, m1.v1, "L2"); connect(f2.t3, m1.w1, "L3");
+    // Mando: 95-96 -> parada -> marcha en paralelo con 13-14 -> bobina
+    connect(bus.bars[1][2], f2.nc95, "L1");
+    connect(f2.nc96, pStop.n1, "L1");
+    connect(pStop.n2, pStart.n1, "L1");
+    connect(pStart.n2, k1.a1, "L1");
+    connect(pStart.n1, k1.no13, "L1");
+    connect(pStart.n2, k1.no14, "L1");
+    connect(k1.a2, bus.bars[0][1], "N");
+    // Señal: 97-98 -> H1
+    connect(f2.nc95, f2.no97, "L1");
+    connect(f2.no98, h1.x1, "L1");
+    connect(h1.x2, bus.bars[0][2], "N");
+    pStart.pressed = true;
   } else {
     // Autocompletado estándar para tableros industriales con contactor y motor
     const src = components.find(c => c instanceof Source3Phase);
