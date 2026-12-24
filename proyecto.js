@@ -22,7 +22,7 @@ const Proyecto = (() => {
   const archivo = (nombre) => (nombre || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "proyecto";
 
   // Pasos del proyecto, en orden. El menú de cada página sale de aquí.
-  const PASOS = [["documentos", "Documentos"], ["cargas", "Cargas"], ["alimentadores", "Alimentadores"], ["cortocircuito", "Cortocircuito"], ["tierra", "Tierra"], ["iluminacion", "Iluminación"], ["protecciones", "Protecciones"]];
+  const PASOS = [["documentos", "Documentos"], ["cargas", "Cargas"], ["alimentadores", "Alimentadores"], ["cortocircuito", "Cortocircuito"], ["tierra", "Tierra"], ["iluminacion", "Iluminación"], ["protecciones", "Protecciones"], ["solar", "Solar"]];
   const menu = document.getElementById("pasos"), actual = location.pathname.split("/").pop().replace(".html", "");
   menu.innerHTML = PASOS.map(([f, n]) => `<a href="${f}.html"${f === actual ? ' aria-current="page"' : ""}>${n}</a>`).join("");
   const aqui = menu.querySelector("[aria-current]");
