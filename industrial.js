@@ -1,6 +1,6 @@
 
 const COLORS = { bg: "#11131d", panel: "#1c2030", switch: "#252a3d", red: "#ff4d5e", L2: "#000000", L3: "#777777", N: "#f7f8ff", cyan: "#5de1ff", green: "#9de35d", amber: "#ffc857", muted: "#a6aec5", wireOff: "#3a4058", text: "#f2f4fa" };
-let nodes = [], wires = [], components = [], circuitAnalysis = { short: false, shortDetails: "", complete: false };
+let nodes = [], wires = [], components = [], circuitAnalysis = { short: false, shortDetails: "", shortWire: null, complete: false };
 let pointer = { x: 0, y: 0 }, draggingFrom = null, draggingComponent = null, resizingComponent = null, dragOffset = {x: 0, y: 0}, resizeStart = {w: 0, h: 0, mx: 0, my: 0}, selectedWireType = "L1";
 let activeLevel = null;
 
@@ -50,7 +50,19 @@ class Wire {
     }
     
     stroke(c); strokeWeight(active ? 4 : 2); noFill();
+    this.trace();
+  }
+  trace() {
     bezier(this.from.x, this.from.y, this.from.x, this.from.y + 60, this.to.x, this.to.y + 60, this.to.x, this.to.y);
+  }
+  // Cable que cierra un cortocircuito: se dibuja sobre los componentes para que no quede tapado.
+  drawShort() {
+    push();
+    noFill();
+    stroke(COLORS.amber);
+    strokeWeight(7);
+    this.trace();
+    pop();
   }
 }
 
@@ -1280,8 +1292,85 @@ function llegaTension(borne, omitir) {
   return Array.from(bornesUnidos(borne, omitir)).some(n => n.type.startsWith("source-"));
 }
 
+// Propaga las fases y el neutro por los cables y contactos cerrados. Devuelve los bornes en cortocircuito.
+// Con "omitir" se ignoran los contactos internos de ese componente.
+function propagarTension(cables, omitir) {
+  nodes.forEach(n => n.potentials.clear());
+  const sources = nodes.filter(n => n.type.startsWith("source-"));
+  sources.forEach(s => s.potentials.add(s.type.replace("source-", "")));
+
+  const adj = new Map();
+  nodes.forEach(n => adj.set(n, []));
+  cables.forEach(w => { adj.get(w.from).push(w.to); adj.get(w.to).push(w.from); });
+  components.filter(c => c !== omitir).forEach(c => {
+    c.internalEdges().forEach(([a, b]) => { adj.get(a).push(b); adj.get(b).push(a); });
+  });
+
+  const queue = [...sources];
+  while (queue.length > 0) {
+    const current = queue.shift();
+    const currentPots = Array.from(current.potentials);
+    adj.get(current).forEach(neighbor => {
+      let added = false;
+      currentPots.forEach(p => {
+        if (!neighbor.potentials.has(p)) {
+          neighbor.potentials.add(p);
+          added = true;
+        }
+      });
+      if (added) queue.push(neighbor);
+    });
+  }
+
+  return nodes.filter(n => {
+    const p = Array.from(n.potentials);
+    const phases = p.filter(x => x.startsWith("L"));
+    return phases.length > 1 || (phases.length > 0 && p.includes("N"));
+  });
+}
+
+// Registra el corto, busca el cable que lo cierra y deja el tablero sin tensión.
+function registrarCorto(enCorto) {
+  const unidas = ["L1", "L2", "L3", "N"].filter(p => enCorto.some(n => n.potentials.has(p)));
+  // Contactores que, abiertos por sí solos, eliminan el corto: si son dos o más, chocan entre ellos.
+  const choque = components.filter(c => c instanceof Contactor && c.active && propagarTension(wires, c).length === 0);
+  // Si no, el último cable tendido cuyo retiro, por sí solo, elimina el corto.
+  const culpable = choque.length > 1 ? null : [...wires].reverse().find(w => propagarTension(wires.filter(x => x !== w)).length === 0) || null;
+  const nombre = n => {
+    const c = components.find(c => c.nodes.includes(n));
+    return `${c ? c.label : "?"} (${n.label})`;
+  };
+  circuitAnalysis.short = true;
+  circuitAnalysis.shortWire = culpable;
+  let causa = "Hay más de un cable que cierra el corto: revisa las conexiones entre fases y neutro.";
+  if (choque.length > 1) causa = `Ocurre con ${choque.map(c => c.label).join(" y ")} cerrados a la vez: falta el enclavamiento entre ellos.`;
+  else if (culpable) causa = `Revisa el cable marcado en amarillo, entre ${nombre(culpable.from)} y ${nombre(culpable.to)}.`;
+  circuitAnalysis.shortDetails = `Se unieron ${unidas.slice(0, -1).join(", ")} y ${unidas[unidas.length - 1]}. ${causa}`;
+
+  // Sin tensión, cada componente se apaga con su propia lógica.
+  nodes.forEach(n => n.potentials.clear());
+  components.forEach(c => {
+    c.evaluateElectromagnetics();
+    if (c instanceof Motor3Phase) c.running = false;
+  });
+}
+
+function mostrarEstado(titulo, color, fondo, borde, ayuda) {
+  const statEl = document.getElementById("circuit-status");
+  const statCard = statEl.closest(".status-card");
+  statEl.textContent = titulo;
+  statEl.style.color = color;
+  if (statCard) { statCard.style.background = `var(${fondo})`; statCard.style.borderColor = `var(${borde})`; }
+  const helpEl = document.getElementById("circuit-help");
+  if (helpEl) helpEl.textContent = ayuda;
+}
+
+function mostrarCorto() {
+  mostrarEstado("¡CORTOCIRCUITO!", COLORS.red, "--hot-bg", "--red", circuitAnalysis.shortDetails);
+}
+
 function analizarCircuito() {
-  circuitAnalysis = { short: false, shortDetails: "", complete: false };
+  circuitAnalysis = { short: false, shortDetails: "", shortWire: null, complete: false };
   let changed = true;
   let iterations = 0;
   
@@ -1289,44 +1378,10 @@ function analizarCircuito() {
     changed = false;
     iterations++;
     
-    nodes.forEach(n => n.potentials.clear());
-    const sources = nodes.filter(n => n.type.startsWith("source-"));
-    sources.forEach(s => s.potentials.add(s.type.replace("source-", "")));
-    
-    const adj = new Map();
-    nodes.forEach(n => adj.set(n, []));
-    wires.forEach(w => { adj.get(w.from).push(w.to); adj.get(w.to).push(w.from); });
-    components.forEach(c => {
-      c.internalEdges().forEach(([a, b]) => { adj.get(a).push(b); adj.get(b).push(a); });
-    });
-    
-    const queue = [...sources];
-    while(queue.length > 0) {
-      const current = queue.shift();
-      const currentPots = Array.from(current.potentials);
-      adj.get(current).forEach(neighbor => {
-        let added = false;
-        currentPots.forEach(p => {
-          if (!neighbor.potentials.has(p)) {
-            neighbor.potentials.add(p);
-            added = true;
-          }
-        });
-        if (added) queue.push(neighbor);
-      });
-    }
-    
-    let shorted = false;
-    nodes.forEach(n => {
-      const p = Array.from(n.potentials);
-      let phases = p.filter(x => x.startsWith("L"));
-      let neutrals = p.filter(x => x === "N");
-      if (phases.length > 1 || (phases.length > 0 && neutrals.length > 0)) shorted = true;
-    });
-    
-    if (shorted) {
-      circuitAnalysis.short = true;
-      break; 
+    const enCorto = propagarTension(wires);
+    if (enCorto.length > 0) {
+      registrarCorto(enCorto);
+      break;
     }
     
     components.forEach(c => {
@@ -1336,31 +1391,20 @@ function analizarCircuito() {
     });
   }
   
-  // Evaluate goal
-  if (!circuitAnalysis.short && activeLevel) {
-    components.filter(c => c instanceof Motor3Phase).forEach(motor => {
-        motor.running = motor.u1.potentials.has("L1") && motor.v1.potentials.has("L2") && motor.w1.potentials.has("L3");
-    });
-    circuitAnalysis.complete = activeLevel.rules.check();
-    
-    const statEl = document.getElementById("circuit-status");
-    const statCard = statEl.closest(".status-card");
-    if (circuitAnalysis.short) {
-      statEl.textContent = "¡CORTOCIRCUITO!";
-      statEl.style.color = COLORS.red;
-      if (statCard) { statCard.style.background = "var(--hot-bg)"; statCard.style.borderColor = "var(--red)"; }
-    } else if (circuitAnalysis.complete) {
-      statEl.textContent = "¡Plantilla completa!";
-      statEl.style.color = COLORS.green;
-      if (statCard) { statCard.style.background = "var(--ok-bg)"; statCard.style.borderColor = "var(--green)"; }
-    } else {
-      statEl.textContent = "Circuito incompleto o apagado.";
-      statEl.style.color = COLORS.cyan;
-      if (statCard) { statCard.style.background = "var(--micro-bg)"; statCard.style.borderColor = "var(--cyan)"; }
-    }
-    const helpEl = document.getElementById("circuit-help");
-    if (helpEl) helpEl.textContent = activeLevel.rules.help ? activeLevel.rules.help() : "Cablea desde el tablero, de borne a borne.";
+  if (!activeLevel) return;
+  if (circuitAnalysis.short) {
+    mostrarCorto();
+    return;
   }
+
+  // Evaluate goal
+  components.filter(c => c instanceof Motor3Phase).forEach(motor => {
+    motor.running = motor.u1.potentials.has("L1") && motor.v1.potentials.has("L2") && motor.w1.potentials.has("L3");
+  });
+  circuitAnalysis.complete = activeLevel.rules.check();
+  const ayuda = activeLevel.rules.help ? activeLevel.rules.help() : "Cablea desde el tablero, de borne a borne.";
+  if (circuitAnalysis.complete) mostrarEstado("¡Plantilla completa!", COLORS.green, "--ok-bg", "--green", ayuda);
+  else mostrarEstado("Circuito incompleto o apagado.", COLORS.cyan, "--micro-bg", "--cyan", ayuda);
 }
 
 function setup() {
@@ -1480,6 +1524,7 @@ function draw() {
   background(COLORS.bg);
   wires.forEach(w => w.draw());
   components.forEach(c => c.draw());
+  if (circuitAnalysis.shortWire) circuitAnalysis.shortWire.drawShort();
   nodes.forEach(n => n.draw());
   
   if (draggingFrom) {
@@ -1534,9 +1579,15 @@ function mouseReleased() {
   if (draggingComponent) {
     draggingComponent = null;
     // Release momentary pushbuttons (preserve toggle sensors/switches)
+    const previo = circuitAnalysis;
     components.filter(c => c instanceof Pushbutton && !c.isToggle).forEach(c => {
       if (c.pressed) { c.pressed = false; analizarCircuito(); }
     });
+    // Si el pulsador provocó un corto, el aviso sigue a la vista aunque ya se haya soltado.
+    if (previo.short && !circuitAnalysis.short) {
+      circuitAnalysis = previo;
+      mostrarCorto();
+    }
     return false;
   }
   
@@ -1934,6 +1985,7 @@ document.addEventListener("DOMContentLoaded", syncColors);
 function copySystemReport() {
   const btn = document.getElementById("btn-copy-diag");
   let report = "--- REPORTE DE DIAGNÓSTICO INDUSTRIAL ---\n";
+  if (circuitAnalysis.short) report += `\n¡CORTOCIRCUITO! ${circuitAnalysis.shortDetails}\n`;
   components.forEach(c => {
     report += `\n[ ${c.label} ] (ID: ${c.id})\n`;
     if (c instanceof PLCLogo) {
