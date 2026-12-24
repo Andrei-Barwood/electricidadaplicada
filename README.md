@@ -129,8 +129,9 @@ Los informes PDF llevan solo la marca Snocomm. El pie del sitio, no el PDF, nomb
 ```
 index.html                  portada: una escena 3D que se rearma al bajar
 portada.js · portada.css    figuras, cámara y estilos de la portada
-documentos.html · .js · .css  documentos que exige el RIC N°18 según la potencia, con PDF
-proyecto.js                 datos guardados e informe PDF, comunes a los diagnósticos
+documentos.html · .js        documentos que exige el RIC N°18 según la potencia, con PDF
+cargas.html · .js · .css    cuadro de cargas, demanda y empalme; el cálculo va en calculo-cargas.js
+proyecto.js · .css          datos guardados, informe PDF y estilos comunes a los diagnósticos
 tablero3d.js · .css         tablero 3D de los simuladores: cámara, cables y manos
 aparatos3d.js               aparatos del tablero, uno por componente del simulador
 modelo-*.js                 piezas 3D compartidas por las páginas y el tablero

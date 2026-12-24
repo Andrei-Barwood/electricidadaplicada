@@ -178,7 +178,7 @@
     Proyecto.guardar({ documentos: [...listos] });
     escribir(ultimo.ev); dibujar(ultimo.ev, ultimo.p);
   });
-  $("limpiar").addEventListener("click", () => { Proyecto.borrar(); cargar(); actualizar(); kw.focus(); });
+  $("limpiar").addEventListener("click", () => { Proyecto.borrar(["kw", "tipo", "mt", "nombre", "direccion", "documentos", ...CASILLAS]); cargar(); actualizar(); kw.focus(); });
 
   /* ---------- PDF ---------- */
 
@@ -195,8 +195,7 @@
     if (p.especial) doc.parrafo($("especial-nota").textContent.trim());
     doc.parrafo("Base: Pliego Técnico Normativo RIC N°18, Presentación de proyectos (Resolución Exenta N°33.877 de 2020, SEC). Los números a la derecha son los puntos de ese pliego. Informe de apoyo académico: antes de declarar, revisa el texto vigente en sec.cl.", 110);
     ev.grupos.filter((g) => g.exigido).forEach((g) => { doc.titulo(g.nombre); g.docs.forEach(([id, nombre, punto, detalle]) => doc.casilla(nombre, detalle, punto, listos.has(id))); });
-    const archivo = (p.nombre || "proyecto").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "proyecto";
-    doc.bajar(`documentos-${archivo}.pdf`);
+    doc.bajar(`documentos-${Proyecto.archivo(p.nombre)}.pdf`);
   });
 
   // En teléfono los datos secundarios parten plegados, para que el resultado quede a la vista.

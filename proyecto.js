@@ -13,7 +13,13 @@ const Proyecto = (() => {
     try { localStorage.setItem(CLAVE, JSON.stringify(datos)); } catch (e) { /* sin almacenamiento: vale para esta visita */ }
     return datos;
   }
-  function borrar() { try { localStorage.removeItem(CLAVE); } catch (e) { /* nada que borrar */ } }
+  // Borra solo lo de un paso: los demás conservan lo suyo
+  function borrar(claves) {
+    const datos = leer();
+    claves.forEach((k) => delete datos[k]);
+    try { localStorage.setItem(CLAVE, JSON.stringify(datos)); } catch (e) { /* nada que borrar */ }
+  }
+  const archivo = (nombre) => (nombre || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "proyecto";
 
   // Número como se escribe en Chile: 12,5
   const numero = (v, dec = 1) => Number(v).toLocaleString("es-CL", { maximumFractionDigits: dec });
@@ -49,7 +55,7 @@ const Proyecto = (() => {
         letra(10, "normal", 110); doc.text(nombre, X, y); letra(10, "bold"); doc.text(l, X + 48, y); y += l.length * 4.6 + 1;
       },
       titulo(texto) { espacio(28); y += 5; letra(12.5, "bold"); doc.text(texto, X, y); y += 2; doc.setDrawColor(173, 186, 209); doc.setLineWidth(0.2); doc.line(X, y, X + ANCHO, y); y += 5.5; },
-      parrafo(texto, gris = 48) { letra(10, "normal", gris); const l = doc.splitTextToSize(texto, ANCHO); espacio(l.length * 4.6); doc.text(l, X, y); y += l.length * 4.6 + 1.5; },
+      parrafo(texto, gris = 48, tam = 10) { letra(tam, "normal", gris); const l = doc.splitTextToSize(texto, ANCHO), alto = l.length * tam * 0.46; espacio(alto - 2); doc.text(l, X, y); y += alto + 1.5; },
       casilla(texto, detalle, punto, lista) {
         letra(10, "bold"); const t = doc.splitTextToSize(texto, 124);
         letra(9); const d = detalle ? doc.splitTextToSize(detalle, 124) : [];
@@ -63,6 +69,25 @@ const Proyecto = (() => {
         if (d.length) { letra(9, "normal", 90); doc.text(d, X + 7, y - 0.4); y += d.length * 4.1; }
         y += 2.4;
       },
+      // cols: [título, ancho en mm, alineado a la derecha]; los anchos suman 170
+      tabla(cols, filas, total) {
+        const fila = (celdas, peso, fondo) => {
+          letra(8.5, peso);
+          const textos = celdas.map((c, i) => doc.splitTextToSize(String(c ?? ""), cols[i][1] - 2.4)), alto = Math.max(...textos.map((t) => t.length)) * 3.6 + 2.6;
+          if (y + alto > TOPE) { doc.addPage(); y = 20; if (peso !== "bold") fila(cols.map((c) => c[0]), "bold", true); letra(8.5, peso); }
+          let x = X;
+          doc.setDrawColor(150); doc.setLineWidth(0.2);
+          textos.forEach((t, i) => {
+            const an = cols[i][1];
+            if (fondo) { doc.setFillColor(234, 238, 244); doc.rect(x, y, an, alto, "FD"); } else doc.rect(x, y, an, alto);
+            doc.text(t, cols[i][2] ? x + an - 1.2 : x + 1.2, y + 4.1, cols[i][2] ? { align: "right" } : {}); x += an;
+          });
+          y += alto;
+        };
+        y -= 2;
+        fila(cols.map((c) => c[0]), "bold", true); filas.forEach((f) => fila(f, "normal")); if (total) fila(total, "bold");
+        y += 3;
+      },
       bajar(archivo) {
         const n = doc.getNumberOfPages();
         for (let i = 1; i <= n; i++) { doc.setPage(i); letra(8.5, "normal", 120); doc.text("Snocomm", X, 287); doc.text(`Página ${i} de ${n}`, X + ANCHO, 287, { align: "right" }); }
@@ -72,5 +97,5 @@ const Proyecto = (() => {
     return api;
   }
 
-  return { leer, guardar, borrar, numero, informe };
+  return { leer, guardar, borrar, archivo, numero, informe };
 })();

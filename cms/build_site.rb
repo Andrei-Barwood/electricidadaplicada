@@ -16,9 +16,13 @@ module SubestacionesCMS
       portada.css
       portada.js
       documentos.html
-      documentos.css
       documentos.js
       proyecto.js
+      proyecto.css
+      cargas.html
+      cargas.css
+      cargas.js
+      calculo-cargas.js
       simulador.html
       simulador.css
       sketch.js

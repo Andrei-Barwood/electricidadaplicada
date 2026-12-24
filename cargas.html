@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Análisis de cargas, demanda y empalme</title>
+  <meta name="description" content="Arma el cuadro de cargas de alumbrado, fuerza y climatización, y obtén la demanda y el empalme normalizado según los pliegos RIC de la SEC, con informe en PDF." />
+  <link rel="icon" href="favicon.jpeg?v=1" type="image/jpeg" />
+  <link rel="apple-touch-icon" href="favicon.jpeg?v=1" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://electricidadaplicada.app/cargas.html" />
+  <meta property="og:title" content="Análisis de cargas, demanda y empalme" />
+  <meta property="og:description" content="Arma el cuadro de cargas de alumbrado, fuerza y climatización, y obtén la demanda y el empalme normalizado según los pliegos RIC de la SEC, con informe en PDF." />
+  <meta property="og:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta property="og:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Análisis de cargas, demanda y empalme" />
+  <meta name="twitter:description" content="Arma el cuadro de cargas de alumbrado, fuerza y climatización, y obtén la demanda y el empalme normalizado según los pliegos RIC de la SEC, con informe en PDF." />
+  <meta name="twitter:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta name="twitter:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,650&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    (function () {
+      var t;
+      try { t = localStorage.getItem("ea-theme"); } catch (e) { t = null; }
+      if (t !== "day" && t !== "night") {
+        t = window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
+      }
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="portada.css" />
+  <link rel="stylesheet" href="proyecto.css" />
+  <link rel="stylesheet" href="cargas.css" />
+</head>
+<body class="pagina">
+  <div class="lamina" aria-hidden="true"></div>
+
+  <header class="barra">
+    <a class="marca" href="index.html">Electricidad Aplicada</a>
+    <nav class="capitulos" aria-label="Diagnósticos del proyecto">
+      <a href="documentos.html">Documentos</a>
+      <a href="cargas.html" aria-current="page">Cargas</a>
+    </nav>
+    <div class="tema" role="group" aria-label="Tema de color">
+      <button type="button" id="theme-day">Día</button>
+      <button type="button" id="theme-night">Noche</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="entrada">
+      <h1>Análisis de cargas</h1>
+      <p class="bajada">Anota los circuitos y sale el cuadro de cargas, la demanda y el empalme. El área llena de la figura es lo que se usa a la vez.</p>
+      <p class="ejemplos">Partir de un ejemplo: <button type="button" data-ejemplo="casa">Casa</button> <button type="button" data-ejemplo="local">Local comercial</button> <button type="button" data-ejemplo="taller">Taller con motores</button></p>
+    </div>
+
+    <div class="ajustes">
+      <fieldset class="campo" id="sistema"><legend>Sistema</legend><div class="par">
+        <label><input type="radio" name="sistema" value="mono" /><span>Monofásico</span></label><label><input type="radio" name="sistema" value="tri" /><span>Trifásico</span></label></div></fieldset>
+      <div class="campo"><label for="consumidor">Tipo de consumidor</label><select id="consumidor">
+        <option value="casa">Casa habitación</option><option value="comercio">Local comercial u oficina</option><option value="bodega">Bodega</option><option value="hotel">Hotel o motel</option><option value="hospital">Hospital</option><option value="comunes">Servicios comunes</option><option value="otro">Otro tipo</option></select></div>
+      <div class="campo corto" data-casa><label for="superficie">Superficie, m²</label><input type="text" inputmode="decimal" id="superficie" autocomplete="off" /></div>
+      <div class="campo corto" data-casa><label for="viviendas">Viviendas por empalme</label><input type="text" inputmode="numeric" id="viviendas" autocomplete="off" /></div>
+      <div class="campo corto"><label for="fp">Factor de potencia</label><input type="text" inputmode="decimal" id="fp" autocomplete="off" /></div>
+    </div>
+
+    <section class="balance" aria-labelledby="empalme">
+      <svg viewBox="-160 -160 320 320" aria-hidden="true"><g id="figura"></g></svg>
+      <div aria-live="polite">
+        <dl class="cifras">
+          <div><dt>Potencia instalada</dt><dd id="instalada"></dd></div>
+          <div><dt>Demanda</dt><dd id="demanda"></dd></div>
+          <div><dt>Corriente <small id="corriente-nota"></small></dt><dd id="corriente"></dd></div>
+        </dl>
+        <div id="empalme-caja"><span>Empalme</span><h2 id="empalme"></h2><p id="empalme-nota"></p></div>
+        <div id="detalle"></div>
+        <div id="fases"><p id="fases-texto"></p><button type="button" class="boton segundo" id="equilibrar">Repartir fases</button></div>
+        <ul id="avisos"></ul>
+      </div>
+    </section>
+
+    <div class="acciones">
+      <button type="button" class="boton" id="bajar">Descargar cuadro PDF</button>
+      <a class="boton segundo" id="a-documentos" href="documentos.html"></a>
+      <button type="button" class="boton segundo" id="limpiar">Borrar cargas</button>
+    </div>
+
+    <div class="tableros">
+      <section class="tablero" aria-labelledby="h-alumbrado">
+        <div class="cabeza"><h2 id="h-alumbrado">Alumbrado</h2><strong id="s-alumbrado"></strong></div>
+        <p class="suave">Luces y enchufes. Cada enchufe cuenta 250 W, y una luz de potencia desconocida, 100 W.</p>
+        <div class="tabla" id="t-alumbrado"></div>
+        <button type="button" class="boton segundo" data-agregar="alumbrado">Agregar circuito de alumbrado</button>
+      </section>
+      <section class="tablero" aria-labelledby="h-fuerza">
+        <div class="cabeza"><h2 id="h-fuerza">Fuerza</h2><strong id="s-fuerza"></strong></div>
+        <p class="suave">Motores con su corriente nominal según el RIC N°07, y otros equipos.</p>
+        <div class="tabla" id="t-fuerza"></div>
+        <button type="button" class="boton segundo" data-agregar="fuerza">Agregar motor o equipo</button>
+      </section>
+      <section class="tablero" aria-labelledby="h-clima">
+        <div class="cabeza"><h2 id="h-clima">Climatización</h2><strong id="s-clima"></strong></div>
+        <p class="suave">Calefacción y aire acondicionado, en circuitos separados.</p>
+        <div class="tabla" id="t-clima"></div>
+        <button type="button" class="boton segundo" data-agregar="clima">Agregar equipo de climatización</button>
+      </section>
+    </div>
+
+    <p class="suave norma">Demanda según el RIC N°03, empalmes normalizados del RIC N°01, circuitos según el RIC N°10 y motores según el RIC N°07. Es una guía académica: antes de declarar, revisa los pliegos vigentes en <a href="https://www.sec.cl/reglamento-de-seguridad-de-las-instalaciones-de-consumo-de-energia-electrica-decreto-08/" target="_blank" rel="noopener">sec.cl</a>.</p>
+  </main>
+
+  <footer class="pie">
+      <p>Andres Barbudo Rodriguez, CFT de Paillaco</p>
+      <p>Contacto personal: <a href="https://wa.me/56975622259" target="_blank" rel="noopener">WhatsApp +56 9 7562 2259</a></p>
+      <p>Material de apoyo académico.</p>
+  </footer>
+
+  <script src="vendor/jspdf.umd.min.js" defer></script>
+  <script src="proyecto.js" defer></script>
+  <script src="calculo-cargas.js" defer></script>
+  <script src="cargas.js" defer></script>
+</body>
+</html>
