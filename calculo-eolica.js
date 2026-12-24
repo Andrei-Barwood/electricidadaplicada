@@ -68,11 +68,11 @@ const CalculoEolica = (() => {
   /* ---------- Conductores ---------- */
 
   // Generador a controlador, trifásico: 1,25 veces la corriente a potencia máxima (10.1.1 y 10.1.3); caída de diseño bajo 3 %
-  const FP = 0.9;
+  const FP = 0.9, TERMICOS = [6, 10, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250];
   function circuitoTurbina(t, largo) {
-    const imax = (t.pmax * 1000) / (Math.sqrt(3) * t.vg * FP), pide = 1.25 * imax, cap = AL.CAPACIDAD[90].B1;
-    const mirar = (k) => { const r = AL.R20.flexible[k] * (1 + 0.00393 * 70), v = (Math.sqrt(3) * imax * r * FP * largo) / 1000; return { s: AL.S[k], iz: cap[k], r, v, pct: (v / t.vg) * 100 }; }, k = AL.S.findIndex((s, i) => s >= 2.5 && cap[i] && mirar(i).iz >= pide - 1e-9 && mirar(i).pct < 3);
-    return k < 0 ? { error: "La distancia es demasiada para la tensión del generador.", imax, pide } : { ...mirar(k), imax, pide, pe: Math.max(4, AL.proteccionPE(AL.S[k])) };
+    const imax = (t.pmax * 1000) / (Math.sqrt(3) * t.vg * FP), pide = 1.25 * imax, term = TERMICOS.find((x) => x >= pide - 1e-9), cap = AL.CAPACIDAD[90].B1; // el conductor queda cubierto por su termomagnético
+    const mirar = (k) => { const r = AL.R20.flexible[k] * (1 + 0.00393 * 70), v = (Math.sqrt(3) * imax * r * FP * largo) / 1000; return { s: AL.S[k], iz: cap[k], r, v, pct: (v / t.vg) * 100 }; }, k = AL.S.findIndex((s, i) => s >= 2.5 && cap[i] && mirar(i).iz >= term && mirar(i).pct < 3);
+    return k < 0 ? { error: "La distancia es demasiada para la tensión del generador.", imax, pide, term } : { ...mirar(k), imax, pide, term, pe: Math.max(4, AL.proteccionPE(AL.S[k])) };
   }
 
   /* ---------- Proyecto ---------- */
@@ -101,6 +101,6 @@ const CalculoEolica = (() => {
   // Horas al año y energía por cada m/s, para la figura
   const horas = (r) => Array.from({ length: 25 }, (_, i) => { const h = (bajo(i + 1, r.v, r.k) - bajo(i, r.v, r.k)) * 8766; return { v: i, h }; });
 
-  return { VIENTO, TERRENO, TURBINAS, CABLES, MESES, NUEVO, BETZ, RHO0, FP, gamma, area, perfil, densidad, potencia, media, cp, produccion, circuitoTurbina, evaluar, horas };
+  return { VIENTO, TERRENO, TURBINAS, CABLES, MESES, NUEVO, BETZ, RHO0, FP, TERMICOS, gamma, area, perfil, densidad, potencia, media, cp, produccion, circuitoTurbina, evaluar, horas };
 })();
 if (typeof module !== "undefined") module.exports = CalculoEolica;

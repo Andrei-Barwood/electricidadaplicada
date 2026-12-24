@@ -63,6 +63,8 @@ module SubestacionesCMS
       simulador-solar.css
       simulador-solar.js
       casos-solares.js
+      simulador-eolico.html
+      casos-eolicos.js
       componente.css
       visor3d.js
       aparatos3d.js
