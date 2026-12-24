@@ -54,6 +54,7 @@ const Memoria = (() => {
       texto(t, o) { bloque(t, X, ANCHO, o); },
       punto(t) { espacio(6); const p = doc.getNumberOfPages(), y0 = y; bloque(t, X + 6, ANCHO - 6, { tras: 1 }); if (doc.getNumberOfPages() === p) { doc.setFillColor(150, 125, 40); doc.circle(X + 2.6, y0 - 1.2, 0.65, "F"); } },
       cierre() { y += 1.5; },
+      juntos(alto) { espacio(alto); },
       // izquierda = partes[0] = partes[1]...; las que no caben siguen en la línea de abajo, alineadas en el signo igual
       ecuacion(izquierda, partes, { ok } = {}) {
         const tam = 11.5, sangria = 8, util = ANCHO - sangria - (ok === undefined ? 12 : 24), L = Formulas.componer(doc, izquierda, tam), P = [].concat(partes || []).map((p) => Formulas.componer(doc, /^(\\le|\\ge|\\approx|<|>)/.test(p) ? p : `= ${p}`, tam));
@@ -93,7 +94,7 @@ const Memoria = (() => {
         doc.setDrawColor(90); doc.setLineWidth(0.3); doc.rect(X, y - 3.2, 3.6, 3.6); if (lista) { doc.setLineWidth(0.6); doc.line(X + 0.7, y - 1.4, X + 1.5, y - 0.5); doc.line(X + 1.5, y - 0.5, X + 3, y - 2.7); }
         helv(10, "bold"); doc.text(a, X + 7, y); helv(9, "normal", 110); doc.text(punto, X + ANCHO, y, { align: "right" }); y += a.length * 4.6; if (d.length) { helv(9, "normal", 90); doc.text(d, X + 7, y - 0.4); y += d.length * 4.1; } y += 2.4;
       },
-      firma() { espacio(27); y += 17; doc.setDrawColor(90); doc.setLineWidth(0.25); doc.line(X, y, X + 78, y); doc.line(X + 92, y, X + ANCHO, y); helv(9, "normal", 90); doc.text("Nombre y RUN del instalador autorizado", X, y + 4.5); doc.text("Firma, clase y número de licencia SEC", X + 92, y + 4.5); y += 9; },
+      firma() { espacio(19); y += 14; doc.setDrawColor(90); doc.setLineWidth(0.25); doc.line(X, y, X + 78, y); doc.line(X + 92, y, X + ANCHO, y); helv(9, "normal", 90); doc.text("Nombre y RUN del instalador autorizado", X, y + 4.5); doc.text("Firma, clase y número de licencia SEC", X + 92, y + 4.5); y += 9; },
       // Marca en la portada el lugar del índice, que se escribe cuando ya se conocen las páginas
       reservarIndice() { sitio = y + 8; },
       indice() {
