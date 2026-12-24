@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Conmutador 9/24 en 3D</title>
+  <meta name="claude:search" content="Modelo 3D interactivo de un conmutador 9/24 o interruptor de escalera, en español. Al bajar por la página se ven sus tres bornes, el despiece y cómo pasa del viajero A al B en cámara lenta. Al final se prueba una escalera con dos conmutadores y una lámpara, bien cableada y con el error de cambiar el común con un viajero." />
+  <meta name="description" content="Un conmutador 9/24 por dentro: común, viajeros A y B, y por qué dos de ellos mandan una misma luz desde dos lugares." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    // Mismo criterio que index.html: preferencia guardada o la del sistema.
+    (function () {
+      var root = document.documentElement;
+      if (root.getAttribute("data-theme")) return;
+      var t = null;
+      try { t = localStorage.getItem("ea-theme"); } catch (e) {}
+      if (t !== "day" && t !== "night") {
+        t = window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
+      }
+      root.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="componente.css" />
+</head>
+<body>
+  <header>
+    <a href="index.html">Electricidad Aplicada</a>
+  </header>
+
+  <main id="viaje">
+    <div id="escena" tabindex="0" role="img"
+         aria-label="Modelo 3D de un conmutador 9/24. Usa las flechas izquierda y derecha para girarlo.">
+      <div id="marcas" aria-hidden="true"></div>
+      <p id="sin-3d" hidden>Este navegador no pudo abrir la vista 3D (WebGL). La explicación y la prueba de la escalera funcionan igual.</p>
+      <p id="pista">Arrastra hacia los lados para girarlo</p>
+    </div>
+
+    <div id="pasos">
+      <section>
+        <div class="texto">
+          <h1>Conmutador 9/24</h1>
+          <p class="bajada">Una luz, dos lugares para mandarla. Baja para ver cómo lo logra un contacto más.</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="texto">
+          <h2>Por fuera, igual a un 9/12</h2>
+          <p>La diferencia está en lo que significa la tecla. No tiene posición de apagado: elige entre dos caminos.</p>
+          <p class="nota">Por eso no sirve mirar la tecla para saber si la luz está cortada.</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="texto">
+          <h2>Por atrás, tres bornes</h2>
+          <dl>
+            <div><dt>C, el común</dt><dd>En un conmutador recibe la fase. En el otro, entrega el retorno a la lámpara.</dd></div>
+            <div><dt>A y B, los viajeros</dt><dd>Dos puentes que unen ambos conmutadores.</dd></div>
+          </dl>
+          <p class="nota">La ubicación de los bornes cambia según la marca. Identifica el común con continuidad antes de conectar.</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="texto">
+          <h2>El despiece</h2>
+          <p>Es el mismo mecanismo del 9/12. Donde aquel tenía un tope aislante, este tiene un segundo contacto fijo.</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="texto">
+          <h2>Siempre hay un lado conectado</h2>
+          <p>El común alimenta el balancín, y el balancín descansa sobre A. El viajero A tiene tensión y el B no.</p>
+          <p class="nota">En celeste, lo que tiene tensión. Haya luz o no, siempre queda un viajero vivo: para intervenir se corta en el tablero y se comprueba la ausencia de tensión.</p>
+        </div>
+      </section>
+
+      <section class="largo">
+        <div class="texto">
+          <h2>De A a B, en cámara lenta</h2>
+          <p>El émbolo cruza el centro y el balancín salta al otro lado. Primero suelta y después cierra, así que nunca une A con B.</p>
+          <ol id="secuencia">
+            <li>El émbolo cruza el centro</li>
+            <li>Suelta A</li>
+            <li>Cierra en B</li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="prueba">
+        <div class="texto ancho">
+          <h2>La escalera</h2>
+          <p>Hay luz cuando los dos están en el mismo viajero. Bien cableados, cualquier tecla cambia el resultado.</p>
+          <fieldset id="cableado">
+            <legend>Cableado del conmutador de arriba</legend>
+            <label><input type="radio" name="cable" id="cable-bien" value="bien" checked /><span>Correcto</span></label>
+            <label><input type="radio" name="cable" id="cable-mal" value="mal" /><span>C cambiado con A</span></label>
+          </fieldset>
+          <div class="mandos">
+            <button id="tecla-abajo" type="button">Tecla de abajo</button>
+            <button id="tecla-arriba" type="button">Tecla de arriba</button>
+          </div>
+          <svg id="circuito" viewBox="0 0 400 156" role="img" aria-label="Circuito de escalera con dos conmutadores 9/24 y una lámpara">
+            <g id="hilos"></g>
+          </svg>
+          <p id="estado" role="status">Luz encendida.</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="texto">
+          <h2>Ahora cabléalo</h2>
+          <p>Escalera con dos 9/24 y una lámpara, desde el tablero TDA.</p>
+          <p id="salida"><a class="boton" href="simulador.html#escalera-924">Abrir la escalera en el simulador</a></p>
+          <p><a class="boton segundo" href="interruptor-912.html">Ver el interruptor 9/12</a></p>
+          <p class="nota">Para mandar desde tres lugares se intercala un conmutador de cruce entre los dos 9/24. Modelo didáctico propio: no representa una marca ni reemplaza la ficha del fabricante.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="visor3d.js"></script>
+  <script src="modulo-tecla.js"></script>
+  <script src="conmutador-924.js"></script>
+</body>
+</html>
