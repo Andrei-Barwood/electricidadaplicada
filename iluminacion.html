@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Iluminación: luminarias, uniformidad y deslumbramiento</title>
+  <meta name="description" content="Calcula cuántas luminarias necesita cada recinto y cómo distribuirlas, con iluminancia, uniformidad, UGR y VEEI según el RIC N°10, y memoria de cálculo en PDF." />
+  <link rel="icon" href="favicon.jpeg?v=1" type="image/jpeg" />
+  <link rel="apple-touch-icon" href="favicon.jpeg?v=1" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://electricidadaplicada.app/iluminacion.html" />
+  <meta property="og:title" content="Iluminación: luminarias, uniformidad y deslumbramiento" />
+  <meta property="og:description" content="Calcula cuántas luminarias necesita cada recinto y cómo distribuirlas, con iluminancia, uniformidad, UGR y VEEI según el RIC N°10, y memoria de cálculo en PDF." />
+  <meta property="og:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta property="og:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Iluminación: luminarias, uniformidad y deslumbramiento" />
+  <meta name="twitter:description" content="Calcula cuántas luminarias necesita cada recinto y cómo distribuirlas, con iluminancia, uniformidad, UGR y VEEI según el RIC N°10, y memoria de cálculo en PDF." />
+  <meta name="twitter:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta name="twitter:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,650&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    (function () {
+      var t;
+      try { t = localStorage.getItem("ea-theme"); } catch (e) { t = null; }
+      if (t !== "day" && t !== "night") {
+        t = window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
+      }
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="portada.css" />
+  <link rel="stylesheet" href="proyecto.css" />
+  <link rel="stylesheet" href="iluminacion.css" />
+</head>
+<body class="pagina">
+  <div class="lamina" aria-hidden="true"></div>
+
+  <header class="barra">
+    <a class="marca" href="index.html">Electricidad Aplicada</a>
+    <nav class="capitulos" aria-label="Diagnósticos del proyecto" id="pasos"></nav>
+    <div class="tema" role="group" aria-label="Tema de color">
+      <button type="button" id="theme-day">Día</button>
+      <button type="button" id="theme-night">Noche</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="entrada">
+      <h1>Iluminación</h1>
+      <p class="bajada">Cada luminaria abre un círculo de luz, y donde los círculos se cruzan el nivel se empareja. Con las medidas del recinto y su uso sale cuántas poner y a qué distancia.</p>
+    </div>
+    <div class="resumen" aria-live="polite"><h2 id="veredicto"></h2><p id="total"></p></div>
+    <div class="acciones">
+      <button type="button" class="boton" id="bajar">Descargar memoria de cálculo</button>
+      <button type="button" class="boton segundo" data-memoria-completa>Memoria completa</button>
+      <button type="button" class="boton segundo" id="pasar">Pasar a Cargas</button>
+    </div>
+    <p id="pasado" role="status" hidden></p>
+    <div id="recintos"></div>
+    <div class="acciones"><button type="button" class="boton segundo" id="agregar">Agregar recinto</button></div>
+
+    <p class="suave norma">Iluminancia, uniformidad, UGR y Ra según los anexos 10.1 y 10.2 del RIC N°10. En vivienda el pliego no fija lux, solo la cantidad de centros (5.2), así que el nivel es una sugerencia. Las luminarias de la lista son valores típicos: usa los de tu ficha. El UGR es una estimación, y la fotometría del fabricante manda. Es una guía académica: antes de declarar, revisa los pliegos vigentes en <a href="https://www.sec.cl/reglamento-de-seguridad-de-las-instalaciones-de-consumo-de-energia-electrica-decreto-08/" target="_blank" rel="noopener">sec.cl</a>.</p>
+  </main>
+
+  <footer class="pie">
+      <p>Andres Barbudo Rodriguez, CFT de Paillaco</p>
+      <p>Contacto personal: <a href="https://wa.me/56975622259" target="_blank" rel="noopener">WhatsApp +56 9 7562 2259</a></p>
+      <p>Material de apoyo académico.</p>
+  </footer>
+
+  <script src="vendor/jspdf.umd.min.js" defer></script>
+  <script src="vendor/fuente-formulas.js" defer></script>
+  <script src="proyecto.js" defer></script>
+  <script src="calculo-cargas.js" defer></script>
+  <script src="calculo-alimentadores.js" defer></script>
+  <script src="calculo-cortocircuito.js" defer></script>
+  <script src="calculo-tierra.js" defer></script>
+  <script src="calculo-iluminacion.js" defer></script>
+  <script src="formulas.js" defer></script>
+  <script src="memoria.js" defer></script>
+  <script src="memoria-capitulos.js" defer></script>
+  <script src="iluminacion.js" defer></script>
+</body>
+</html>

@@ -65,6 +65,6 @@ const CalculoCortocircuito = (() => {
     return { z0, iEmpalme: maxima(z0), filas };
   }
 
-  return { CURVAS, HABITUAL, PODERES, red, evaluar, modulo };
+  return { X, CMAX, CMIN, RHO, KTERMICO: K, CURVAS, HABITUAL, PODERES, red, evaluar, modulo };
 })();
 if (typeof module !== "undefined") module.exports = CalculoCortocircuito;

@@ -83,7 +83,7 @@ const CalculoCargas = (() => {
         const [rend, In] = m[+c.rpm] || m[1500], pe = (+c.kw * 1000) / (rend / 100), s = RAIZ3 * VL * In;
         motorP += pe * cant; motorQ += Math.sqrt(Math.max(0, s * s - pe * pe)) * cant;
         repartir(pe * cant, { fase: "3F" });
-        return { w: +c.kw * 1000 * cant, i: In, motor: true, fp: pe / s };
+        return { w: +c.kw * 1000 * cant, i: In, motor: true, fp: pe / s, rend, pe, s };
       }
       const w = n(c.w) * cant;
       equipos += w; repartir(w, c);
@@ -104,7 +104,7 @@ const CalculoCargas = (() => {
     const desvio = tri && medio > 0 ? Math.max(...fases) / medio : 1;
     const iMedia = tri ? s / (RAIZ3 * VL) : s / VF, iMax = iMedia * desvio;
 
-    return { alumbrado, fuerza, clima, kwA, kwF, kwC, viviendas, fs, instalada, demA, demanda, factor: instalada ? demanda / instalada : 0, fases, desequilibrio: desvio - 1, iMedia, iMax, kva: s / 1000, empalme: elegirEmpalme({ tri, casa, instalada, demanda, iMax }), avisos: avisos(p, alumbrado, casa) };
+    return { alumbrado, fuerza, clima, kwA, kwF, kwC, viviendas, fs, instalada, demA, demanda, factor: instalada ? demanda / instalada : 0, fases, desequilibrio: desvio - 1, iMedia, iMax, kva: s / 1000, activa: pw, reactiva: q, motorP, motorQ, equipos, empalme: elegirEmpalme({ tri, casa, instalada, demanda, iMax }), avisos: avisos(p, alumbrado, casa) };
   }
 
   // RIC N°01, 5.3: normalizado, y nunca mayor que lo declarado, salvo el mínimo de 25 A de las viviendas (RIC N°10, 5.2.1)
@@ -124,7 +124,7 @@ const CalculoCargas = (() => {
       if (m2 && con < minimo) l.push([`Una vivienda de ${m2 >= 30 ? "30 m² o más" : "menos de 30 m²"} lleva al menos ${minimo} circuitos, y hay ${con}.`, "RIC N°10, 5.2"]);
       if (con && !p.alumbrado.some((c, i) => c.cocina && alumbrado[i].w > 0)) l.push(["Falta un circuito exclusivo de enchufes para cocina o lavadero, de 16 A como mínimo.", "RIC N°10, 5.2"]);
     }
-    alumbrado.forEach((c, i) => { if (c.w > 0 && !c.disyuntor) l.push([`El circuito ${i + 1} de alumbrado supera lo que admite una protección normal: divídelo.`, "RIC N°10, 5.1.4.4"]); });
+    alumbrado.forEach((c, i) => { if (c.w > 0 && !c.disyuntor) l.push([`El circuito ${i + 1} de alumbrado supera lo que admite una protección normal: debe dividirse.`, "RIC N°10, 5.1.4.4"]); });
     return l;
   }
 

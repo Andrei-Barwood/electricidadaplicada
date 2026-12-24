@@ -80,30 +80,7 @@
     calcular();
   });
 
-  /* ---------- PDF ---------- */
-
-  $("bajar").addEventListener("click", () => {
-    const p = Proyecto.leer(), doc = Proyecto.informe("Corrientes de cortocircuito");
-    if (p.nombre) doc.dato("Proyecto", p.nombre);
-    if (p.direccion) doc.dato("Ubicación", p.direccion);
-    doc.dato("Sistema", tri ? "Trifásico 380/220 V" : "Monofásico 220 V");
-    doc.dato("Red", e.tipo === "dato" ? `${numero(e.ka, 2)} kA en el empalme, informados por la distribuidora` : `Transformador de ${numero(e.kva)} kVA, Ucc ${numero(e.ucc, 2)} %${+e.largo ? `, y ${numero(e.largo)} m de ${numero(e.seccion, 1)} mm² de ${e.material === "al" ? "aluminio" : "cobre"}` : ""}`);
-    doc.dato("Cortocircuito en el empalme", `${amperes(r.iEmpalme)}, ${tri ? "trifásico" : "fase a neutro"}`);
-    doc.dato("Fecha", new Date().toLocaleDateString("es-CL"));
-    doc.titulo("Resultado");
-    doc.parrafo(`${$("veredicto").textContent}.`);
-    [...$("notas").children].forEach((q) => doc.parrafo(q.textContent));
-    [...$("avisos").children].forEach((q) => doc.parrafo(`Por corregir: ${q.textContent}`));
-    doc.titulo("Corrientes y protecciones");
-    doc.tabla([["Tramo", 30], ["Fase mm²", 11, 1], ["Largo m", 12, 1], ["Prot. A", 11, 1], ["Tipo", 21], ["Icc máx. kA", 15, 1], ["Corte kA", 12, 1], ["Aguanta s", 15, 1], ["Icc mín. A", 14, 1], ["Dispara A", 14, 1], ["Cumple", 15]],
-      r.filas.map((f) => (f.error ? [f.q.t.nombre, "", "", "", f.error, "", "", "", "", "", "No"] : [f.q.t.nombre, numero(f.q.r.s), f.q.f.largo ? numero(f.q.f.largo) : "", f.q.t.in || numero(f.q.t.i), K.CURVAS[f.curva][0], numero(f.iMax / 1000, 2), f.poder ? numero(f.poder) : "", f.termico === "bien" ? (f.aguanta >= 5 ? "5 o más" : numero(f.aguanta, 2)) : "Ver ficha", f.iMin ? numero(f.iMin, 0) : "", numero(f.umbral, 0), f.avisos.length ? "No" : f.dispara === null ? "Falta" : "Sí"])));
-    const fichas = r.filas.filter((f) => f.termico === "ficha");
-    if (fichas.length) { doc.titulo("Energía máxima que puede dejar pasar la protección"); doc.tabla([["Tramo", 80], ["Icc máxima kA", 40, 1], ["I²t máximo A²s", 50, 1]], fichas.map((f) => [f.q.t.nombre, numero(f.iMax / 1000, 2), numero(f.energia, 0)])); }
-    doc.titulo("Criterios");
-    doc.parrafo("Método de las impedancias, con factores de tensión 1,05 y 0,95 (IEC 60909). Icc máxima al comienzo del tramo, con el conductor a 20 °C; Icc mínima al final, fase a tierra o a neutro, a la temperatura de servicio. Red con resistencia de 0,2 veces su impedancia. Conductores según la tabla 4.1 del RIC N°04.", 90, 9);
-    doc.parrafo("Poder de corte de 1,2 veces en el empalme (RIC N°01, 8.2). Esfuerzo térmico con k = 115 en cables de 70 °C y 143 en XLPE; si el conductor aguanta menos de 0,1 s se compara con el I²t del fabricante. Disparo magnético: 5, 10 y 20 veces la nominal en curvas B, C y D, y 13 en guardamotor. Los niveles informados por la distribuidora prevalecen (RIC N°18, 6.2.3.2.7). Apoyo académico: revisa los pliegos vigentes en sec.cl.", 90, 9);
-    doc.bajar(`cortocircuito-${Proyecto.archivo(p.nombre)}.pdf`);
-  });
+  $("bajar").addEventListener("click", () => Memoria.emitir("corto"));
 
   document.querySelectorAll('[name="tipo"]').forEach((q) => { q.checked = q.value === e.tipo; });
   ["kva", "ucc", "largo", "seccion", "ka"].forEach((k) => { $(k).value = String(e[k]).replace(".", ","); });

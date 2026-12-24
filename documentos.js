@@ -182,20 +182,19 @@
 
   /* ---------- PDF ---------- */
 
+  const TECNICO = { "6.2.1.1": (p) => `la potencia declarada satisface $P = ${numero(p.kw, 2)}\\ \\text{kW} > 10\\ \\text{kW}$`, "6.2.1.2": () => "la instalación corresponde a un edificio o conjunto habitacional", "6.2.1.4": () => "el suministro se efectúa mediante un empalme de media tensión" };
   $("bajar").addEventListener("click", () => {
-    const { p, ev } = ultimo, doc = Proyecto.informe("Documentos del proyecto eléctrico");
-    if (p.nombre) doc.dato("Proyecto", p.nombre);
-    if (p.direccion) doc.dato("Ubicación", p.direccion);
-    doc.dato("Potencia declarada", `${numero(p.kw)} kW`);
-    doc.dato("Destino", TIPOS[p.tipo] + (p.reunion ? ", local de reunión de personas" : "") + (p.explosivo ? ", con ambientes explosivos" : ""));
-    doc.dato("Empalme", p.mt ? "Media tensión" : "Baja tensión");
-    doc.dato("Fecha", new Date().toLocaleDateString("es-CL"));
-    doc.titulo("Diagnóstico");
-    titular(ev, p).forEach((t) => doc.parrafo(t));
-    if (p.especial) doc.parrafo($("especial-nota").textContent.trim());
-    doc.parrafo("Base: Pliego Técnico Normativo RIC N°18, Presentación de proyectos (Resolución Exenta N°33.877 de 2020, SEC). Los números a la derecha son los puntos de ese pliego. Informe de apoyo académico: antes de declarar, revisa el texto vigente en sec.cl.", 110);
-    ev.grupos.filter((g) => g.exigido).forEach((g) => { doc.titulo(g.nombre); g.docs.forEach(([id, nombre, punto, detalle]) => doc.casilla(nombre, detalle, punto, listos.has(id))); });
-    doc.bajar(`documentos-${Proyecto.archivo(p.nombre)}.pdf`);
+    const { p, ev } = ultimo, d = { ...Memoria.datos(), kw: p.kw, mt: p.mt }, doc = Memoria.documento("Antecedentes exigibles", "Proyecto de instalación eléctrica de consumo"), { memoria, estudios } = ev.m;
+    Memoria.encabezado(doc, { ...d, p: { ...d.p, ...p } }, "El presente documento determina los antecedentes que deben acompañar al proyecto, según su potencia declarada, su destino y su nivel de tensión, y registra el avance de su preparación.", []);
+    doc.seccion("Determinación de la exigencia");
+    doc.texto("Todo proyecto incluye planos e informe de verificación inicial, con independencia de su potencia (RIC N°18, 6.1.1).");
+    if (memoria.length) { doc.texto("La memoria explicativa y el informe de imágenes son obligatorios, por cuanto:"); memoria.forEach(([t, q]) => doc.punto(`${TECNICO[q] ? TECNICO[q](p) : t} (RIC N°18, ${q}).`)); doc.cierre(); }
+    else doc.texto("No concurre ninguna de las condiciones del punto 6.2.1 del RIC N°18, por lo que la memoria explicativa no es obligatoria.");
+    if (estudios.length) doc.texto(`La memoria incorpora además los estudios del punto 6.2.3.2.8, ${p.mt ? "por tratarse de un empalme de media tensión" : `dado que $P = ${numero(p.kw, 2)}\\ \\text{kW} > 20\\ \\text{kW}$`}: coordinación y selectividad de protecciones, iluminación y sistema de puesta a tierra.`);
+    if (p.especial) doc.texto($("especial-nota").textContent.trim());
+    ev.grupos.filter((g) => g.exigido).forEach((g) => { doc.seccion(g.nombre); g.docs.forEach(([id, nombre, punto, detalle]) => doc.casilla(nombre, detalle, punto, listos.has(id))); });
+    doc.texto("La numeración de la derecha corresponde a los puntos del RIC N°18 (Resolución Exenta N°33.877 de 2020, SEC). Antes de la declaración debe revisarse el texto vigente.", { tam: 9.5, gris: 90 });
+    doc.bajar(`antecedentes-${Proyecto.archivo(p.nombre)}.pdf`);
   });
 
   // En teléfono los datos secundarios parten plegados, para que el resultado quede a la vista.

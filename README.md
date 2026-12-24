@@ -134,7 +134,11 @@ cargas.html · .js · .css    cuadro de cargas, demanda y empalme; el cálculo v
 alimentadores.html · .js · .css  sección, ducto y caída de tensión; el cálculo va en calculo-alimentadores.js
 cortocircuito.html · .js · .css  corrientes de falla y respuesta de las protecciones; cálculo en calculo-cortocircuito.js
 tierra.html · .js · .css      sondeo, electrodo y contactos indirectos; cálculo en calculo-tierra.js
-proyecto.js · .css          datos guardados, informe PDF y estilos comunes a los diagnósticos
+iluminacion.html · .js · .css luminarias por recinto; cálculo en calculo-iluminacion.js
+memoria.js                  documento PDF de las memorias: numeración, tablas, fórmulas y crédito
+memoria-capitulos.js        desarrollo de cada capítulo, con su normativa
+formulas.js                 composición de fórmulas en el PDF
+proyecto.js · .css          menú, datos guardados y estilos comunes a los diagnósticos
 tablero3d.js · .css         tablero 3D de los simuladores: cámara, cables y manos
 aparatos3d.js               aparatos del tablero, uno por componente del simulador
 modelo-*.js                 piezas 3D compartidas por las páginas y el tablero

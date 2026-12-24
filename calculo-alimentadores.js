@@ -75,7 +75,7 @@ const CalculoAlimentadores = (() => {
       if (k > soloCapacidad) porque.push(S[k] === minimo && todos(cumple(k)) && (k === 0 || !cumple(k - 1).minima) ? "minima" : "caida"); else porque.push("capacidad");
     }
     if (t.forzada) k = S.indexOf(+t.forzada);
-    if (k < 0) return { error: previa >= MAX_TOTAL ? "El tramo anterior ya ocupa toda la caída permitida." : "No basta con 300 mm²: usa conductores en paralelo o acorta el tramo.", avisos, fn, ft, pide };
+    if (k < 0) return { error: previa >= MAX_TOTAL ? "El tramo anterior ya ocupa toda la caída permitida." : "No basta con 300 mm²: se requieren conductores en paralelo o un tramo más corto.", avisos, fn, ft, pide };
     const s = S[k], q = cumple(k), d = con(k);
     const neutro = t.tres && t.conNeutro === false ? null : t.tres && t.neutro === "nolineal" ? siguiente(s * 1.5) : s; // RIC N°03, 6.4
     const pe = proteccionPE(s);
@@ -144,6 +144,6 @@ const CalculoAlimentadores = (() => {
     return [general, ...subs.flatMap((s) => [s, ...circuitos.filter((t) => padre(t) === s.t.id).map((t) => ({ ...dim({ ...t, desde: s.t.nombre }, s.r.total || g), padre: s.t.id }))]), ...circuitos.filter((t) => padre(t) === "general").map((t) => ({ ...dim(t, g), padre: "general" }))];
   }
 
-  return { cargaDe, NUEVO, ajuste, arbol, S, CABLES, METODOS, CAPACIDAD, DUCTOS, R20, MAX_TRAMO, MAX_TOTAL, factorAgrupacion, factorTemperatura, proteccionPE, caida, dimensionar, desdeCargas };
+  return { X, cargaDe, NUEVO, ajuste, arbol, S, CABLES, METODOS, CAPACIDAD, DUCTOS, R20, MAX_TRAMO, MAX_TOTAL, factorAgrupacion, factorTemperatura, proteccionPE, caida, dimensionar, desdeCargas };
 })();
 if (typeof module !== "undefined") module.exports = CalculoAlimentadores;
