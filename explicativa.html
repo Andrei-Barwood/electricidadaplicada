@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Memoria explicativa de un proyecto eléctrico, RIC N°18</title>
+  <meta name="description" content="Arma la memoria explicativa de tu proyecto eléctrico: descripción de la obra, cálculos, distancias de seguridad, especificaciones técnicas y cubicación de materiales, según el RIC N°18, en PDF." />
+  <link rel="icon" href="favicon.jpeg?v=1" type="image/jpeg" />
+  <link rel="apple-touch-icon" href="favicon.jpeg?v=1" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://electricidadaplicada.app/explicativa.html" />
+  <meta property="og:title" content="Memoria explicativa de un proyecto eléctrico, RIC N°18" />
+  <meta property="og:description" content="Arma la memoria explicativa de tu proyecto eléctrico: descripción de la obra, cálculos, distancias de seguridad, especificaciones técnicas y cubicación de materiales, según el RIC N°18, en PDF." />
+  <meta property="og:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta property="og:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Memoria explicativa de un proyecto eléctrico, RIC N°18" />
+  <meta name="twitter:description" content="Arma la memoria explicativa de tu proyecto eléctrico: descripción de la obra, cálculos, distancias de seguridad, especificaciones técnicas y cubicación de materiales, según el RIC N°18, en PDF." />
+  <meta name="twitter:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta name="twitter:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,650&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    (function () {
+      var t;
+      try { t = localStorage.getItem("ea-theme"); } catch (e) { t = null; }
+      if (t !== "day" && t !== "night") {
+        t = window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
+      }
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="portada.css" />
+  <link rel="stylesheet" href="proyecto.css" />
+  <link rel="stylesheet" href="explicativa.css" />
+</head>
+<body class="pagina">
+  <div class="lamina" aria-hidden="true"></div>
+
+  <header class="barra">
+    <a class="marca" href="index.html">Electricidad Aplicada</a>
+    <nav class="capitulos" aria-label="Diagnósticos del proyecto" id="pasos"></nav>
+    <div class="tema" role="group" aria-label="Tema de color">
+      <button type="button" id="theme-day">Día</button>
+      <button type="button" id="theme-night">Noche</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="entrada">
+      <h1>Memoria explicativa</h1>
+      <p class="bajada">Cinco partes, cinco vértices. Cuando todas están completas se cierra la estrella, y el proyecto queda explicado de principio a fin.</p>
+    </div>
+
+    <section class="vista" aria-labelledby="veredicto">
+      <svg viewBox="-190 -160 380 310" role="img" aria-label="Partes completas de la memoria"><g id="estrella"></g></svg>
+      <div aria-live="polite">
+        <h2 id="veredicto"></h2>
+        <ul id="faltan"></ul>
+      </div>
+    </section>
+
+    <div class="acciones">
+      <button type="button" class="boton" id="bajar">Descargar memoria explicativa</button>
+    </div>
+    <p class="suave">Reúne en un solo PDF la descripción, todos tus cálculos, las distancias, las especificaciones y la cubicación.</p>
+
+    <section class="bloque" aria-labelledby="t-obra">
+      <h2 id="t-obra">Descripción de la obra</h2>
+      <div class="ajustes">
+        <div class="campo"><label for="nombre">Nombre del proyecto</label><input type="text" id="nombre" data-k="p.nombre" autocomplete="off" /></div>
+        <div class="campo"><label for="direccion">Dirección</label><input type="text" id="direccion" data-k="p.direccion" autocomplete="off" /></div>
+        <div class="campo corto"><label for="comuna">Comuna</label><input type="text" id="comuna" data-k="comuna" autocomplete="off" /></div>
+        <div class="campo corto"><label for="superficie">Superficie, m²</label><input type="text" inputmode="decimal" id="superficie" data-k="superficie" autocomplete="off" /></div>
+        <div class="campo corto"><label for="lat">Latitud, °</label><input type="text" id="lat" data-k="lat" autocomplete="off" placeholder="-40,07" /></div>
+        <div class="campo corto"><label for="lon">Longitud, °</label><input type="text" id="lon" data-k="lon" autocomplete="off" placeholder="-72,87" /></div>
+        <button type="button" class="boton segundo" id="ubicar">Usar mi ubicación</button>
+      </div>
+      <p class="error" id="ubicar-error" role="status" hidden></p>
+      <div class="campo largo"><label for="finalidad">Finalidad</label><textarea id="finalidad" data-texto="finalidad" rows="4"></textarea><button type="button" class="quitar" data-volver="finalidad" hidden>Volver al texto propuesto</button></div>
+      <div class="campo largo"><label for="funcionamiento">Funcionamiento</label><textarea id="funcionamiento" data-texto="funcionamiento" rows="6"></textarea><button type="button" class="quitar" data-volver="funcionamiento" hidden>Volver al texto propuesto</button></div>
+      <div class="campo largo"><label for="criterios">Criterios de diseño</label><textarea id="criterios" data-texto="criterios" rows="5"></textarea><button type="button" class="quitar" data-volver="criterios" hidden>Volver al texto propuesto</button></div>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-dist">
+      <h2 id="t-dist">Distancias de seguridad</h2>
+      <p class="suave">Marca lo que existe en la obra y anota la distancia proyectada, en metros.</p>
+      <div id="grupos"></div>
+      <ul id="distancias"></ul>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-esp">
+      <h2 id="t-esp">Especificaciones técnicas</h2>
+      <div class="ajustes">
+        <div class="campo"><label for="tablero">Dónde van los tableros</label><select id="tablero" data-k="tablero"></select></div>
+        <div class="campo corto"><label for="material">Gabinete</label><select id="material" data-k="material"><option value="metálico">Metálico</option><option value="no metálico">No metálico, autoextinguente</option></select></div>
+        <div class="campo"><label for="tierraLugar">Dónde está la puesta a tierra</label><input type="text" id="tierraLugar" data-k="tierraLugar" autocomplete="off" placeholder="Antejardín, junto al empalme" /></div>
+        <div class="campo corto"><label for="tierraLargo">Del tablero a la puesta a tierra, m</label><input type="text" inputmode="decimal" id="tierraLargo" data-k="tierraLargo" autocomplete="off" /></div>
+      </div>
+      <div id="generacion" class="casillas"></div>
+      <ul id="especificaciones"></ul>
+      <div class="campo largo"><label for="laminas">Láminas del proyecto, una por línea</label><textarea id="laminas" data-k="laminas" rows="3" placeholder="Planta de alumbrado y enchufes"></textarea></div>
+      <div class="campo largo" id="c-recinto" hidden><label for="recinto">Recinto de empalmes y shaft: cómo se dimensionaron</label><textarea id="recinto" data-k="recinto" rows="3"></textarea></div>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-cub">
+      <h2 id="t-cub">Cubicación de materiales</h2>
+      <p class="suave" id="cub-nota"></p>
+      <div class="ajustes">
+        <div class="campo"><label for="merma">Merma en conductores y ductos, %</label><input type="text" inputmode="decimal" id="merma" data-k="merma" autocomplete="off" /></div>
+      </div>
+      <table class="cubica"><thead><tr><th scope="col">Material</th><th scope="col">Unidad</th><th scope="col">Cantidad</th></tr></thead><tbody id="cubicacion"></tbody></table>
+      <details><summary>Agregar un material</summary><div class="ajustes">
+        <div class="campo"><label for="x-item">Material</label><input type="text" id="x-item" autocomplete="off" /></div>
+        <div class="campo corto"><label for="x-unidad">Unidad</label><select id="x-unidad"><option value="un">Unidad</option><option value="m">Metro</option><option value="gl">Global</option></select></div>
+        <div class="campo corto"><label for="x-cant">Cantidad</label><input type="text" inputmode="decimal" id="x-cant" autocomplete="off" /></div>
+        <button type="button" class="boton segundo" id="x-agregar">Agregar</button>
+      </div></details>
+    </section>
+
+    <p class="suave norma">Partes de la memoria según el RIC N°18, 6.2. Es obligatoria sobre 10 kW, en edificios, locales de reunión de personas, ambientes explosivos y empalmes de media tensión. La cubicación cuenta lo que ya está en tu proyecto: revisa las cantidades contra los planos.</p>
+  </main>
+
+  <footer class="pie">
+      <p>Andres Barbudo Rodriguez, CFT de Paillaco</p>
+      <p>Contacto personal: <a href="https://wa.me/56975622259" target="_blank" rel="noopener">WhatsApp +56 9 7562 2259</a></p>
+      <p>Material de apoyo académico.</p>
+  </footer>
+
+  <script src="vendor/jspdf.umd.min.js" defer></script>
+  <script src="vendor/fuente-formulas.js" defer></script>
+  <script src="proyecto.js" defer></script>
+  <script src="calculo-cargas.js" defer></script>
+  <script src="calculo-alimentadores.js" defer></script>
+  <script src="calculo-cortocircuito.js" defer></script>
+  <script src="calculo-tierra.js" defer></script>
+  <script src="calculo-iluminacion.js" defer></script>
+  <script src="calculo-protecciones.js" defer></script>
+  <script src="calculo-solar.js" defer></script>
+  <script src="calculo-eolica.js" defer></script>
+  <script src="formulas.js" defer></script>
+  <script src="memoria.js" defer></script>
+  <script src="memoria-capitulos.js" defer></script>
+  <script src="calculo-explicativa.js" defer></script>
+  <script src="explicativa.js" defer></script>
+</body>
+</html>

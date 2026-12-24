@@ -41,9 +41,10 @@
 
   function normas(d, caps) {
     const m = new Map(), pon = (doc, materia, puntos) => { if (!m.has(doc)) m.set(doc, [materia, []]); [].concat(puntos).forEach((x) => { if (x && !m.get(doc)[1].includes(x)) m.get(doc)[1].push(x); }); };
-    const R = { 1: "Empalmes", 3: "Alimentadores y demanda de una instalación", 4: "Conductores, materiales y sistemas de canalización", 5: "Medidas de protección contra tensiones peligrosas", 6: "Puesta a tierra y enlace equipotencial", 7: "Instalaciones de equipos", 10: "Instalaciones de uso general", 18: "Presentación de proyectos" }, ric = (k, x) => pon(`RIC N°${String(k).padStart(2, "0")}`, R[k], x);
+    const R = { 1: "Empalmes", 2: "Tableros eléctricos", 11: "Instalaciones especiales", 13: "Subestaciones y salas eléctricas", 3: "Alimentadores y demanda de una instalación", 4: "Conductores, materiales y sistemas de canalización", 5: "Medidas de protección contra tensiones peligrosas", 6: "Puesta a tierra y enlace equipotencial", 7: "Instalaciones de equipos", 10: "Instalaciones de uso general", 18: "Presentación de proyectos" }, ric = (k, x) => pon(`RIC N°${String(k).padStart(2, "0")}`, R[k], x);
     pon("D.S. N°8 de 2019, Ministerio de Energía", "Reglamento de Seguridad de las Instalaciones de Consumo de Energía Eléctrica", "Marco general");
     if (d.kw > 10) ric(18, "6.2.1.1"); if (d.p.tipo === "edificio") ric(18, "6.2.1.2"); if (d.p.reunion || d.p.explosivo) ric(18, "6.2.1.3"); if (d.mt) ric(18, "6.2.1.4"); ric(18, "6.2.3");
+    if (caps.includes("explicativa")) { ric(18, ["6.2.2", "6.2.3.2.6", "6.2.4", "6.2.5"]); (d.distancias || []).forEach((q) => { const [, k, x] = /^RIC N°(\d+), (.*)$/.exec(q.punto); ric(+k, x); }); ric(2, ["6.1.16.3", "6.1.21"]); }
     if (caps.includes("cargas") && d.rc) {
       ric(18, "6.2.3.2.1"); ric(18, "6.2.3.2.2"); ric(3, "Sección 6"); if (d.rc.kwA) { ric(3, "Tabla 3.1"); ric(10, "5.1.4"); } if (d.rc.viviendas > 1) ric(3, "Tabla 3.2"); ric(1, "5.3"); ric(1, "Anexo 1.3");
       if (d.c.consumidor === "casa") ric(10, "5.2"); if (d.c.consumidor === "comercio") ric(10, "5.3"); if (d.motores) ric(7, "Anexo 7.1"); if (d.clima) ric(7, "7.3");
@@ -402,7 +403,7 @@
   const cierre = (doc) => { doc.juntos(32); doc.texto("Los resultados dependen de los datos ingresados y deben contrastarse con los pliegos técnicos vigentes, las fichas de los fabricantes y las mediciones en terreno antes de la declaración ante la Superintendencia.", { tam: 9.5, gris: 90 }); doc.firma(); };
 
   Memoria.capitulos = CAPS; Memoria.datosSolar = datosSolar; Memoria.datosEolica = datosEolica; Memoria.datos = datos; Memoria.n = n; Memoria.u = u; Memoria.observaciones = observaciones; Memoria.normas = normas;
-  Memoria.encabezado = encabezado;
+  Memoria.encabezado = encabezado; Memoria.antecedentes = antecedentes; Memoria.cierre = cierre; Memoria.destinos = DESTINOS;
   Memoria.emitir = (id) => { const d = datos(), c = CAPS[id]; if (!c.hay(d)) return false; const doc = Memoria.documento("Memoria de cálculo", c.nombre); encabezado(doc, d, c.objeto, [id]); c.fn(doc, d); cierre(doc); doc.bajar(`memoria-${c.archivo}-${Proyecto.archivo(d.p.nombre)}.pdf`); return true; };
   Memoria.completa = () => {
     const d = datos(), ids = Object.keys(CAPS).filter((k) => CAPS[k].hay(d)); if (!ids.length) return false;

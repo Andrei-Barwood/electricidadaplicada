@@ -55,6 +55,10 @@ module SubestacionesCMS
       verificacion.css
       verificacion.js
       calculo-verificacion.js
+      explicativa.html
+      explicativa.css
+      explicativa.js
+      calculo-explicativa.js
       formulas.js
       memoria.js
       memoria-capitulos.js
