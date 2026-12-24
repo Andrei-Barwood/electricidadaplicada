@@ -83,7 +83,7 @@ const CalculoCargas = (() => {
         const [rend, In] = m[+c.rpm] || m[1500], pe = (+c.kw * 1000) / (rend / 100), s = RAIZ3 * VL * In;
         motorP += pe * cant; motorQ += Math.sqrt(Math.max(0, s * s - pe * pe)) * cant;
         repartir(pe * cant, { fase: "3F" });
-        return { w: +c.kw * 1000 * cant, i: In, motor: true };
+        return { w: +c.kw * 1000 * cant, i: In, motor: true, fp: pe / s };
       }
       const w = n(c.w) * cant;
       equipos += w; repartir(w, c);

@@ -36,6 +36,7 @@
       ],
     },
   };
+  const nuevoId = () => Math.random().toString(36).slice(2, 8); // identifica el circuito aunque cambie de lugar
   const esMotor = (e, f) => e.sistema === "tri" && f.clase !== "equipo";
   const siguiente = (e) => `L${((e.alumbrado.length + e.clima.length) % 3) + 1}`;
 
@@ -57,6 +58,7 @@
   let e = { ...vacio(), ...(guardado.cargas || {}) }, r = null;
   if (!C.CONSUMIDORES[e.consumidor]) e.consumidor = "otro";
   if (!e.alumbrado.length && !e.fuerza.length && !e.clima.length) e.alumbrado.push(TABLAS.alumbrado.nuevo(e));
+  const identificar = () => Object.keys(TABLAS).forEach((t) => e[t].forEach((c) => { if (!c.id) c.id = nuevoId(); }));
 
   /* ---------- Dibujo de las tablas ---------- */
 
@@ -108,6 +110,7 @@
   }
 
   function calcular() {
+    identificar();
     r = C.evaluar(e);
     Proyecto.guardar({ cargas: e });
     Object.entries(TABLAS).forEach(([t, def]) => {
@@ -130,6 +133,7 @@
     if (tri) $("fases-texto").textContent = `L1 ${kw(r.fases[0] / 1000)} kW, L2 ${kw(r.fases[1] / 1000)} kW, L3 ${kw(r.fases[2] / 1000)} kW. ${r.desequilibrio > 0.005 ? `La más cargada está ${numero(r.desequilibrio * 100, 0)} % sobre el promedio.` : "Fases equilibradas."}`;
     $("avisos").innerHTML = r.avisos.map(([t, p]) => `<li>${t} <small>${p}</small></li>`).join("");
     $("a-documentos").textContent = `Ver qué documentos exige con ${kw(r.instalada)} kW`;
+    $("a-alimentadores").classList.toggle("apagado", !r.instalada);
     $("a-documentos").classList.toggle("apagado", !r.instalada); $("bajar").disabled = !r.instalada;
     figura();
   }

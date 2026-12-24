@@ -23,6 +23,10 @@ module SubestacionesCMS
       cargas.css
       cargas.js
       calculo-cargas.js
+      alimentadores.html
+      alimentadores.css
+      alimentadores.js
+      calculo-alimentadores.js
       simulador.html
       simulador.css
       sketch.js

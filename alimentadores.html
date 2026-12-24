@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Alimentadores: sección, caída de tensión y ductos</title>
+  <meta name="description" content="Dimensiona alimentadores y circuitos: sección, neutro, tierra, caída de tensión y ducto según los pliegos RIC de la SEC, con cuadro resumen en PDF." />
+  <link rel="icon" href="favicon.jpeg?v=1" type="image/jpeg" />
+  <link rel="apple-touch-icon" href="favicon.jpeg?v=1" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://electricidadaplicada.app/alimentadores.html" />
+  <meta property="og:title" content="Alimentadores: sección, caída de tensión y ductos" />
+  <meta property="og:description" content="Dimensiona alimentadores y circuitos: sección, neutro, tierra, caída de tensión y ducto según los pliegos RIC de la SEC, con cuadro resumen en PDF." />
+  <meta property="og:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta property="og:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Alimentadores: sección, caída de tensión y ductos" />
+  <meta name="twitter:description" content="Dimensiona alimentadores y circuitos: sección, neutro, tierra, caída de tensión y ducto según los pliegos RIC de la SEC, con cuadro resumen en PDF." />
+  <meta name="twitter:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta name="twitter:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,650&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    (function () {
+      var t;
+      try { t = localStorage.getItem("ea-theme"); } catch (e) { t = null; }
+      if (t !== "day" && t !== "night") {
+        t = window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
+      }
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="portada.css" />
+  <link rel="stylesheet" href="proyecto.css" />
+  <link rel="stylesheet" href="alimentadores.css" />
+</head>
+<body class="pagina">
+  <div class="lamina" aria-hidden="true"></div>
+
+  <header class="barra">
+    <a class="marca" href="index.html">Electricidad Aplicada</a>
+    <nav class="capitulos" aria-label="Diagnósticos del proyecto">
+      <a href="documentos.html">Documentos</a>
+      <a href="cargas.html">Cargas</a>
+      <a href="alimentadores.html" aria-current="page">Alimentadores</a>
+    </nav>
+    <div class="tema" role="group" aria-label="Tema de color">
+      <button type="button" id="theme-day">Día</button>
+      <button type="button" id="theme-night">Noche</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="entrada">
+      <h1>Alimentadores</h1>
+      <p class="bajada">Con el largo de cada tramo sale la sección, el ducto y la caída de tensión. Cada rama llega hasta su caída acumulada: ninguna debe cruzar el anillo de 5 %.</p>
+    </div>
+
+    <div id="sin-cargas" hidden>
+      <p>Las corrientes vienen del análisis de cargas, y todavía no hay ninguna.</p>
+      <a class="boton" href="cargas.html">Anotar las cargas</a>
+    </div>
+
+    <div id="con-cargas">
+      <div class="ajustes">
+        <div class="campo"><label for="temp">Temperatura ambiente, °C</label><input type="text" inputmode="decimal" id="temp" autocomplete="off" /></div>
+        <div class="campo ancho"><label for="neutro">Cargas de los tramos trifásicos</label><select id="neutro">
+          <option value="lineal">Lineales: calefacción, motores directos</option><option value="nolineal">No lineales: LED, variadores, computación</option><option value="filtros">No lineales, con filtro en cada carga</option></select></div>
+        <label class="casilla"><input type="checkbox" id="reunion" /><span>Local de reunión de personas<small>Exige cable libre de halógenos</small></span></label>
+      </div>
+
+      <section class="balance" aria-labelledby="veredicto">
+        <svg viewBox="-170 -170 340 340" aria-hidden="true"><g id="arbol"></g></svg>
+        <div aria-live="polite">
+          <h2 id="veredicto"></h2>
+          <p id="veredicto-nota"></p>
+          <ul id="avisos"></ul>
+        </div>
+      </section>
+
+      <div class="acciones">
+        <button type="button" class="boton" id="bajar">Descargar informe PDF</button>
+        <button type="button" class="boton segundo" id="agregar-sub">Agregar subalimentador</button>
+        <a class="boton segundo" href="cargas.html">Volver a cargas</a>
+      </div>
+
+      <div id="tramos"></div>
+    </div>
+
+    <p class="suave norma">Capacidad, factores y ductos según el RIC N°04; caída de tensión y neutro según el RIC N°03; conductor de protección según el RIC N°06. Los motores se calculan con 1,25 veces su corriente (RIC N°07). Es una guía académica: antes de declarar, revisa los pliegos vigentes en <a href="https://www.sec.cl/reglamento-de-seguridad-de-las-instalaciones-de-consumo-de-energia-electrica-decreto-08/" target="_blank" rel="noopener">sec.cl</a>.</p>
+  </main>
+
+  <footer class="pie">
+      <p>Andres Barbudo Rodriguez, CFT de Paillaco</p>
+      <p>Contacto personal: <a href="https://wa.me/56975622259" target="_blank" rel="noopener">WhatsApp +56 9 7562 2259</a></p>
+      <p>Material de apoyo académico.</p>
+  </footer>
+
+  <script src="vendor/jspdf.umd.min.js" defer></script>
+  <script src="proyecto.js" defer></script>
+  <script src="calculo-cargas.js" defer></script>
+  <script src="calculo-alimentadores.js" defer></script>
+  <script src="alimentadores.js" defer></script>
+</body>
+</html>
