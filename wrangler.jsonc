@@ -8,5 +8,7 @@
   },
   "assets": {
     "directory": "./dist"
-  }
+  },
+  // Cloudflare compila las ramas con "wrangler preview", que exige este bloque aunque esté vacío.
+  "previews": {}
 }
