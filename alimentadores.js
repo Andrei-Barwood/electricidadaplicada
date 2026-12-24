@@ -22,7 +22,7 @@
   const lista = (l, v) => l.map(([k, n]) => `<option value="${k}"${String(k) === String(v) ? " selected" : ""}>${n}</option>`).join("");
   function ficha({ t, f, r }) {
     const id = t.id, campo = (k, n, c) => `<label class="dato"><span>${n}</span>${c.replace("@", `data-id="${id}" data-k="${k}" `)}</label>`;
-    const secciones = [["", r.auto ? `Automática: ${A.nombreSeccion(f.cable, r.auto)}` : "Automática"], ...A.serie(f.cable).S.map((s) => [s, A.nombreSeccion(f.cable, s)])];
+    const secciones = [["", r.auto ? `Auto: ${A.nombreSeccion(f.cable, r.auto)}` : "Auto"], ...A.serie(f.cable).S.map((s) => [s, A.nombreSeccion(f.cable, s)])];
     return `<article class="tramo ${t.tipo}" data-tramo="${id}">
       <header>${t.tipo === "sub" ? `<input type="text" class="nombre" data-sub="${id}" value="${escapar(t.nombre)}" aria-label="Nombre del subalimentador" />` : `<h3>${escapar(t.nombre)}</h3>`}
         <p>${LETRAS[t.tipo]}, ${t.tres ? "trifásico" : "monofásico"}${t.fase && tri && !t.tres ? ` en ${t.fase}` : ""}. ${numero(t.kw, 2)} kW, ${numero(t.i)} A${t.in ? `, protección de ${t.in} A` : ""}</p>
@@ -77,7 +77,7 @@
     tramos.forEach((q) => {
       const c = $(`sal-${q.t.id}`); if (!c) return;
       c.innerHTML = salida(q);
-      const s = document.querySelector(`select[data-id="${q.t.id}"][data-k="seccion"]`); if (s) s.options[0].textContent = q.r.auto ? `Automática: ${A.nombreSeccion(q.f.cable, q.r.auto)}` : "Automática";
+      const s = document.querySelector(`select[data-id="${q.t.id}"][data-k="seccion"]`); if (s) s.options[0].textContent = q.r.auto ? `Auto: ${A.nombreSeccion(q.f.cable, q.r.auto)}` : "Auto";
     });
     resumen(); arbol();
   }
