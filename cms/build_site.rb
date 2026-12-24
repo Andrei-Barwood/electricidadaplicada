@@ -51,6 +51,10 @@ module SubestacionesCMS
       eolica.css
       eolica.js
       calculo-eolica.js
+      emergencia.html
+      emergencia.css
+      emergencia.js
+      calculo-emergencia.js
       verificacion.html
       verificacion.css
       verificacion.js
