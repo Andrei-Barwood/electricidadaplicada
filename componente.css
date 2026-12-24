@@ -88,6 +88,8 @@ dd { margin: 0; color: var(--suave); }
 #circuito circle { fill: none; stroke: var(--suave); stroke-width: 2.5; }
 #circuito circle.falla { fill: #E3CA75; }
 #circuito .peligro { fill: none; stroke: var(--peligro); stroke-width: 3; stroke-dasharray: 5 5; }
+#circuito .trazo { fill: none; stroke: var(--tinta); stroke-width: 2.5; }
+#circuito path.tierra { stroke: #3E9B4F; stroke-width: 3; }
 #circuito text.peligro { fill: var(--peligro); stroke: none; font-weight: 600; }
 #estado.peligro { color: var(--peligro); }
 .mandos { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
@@ -97,7 +99,8 @@ button, .boton {
   font: 600 16px var(--sans); text-decoration: none; cursor: pointer; touch-action: manipulation;
   user-select: none; -webkit-user-select: none;
 }
-#parada, #reponer, .boton.segundo { background: transparent; color: var(--tinta); border-color: var(--suave); }
+#parada, #reponer, .segundo { background: transparent; color: var(--tinta); border-color: var(--suave); }
+button:disabled { opacity: .45; cursor: default; }
 button.dentro { transform: translateY(2px); filter: brightness(.85); }
 label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
 input { width: 20px; height: 20px; accent-color: var(--boton); }
@@ -119,6 +122,7 @@ fieldset input:focus-visible + span { outline: 3px solid var(--vivo); outline-of
 #calor.alto b { font-weight: 600; }
 #reloj { margin: 0; color: var(--suave); font-variant-numeric: tabular-nums; }
 .prueba #estado { margin-top: 2px; }
+.mandos + #reloj { margin-top: 10px; }
 .prueba #circuito { max-width: 400px; margin-bottom: 6px; }
 .prueba .nota { margin: 0; }
 

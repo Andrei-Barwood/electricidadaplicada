@@ -1,4 +1,4 @@
-/* Automático termomagnético C10 en 3D. Modelo hecho por código sobre visor3d.js.
+/* Automático termomagnético C10 en 3D. Modelo hecho por código sobre visor3d.js y caja-riel.js.
    1 = borne superior, 2 = inferior. El corte se mira desde un costado: z hacia el frente, y hacia arriba. */
 (() => {
   "use strict";
@@ -112,7 +112,7 @@
 
   const visor = Visor3D.crear();
   if (!visor) return;
-  const { scene, corte, mat, M, V, grupo, malla, bloque, perfil, tubo, resorte, tornillo, rotulo, conductor, encender } = visor;
+  const { scene, corte, mat, M, V, grupo, malla, bloque, tubo, resorte, tornillo, rotulo, conductor, encender } = visor;
 
   /* ---------- Piezas ---------- */
 
@@ -120,28 +120,7 @@
   [linea, salida].forEach((m) => { m.metalness = 0.5; });
   const indigo = mat("#485199", 0, 0.5);
 
-  const riel = grupo(perfil(M.riel, [
-    [-1.75, 0], [-1.75, -0.1], [-1.35, -0.1], [-1.35, -0.75], [1.35, -0.75], [1.35, -0.1],
-    [1.75, -0.1], [1.75, 0], [1.25, 0], [1.25, -0.65], [-1.25, -0.65], [-1.25, 0],
-  ], 6));
-
-  // Caja: dos costados con la silueta escalonada y el contorno entre ellos
-  const silueta = [[-4.25, 0], [4.25, 0], [4.25, 4.4], [2.25, 4.4], [2.25, 6], [-2.25, 6], [-2.25, 4.4], [-4.25, 4.4]];
-  const X = [-0.8, 0.8];
-  const costado = grupo(perfil(M.claro, silueta, 0.1, -0.85));
-  const cuerpo = grupo(
-    perfil(M.claro, silueta, 0.1, 0.85),
-    bloque(M.claro, X, [-4.25, 4.25], [0, 0.15]),
-    ...[1, -1].flatMap((s) => {
-      const y = (a, b) => (s > 0 ? [a, b] : [-b, -a]);
-      return [
-        bloque(M.claro, X, y(4.1, 4.25), [0.15, 4.4]), bloque(M.claro, X, y(2.1, 4.25), [4.25, 4.4]),
-        bloque(M.claro, X, y(2.1, 2.25), [4.4, 6]), bloque(M.hueco, [-0.4, 0.4], y(4.24, 4.27), [2.1, 3.0]),
-      ];
-    }),
-    bloque(M.claro, X, [1.35, 2.25], [5.85, 6]), bloque(M.claro, X, [-2.25, -0.55], [5.85, 6]),
-    bloque(M.claro, [0.36, 0.8], [-0.55, 1.35], [5.85, 6]), bloque(M.claro, [-0.8, -0.36], [-0.55, 1.35], [5.85, 6]),
-  );
+  const { riel, costado, cuerpo } = CajaRiel.crear(visor, { ancho: 1.8, polos: [0] });
   const frente = rotulo(1.7, 4.4, (t, g) => {
     g.fillStyle = "#303030"; g.strokeStyle = "#303030"; g.lineWidth = 0.025;
     t("Q1", 0.85, 0.45, 0.4);
