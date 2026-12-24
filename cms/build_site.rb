@@ -60,6 +60,7 @@ module SubestacionesCMS
       FileUtils.cp(sync_src, File.join(DIST_DIR, "electricidad-aplicada.html")) if File.file?(sync_src)
 
       copy_dir_clean(File.join(ROOT_DIR, "vendor"), File.join(DIST_DIR, "vendor"))
+      copy_dir_clean(File.join(ROOT_DIR, "componentes"), File.join(DIST_DIR, "componentes"))
       copy_dir_clean(
         File.join(ROOT_DIR, "magia"),
         File.join(DIST_DIR, "magia"),

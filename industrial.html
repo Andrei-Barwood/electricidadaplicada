@@ -15,7 +15,8 @@
       <p class="eyebrow">Electricidad Aplicada · laboratorio</p>
       <h1>Simulador Industrial</h1>
       <p class="intro">Automatización industrial: Fuerza, Control, Contactores y Motores Trifásicos. Arrastra de un borne a otro para tender la fase o el neutro.</p>
-      <a href="simulador.html" class="button ready" style="position:absolute; top:20px; right:20px; text-decoration:none;">🏠 Modo Domiciliario</a>
+      <a href="simulador.html" class="button ready" style="position:absolute; top:20px; right:20px; text-decoration:none;" id="modo-domiciliario">🏠 Modo Domiciliario</a>
+      <script>if (window.self !== window.top) document.getElementById("modo-domiciliario").style.display = "none"; // la portada ya tiene su pestaña</script>
     </header>
 
     <section class="catalog" aria-label="Dificultad y plantilla">
