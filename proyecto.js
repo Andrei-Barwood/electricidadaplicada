@@ -11,8 +11,16 @@ const Proyecto = (() => {
   function guardar(cambios) {
     const datos = { ...leer(), ...cambios };
     try { localStorage.setItem(CLAVE, JSON.stringify(datos)); } catch (e) { /* sin almacenamiento: vale para esta visita */ }
+    avisar.forEach((f) => f());
     return datos;
   }
+  const avisar = [], alGuardar = (f) => avisar.push(f); // quien quiera saber que algo cambió
+
+  /* Fotos de la verificación, en la base del navegador. Sin ella, por ejemplo en navegación privada, responde null.
+     fn recibe el almacén y devuelve una petición; el resultado llega cuando la transacción termina completa. */
+  let base = null;
+  const abrirBase = () => (base = base || new Promise((si) => { try { const p = indexedDB.open("ea-verificacion", 1); p.onupgradeneeded = () => p.result.createObjectStore("fotos", { keyPath: "id" }); p.onsuccess = () => si(p.result); p.onerror = () => si(null); } catch (e) { si(null); } }));
+  async function fotos(modo, fn) { const b = await abrirBase(); if (!b) return null; return new Promise((si) => { let q; const t = b.transaction("fotos", modo); t.oncomplete = () => si(q && q.result !== undefined ? q.result : true); t.onerror = t.onabort = () => si(null); q = fn(t.objectStore("fotos")); }); }
   // Borra solo lo de un paso: los demás conservan lo suyo
   function borrar(claves) {
     const datos = leer();
@@ -43,5 +51,5 @@ const Proyecto = (() => {
   noche.addEventListener("click", () => ponerTema("night", true));
   ponerTema(document.documentElement.getAttribute("data-theme") === "day" ? "day" : "night", false);
 
-  return { leer, guardar, borrar, archivo, numero };
+  return { leer, guardar, borrar, archivo, numero, alGuardar, fotos };
 })();
