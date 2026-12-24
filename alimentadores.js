@@ -22,7 +22,7 @@
   const lista = (l, v) => l.map(([k, n]) => `<option value="${k}"${String(k) === String(v) ? " selected" : ""}>${n}</option>`).join("");
   function ficha({ t, f, r }) {
     const id = t.id, campo = (k, n, c) => `<label class="dato"><span>${n}</span>${c.replace("@", `data-id="${id}" data-k="${k}" `)}</label>`;
-    const secciones = [["", r.auto ? `Automática: ${numero(r.auto)}` : "Automática"], ...A.S.filter((s) => s >= 1.5).map((s) => [s, `${numero(s)} mm²`])];
+    const secciones = [["", r.auto ? `Automática: ${A.nombreSeccion(f.cable, r.auto)}` : "Automática"], ...A.serie(f.cable).S.map((s) => [s, A.nombreSeccion(f.cable, s)])];
     return `<article class="tramo ${t.tipo}" data-tramo="${id}">
       <header>${t.tipo === "sub" ? `<input type="text" class="nombre" data-sub="${id}" value="${escapar(t.nombre)}" aria-label="Nombre del subalimentador" />` : `<h3>${escapar(t.nombre)}</h3>`}
         <p>${LETRAS[t.tipo]}, ${t.tres ? "trifásico" : "monofásico"}${t.fase && tri && !t.tres ? ` en ${t.fase}` : ""}. ${numero(t.kw, 2)} kW, ${numero(t.i)} A${t.in ? `, protección de ${t.in} A` : ""}</p>
@@ -42,7 +42,7 @@
   function salida({ t, f, r }) {
     if (r.error) return `<p class="mal">${r.error}</p>`;
     const porque = { minima: "Es la sección mínima permitida.", caida: "La sección la fija la caída de tensión.", capacidad: "La sección la fija la corriente." }[r.porque];
-    const c = [["Fase", `${numero(r.s)} mm²`], ["Neutro", r.neutro ? `${numero(r.neutro)} mm²` : "No lleva"], ["Tierra", `${numero(r.pe)} mm²`], ["Ducto", ductoTexto(f, r)], ["Admite", `${numero(r.capacidad)} A`], ["Caída", r.pct ? `${numero(r.pct, 2)} %` : "Falta el largo"], ...(t.tipo === "alimentador" || !r.pct ? [] : [["Acumulada", `${numero(r.total, 2)} %`]])];
+    const c = [["Fase", A.nombreSeccion(f.cable, r.s)], ["Neutro", r.neutro ? A.nombreSeccion(f.cable, r.neutro) : "No lleva"], ["Tierra", A.nombreSeccion(f.cable, r.pe)], ["Ducto", ductoTexto(f, r)], ["Admite", `${numero(r.capacidad)} A`], ["Caída", r.pct ? `${numero(r.pct, 2)} %` : "Falta el largo"], ...(t.tipo === "alimentador" || !r.pct ? [] : [["Acumulada", `${numero(r.total, 2)} %`]])];
     return `<dl>${c.map(([n, v]) => `<div><dt>${n}</dt><dd>${v}</dd></div>`).join("")}</dl>${!f.seccion ? `<p class="porque">${porque}</p>` : ""}${r.avisos.map(([m, p]) => `<p class="mal">${m} <small>${p}</small></p>`).join("")}`;
   }
   const pintarFichas = () => { $("tramos").innerHTML = tramos.map(ficha).join(""); };
@@ -77,7 +77,7 @@
     tramos.forEach((q) => {
       const c = $(`sal-${q.t.id}`); if (!c) return;
       c.innerHTML = salida(q);
-      const s = document.querySelector(`select[data-id="${q.t.id}"][data-k="seccion"]`); if (s) s.options[0].textContent = q.r.auto ? `Automática: ${numero(q.r.auto)}` : "Automática";
+      const s = document.querySelector(`select[data-id="${q.t.id}"][data-k="seccion"]`); if (s) s.options[0].textContent = q.r.auto ? `Automática: ${A.nombreSeccion(q.f.cable, q.r.auto)}` : "Automática";
     });
     resumen(); arbol();
   }
@@ -94,6 +94,7 @@
       if (k === "cable" || k === "desde") { todo(); const n = document.querySelector(`[data-id="${id}"][data-k="${k}"]`); if (n) n.focus(); return; }
     } else if (q.id === "temp") e.temp = limpio(q.value) || 30;
     else if (q.id === "neutro") e.neutro = q.value;
+    else if (q.id === "habitual") { e.habitual = q.value; Object.values(e.filas).forEach((f) => { delete f.cable; delete f.seccion; }); todo(); return; }
     else if (q.id === "reunion") { e.reunion = q.checked; todo(); return; }
     else return;
     refrescar();
@@ -110,7 +111,7 @@
 
   $("bajar").addEventListener("click", () => Memoria.emitir("alimentadores"));
 
-  $("temp").value = String(e.temp).replace(".", ","); $("neutro").value = e.neutro; $("reunion").checked = e.reunion;
+  $("temp").value = String(e.temp).replace(".", ","); $("neutro").value = e.neutro; $("habitual").value = e.habitual || ""; $("reunion").checked = e.reunion;
   $("neutro").closest(".campo").hidden = !tri;
   todo();
 })();

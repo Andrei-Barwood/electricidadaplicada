@@ -1,5 +1,5 @@
 /* Corrientes de cortocircuito por el método de las impedancias, sobre los tramos de calculo-alimentadores.js.
-   Impedancias en ohm, corrientes en A. Solo cálculo, sin página. */
+   Impedancias en ohm, corrientes en A. El factor k de cada aislación está en CalculoAlimentadores.CABLES (IEC 60364-4-43). Solo cálculo, sin página. */
 const CalculoCortocircuito = (() => {
   "use strict";
 
@@ -7,7 +7,6 @@ const CalculoCortocircuito = (() => {
   const VF = 220, VL = 380, RAIZ3 = Math.sqrt(3), X = 0.08;
   const CMAX = 1.05, CMIN = 0.95;                 // factores de tensión en baja tensión, IEC 60909
   const RHO = { cu: 18.51, al: 29.41 };           // ohm·mm²/km a 20 °C, para la línea de la red
-  const K = { 70: 115, 90: 143 };                 // cobre con aislación termoplástica de 70 °C y XLPE de 90 °C, IEC 60364-4-43
   const PODERES = [3, 4.5, 6, 10, 15, 20, 25, 36, 50, 70, 100]; // kA
   // Veces In en que dispara con seguridad la parte magnética
   const CURVAS = { B: ["Curva B", 5], C: ["Curva C", 10], D: ["Curva D", 20], M: ["Guardamotor", 13], R: ["Regulable, a 10 In", 10] };
@@ -31,7 +30,7 @@ const CalculoCortocircuito = (() => {
   }
 
   function cable(q, seccion, caliente) {
-    const c = AL.CABLES[q.f.cable], km = (+q.f.largo || 0) / 1000, r = AL.R20[c.r][AL.S.indexOf(seccion)];
+    const c = AL.CABLES[q.f.cable], km = (+q.f.largo || 0) / 1000, r = AL.resistencia(q.f.cable, seccion);
     return { r: r * (caliente ? 1 + 0.00393 * (c.temp - 20) : 1) * km, x: X * km };
   }
 
@@ -53,7 +52,7 @@ const CalculoCortocircuito = (() => {
       const pide = (t.tipo === "alimentador" ? 1.2 : 1) * iMax / 1000, poder = PODERES.find((p) => p >= pide - 1e-9) || null;
       if (!poder) avisos.push(`Pide un poder de corte de ${pide.toFixed(0)} kA, sobre lo habitual.`);
       // Esfuerzo térmico: energía que soporta el conductor y tiempo que aguanta la falla mayor
-      const k = K[AL.CABLES[q.f.cable].temp], iTierra = (CMAX * VF) / modulo(ini.lazo);
+      const k = AL.CABLES[q.f.cable].k, iTierra = (CMAX * VF) / modulo(ini.lazo);
       const energia = (k * r.s) ** 2, tFase = energia / iMax ** 2, tPe = (k * r.pe) ** 2 / iTierra ** 2, aguanta = Math.min(tFase, tPe), limite = tPe < tFase ? (k * r.pe) ** 2 : energia;
       const termico = aguanta >= 0.1 ? "bien" : "ficha"; // bajo 0,1 s manda la energía que deja pasar la protección
       // Disparo con la falla más débil: fase a tierra o a neutro, al final, con el conductor caliente
@@ -65,6 +64,6 @@ const CalculoCortocircuito = (() => {
     return { z0, iEmpalme: maxima(z0), filas };
   }
 
-  return { X, CMAX, CMIN, RHO, KTERMICO: K, CURVAS, HABITUAL, PODERES, red, evaluar, modulo };
+  return { X, CMAX, CMIN, RHO, CURVAS, HABITUAL, PODERES, red, evaluar, modulo };
 })();
 if (typeof module !== "undefined") module.exports = CalculoCortocircuito;
