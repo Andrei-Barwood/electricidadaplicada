@@ -16,7 +16,26 @@ module SubestacionesCMS
       simulador.html
       simulador.css
       sketch.js
+      industrial.html
       industrial.js
+      componente.css
+      visor3d.js
+      caja-riel.js
+      modulo-tecla.js
+      contactor.html
+      contactor.js
+      rele-termico.html
+      rele-termico.js
+      motor.html
+      motor.js
+      automatico.html
+      automatico.js
+      diferencial.html
+      diferencial.js
+      interruptor-912.html
+      interruptor-912.js
+      conmutador-924.html
+      conmutador-924.js
       _headers
       favicon.jpeg
     ].freeze
