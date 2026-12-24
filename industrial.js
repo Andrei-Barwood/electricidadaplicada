@@ -276,9 +276,9 @@ class Motor3Phase extends Component {
     fill(COLORS.text);
     textAlign(CENTER, CENTER);
     textSize(Math.max(14, Math.round(28 * s)));
+    noStroke();
     text("M", this.x, this.y);
     if (this.running) {
-      noStroke();
       textSize(Math.max(9, Math.round(13 * s)));
       text(this.direction === 1 ? "HORARIO" : "ANTIHORARIO", this.x, this.y + 30 * s);
     }
@@ -289,19 +289,20 @@ class Motor3Phase extends Component {
 
 class VFD extends Component {
   constructor(id, x, y, label="Variador Frec. (VFD)") {
-    super(id, x, y, label, 200, 240);
+    super(id, x, y, label, 250, 240);
     this.l1 = this.addNode(id+"-L1", -60, -100, "load", "L1");
     this.l2 = this.addNode(id+"-L2", -20, -100, "load", "L2");
     this.l3 = this.addNode(id+"-L3", 20, -100, "load", "L3");
     
     this.v24 = this.addNode(id+"-24V", 60, -100, "aux", "24V");
     
-    this.di1 = this.addNode(id+"-DI1", -60, 100, "aux", "DI1 (FWD)");
-    this.di2 = this.addNode(id+"-DI2", -20, 100, "aux", "DI2 (REV)");
+    this.di1 = this.addNode(id+"-DI1", -100, 100, "aux", "DI1 (FWD)");
+    this.di2 = this.addNode(id+"-DI2", -40, 100, "aux", "DI2 (REV)");
     
-    this.u = this.addNode(id+"-U", 20, 100, "load", "U");
-    this.v = this.addNode(id+"-V", 60, 100, "load", "V");
-    this.w = this.addNode(id+"-W", 80, 100, "load", "W");
+    // Salidas al motor. Nunca "this.w": es el ancho del componente.
+    this.outU = this.addNode(id+"-U", 20, 100, "load", "U");
+    this.outV = this.addNode(id+"-V", 60, 100, "load", "V");
+    this.outW = this.addNode(id+"-W", 100, 100, "load", "W");
     
     this.frequency = 0.0;
     this.targetFreq = 0.0;
@@ -343,9 +344,9 @@ class VFD extends Component {
       edges.push([this.l1, this.v24]); // 24V source derived from L1
     }
     if (this.running) {
-      edges.push([this.l1, this.u]);
-      edges.push([this.direction === 1 ? this.l2 : this.l3, this.v]);
-      edges.push([this.direction === 1 ? this.l3 : this.l2, this.w]);
+      edges.push([this.l1, this.outU]);
+      edges.push([this.direction === 1 ? this.l2 : this.l3, this.outV]);
+      edges.push([this.direction === 1 ? this.l3 : this.l2, this.outW]);
     }
     return edges;
   }
@@ -1469,7 +1470,7 @@ function analizarCircuito() {
 
 function setup() {
   pixelDensity(typeof window !== "undefined" && window.devicePixelRatio ? Math.min(window.devicePixelRatio, 2) : 1);
-  const canvas = createCanvas(1300, 950);
+  const canvas = createCanvas(ANCHO_LIENZO, ALTO_MINIMO); // loadLevel ajusta el alto
   canvas.parent("simulator-canvas");
   
   // Link toolbar buttons
@@ -1532,11 +1533,22 @@ function nextLevelTemplate() {
   loadLevel(select.value);
 }
 
+// Alto del lienzo según lo que ocupa la plantilla. La hoja de estilos es compartida con el domiciliario y
+// fija otra proporción, así que aquí se declara la del lienzo real: si no, todo se ve aplastado.
+const ANCHO_LIENZO = 1300, ALTO_MINIMO = 620, MARGEN_INFERIOR = 110;
+function fitCanvas() {
+  const fondo = Math.max(...components.map(c => c.y + c.h / 2));
+  resizeCanvas(ANCHO_LIENZO, Math.max(ALTO_MINIMO, Math.round(fondo + MARGEN_INFERIOR)));
+  const lienzo = document.querySelector("#simulator-canvas canvas");
+  if (lienzo) lienzo.style.setProperty("aspect-ratio", `${width} / ${height}`);
+}
+
 function loadLevel(id) {
   const def = LEVELS.find(l => l.id === id) || generateLevelFallback(id);
   nodes = []; wires = []; components = []; draggingFrom = null;
   activePLC = null; plcGridData = [];
   activeLevel = { id: def.id, headline: def.headline, objective: def.objective, rules: def.build() };
+  fitCanvas();
     
   const titleEl = document.getElementById("level-title");
   if (titleEl && activeLevel.headline) titleEl.textContent = activeLevel.headline;
@@ -2216,9 +2228,9 @@ function autocompleteCurrentLevel() {
       connect(src.l1, vfd.l1, "L1");
       connect(src.l2, vfd.l2, "L2");
       connect(src.l3, vfd.l3, "L3");
-      connect(vfd.u, m1.u1, "L1");
-      connect(vfd.v, m1.v1, "L2");
-      connect(vfd.w, m1.w1, "L3");
+      connect(vfd.outU, m1.u1, "L1");
+      connect(vfd.outV, m1.v1, "L2");
+      connect(vfd.outW, m1.w1, "L3");
       if (pFwd) {
         connect(vfd.v24, pFwd.n1, "L1");
         connect(pFwd.n2, vfd.di1, "L1");
