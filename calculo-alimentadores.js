@@ -137,13 +137,13 @@ const CalculoAlimentadores = (() => {
      Devuelve [{ t: tramo, f: lo elegido, r: resultado, padre }]. */
   function arbol(base, e, cargas) {
     const tri = cargas.sistema === "tri", temp = +e.temp || 30;
-    const dim = (t, previa) => { const f = ajuste(t, e); return { t, f, r: dimensionar({ ...t, largo: +f.largo || 0, cable: f.cable, metodo: f.metodo, circuitos: +f.circuitos || 1, forzada: f.seccion || null, temp, neutro: e.neutro, reunion: e.reunion, previa }) }; };
+    const dim = (t0, previa) => { const f = ajuste(t0, e), t = +f.in && t0.in ? { ...t0, in: +f.in, propuesta: t0.in } : t0; return { t, f, r: dimensionar({ ...t, largo: +f.largo || 0, cable: f.cable, metodo: f.metodo, circuitos: +f.circuitos || 1, forzada: f.seccion || null, temp, neutro: e.neutro, reunion: e.reunion, previa }) }; };
     const general = dim(base[0], 0), circuitos = base.slice(1), g = general.r.total || 0;
     const padre = (t) => { const d = ajuste(t, e).desde; return e.subs.some((s) => s.id === d) ? d : "general"; };
     const subs = e.subs.map((s) => dim({ id: s.id, nombre: s.nombre, desde: "Tablero general", hasta: s.nombre, tipo: "sub", tres: tri, fase: "3F", fp: +cargas.fp || 0.93, ...cargaDe(circuitos.filter((t) => padre(t) === s.id), tri) }, g));
     return [general, ...subs.flatMap((s) => [s, ...circuitos.filter((t) => padre(t) === s.t.id).map((t) => ({ ...dim({ ...t, desde: s.t.nombre }, s.r.total || g), padre: s.t.id }))]), ...circuitos.filter((t) => padre(t) === "general").map((t) => ({ ...dim(t, g), padre: "general" }))];
   }
 
-  return { X, cargaDe, NUEVO, ajuste, arbol, S, CABLES, METODOS, CAPACIDAD, DUCTOS, R20, MAX_TRAMO, MAX_TOTAL, factorAgrupacion, factorTemperatura, proteccionPE, caida, dimensionar, desdeCargas };
+  return { PROTECCIONES, X, cargaDe, NUEVO, ajuste, arbol, S, CABLES, METODOS, CAPACIDAD, DUCTOS, R20, MAX_TRAMO, MAX_TOTAL, factorAgrupacion, factorTemperatura, proteccionPE, caida, dimensionar, desdeCargas };
 })();
 if (typeof module !== "undefined") module.exports = CalculoAlimentadores;

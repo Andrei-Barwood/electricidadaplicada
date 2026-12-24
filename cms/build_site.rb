@@ -39,6 +39,10 @@ module SubestacionesCMS
       iluminacion.css
       iluminacion.js
       calculo-iluminacion.js
+      protecciones.html
+      protecciones.css
+      protecciones.js
+      calculo-protecciones.js
       formulas.js
       memoria.js
       memoria-capitulos.js

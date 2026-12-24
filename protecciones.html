@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Protecciones: coordinación y selectividad</title>
+  <meta name="description" content="Compara las curvas de disparo de cada protección, revisa selectividad, partida de motores y agrupación de diferenciales según los pliegos RIC, con memoria de cálculo en PDF." />
+  <link rel="icon" href="favicon.jpeg?v=1" type="image/jpeg" />
+  <link rel="apple-touch-icon" href="favicon.jpeg?v=1" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://electricidadaplicada.app/protecciones.html" />
+  <meta property="og:title" content="Protecciones: coordinación y selectividad" />
+  <meta property="og:description" content="Compara las curvas de disparo de cada protección, revisa selectividad, partida de motores y agrupación de diferenciales según los pliegos RIC, con memoria de cálculo en PDF." />
+  <meta property="og:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta property="og:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Protecciones: coordinación y selectividad" />
+  <meta name="twitter:description" content="Compara las curvas de disparo de cada protección, revisa selectividad, partida de motores y agrupación de diferenciales según los pliegos RIC, con memoria de cálculo en PDF." />
+  <meta name="twitter:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta name="twitter:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,650&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    (function () {
+      var t;
+      try { t = localStorage.getItem("ea-theme"); } catch (e) { t = null; }
+      if (t !== "day" && t !== "night") {
+        t = window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
+      }
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="portada.css" />
+  <link rel="stylesheet" href="proyecto.css" />
+  <link rel="stylesheet" href="protecciones.css" />
+</head>
+<body class="pagina">
+  <div class="lamina" aria-hidden="true"></div>
+
+  <header class="barra">
+    <a class="marca" href="index.html">Electricidad Aplicada</a>
+    <nav class="capitulos" aria-label="Diagnósticos del proyecto" id="pasos"></nav>
+    <div class="tema" role="group" aria-label="Tema de color">
+      <button type="button" id="theme-day">Día</button>
+      <button type="button" id="theme-night">Noche</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="entrada">
+      <h1>Protecciones</h1>
+      <p class="bajada">Ante una falla debe abrir solo la protección más cercana. Cada una se dibuja como una banda, entre lo más rápido y lo más lento que la norma le permite. Mientras las bandas no se toquen, hay selectividad.</p>
+    </div>
+
+    <div id="sin-datos" hidden>
+      <p>Este estudio usa los tramos de alimentadores y las corrientes de falla del paso de cortocircuito. Completa primero ese paso.</p>
+      <a class="boton" href="cortocircuito.html">Ir a cortocircuito</a>
+    </div>
+
+    <div id="con-datos">
+      <section class="vista-curvas" aria-labelledby="veredicto">
+        <svg viewBox="0 0 524 430" role="img" aria-label="Curvas de tiempo y corriente de las dos protecciones elegidas"><g id="curvas"></g></svg>
+        <div aria-live="polite">
+          <h2 id="veredicto"></h2>
+          <ul id="avisos"></ul>
+          <ul class="clave"><li><i class="o"></i><span id="n-arriba"></span></li><li><i class="c"></i><span id="n-abajo"></span></li><li id="n-partida" hidden><i class="p"></i><span>Partida del motor</span></li></ul>
+          <div id="lectura"></div>
+        </div>
+      </section>
+
+      <div class="acciones">
+        <button type="button" class="boton" id="bajar">Descargar memoria de cálculo</button>
+        <button type="button" class="boton segundo" data-memoria-completa>Memoria completa</button>
+        <button type="button" class="boton segundo" id="subir" hidden></button>
+      </div>
+
+      <section class="bloque" aria-labelledby="t-tabla">
+        <h2 id="t-tabla">Protecciones de la instalación</h2>
+        <p class="suave">Elige un circuito para ver sus curvas. Si cambias una nominal, la sección del conductor se recalcula también en Alimentadores.</p>
+        <table class="tabla-prot"><thead><tr><th scope="col">Tramo</th><th scope="col">Curva</th><th scope="col">Nominal</th><th scope="col">Razón</th><th scope="col">Sobrecarga</th><th scope="col">Cortocircuito</th></tr></thead><tbody id="tabla"></tbody></table>
+      </section>
+
+      <section class="bloque" id="partidas" aria-labelledby="t-motor">
+        <h2 id="t-motor">Partida de motores</h2>
+        <div class="ajustes">
+          <div class="campo corto"><label for="partida">Corriente, veces la nominal</label><input type="text" inputmode="decimal" id="partida" data-k="partida" autocomplete="off" /></div>
+          <div class="campo corto"><label for="tp">Duración, s</label><input type="text" inputmode="decimal" id="tp" data-k="tp" autocomplete="off" /></div>
+          <div class="campo ancho"><label for="servicio">Factor de servicio del motor</label><select id="servicio" data-k="servicio"><option value="1.15">Menor que 1,15: ajuste hasta 1,15 veces</option><option value="1.25">1,15 o más: ajuste hasta 1,25 veces</option></select></div>
+        </div>
+      </section>
+
+      <section class="bloque" aria-labelledby="t-dif">
+        <h2 id="t-dif">Diferenciales</h2>
+        <div class="ajustes">
+          <div class="campo"><label for="agrupar">Circuitos por diferencial</label><select id="agrupar" data-k="agrupar"><option value="1">Uno por circuito</option><option value="2">Hasta 2</option><option value="3">Hasta 3, el máximo</option></select></div>
+          <div class="campo ancho"><label for="general">Diferencial general</label><select id="general" data-k="general"><option value="S">300 mA, selectivo tipo S</option><option value="300">300 mA, instantáneo</option><option value="no">No lleva</option></select></div>
+        </div>
+        <ul id="grupos"></ul>
+        <p class="suave" id="general-nota"></p>
+        <p class="suave" id="clase-nota" hidden>Clase A, porque en Alimentadores marcaste cargas no lineales (RIC N°05, 7.8.3).</p>
+      </section>
+    </div>
+
+    <p class="suave norma">Estudio de coordinación según el RIC N°10 (5.1.4.2) y el RIC N°18 (6.2.3.2.8). Las bandas salen de los puntos de ensayo de la IEC 60898-1 y la IEC 60947-4-1, y la razón de 1,6 es la que usan los fabricantes. Con marca y modelo definidos, mandan sus curvas y tablas de selectividad. Es una guía académica: antes de declarar, revisa los pliegos vigentes en <a href="https://www.sec.cl/reglamento-de-seguridad-de-las-instalaciones-de-consumo-de-energia-electrica-decreto-08/" target="_blank" rel="noopener">sec.cl</a>.</p>
+  </main>
+
+  <footer class="pie">
+      <p>Andres Barbudo Rodriguez, CFT de Paillaco</p>
+      <p>Contacto personal: <a href="https://wa.me/56975622259" target="_blank" rel="noopener">WhatsApp +56 9 7562 2259</a></p>
+      <p>Material de apoyo académico.</p>
+  </footer>
+
+  <script src="vendor/jspdf.umd.min.js" defer></script>
+  <script src="vendor/fuente-formulas.js" defer></script>
+  <script src="proyecto.js" defer></script>
+  <script src="calculo-cargas.js" defer></script>
+  <script src="calculo-alimentadores.js" defer></script>
+  <script src="calculo-cortocircuito.js" defer></script>
+  <script src="calculo-tierra.js" defer></script>
+  <script src="calculo-iluminacion.js" defer></script>
+  <script src="calculo-protecciones.js" defer></script>
+  <script src="formulas.js" defer></script>
+  <script src="memoria.js" defer></script>
+  <script src="memoria-capitulos.js" defer></script>
+  <script src="protecciones.js" defer></script>
+</body>
+</html>
