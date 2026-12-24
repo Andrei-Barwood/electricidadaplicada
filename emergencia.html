@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sistemas de emergencia: respaldo, iluminación de seguridad y red inerte</title>
+  <meta name="description" content="Dimensiona el respaldo y la iluminación de emergencia de un edificio según el RIC N°08: grupo electrógeno, baterías, UPS, transferencia, vías de evacuación y red inerte, con memoria de cálculo en PDF." />
+  <link rel="icon" href="favicon.jpeg?v=1" type="image/jpeg" />
+  <link rel="apple-touch-icon" href="favicon.jpeg?v=1" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://electricidadaplicada.app/emergencia.html" />
+  <meta property="og:title" content="Sistemas de emergencia: respaldo, iluminación de seguridad y red inerte" />
+  <meta property="og:description" content="Dimensiona el respaldo y la iluminación de emergencia de un edificio según el RIC N°08: grupo electrógeno, baterías, UPS, transferencia, vías de evacuación y red inerte, con memoria de cálculo en PDF." />
+  <meta property="og:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta property="og:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Sistemas de emergencia: respaldo, iluminación de seguridad y red inerte" />
+  <meta name="twitter:description" content="Dimensiona el respaldo y la iluminación de emergencia de un edificio según el RIC N°08: grupo electrógeno, baterías, UPS, transferencia, vías de evacuación y red inerte, con memoria de cálculo en PDF." />
+  <meta name="twitter:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta name="twitter:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,650&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    (function () {
+      var t;
+      try { t = localStorage.getItem("ea-theme"); } catch (e) { t = null; }
+      if (t !== "day" && t !== "night") {
+        t = window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
+      }
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="portada.css" />
+  <link rel="stylesheet" href="proyecto.css" />
+  <link rel="stylesheet" href="emergencia.css" />
+</head>
+<body class="pagina">
+  <div class="lamina" aria-hidden="true"></div>
+
+  <header class="barra">
+    <a class="marca" href="index.html">Electricidad Aplicada</a>
+    <nav class="capitulos" aria-label="Diagnósticos del proyecto" id="pasos"></nav>
+    <div class="tema" role="group" aria-label="Tema de color">
+      <button type="button" id="theme-day">Día</button>
+      <button type="button" id="theme-night">Noche</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="entrada">
+      <h1>Emergencia</h1>
+      <p class="bajada">Cuando la red cae, cada carga tiene su propio plazo: hay las que esperan minutos, las que esperan segundos y las que no esperan nada. De ese plazo sale la fuente.</p>
+    </div>
+
+    <section class="vista" aria-labelledby="veredicto">
+      <div aria-live="polite">
+        <h2 id="veredicto"></h2>
+        <p id="motivo"></p>
+        <ul id="avisos"></ul>
+        <dl class="datos-g" id="resumen"></dl>
+      </div>
+      <figure><svg id="linea" role="img" aria-label="Qué funciona desde que se corta la red hasta que se agota la reserva"></svg><figcaption class="suave">Desde el corte hacia la derecha. El tiempo no está a escala.</figcaption></figure>
+    </section>
+
+    <div class="acciones">
+      <button type="button" class="boton" id="bajar">Descargar memoria de cálculo</button>
+      <button type="button" class="boton segundo" id="ejemplo">Ver un edificio de ejemplo</button>
+    </div>
+
+    <section class="bloque" aria-labelledby="t-lugar">
+      <h2 id="t-lugar">El recinto</h2>
+      <div class="ajustes">
+        <div class="campo"><label for="destino">Es alguno de estos</label><select id="destino" data-k="destino"></select></div>
+        <div class="campo corto"><label for="pisos">Pisos</label><input type="text" inputmode="decimal" id="pisos" data-k="pisos" autocomplete="off" /></div>
+        <div class="campo"><label for="estacionamiento">Estacionamiento cubierto, vehículos</label><input type="text" inputmode="decimal" id="estacionamiento" data-k="estacionamiento" autocomplete="off" placeholder="Si tiene" /></div>
+        <div class="campo"><label for="sistema">Alimentación</label><select id="sistema" data-k="sistema"><option value="">La del proyecto</option><option value="tri">Trifásica, 380/220 V</option><option value="mono">Monofásica, 220 V</option></select></div>
+      </div>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-cargas">
+      <h2 id="t-cargas">Cargas que no pueden parar</h2>
+      <p class="suave">Alarmas, combate de incendios, extracción de humos, ascensor de rescate, equipos médicos e iluminación de seguridad centralizada (RIC N°08, 6.3).</p>
+      <table class="lista-t"><thead><tr><th scope="col">Carga</th><th scope="col">kW</th><th scope="col">cos φ</th><th scope="col">Partida</th><th scope="col">Corte que tolera</th><th scope="col">Servicio</th><th scope="col"><span class="oculto">Quitar</span></th></tr></thead><tbody id="cargas"></tbody></table>
+      <div class="acciones chica"><button type="button" class="boton segundo" id="agregar">Agregar una carga</button><label class="traer" id="c-traer"><span class="oculto">Traer un circuito del proyecto</span><select id="traer"></select></label></div>
+    </section>
+
+    <section class="bloque" id="b-fuente" aria-labelledby="t-fuente">
+      <h2 id="t-fuente">La fuente</h2>
+      <div class="ajustes">
+        <fieldset class="campo tres"><legend>De dónde sale la energía</legend><div class="par"><label><input type="radio" name="fuente" data-k="fuente" value="grupo" /><span>Grupo electrógeno</span></label><label><input type="radio" name="fuente" data-k="fuente" value="bateria" /><span>Baterías</span></label><label><input type="radio" name="fuente" data-k="fuente" value="empalme" /><span>Otro empalme</span></label></div></fieldset>
+      </div>
+      <div class="ajustes" data-si="grupo">
+        <div class="campo corto"><label for="minutos">Autonomía, minutos</label><input type="text" inputmode="decimal" id="minutos" data-k="minutos" autocomplete="off" /></div>
+        <div class="campo corto"><label for="estanque">Estanque, litros</label><input type="text" inputmode="decimal" id="estanque" data-k="estanque" autocomplete="off" placeholder="Opcional" /></div>
+        <div class="campo corto"><label for="consumo">Consumo, litros por kWh</label><input type="text" inputmode="decimal" id="consumo" data-k="consumo" autocomplete="off" /></div>
+        <div class="campo corto"><label for="caida">Caída admitida al partir, %</label><input type="text" inputmode="decimal" id="caida" data-k="caida" autocomplete="off" /></div>
+        <div class="campo corto"><label for="altitud">Altura sobre el mar, m</label><input type="text" inputmode="decimal" id="altitud" data-k="altitud" autocomplete="off" placeholder="Bajo 1.000" /></div>
+        <div class="campo corto"><label for="ambiente">Temperatura del recinto, °C</label><input type="text" inputmode="decimal" id="ambiente" data-k="ambiente" autocomplete="off" placeholder="Hasta 40" /></div>
+        <div class="campo corto"><label for="lg">Generador a transferencia, m</label><input type="text" inputmode="decimal" id="lg" data-k="lg" autocomplete="off" /></div>
+        <div class="campo corto"><label for="minUps">Reserva de la UPS, minutos</label><input type="text" inputmode="decimal" id="minUps" data-k="minUps" autocomplete="off" /></div>
+      </div>
+      <div class="ajustes" data-si="bateria">
+        <div class="campo corto"><label for="vcc">Tensión del banco</label><select id="vcc" data-k="vcc"><option value="24">24 V</option><option value="48">48 V</option><option value="110.4">110 V</option><option value="216">220 V</option></select></div>
+        <div class="campo corto"><label for="minBat">Autonomía, minutos</label><input type="text" inputmode="decimal" id="minBat" data-k="minBat" autocomplete="off" placeholder="La que exige el pliego" /></div>
+      </div>
+      <dl class="equipos" id="equipos"></dl>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-luz">
+      <h2 id="t-luz">Iluminación de seguridad</h2>
+      <p class="suave">Solo cuenta la luz directa, porque en una emergencia no hay cómo asegurar los reflejos. Se busca la menor cantidad de luminarias que cumple, con dos como mínimo por zona.</p>
+      <ul id="zonas"></ul>
+      <div class="acciones chica"><button type="button" class="boton segundo" id="agregar-zona">Agregar una zona</button></div>
+      <h3>Puntos que siempre llevan luz</h3>
+      <div class="ajustes" id="puntos"></div>
+      <p class="suave" id="puntos-nota"></p>
+      <div class="ajustes">
+        <div class="campo"><label for="letrero">Letrero de salida: se lee desde, m</label><input type="text" inputmode="decimal" id="letrero" data-k="letrero" autocomplete="off" /></div>
+        <p class="dato" id="letrero-nota"></p>
+      </div>
+    </section>
+
+    <section class="bloque" id="b-inerte" aria-labelledby="t-inerte" hidden>
+      <h2 id="t-inerte">Red inerte de bomberos</h2>
+      <div class="ajustes">
+        <div class="campo corto"><label for="linerte">Fachada a la primera caja, m</label><input type="text" inputmode="decimal" id="linerte" data-k="linerte" autocomplete="off" /></div>
+        <div class="campo corto"><label for="altoPiso">Alto de cada piso, m</label><input type="text" inputmode="decimal" id="altoPiso" data-k="altoPiso" autocomplete="off" /></div>
+      </div>
+      <dl class="equipos" id="inerte"></dl>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-debe">
+      <h2 id="t-debe">Lo que también exige el pliego</h2>
+      <ul id="debe"></ul>
+    </section>
+
+    <p class="suave norma">Según el RIC N°08. Los tamaños de generador, UPS y baterías, el consumo y las corrientes de partida son valores típicos: confírmalos con las fichas. En recintos asistenciales y procesos riesgosos, el grupo de cada carga lo define el profesional responsable. Es una guía académica: antes de declarar, revisa los textos vigentes en <a href="https://www.sec.cl/" target="_blank" rel="noopener">sec.cl</a>.</p>
+  </main>
+
+  <footer class="pie">
+      <p>Andres Barbudo Rodriguez, CFT de Paillaco</p>
+      <p>Contacto personal: <a href="https://wa.me/56975622259" target="_blank" rel="noopener">WhatsApp +56 9 7562 2259</a></p>
+      <p>Material de apoyo académico.</p>
+  </footer>
+
+  <script src="vendor/jspdf.umd.min.js" defer></script>
+  <script src="vendor/fuente-formulas.js" defer></script>
+  <script src="proyecto.js" defer></script>
+  <script src="calculo-cargas.js" defer></script>
+  <script src="calculo-alimentadores.js" defer></script>
+  <script src="calculo-cortocircuito.js" defer></script>
+  <script src="calculo-tierra.js" defer></script>
+  <script src="calculo-iluminacion.js" defer></script>
+  <script src="calculo-protecciones.js" defer></script>
+  <script src="calculo-solar.js" defer></script>
+  <script src="calculo-eolica.js" defer></script>
+  <script src="calculo-emergencia.js" defer></script>
+  <script src="formulas.js" defer></script>
+  <script src="memoria.js" defer></script>
+  <script src="memoria-capitulos.js" defer></script>
+  <script src="emergencia.js" defer></script>
+</body>
+</html>

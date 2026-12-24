@@ -58,8 +58,8 @@ const CalculoExplicativa = (() => {
       if (g.malla) { const q = g.malla; suma("Puesta a tierra", `Conductor de cobre desnudo de ${num(q.sec, 0)} mm², malla`, "m", ((q.nx + 1) * q.b + (q.ny + 1) * q.a) * k); suma("Puesta a tierra", "Unión por soldadura exotérmica o conector enterrable", "un", (q.nx + 1) * (q.ny + 1) + (+q.nb || 0)); if (+q.nb) suma("Puesta a tierra", `Barra de cobre de 16 mm × ${num(q.Lb)} m`, "un", +q.nb); }
       suma("Puesta a tierra", "Camarilla de registro de 160 mm o más", "un", 1); if (+e.tierraLargo) suma("Puesta a tierra", `Conductor de puesta a tierra de ${g.texto}`, "m", +e.tierraLargo * k); else faltan.push("conductor de puesta a tierra");
     }
-    [["Generación solar", d.solar], ["Generación eólica", d.eolica]].forEach(([n, l]) => (l || []).forEach(([item, u, c]) => suma(n, item, u, u === "m" ? c * k : c)));
-    const filas = [...m.values()].map((q) => { const calc = q.unidad === "m" ? Math.ceil(q.calc - 1e-9) : Math.round(q.calc), propia = puesto(e.cant[q.clave]); return { ...q, calc, cant: propia ? +e.cant[q.clave] : calc, propia }; }), orden = ["Conductores", "Canalizaciones", "Protecciones", "Tableros", "Artefactos", "Puesta a tierra", "Generación solar", "Generación eólica", "Otros"];
+    [["Emergencia", d.emergencia], ["Generación solar", d.solar], ["Generación eólica", d.eolica]].forEach(([n, l]) => (l || []).forEach(([item, u, c]) => suma(n, item, u, u === "m" ? c * k : c)));
+    const filas = [...m.values()].map((q) => { const calc = q.unidad === "m" ? Math.ceil(q.calc - 1e-9) : Math.round(q.calc), propia = puesto(e.cant[q.clave]); return { ...q, calc, cant: propia ? +e.cant[q.clave] : calc, propia }; }), orden = ["Conductores", "Canalizaciones", "Protecciones", "Tableros", "Artefactos", "Puesta a tierra", "Emergencia", "Generación solar", "Generación eólica", "Otros"];
     e.extras.filter((x) => x.item && +x.cant > 0).forEach((x) => filas.push({ clave: x.id, grupo: "Otros", item: x.item, unidad: x.unidad || "un", calc: +x.cant, cant: +x.cant, extra: true }));
     return { filas: filas.filter((q) => q.cant > 0 || q.propia).sort((a, b) => orden.indexOf(a.grupo) - orden.indexOf(b.grupo) || a.item.localeCompare(b.item, "es", { numeric: true })), faltan };
   }
@@ -81,6 +81,7 @@ const CalculoExplicativa = (() => {
       const polos = d.tramos.reduce((s, q) => s + (q.t.tipo === "alimentador" || q.t.tipo === "sub" ? (q.t.tres ? 4 : 2) : q.t.tres ? 3 : 1), 0) + d.difs.reduce((s, q) => s + q.polos, 0); pon("tablero", "Tableros", `${TABLEROS[e.tablero][0]}. Gabinete ${e.material} ${TABLEROS[e.tablero][1]} e IK 07, con puerta exterior y cubierta cubre equipos. Capacidad de ${modulos(polos)} módulos ${(d.tableros || 1) > 1 ? "en total" : ""}, con 25 % de reserva para ampliación.`.replace(" ,", ","), "RIC N°02, 6.1.3, 6.1.16.3 y 6.1.21");
     }
     if (d.centros.some((c) => +c.enchufes || +c.luces)) pon("aparatos", "Enchufes, interruptores y luminarias", "Enchufes con alvéolos protegidos y contacto de tierra. Interruptores entre 0,80 y 1,40 m del piso, con efecto visible. Luminarias con sus partes metálicas a tierra.", "RIC N°10, 5.1.2");
+    if (d.emergencia) pon("emergencia", "Sistema de emergencia", d.emergenciaTexto, "RIC N°08");
     if (d.solar) pon("solar", "Generación solar", d.solarTexto, "RGR N°02/2024"); if (d.eolica) pon("eolica", "Generación eólica", d.eolicaTexto, "RGR N°03/2020");
     pon("cert", "Certificación", "Todos los productos sujetos a certificación cuentan con su certificado vigente, que se acompaña al informe de verificación inicial.", "RIC N°18, 6.2.4.1"); return l;
   }

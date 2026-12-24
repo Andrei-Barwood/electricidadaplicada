@@ -136,6 +136,7 @@ cortocircuito.html · .js · .css  corrientes de falla y respuesta de las protec
 tierra.html · .js · .css      sondeo, electrodo y contactos indirectos; cálculo en calculo-tierra.js
 iluminacion.html · .js · .css luminarias por recinto; cálculo en calculo-iluminacion.js
 protecciones.html · .js · .css coordinación y selectividad; cálculo en calculo-protecciones.js
+emergencia.html · .js · .css  respaldo e iluminación de seguridad (RIC N°08); cálculo en calculo-emergencia.js
 solar.html · .js · .css       generación fotovoltaica; cálculo y clima en calculo-solar.js
 eolica.html · .js · .css      generación eólica; cálculo y viento en calculo-eolica.js
 verificacion.html · .js · .css  verificación inicial (RIC N°19); criterios en calculo-verificacion.js
