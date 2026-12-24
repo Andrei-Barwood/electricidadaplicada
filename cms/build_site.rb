@@ -63,6 +63,10 @@ module SubestacionesCMS
       explicativa.css
       explicativa.js
       calculo-explicativa.js
+      mantenimiento.html
+      mantenimiento.css
+      mantenimiento.js
+      calculo-mantenimiento.js
       formulas.js
       memoria.js
       memoria-capitulos.js
