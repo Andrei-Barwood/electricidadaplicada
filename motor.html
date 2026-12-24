@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Motor trifásico M1 en 3D</title>
+  <meta name="claude:search" content="Modelo 3D interactivo de un motor trifásico de inducción, en español. Al bajar por la página se ve la placa, el despiece, la caja de bornes en estrella y triángulo y el campo magnético que gira. Al final se hace partir, se invierte el giro cambiando dos fases y se prueba qué pasa si falta una." />
+  <meta name="description" content="Un motor de inducción por dentro: bobinados, campo giratorio, jaula, estrella y triángulo, inversión de giro y falta de fase." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    // Mismo criterio que index.html: preferencia guardada o la del sistema.
+    (function () {
+      var root = document.documentElement;
+      if (root.getAttribute("data-theme")) return;
+      var t = null;
+      try { t = localStorage.getItem("ea-theme"); } catch (e) {}
+      if (t !== "day" && t !== "night") {
+        t = window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
+      }
+      root.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="componente.css" />
+</head>
+<body>
+  <header>
+    <a href="index.html">Electricidad Aplicada</a>
+  </header>
+
+  <main id="viaje">
+    <div id="escena" tabindex="0" role="img"
+         aria-label="Modelo 3D de un motor trifásico. Usa las flechas izquierda y derecha para girarlo.">
+      <div id="marcas" aria-hidden="true"></div>
+      <p id="sin-3d" hidden>Este navegador no pudo abrir la vista 3D (WebGL). La explicación y la prueba de partida funcionan igual.</p>
+      <p id="pista">Arrastra hacia los lados para girarlo</p>
+    </div>
+
+    <div id="pasos">
+      <section>
+        <div class="texto">
+          <h1>Motor trifásico M1</h1>
+          <p class="bajada">Un campo que gira arrastra a un rotor que no está conectado a nada. Baja para verlo girar.</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="texto">
+          <h2>La placa manda</h2>
+          <dl>
+            <div><dt>220 V Δ / 380 V Y</dt><dd>Cada bobinado es para 220 V. En una red de 380 V, este motor va en estrella.</dd></div>
+            <div><dt>3,4 A en estrella</dt><dd>El valor con que se ajusta el relé térmico.</dd></div>
+            <div><dt>2.850 rpm</dt><dd>El campo gira a 3.000. La diferencia es el deslizamiento.</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section>
+        <div class="texto">
+          <h2>El despiece</h2>
+          <p>En el estator, tres bobinados. En el rotor, una jaula de barras en cortocircuito, sin escobillas ni cables.</p>
+          <p class="nota">El ventilador va en el mismo eje: si el motor gira lento, también se enfría menos.</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="texto">
+          <h2>Seis bornes, dos conexiones</h2>
+          <fieldset id="conexion">
+            <legend>Puentes en la caja de bornes</legend>
+            <label><input type="radio" name="puente" id="puente-y" value="y" checked /><span>Estrella (Y)</span></label>
+            <label><input type="radio" name="puente" id="puente-d" value="d" /><span>Triángulo (Δ)</span></label>
+          </fieldset>
+          <p id="tension" role="status"></p>
+          <p class="nota">Los finales van corridos, W2-U2-V2, para que el triángulo se arme con tres puentes rectos.</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="texto">
+          <h2>Tres bobinados a 120°</h2>
+          <p>Cada color es una fase. Ocupan ranuras repartidas en la circunferencia, y cada una produce un campo en su propia dirección.</p>
+          <p class="nota">Se dibuja la versión de dos polos, con el entrehierro exagerado. En la realidad mide décimas de milímetro.</p>
+        </div>
+      </section>
+
+      <section class="largo">
+        <div class="texto">
+          <h2>El campo gira, en cámara lenta</h2>
+          <p>Las tres corrientes suben y bajan una después de otra. La suma de sus campos no cambia de tamaño: cambia de dirección.</p>
+          <ol id="secuencia">
+            <li>Máximo en la fase 1</li>
+            <li>Máximo en la fase 2</li>
+            <li>Máximo en la fase 3</li>
+          </ol>
+          <p class="nota">Una vuelta completa por ciclo: con 50 Hz, 3.000 por minuto. El rotor va un poco atrás; si lo alcanzara, dejaría de inducirse corriente en la jaula.</p>
+        </div>
+      </section>
+
+      <section class="prueba">
+        <div class="texto ancho">
+          <h2>Hazlo partir</h2>
+          <fieldset id="casos">
+            <legend>Alimentación</legend>
+            <label><input type="radio" name="caso" id="caso-normal" value="normal" checked /><span>L1, L2, L3</span></label>
+            <label><input type="radio" name="caso" id="caso-cambio" value="cambio" /><span>L2 y L3 cambiadas</span></label>
+            <label><input type="radio" name="caso" id="caso-falta" value="falta" /><span>Falta L3</span></label>
+          </fieldset>
+          <div class="mandos">
+            <button id="marcha" type="button">Partir</button>
+          </div>
+          <p id="reloj"></p>
+          <p id="estado" role="status"></p>
+          <svg id="circuito" viewBox="0 0 400 116" role="img" aria-label="Corrientes de las tres fases en el tiempo">
+            <g id="hilos"></g>
+          </svg>
+          <p class="nota">Unas 150 veces más lento que el real. Corrientes aproximadas para la placa del ejemplo.</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="texto">
+          <h2>Protégelo bien</h2>
+          <p>Para invertir el giro basta cambiar dos fases cualquiera. Detenlo antes y enclava los contactores.</p>
+          <p>La falta de fase quema motores, y el automático puede no notarla. La detecta el relé térmico, por el exceso de corriente en las otras dos.</p>
+          <p id="salida"><a class="boton" href="industrial.html#control-fuerza-7">Cablearlo con relé térmico</a></p>
+          <p><a class="boton segundo" href="rele-termico.html">Ver el relé térmico F2</a></p>
+          <p class="nota">Modelo didáctico propio. No representa una marca ni reemplaza la placa del motor.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="visor3d.js"></script>
+  <script src="motor.js"></script>
+</body>
+</html>
