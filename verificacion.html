@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Verificación inicial de una instalación eléctrica, RIC N°19</title>
+  <meta name="description" content="Registra la inspección, los ensayos por tablero y las fotos de una instalación eléctrica, compáralos con los límites del RIC N°19 y descarga el informe de verificación inicial en PDF." />
+  <link rel="icon" href="favicon.jpeg?v=1" type="image/jpeg" />
+  <link rel="apple-touch-icon" href="favicon.jpeg?v=1" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://electricidadaplicada.app/verificacion.html" />
+  <meta property="og:title" content="Verificación inicial de una instalación eléctrica, RIC N°19" />
+  <meta property="og:description" content="Registra la inspección, los ensayos por tablero y las fotos de una instalación eléctrica, compáralos con los límites del RIC N°19 y descarga el informe de verificación inicial en PDF." />
+  <meta property="og:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta property="og:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Verificación inicial de una instalación eléctrica, RIC N°19" />
+  <meta name="twitter:description" content="Registra la inspección, los ensayos por tablero y las fotos de una instalación eléctrica, compáralos con los límites del RIC N°19 y descarga el informe de verificación inicial en PDF." />
+  <meta name="twitter:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta name="twitter:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,650&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    (function () {
+      var t;
+      try { t = localStorage.getItem("ea-theme"); } catch (e) { t = null; }
+      if (t !== "day" && t !== "night") {
+        t = window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
+      }
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="portada.css" />
+  <link rel="stylesheet" href="proyecto.css" />
+  <link rel="stylesheet" href="verificacion.css" />
+</head>
+<body class="pagina">
+  <div class="lamina" aria-hidden="true"></div>
+
+  <header class="barra">
+    <a class="marca" href="index.html">Electricidad Aplicada</a>
+    <nav class="capitulos" aria-label="Diagnósticos del proyecto" id="pasos"></nav>
+    <div class="tema" role="group" aria-label="Tema de color">
+      <button type="button" id="theme-day">Día</button>
+      <button type="button" id="theme-night">Noche</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="entrada">
+      <h1>Verificación inicial</h1>
+      <p class="bajada">Antes de energizar se mira; después se mide. Cada punto conforme cierra una parte del círculo, y el informe queda listo cuando se completa.</p>
+    </div>
+
+    <section class="vista" aria-labelledby="veredicto">
+      <svg viewBox="-160 -160 320 320" role="img" aria-label="Avance de la verificación"><g id="rueda"></g></svg>
+      <div aria-live="polite">
+        <h2 id="veredicto"></h2>
+        <ul id="fallas"></ul>
+        <ul id="faltan"></ul>
+      </div>
+    </section>
+
+    <div class="acciones">
+      <button type="button" class="boton" id="bajar">Descargar informe</button>
+      <button type="button" class="boton segundo" id="nueva">Empezar otra verificación</button>
+    </div>
+    <p class="suave">Sin medidas, el informe sale con las casillas en blanco y sirve de planilla para llevar a terreno.</p>
+
+    <section class="bloque" aria-labelledby="t-inst">
+      <h2 id="t-inst">Quién verifica y con qué</h2>
+      <div class="ajustes">
+        <div class="campo"><label for="nombre">Instalador autorizado</label><input type="text" id="nombre" data-k="inst.nombre" autocomplete="off" /></div>
+        <div class="campo corto"><label for="licencia">Licencia SEC, clase y número</label><input type="text" id="licencia" data-k="inst.licencia" autocomplete="off" /></div>
+        <div class="campo corto"><label for="fecha">Fecha</label><input type="date" id="fecha" data-k="inst.fecha" /></div>
+        <div class="campo"><label for="equipo">Instrumento, marca y modelo</label><input type="text" id="equipo" data-k="inst.equipo" autocomplete="off" /></div>
+        <div class="campo corto"><label for="serie">Número de serie</label><input type="text" id="serie" data-k="inst.serie" autocomplete="off" /></div>
+        <div class="campo corto"><label for="calibracion">Última calibración</label><input type="text" id="calibracion" data-k="inst.calibracion" autocomplete="off" /></div>
+      </div>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-insp">
+      <h2 id="t-insp">Inspección, sin energía</h2>
+      <p class="suave">Va antes de los ensayos y antes de alimentar la instalación.</p>
+      <ul id="inspeccion"></ul>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-ens">
+      <h2 id="t-ens">Ensayos por circuito</h2>
+      <p class="suave" id="origen"></p>
+      <div class="ajustes">
+        <div class="campo"><label for="esquema">Esquema de puesta a tierra</label><select id="esquema" data-k="esquema"><option value="TN">TN, neutro y tierra unidos</option><option value="TT">TT, tierra separada</option></select></div>
+        <label class="casilla ancha"><input type="checkbox" data-k="dps" /><span>Hay descargadores que no se pueden desconectar <small>Se ensaya a 250 V y se exige 1 MΩ</small></span></label>
+      </div>
+      <div id="circuitos"></div>
+      <details id="agregar"><summary>Agregar un circuito a mano</summary><div class="ajustes">
+        <div class="campo"><label for="p-nombre">Nombre</label><input type="text" id="p-nombre" autocomplete="off" /></div>
+        <div class="campo corto"><label for="p-in">Protección, A</label><select id="p-in"></select></div>
+        <div class="campo corto"><label for="p-curva">Curva</label><select id="p-curva"><option>B</option><option selected>C</option><option>D</option></select></div>
+        <div class="campo corto"><label for="p-dif">Diferencial</label><select id="p-dif"><option value="30">30 mA</option><option value="300">300 mA</option><option value="no">No lleva</option></select></div>
+        <button type="button" class="boton segundo" id="p-agregar">Agregar</button>
+      </div></details>
+    </section>
+
+    <section class="bloque" id="b-dif" aria-labelledby="t-dif">
+      <h2 id="t-dif">Diferenciales</h2>
+      <p class="suave">Mide la corriente con que abren y el tiempo a su corriente asignada.</p>
+      <div id="diferenciales"></div>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-gen">
+      <h2 id="t-gen">Puesta a tierra y funcionamiento</h2>
+      <div class="ajustes"><div class="campo corto"><label for="ra">Resistencia medida, Ω</label><input type="text" inputmode="decimal" id="ra" data-k="gen.ra" autocomplete="off" /><p class="suave" id="ra-nota"></p></div></div>
+      <ul id="generales"></ul>
+    </section>
+
+    <section class="bloque" id="b-luz" aria-labelledby="t-luz">
+      <h2 id="t-luz">Iluminancia</h2>
+      <div class="ajustes" id="recintos"></div>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-fotos">
+      <h2 id="t-fotos">Informe fotográfico</h2>
+      <p class="suave">El pliego pide fotos de la ejecución y del resultado de cada ensayo. Se guardan solo en este dispositivo, sin su ubicación, y salen en el informe.</p>
+      <div class="ajustes">
+        <div class="campo"><label for="etapa">Qué muestra</label><select id="etapa"></select></div>
+        <label class="boton segundo subir" for="archivo">Agregar fotos</label><input type="file" id="archivo" accept="image/*" multiple />
+      </div>
+      <p class="error" id="foto-error" role="status" hidden></p>
+      <ul id="fotos"></ul>
+    </section>
+
+    <p class="suave norma">Según el RIC N°19: inspección (sección 6), pruebas y ensayos (sección 7) e informe de verificación inicial (8.1.2). Los tiempos de los diferenciales son los de la IEC 61008-1. La verificación la hace un instalador autorizado de la clase que corresponde (5.4), con instrumentos según la IEC 61557. Las instalaciones de generación y de carga de vehículos tienen además sus propios ensayos (7.1.5).</p>
+  </main>
+
+  <footer class="pie">
+      <p>Andres Barbudo Rodriguez, CFT de Paillaco</p>
+      <p>Contacto personal: <a href="https://wa.me/56975622259" target="_blank" rel="noopener">WhatsApp +56 9 7562 2259</a></p>
+      <p>Material de apoyo académico.</p>
+  </footer>
+
+  <script src="vendor/jspdf.umd.min.js" defer></script>
+  <script src="vendor/fuente-formulas.js" defer></script>
+  <script src="proyecto.js" defer></script>
+  <script src="calculo-cargas.js" defer></script>
+  <script src="calculo-alimentadores.js" defer></script>
+  <script src="calculo-cortocircuito.js" defer></script>
+  <script src="calculo-tierra.js" defer></script>
+  <script src="calculo-iluminacion.js" defer></script>
+  <script src="calculo-protecciones.js" defer></script>
+  <script src="calculo-solar.js" defer></script>
+  <script src="calculo-eolica.js" defer></script>
+  <script src="formulas.js" defer></script>
+  <script src="memoria.js" defer></script>
+  <script src="memoria-capitulos.js" defer></script>
+  <script src="calculo-verificacion.js" defer></script>
+  <script src="verificacion.js" defer></script>
+</body>
+</html>
