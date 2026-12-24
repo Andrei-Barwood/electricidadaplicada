@@ -1608,6 +1608,7 @@ function nodeAt(x, y) { return nodes.find(n => n.isHovered(x, y)); }
 function componentAt(x, y) { return components.find(c => c.contains(x, y)); }
 
 function mousePressed() {
+  if (typeof Tablero3D !== "undefined" && Tablero3D.estado.activo) return; // en 3D manda tablero3d.js
   const modal = document.getElementById("plc-modal");
   if (modal && !modal.classList.contains("hidden")) return;
   if (mouseX < 0 || mouseX > width || mouseY < 0 || mouseY > height) return;
@@ -1640,7 +1641,22 @@ function mousePressed() {
   return false;
 }
 
+// Suelta los pulsadores momentáneos; sensores y selectores conservan su posición.
+function soltarPulsadores() {
+  const previo = circuitAnalysis;
+  // Todos a la vez: de a uno, una marcha que Solución dejó apretada volvía a cerrar el contactor tras la parada.
+  const soltados = components.filter(c => c instanceof Pushbutton && !c.isToggle && c.pressed);
+  soltados.forEach(c => { c.pressed = false; });
+  if (soltados.length > 0) analizarCircuito();
+  // Si el pulsador provocó un corto, el aviso sigue a la vista aunque ya se haya soltado.
+  if (previo.short && !circuitAnalysis.short) {
+    circuitAnalysis = previo;
+    mostrarCorto();
+  }
+}
+
 function mouseReleased() {
+  if (typeof Tablero3D !== "undefined" && Tablero3D.estado.activo) return; // en 3D manda tablero3d.js
   const modal = document.getElementById("plc-modal");
   if (modal && !modal.classList.contains("hidden")) return;
   
@@ -1650,17 +1666,7 @@ function mouseReleased() {
   }
   if (draggingComponent) {
     draggingComponent = null;
-    // Release momentary pushbuttons (preserve toggle sensors/switches)
-    const previo = circuitAnalysis;
-    // Todos a la vez: de a uno, una marcha que Solución dejó apretada volvía a cerrar el contactor tras la parada.
-    const soltados = components.filter(c => c instanceof Pushbutton && !c.isToggle && c.pressed);
-    soltados.forEach(c => { c.pressed = false; });
-    if (soltados.length > 0) analizarCircuito();
-    // Si el pulsador provocó un corto, el aviso sigue a la vista aunque ya se haya soltado.
-    if (previo.short && !circuitAnalysis.short) {
-      circuitAnalysis = previo;
-      mostrarCorto();
-    }
+    soltarPulsadores();
     return false;
   }
   
@@ -1675,6 +1681,7 @@ function mouseReleased() {
 }
 
 function mouseDragged() {
+  if (typeof Tablero3D !== "undefined" && Tablero3D.estado.activo) return; // en 3D manda tablero3d.js
   const modal = document.getElementById("plc-modal");
   if (modal && !modal.classList.contains("hidden")) return;
   

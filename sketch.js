@@ -4295,6 +4295,7 @@ function drawGrid() {
 
 function mouseMoved() { pointer = { x: mouseX, y: mouseY }; }
 function mouseDragged() {
+  if (typeof Tablero3D !== "undefined" && Tablero3D.estado.activo) return; // en 3D manda tablero3d.js
   if (resizingTablero) {
     const nw = Math.max(tableroBox.minW, Math.min(tableroBox.maxW, tableroResizeStart.w + (mouseX - tableroResizeStart.mx)));
     const nh = Math.max(tableroBox.minH, Math.min(tableroBox.maxH, tableroResizeStart.h + (mouseY - tableroResizeStart.my)));
@@ -4336,6 +4337,7 @@ function mouseDragged() {
 }
 
 function mousePressed() {
+  if (typeof Tablero3D !== "undefined" && Tablero3D.estado.activo) return; // en 3D manda tablero3d.js
   if (mouseX < 0 || mouseX > width || mouseY < 0 || mouseY > height) return;
   if (typeof mouseButton !== "undefined" && mouseButton === RIGHT) return;
   pointer = { x: mouseX, y: mouseY };
@@ -4486,6 +4488,7 @@ function mousePressed() {
 }
 
 function mouseReleased() {
+  if (typeof Tablero3D !== "undefined" && Tablero3D.estado.activo) return; // en 3D manda tablero3d.js
   let changed = false;
 
   if (resizingTablero) {
@@ -4537,6 +4540,7 @@ function windowResized() {
 }
 
 function touchStarted() {
+  if (typeof Tablero3D !== "undefined" && Tablero3D.estado.activo) return; // en 3D manda tablero3d.js
   if (mouseX >= 0 && mouseX <= width && mouseY >= 0 && mouseY <= height) {
     const res = mousePressed();
     return res !== undefined ? res : false;
@@ -4544,6 +4548,7 @@ function touchStarted() {
 }
 
 function touchMoved() {
+  if (typeof Tablero3D !== "undefined" && Tablero3D.estado.activo) return; // en 3D manda tablero3d.js
   if (mouseX >= 0 && mouseX <= width && mouseY >= 0 && mouseY <= height) {
     const res = mouseDragged();
     return res !== undefined ? res : false;
@@ -4551,6 +4556,7 @@ function touchMoved() {
 }
 
 function touchEnded() {
+  if (typeof Tablero3D !== "undefined" && Tablero3D.estado.activo) return; // en 3D manda tablero3d.js
   if (draggingFrom || draggingComponent || resizingComponent || resizingTablero || resizingCanvas || heldPush) {
     const res = mouseReleased();
     return res !== undefined ? res : false;

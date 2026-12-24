@@ -22,7 +22,15 @@ module SubestacionesCMS
       industrial.js
       componente.css
       visor3d.js
+      aparatos3d.js
+      tablero3d.js
+      tablero3d.css
       caja-riel.js
+      modelo-contactor.js
+      modelo-rele-termico.js
+      modelo-automatico.js
+      modelo-diferencial.js
+      modelo-motor.js
       modulo-tecla.js
       contactor.html
       contactor.js

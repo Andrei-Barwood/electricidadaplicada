@@ -1,4 +1,4 @@
-/* Visor 3D compartido por las páginas de componentes (contactor.html, rele-termico.html).
+/* Visor 3D compartido por las páginas de componentes y por el tablero 3D de los simuladores.
    Pone la escena, los materiales, las ayudas de geometría, el recorrido por scroll,
    el giro con arrastre y las etiquetas. Cada página aporta sus piezas y su guion.
    1 unidad = 10 mm; x = ancho, y = alto, z = del riel (0) hacia el frente. */
@@ -56,55 +56,28 @@ const Visor3D = (() => {
     return arrancar;
   }
 
-  // Devuelve null si el navegador no tiene WebGL.
-  function crear() {
-    const escena = $("escena");
-    let renderer;
-    try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    } catch (e) {
-      $("sin-3d").hidden = false;
-      $("pista").hidden = true;
-      return null;
-    }
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.localClippingEnabled = true;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
-    escena.prepend(renderer.domElement);
+  // Estudio de luces para que los metales tengan qué reflejar.
+  function estudio(renderer, scene) {
+    const sala = new THREE.Scene();
+    const panel = (c, i, w, h, x, y, z) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), side: THREE.DoubleSide }));
+      m.position.set(x, y, z); m.lookAt(0, 0, 0); sala.add(m);
+    };
+    sala.add(new THREE.Mesh(new THREE.BoxGeometry(60, 60, 60),
+      new THREE.MeshBasicMaterial({ color: "#8088a0", side: THREE.BackSide })));
+    panel("#ffffff", 7, 26, 14, 0, 24, 8);
+    panel("#dfeaff", 4, 12, 30, -24, 4, 10);
+    panel("#fff1cf", 3, 10, 26, 24, 2, 12);
+    panel("#ffffff", 2.5, 20, 12, 0, 2, -26);
+    const pm = new THREE.PMREMGenerator(renderer);
+    scene.environment = pm.fromScene(sala, 0.03).texture;
+    scene.environmentIntensity = 0.75;
+    pm.dispose();
+  }
 
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(28, 1, 1, 300);
-
-    // Estudio de luces para que los metales tengan qué reflejar.
-    {
-      const estudio = new THREE.Scene();
-      const panel = (c, i, w, h, x, y, z) => {
-        const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
-          new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), side: THREE.DoubleSide }));
-        m.position.set(x, y, z); m.lookAt(0, 0, 0); estudio.add(m);
-      };
-      estudio.add(new THREE.Mesh(new THREE.BoxGeometry(60, 60, 60),
-        new THREE.MeshBasicMaterial({ color: "#8088a0", side: THREE.BackSide })));
-      panel("#ffffff", 7, 26, 14, 0, 24, 8);
-      panel("#dfeaff", 4, 12, 30, -24, 4, 10);
-      panel("#fff1cf", 3, 10, 26, 24, 2, 12);
-      panel("#ffffff", 2.5, 20, 12, 0, 2, -26);
-      const pm = new THREE.PMREMGenerator(renderer);
-      scene.environment = pm.fromScene(estudio, 0.03).texture;
-      scene.environmentIntensity = 0.75;
-      pm.dispose();
-    }
-    const sol = new THREE.DirectionalLight("#ffffff", 2.1);
-    sol.position.set(-9, 16, 18);
-    sol.castShadow = true;
-    sol.shadow.mapSize.set(1024, 1024);
-    Object.assign(sol.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 60 });
-    sol.shadow.bias = -0.0006;
-    sol.shadow.normalBias = 0.03;
-    scene.add(sol, sol.target);
-
+  // Materiales y herramientas de geometría. No necesitan una página ni un lienzo.
+  function utiles() {
     /* Materiales */
 
     const corte = new THREE.Plane(new THREE.Vector3(1, 0, 0), 10); // conserva x > -constante
@@ -227,6 +200,43 @@ const Visor3D = (() => {
       impresos.push(pintar);
       return o;
     }
+
+    return { impresos, corte, caja, mat, M, V, grupo, malla, bloque, placa, perfil, tubo, resorte, tornillo, rotulo, conductor, encender };
+  }
+
+  // Devuelve null si el navegador no tiene WebGL.
+  function crear() {
+    const escena = $("escena");
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    } catch (e) {
+      $("sin-3d").hidden = false;
+      $("pista").hidden = true;
+      return null;
+    }
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.localClippingEnabled = true;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    escena.prepend(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(28, 1, 1, 300);
+
+    estudio(renderer, scene);
+    const sol = new THREE.DirectionalLight("#ffffff", 2.1);
+    sol.position.set(-9, 16, 18);
+    sol.castShadow = true;
+    sol.shadow.mapSize.set(1024, 1024);
+    Object.assign(sol.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 60 });
+    sol.shadow.bias = -0.0006;
+    sol.shadow.normalBias = 0.03;
+    scene.add(sol, sol.target);
+
+    const kit = utiles();
+    const { corte, impresos, V } = kit;
 
     /* guion: un estado de cámara por sección, { yaw, pitch, r, c, abre, ... } en grados y unidades;
          r = radio que debe caber, c = centro, abre = despiece de 0 a 1. Admite claves propias.
@@ -403,8 +413,8 @@ const Visor3D = (() => {
       return pedirCuadro;
     }
 
-    return { scene, corte, caja, mat, M, V, grupo, malla, bloque, placa, perfil, tubo, resorte, tornillo, rotulo, conductor, encender, iniciar };
+    return { ...kit, scene, iniciar };
   }
 
-  return { $, clamp, mix, smooth, pulsador, latido, crear };
+  return { $, clamp, mix, smooth, pulsador, latido, estudio, utiles, crear };
 })();
