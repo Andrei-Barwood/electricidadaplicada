@@ -1,0 +1,10 @@
+/* Generación eólica. Lo común con la página solar viene de solar.css; campos, botones y pie, de proyecto.css. */
+.suelo { stroke: var(--muted); stroke-width: 1.6; } .nivel { stroke: var(--line); } .perfil { fill: var(--cyan); fill-opacity: .1; } .flecha { fill: none; stroke: var(--cyan); stroke-width: 1.6; stroke-linejoin: round; }
+.obst { fill: var(--line); stroke: var(--muted); } .libre { stroke: #CEB143; stroke-width: 1.4; stroke-dasharray: 5 4; } .mastil, .buje { fill: var(--foam); } .barrido { fill: #CEB143; fill-opacity: .08; stroke: #CEB143; stroke-opacity: .6; } .pala { fill: var(--foam); } .triangulo { fill: none; stroke: #CEB143; stroke-opacity: .55; }
+.rotor { animation: girar 9s linear infinite; } @keyframes girar { to { transform: rotate(360deg); } } @media (prefers-reduced-motion: reduce) { .rotor { animation: none; } }
+#torre-g text { fill: var(--foam); font: 600 13px var(--sans); paint-order: stroke; stroke: var(--bg1); stroke-width: 4px; } #torre-g .suave-t { fill: var(--muted); font-weight: 500; font-size: 11.5px; }
+.b-viento { fill: var(--cyan); } .b-sol { fill: #CEB143; } #barras .consumo { stroke: var(--foam); }
+.curva { display: block; width: 100%; max-width: 860px; height: auto; } #curva text { fill: var(--muted); font: 500 12px var(--sans); } #curva .fuerte { fill: var(--foam); font-weight: 600; } #curva .eje { stroke: var(--muted); } #curva .p-curva { fill: none; stroke: #CEB143; stroke-width: 2.6; stroke-linejoin: round; } #curva .consumo { stroke: var(--foam); stroke-width: 1.4; stroke-dasharray: 4 4; }
+.casilla { display: flex; gap: 10px; align-items: center; min-height: 46px; } .casilla[hidden] { display: none; } .casilla input { width: 20px; height: 20px; accent-color: var(--boton); }
+.clave { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 4px; }
+.b-viento-c { background: var(--cyan); } .b-sol-c { background: #CEB143; }
