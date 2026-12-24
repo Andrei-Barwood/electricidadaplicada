@@ -125,7 +125,9 @@
         </div>
       </div>
       <div class="acciones">
-        <button type="button" class="boton" id="bajar">Descargar informe PDF</button>
+        <button type="button" class="boton" id="bajar">Descargar memoria de cálculo</button>
+        <button type="button" class="boton segundo" data-memoria-completa>Memoria completa</button>
+        <a class="boton segundo" href="iluminacion.html">Seguir con iluminación</a>
         <button type="button" class="boton segundo" id="proponer">Proponer un electrodo</button>
       </div>
       <p class="error" id="propuesta" role="status" hidden></p>
@@ -154,11 +156,16 @@
   </footer>
 
   <script src="vendor/jspdf.umd.min.js" defer></script>
+  <script src="vendor/fuente-formulas.js" defer></script>
   <script src="proyecto.js" defer></script>
   <script src="calculo-cargas.js" defer></script>
   <script src="calculo-alimentadores.js" defer></script>
   <script src="calculo-cortocircuito.js" defer></script>
   <script src="calculo-tierra.js" defer></script>
+  <script src="calculo-iluminacion.js" defer></script>
+  <script src="formulas.js" defer></script>
+  <script src="memoria.js" defer></script>
+  <script src="memoria-capitulos.js" defer></script>
   <script src="tierra.js" defer></script>
 </body>
 </html>

@@ -37,13 +37,13 @@ const CalculoTierra = (() => {
       const A = J.map((a) => J.map((b) => a.reduce((x, v, i) => x + v * b[i], 0))), g = J.map((a) => -a.reduce((x, v, i) => x + v * e[i], 0));
       let mejora = false;
       while (!mejora && mu < 1e8) {
-        const d = resolver(A.map((f, i) => f.map((v, j) => v + (i === j ? mu * (v + 1e-6) : 0))), g), u = acota(p.map((v, i) => v + d[i])), f = fallo(u), t = suma(f);
+        const d = sistema(A.map((f, i) => f.map((v, j) => v + (i === j ? mu * (v + 1e-6) : 0))), g), u = acota(p.map((v, i) => v + d[i])), f = fallo(u), t = suma(f);
         if (t < q) { mejora = true; mu = Math.max(1e-7, mu / 5); const fin = q - t < 1e-10 * q; p = u; e = f; q = t; if (fin) it = 99; } else mu *= 4;
       }
     }
     return { suelo: capas(p, n), error: Math.sqrt(q / datos.length), k };
   }
-  function resolver(A, b) {
+  function sistema(A, b) {
     const n = b.length, M = A.map((f, i) => [...f, b[i]]);
     for (let i = 0; i < n; i++) {
       let p = i; for (let j = i + 1; j < n; j++) if (Math.abs(M[j][i]) > Math.abs(M[p][i])) p = j;
@@ -87,18 +87,18 @@ const CalculoTierra = (() => {
 
   const fondos = (suelo) => { let z = 0; return suelo.map((c) => (z += c.h)); };
 
-  // Malla: Burgsdorf-Yakobs. area en m², b = profundidad mayor del electrodo
-  function equivalenteMalla(suelo, area, b) {
-    if (suelo.length === 1) return suelo[0].rho;
+  // Malla: Burgsdorf-Yakobs. area en m², b = profundidad mayor del electrodo. filas trae el cálculo de cada capa
+  function burgsdorf(suelo, area, b) {
     const r = Math.sqrt(area / PI); if (r <= b) return null;
     const r0 = r * r - b * b, q0 = 2 * r * (r + b); let antes = 0, suma = 0;
-    fondos(suelo).forEach((h, i) => {
-      let F = 1;
-      if (h !== INF) { const u = q0 + r0 + h * h, v = (u - Math.sqrt(u * u - 4 * q0 * r0)) / 2; F = Math.sqrt(Math.max(0, 1 - v / r0)); }
-      suma += (F - antes) / suelo[i].rho; antes = F;
+    const filas = fondos(suelo).map((h, i) => {
+      let F = 1, u = INF, v = 0;
+      if (h !== INF) { u = q0 + r0 + h * h; v = (u - Math.sqrt(u * u - 4 * q0 * r0)) / 2; F = Math.sqrt(Math.max(0, 1 - v / r0)); }
+      suma += (F - antes) / suelo[i].rho; const f = { rho: suelo[i].rho, h, u, v, F, dF: F - antes }; antes = F; return f;
     });
-    return 1 / suma;
+    return { r, b, r0, q0, filas, rho: 1 / suma };
   }
+  const equivalenteMalla = (suelo, area, b) => { if (suelo.length === 1) return suelo[0].rho; const x = burgsdorf(suelo, area, b); return x && x.rho; };
 
   /* Barra vertical desde la superficie: la corriente sale en tubos que siguen hipérbolas confocales con la barra, y cada
      tubo atraviesa las capas en serie. Fijar los tubos da una cota superior de la resistencia, así que queda del lado seguro. */
@@ -118,15 +118,15 @@ const CalculoTierra = (() => {
   function barras(suelo, { n, L, d, s }) {
     const rho = equivalenteBarra(suelo, L, d), una = (rho / (2 * PI * L)) * (Math.log((8 * L) / d) - 1); let mutua = 0;
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (i !== j) mutua += rho / (2 * PI * s * Math.abs(i - j));
-    return { rho, R: una / n + mutua / (n * n), diagonal: Math.max(L, (n - 1) * s) };
+    return { rho, una, mutua: mutua / (n * n), R: una / n + mutua / (n * n), diagonal: Math.max(L, (n - 1) * s) };
   }
 
   // Malla rectangular: a × b m, con nx y ny cuadros por lado, a profundidad h; nb barras de largo Lb en el perímetro
   function malla(suelo, { a, b, nx, ny, h, d, nb = 0, Lb = 0 }) {
     const A = a * b, Lc = a * (ny + 1) + b * (nx + 1), LR = nb * Lb, r = Math.sqrt(A / PI);
-    const rho = (nb && r > h + Lb && equivalenteMalla(suelo, A, h + Lb)) || equivalenteMalla(suelo, A, h); if (!rho) return null;
+    const prof = nb && r > h + Lb ? h + Lb : h, rho = equivalenteMalla(suelo, A, prof); if (!rho) return null;
     const R = rho * (1 / (Lc + LR) + (1 / Math.sqrt(20 * A)) * (1 + 1 / (1 + h * Math.sqrt(20 / A)))); // Sverak
-    return { rho, R, A, Lc, LR, diagonal: Math.hypot(a, b) };
+    return { rho, prof, R, A, Lc, LR, diagonal: Math.hypot(a, b) };
   }
 
   // Tensiones de paso y de contacto de una malla, IEEE 80-2013, cláusula 16.5
@@ -137,7 +137,7 @@ const CalculoTierra = (() => {
     const Ks = (1 / PI) * (1 / (2 * h) + 1 / (D + h) + (1 / D) * (1 - 0.5 ** (n - 2)));
     const LM = nb ? q.Lc + (1.55 + 1.22 * (Lb / Math.hypot(a, b))) * q.LR : q.Lc, LS = 0.75 * q.Lc + 0.85 * q.LR;
     const con = hs > 0 && rhoS > 0, Cs = con ? 1 - (0.09 * (1 - q.rho / rhoS)) / (2 * hs + 0.09) : 1, rs = con ? rhoS : q.rho, k = (peso === 70 ? 0.157 : 0.116) / Math.sqrt(t);
-    return { gpr: Ig * q.R, malla: (q.rho * Km * Ki * Ig) / LM, paso: (q.rho * Ks * Ki * Ig) / LS, Cs, Km, Ks, Ki, n, contactoMax: (1000 + 1.5 * Cs * rs) * k, pasoMax: (1000 + 6 * Cs * rs) * k };
+    return { D, Kii, Kh, LM, LS, rs, gpr: Ig * q.R, malla: (q.rho * Km * Ki * Ig) / LM, paso: (q.rho * Ks * Ki * Ig) / LS, Cs, Km, Ks, Ki, n, contactoMax: (1000 + 1.5 * Cs * rs) * k, pasoMax: (1000 + 6 * Cs * rs) * k };
   }
 
   // Sección térmica del cobre, mm². Kf de la IEEE 80 para cobre duro: unión soldada o conector a presión
@@ -149,6 +149,61 @@ const CalculoTierra = (() => {
   // Suelos de la tabla 6.2 del RIC N°06, con el extremo alto de cada rango para no quedar corto
   const SUELOS = [["Terreno pantanoso", 30], ["Limo", 100], ["Humus", 150], ["Turba húmeda", 100], ["Arcilla plástica", 50], ["Margas y arcillas compactas", 200], ["Arena arcillosa", 500], ["Arena silícea", 3000], ["Suelo pedregoso desnudo", 3000], ["Calizas blandas", 300], ["Calizas agrietadas", 1000], ["Pizarras", 300], ["Roca de mica y cuarzo", 800], ["Granito muy alterado", 600]];
 
-  return { aparente, curva, interpretar, equivalenteMalla, equivalenteBarra, barras, malla, tensiones, seccion, contacto, fondos, SUELOS };
+  /* ---------- Del formulario al resultado. e es lo que guarda la página de puesta a tierra ---------- */
+
+  const LIMITES = { 20: [20, "6.1"], "80a": [80, "6.2.1"], "80b": [80, "6.2.2"], 5: [5, "6.7.3"] };
+  const num = (v, dec = 1) => Number(v).toLocaleString("es-CL", { maximumFractionDigits: dec });
+  const entradaMalla = (e) => ({ ...Object.fromEntries(Object.entries(e.malla).map(([k, x]) => [k, +x || 0])), nx: Math.max(1, Math.round(+e.malla.nx || 1)), ny: Math.max(1, Math.round(+e.malla.ny || 1)), d: Math.sqrt((4 * +e.malla.sec) / PI) / 1000 });
+  const conFalla = (e) => e.electrodo === "malla" && e.mt && +e.falla.Ig > 0 && +e.falla.t > 0;
+  const falla = (e) => Object.fromEntries(Object.entries(e.falla).map(([k, x]) => [k, +x || 0]));
+  function electrodo(e, suelo) {
+    if (e.electrodo === "barras") { const b = e.barras; return +b.n > 0 && +b.L > 0 && +b.d > 0 && (+b.n < 2 || +b.s > 0) ? barras(suelo, { n: Math.round(+b.n), L: +b.L, d: +b.d / 1000, s: +b.s || 1 }) : null; }
+    const m = entradaMalla(e); return m.a > 0 && m.b > 0 && m.h > 0 ? malla(suelo, m) : null;
+  }
+  function resolver(e) {
+    const sondeo = e.modo === "sondeo" ? interpretar(e.lecturas.map((l) => ({ s: +l.s, m: +l.m, R: +l.R })), e.metodo, +e.capas) : null;
+    const suelo = sondeo ? sondeo.suelo || null : [{ rho: +e.rho || SUELOS[e.terreno][1], h: INF }], q = suelo ? electrodo(e, suelo) : null;
+    return { sondeo, suelo, q, v: q && conFalla(e) ? tensiones(q, entradaMalla(e), falla(e)) : null };
+  }
+  // filas: resultado de CalculoCortocircuito.evaluar
+  function contactos(fallas, e, q) {
+    return fallas ? fallas.filas.map((f) => {
+      const { t } = f.q, troncal = t.tipo === "alimentador" || t.tipo === "sub", d = e.dif[t.id] || (troncal ? "300" : "30"), UL = e.humedo ? 24 : 50; if (f.error) return { t, d, falta: f.error };
+      const Z = e.esquema === "TT" ? q && q.R : f.iMin === null ? null : Math.hypot(f.z.lazoMin.r, f.z.lazoMin.x), Ia = d === "no" ? f.umbral : +d / 1000;
+      if (!Z) return { t, d, falta: e.esquema === "TT" ? "Falta el electrodo." : "Falta el largo." };
+      const c = contacto(Z, Ia, UL), otro = d === "300" && !troncal ? "En circuitos se pide 30 mA o menos." : "";
+      return { t, d, Z, Ia, ...c, ok: c.ok && !otro, otro };
+    }) : [];
+  }
+
+  /* ---------- Figuras, para la pantalla y para la memoria ---------- */
+
+  // El rango va de la capa que mejor conduce a la que más resiste; con un solo valor, de 10 a 4.000 ohm·m
+  function tono(sondeo, rho) {
+    const l = sondeo && sondeo.suelo ? [...sondeo.datos.map((d) => d.rho), ...sondeo.suelo.map((c) => c.rho)] : [], a = Math.min(...l), b = Math.max(...l), ancho = l.length && b / a > 1.5;
+    const f = Math.min(1, Math.max(0, ancho ? Math.log(rho / a) / Math.log(b / a) : Math.log10(rho / 10) / 2.6)), m = (a, b) => Math.round(a + (b - a) * f); return [m(20, 206), m(178, 177), m(214, 67)]; // cian conduce, dorado resiste
+  }
+  function escala(d, metodo) {
+    const s = d.datos.map((x) => x.s), r = d.datos.map((x) => x.rho), lim = (l) => { const a = Math.log10(Math.min(...l)), b = Math.log10(Math.max(...l)), m = Math.max(0.12, (1 - (b - a)) / 2); return [a - m, b + m]; };
+    const sx = [Math.log10(Math.min(...s)) - 0.08, Math.log10(Math.max(...s)) + 0.08], sy = lim([...r, ...(d.suelo ? s.map((x) => curva(d.suelo, x, metodo)) : [])]);
+    const marcas = ([a, b]) => [1, 2, 5].flatMap((m) => [-1, 0, 1, 2, 3, 4].map((p) => m * 10 ** p)).filter((m) => Math.log10(m) >= a && Math.log10(m) <= b);
+    return { x: (k) => (Math.log10(k) - sx[0]) / (sx[1] - sx[0]), y: (k) => (Math.log10(k) - sy[0]) / (sy[1] - sy[0]), mx: marcas(sx), my: marcas(sy), linea: d.suelo ? Array.from({ length: 61 }, (_, i) => { const k = 10 ** (sx[0] + ((sx[1] - sx[0]) * i) / 60); return [k, curva(d.suelo, k, metodo)]; }) : [] };
+  }
+  // Corte del terreno con las barras, o planta de la malla
+  function trazos(e, suelo) {
+    if (e.electrodo === "malla") {
+      const m = entradaMalla(e), k = Math.min(300 / m.a, 210 / m.b), w = m.a * k, h = m.b * k, x0 = -w / 2, y0 = -h / 2, l = [], p = [];
+      for (let i = 0; i <= m.nx; i++) l.push([x0 + (w * i) / m.nx, y0, x0 + (w * i) / m.nx, y0 + h]);
+      for (let i = 0; i <= m.ny; i++) l.push([x0, y0 + (h * i) / m.ny, x0 + w, y0 + (h * i) / m.ny]);
+      for (let i = 0; i < m.nb; i++) { const u = ((2 * (w + h)) * i) / m.nb; p.push(u < w ? [x0 + u, y0] : u < w + h ? [x0 + w, y0 + u - w] : u < 2 * w + h ? [x0 + w - (u - w - h), y0 + h] : [x0, y0 + h - (u - 2 * w - h)]); }
+      return { l, p, bandas: [], y: h / 2 + 24, pie: `Planta: ${num(m.a, 1)} por ${num(m.b, 1)} m, a ${num(m.h, 2)} m de profundidad` };
+    }
+    const b = e.barras, n = Math.round(+b.n) || 1, ancho = Math.max(+b.L * 2, (n - 1) * +b.s), hondo = +b.L * 1.7, k = Math.min(280 / ancho, 200 / hondo), W = 160, alto = Math.min(200, Math.max(100, hondo * k)), y0 = -alto / 2, l = [], x0 = (-(n - 1) * +b.s * k) / 2;
+    for (let i = 0; i < n; i++) l.push([x0 + i * +b.s * k, y0, x0 + i * +b.s * k, y0 + +b.L * k]);
+    if (n > 1) l.push([x0, y0, -x0, y0]);
+    const f = fondos(suelo || []), bandas = (suelo || []).map((c, i) => [Math.min(alto, (i ? f[i - 1] : 0) * k), Math.min(alto, f[i] * k), c.rho]).filter(([a, z]) => z > a).map(([a, z, r]) => [-W, y0 + a, 2 * W, z - a, r]);
+    return { l, p: [], bandas, y: alto / 2 + 24, pie: `Corte: ${n === 1 ? "una barra" : `${n} barras`} de ${num(b.L, 2)} m${n > 1 ? `, cada ${num(b.s, 2)} m` : ""}` };
+  }
+  return { LIMITES, burgsdorf, entradaMalla, conFalla, falla, electrodo, resolver, contactos, tono, escala, trazos, aparente, curva, interpretar, equivalenteMalla, equivalenteBarra, barras, malla, tensiones, seccion, contacto, fondos, SUELOS };
 })();
 if (typeof module !== "undefined") module.exports = CalculoTierra;

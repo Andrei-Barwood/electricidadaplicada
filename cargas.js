@@ -176,36 +176,7 @@
 
   /* ---------- PDF ---------- */
 
-  $("bajar").addEventListener("click", () => {
-    const p = Proyecto.leer(), doc = Proyecto.informe("Análisis de cargas"), tri = e.sistema === "tri";
-    if (p.nombre) doc.dato("Proyecto", p.nombre);
-    if (p.direccion) doc.dato("Ubicación", p.direccion);
-    doc.dato("Sistema", tri ? "Trifásico 380/220 V" : "Monofásico 220 V");
-    doc.dato("Consumidor", C.CONSUMIDORES[e.consumidor].nombre + (r.viviendas > 1 ? `, ${r.viviendas} viviendas con un empalme` : ""));
-    doc.dato("Potencia instalada", `${kw(r.instalada)} kW`);
-    doc.dato("Demanda máxima", `${kw(r.demanda)} kW, ${a(r.iMax)} A`);
-    const [t1, t2] = empalmeEnPalabras();
-    doc.dato("Empalme", t1); doc.dato("Fecha", new Date().toLocaleDateString("es-CL"));
-    doc.titulo("Resultado");
-    if (t2) doc.parrafo(t2);
-    [...$("detalle").children].forEach((q) => doc.parrafo(q.textContent));
-    if (tri) doc.parrafo(`Reparto por fase: ${$("fases-texto").textContent}`);
-    r.avisos.forEach(([t, q]) => doc.parrafo(`Por corregir: ${t} (${q})`));
-    const con = (l, res) => l.map((c, i) => [c, res[i], i + 1]).filter(([, q]) => q.w > 0), f = (c) => (tri ? c.fase || "L1" : "F");
-    const A = con(e.alumbrado, r.alumbrado), F = con(e.fuerza, r.fuerza), K = con(e.clima, r.clima), tot = (l) => l.reduce((s, [, q]) => s + q.w, 0), cen = (l) => l.reduce((s, [, q]) => s + q.centros, 0);
-    if (A.length) { doc.titulo("Cuadro de cargas de alumbrado"); doc.tabla([["Cto.", 11], ["Luces", 13, 1], ["Ench.", 13, 1], ["Otros W", 17, 1], ["Centros", 16, 1], ["Potencia W", 21, 1], ["Fase", 12], ["Corriente A", 21, 1], ["Disy. A", 14, 1], ["Ubicación", 32]],
-      A.map(([c, q, n]) => [n, c.luces || 0, c.enchufes || 0, w(c.otros || 0), q.centros, w(q.w), f(c), a(q.i), q.disyuntor || "Dividir", c.lugar]), ["Total", "", "", "", cen(A), w(tot(A)), "", "", "", ""]); }
-    if (F.length) { doc.titulo("Cuadro de cargas de fuerza"); doc.tabla([["Cto.", 11], ["Tipo", 24], ["kW", 14, 1], ["CV", 13, 1], ["rpm", 15, 1], ["Cant.", 13, 1], ["In A", 15, 1], ["Fase", 12], ["Total kW", 18, 1], ["Ubicación", 35]],
-      F.map(([c, q, n]) => { const m = potenciaMotor(c), u = m ? +c.kw : c.w / 1000; return [n, m ? "Motor" : "Equipo", numero(u, 2), m ? numero(C.enCV(c.kw), 1) : "", m ? w(c.rpm) : "", c.cantidad, a(q.i), m ? "3F" : f(c), numero(q.w / 1000, 2), c.lugar]; }), ["Total", "", "", "", "", "", "", "", numero(tot(F) / 1000, 2), ""]); }
-    if (K.length) { doc.titulo("Cuadro de cargas de climatización"); doc.tabla([["Cto.", 11], ["Cantidad", 18, 1], ["W c/u", 18, 1], ["Potencia W", 23, 1], ["Fase", 13], ["Corriente A", 23, 1], ["Disy. A", 16, 1], ["Ubicación", 48]],
-      K.map(([c, q, n]) => [n, c.cantidad, w(c.w), w(q.w), f(c), a(q.i), q.disyuntor || "Dividir", c.lugar]), ["Total", cen(K), "", w(tot(K)), "", "", "", ""]); }
-    if ([A, F, K].filter((l) => l.length).length > 1) { doc.titulo("Cuadro resumen de cargas"); doc.tabla([["Tablero", 60], ["Circuitos o equipos", 50, 1], ["Potencia kW", 60, 1]],
-      [["Alumbrado (T.D.A.)", A.length, r.kwA], ["Fuerza (T.D.F.)", F.length, r.kwF], ["Climatización (T.D.C.)", K.length, r.kwC]].filter((q) => q[1]).map(([n, q, v]) => [n, q, numero(v, 2)]), ["Potencia total", "", numero(r.kwA + r.kwF + r.kwC, 2)]); }
-    doc.titulo("Criterios");
-    doc.parrafo(`Enchufes a 250 W por centro y circuitos cargados hasta el 90 % de su protección (RIC N°10, 5.1.4). Demanda de alumbrado según la tabla 3.1${r.viviendas > 1 ? " y simultaneidad según la tabla 3.2" : ""} del RIC N°03. Corriente de motores según el anexo 7.1 del RIC N°07. Empalmes normalizados del anexo 1.3 del RIC N°01. Factor de potencia de las demás cargas: ${numero(e.fp || 0.93, 2)}.`, 90, 9);
-    doc.parrafo("Cuadros según el anexo 18.4 del RIC N°18; conductores, ductos y diferenciales se definen al calcular los circuitos. Apoyo académico: antes de declarar, revisa los pliegos vigentes en sec.cl.", 90, 9);
-    doc.bajar(`cargas-${Proyecto.archivo(p.nombre)}.pdf`);
-  });
+  $("bajar").addEventListener("click", () => Memoria.emitir("cargas"));
 
   function todo() { pintarOpciones(); pintarTablas(); calcular(); }
   todo();

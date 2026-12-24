@@ -35,6 +35,13 @@ module SubestacionesCMS
       tierra.css
       tierra.js
       calculo-tierra.js
+      iluminacion.html
+      iluminacion.css
+      iluminacion.js
+      calculo-iluminacion.js
+      formulas.js
+      memoria.js
+      memoria-capitulos.js
       simulador.html
       simulador.css
       sketch.js

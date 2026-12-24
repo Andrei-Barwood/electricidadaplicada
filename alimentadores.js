@@ -108,32 +108,7 @@
     e.subs = e.subs.filter((s) => s.id !== id); Object.values(e.filas).forEach((f) => { if (f.desde === id) f.desde = "general"; }); delete e.filas[id]; todo(); $("agregar-sub").focus();
   });
 
-  /* ---------- PDF ---------- */
-
-  $("bajar").addEventListener("click", () => {
-    const p = Proyecto.leer(), doc = Proyecto.informe("Alimentadores y conductores");
-    if (p.nombre) doc.dato("Proyecto", p.nombre);
-    if (p.direccion) doc.dato("Ubicación", p.direccion);
-    doc.dato("Sistema", tri ? "Trifásico 380/220 V" : "Monofásico 220 V");
-    doc.dato("Temperatura ambiente", `${numero(e.temp)} °C`);
-    doc.dato("Fecha", new Date().toLocaleDateString("es-CL"));
-    doc.titulo("Resultado");
-    doc.parrafo(`${$("veredicto").textContent}. ${$("veredicto-nota").textContent}`);
-    [...$("avisos").children].forEach((q) => doc.parrafo(`Por corregir: ${q.textContent}`));
-    const v = (q, dar) => (q.r.error ? "" : dar(q)), ducto = (q) => v(q, ({ f, r }) => (r.ducto ? String(r.ducto) : ductoTexto(f, r)));
-    const grandes = tramos.filter((q) => !q.padre), finos = tramos.filter((q) => q.padre);
-    doc.titulo("Cuadro resumen de alimentadores");
-    doc.tabla([["Nombre", 27], ["Desde", 20], ["Hasta", 20], ["Fase mm²", 11, 1], ["N mm²", 11, 1], ["TP mm²", 11, 1], ["Cable", 13], ["Largo m", 12, 1], ["kW", 11, 1], ["Prot. A", 11, 1], ["Vp V", 10, 1], ["Ducto mm", 13]],
-      grandes.map((q) => [q.t.nombre, q.t.desde, q.t.hasta, v(q, (x) => numero(x.r.s)), v(q, (x) => (x.r.neutro ? numero(x.r.neutro) : "")), v(q, (x) => numero(x.r.pe)), A.CABLES[q.f.cable].nombre, q.f.largo ? numero(q.f.largo) : "", numero(q.t.kw), q.t.in || "", v(q, (x) => (x.r.volts ? numero(x.r.volts, 2) : "")), ducto(q)]));
-    doc.titulo("Conductores de los circuitos");
-    doc.tabla([["Circuito", 36], ["Sale de", 22], ["Corr. A", 13, 1], ["Prot. A", 12, 1], ["Fase mm²", 12, 1], ["TP mm²", 12, 1], ["Cable", 15], ["Largo m", 13, 1], ["Vp %", 12, 1], ["Total %", 12, 1], ["Ø mm", 11, 1]],
-      finos.map((q) => [q.t.nombre, q.t.desde, numero(q.t.i), q.t.in || "", v(q, (x) => numero(x.r.s)), v(q, (x) => numero(x.r.pe)), A.CABLES[q.f.cable].nombre, q.f.largo ? numero(q.f.largo) : "", v(q, (x) => (x.r.pct ? numero(x.r.pct, 2) : "")), v(q, (x) => (x.r.pct ? numero(x.r.total, 2) : "")), v(q, (x) => x.r.ducto || "")]));
-    doc.titulo("Criterios");
-    const metodos = [...new Set(tramos.map((q) => q.f.metodo))].map((m) => `${m}, ${A.METODOS[m].toLowerCase()}`).join("; ");
-    doc.parrafo(`Capacidad según la tabla 4.4 del RIC N°04, con los factores de las tablas 4.6 y 4.7. Instalación: ${metodos}. Ductos según las tablas 4.17 y 4.19, con todos los conductores a la sección mayor. Motores y climatización a 1,25 veces su corriente (RIC N°07).`, 90, 9);
-    doc.parrafo("Caída con la resistencia de la tabla 4.1 llevada a la temperatura de servicio y una reactancia de 0,08 ohm/km. Límites de 3 % por tramo y 5 % en total (RIC N°03, 5.1.3). Conductor de protección según el anexo 6.7 del RIC N°06. La capacidad de cortocircuito se verifica en su propio informe. Apoyo académico: antes de declarar, revisa los pliegos vigentes en sec.cl.", 90, 9);
-    doc.bajar(`alimentadores-${Proyecto.archivo(p.nombre)}.pdf`);
-  });
+  $("bajar").addEventListener("click", () => Memoria.emitir("alimentadores"));
 
   $("temp").value = String(e.temp).replace(".", ","); $("neutro").value = e.neutro; $("reunion").checked = e.reunion;
   $("neutro").closest(".campo").hidden = !tri;
