@@ -4,6 +4,7 @@ const Proyecto = (() => {
   "use strict";
 
   const CLAVE = "ea-proyecto";
+  const CREDITO = "Autor: Andres Barbudo Rodriguez - Snocomm"; // va al pie de todos los documentos
 
   function leer() {
     try { return JSON.parse(localStorage.getItem(CLAVE)) || {}; } catch (e) { return {}; }
@@ -47,6 +48,7 @@ const Proyecto = (() => {
   function informe(titulo) {
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ unit: "mm", format: "a4" });
+    doc.setProperties({ title: titulo, author: "Andres Barbudo Rodriguez", creator: "Snocomm" });
     const X = 30, ANCHO = 170, TOPE = 277;
     let y = 24;
     const letra = (tam, peso = "normal", gris = 48) => { doc.setFont("helvetica", peso); doc.setFontSize(tam); doc.setTextColor(gris); };
@@ -97,7 +99,7 @@ const Proyecto = (() => {
       },
       bajar(archivo) {
         const n = doc.getNumberOfPages();
-        for (let i = 1; i <= n; i++) { doc.setPage(i); letra(8.5, "normal", 120); doc.text("Snocomm", X, 287); doc.text(`Página ${i} de ${n}`, X + ANCHO, 287, { align: "right" }); }
+        for (let i = 1; i <= n; i++) { doc.setPage(i); letra(8.5, "normal", 120); doc.text(CREDITO, X, 287); doc.text(`Página ${i} de ${n}`, X + ANCHO, 287, { align: "right" }); }
         doc.save(archivo);
       },
     };

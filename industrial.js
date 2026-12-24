@@ -2173,6 +2173,7 @@ function exportDiagramPDF() {
         </div>
         <h2>Tabla de Cableado y Conexiones (Netlist)</h2>
         ${tableHTML}
+        <p style="margin-top: 24px; padding-top: 8px; border-top: 1px solid #cbd5e1; font-size: 12px; color: #475569;">Autor: Andres Barbudo Rodriguez - Snocomm</p>
         <script>
           window.onload = () => {
             setTimeout(() => {

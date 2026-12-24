@@ -28,7 +28,7 @@ Snocomm. Geometría de la corriente. Cálculo en el navegador, sin servidor, sin
 ◐  Color HEX → HSB
 ```
 
-Plantillas de 10 a 500 kW para instalaciones típicas de la Región de Los Ríos. Una plantilla llena todos los paneles a la vez. El informe PDF sale de cada servicio: A4, crédito **Snocomm**.
+Plantillas de 10 a 500 kW para instalaciones típicas de la Región de Los Ríos. Una plantilla llena todos los paneles a la vez. El informe PDF sale de cada servicio: A4, crédito **Autor: Andres Barbudo Rodriguez - Snocomm**.
 
 Material de apoyo académico. No sustituye catálogo, ensayo de tipo ni memoria de cálculo.
 
@@ -120,7 +120,7 @@ Abrir `index.html` o visitar el dominio.
 
 Tema día / noche según el sistema, o a mano. Las plantillas viven en la galería del inicio y en el selector de cada panel. **Exportar PDF** captura el panel activo.
 
-Los informes PDF llevan solo la marca Snocomm. El pie del sitio, no el PDF, nombra al autor.
+Todos los documentos que genera el sitio (informes PDF, diagrama imprimible, reporte SCADA y planos DXF) llevan el crédito «Autor: Andres Barbudo Rodriguez - Snocomm».
 
 ---
 

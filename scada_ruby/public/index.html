@@ -185,6 +185,8 @@
             doc.setTextColor(100);
             doc.text("Generado automáticamente por el SCADA HMI Edge Server.", 15, 280);
 
+            doc.text("Autor: Andres Barbudo Rodriguez - Snocomm", 15, 286);
+
             // Descargar
             doc.save(`Reporte_SCADA_${new Date().getTime()}.pdf`);
         }

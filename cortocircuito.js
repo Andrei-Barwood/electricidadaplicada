@@ -95,7 +95,7 @@
     [...$("notas").children].forEach((q) => doc.parrafo(q.textContent));
     [...$("avisos").children].forEach((q) => doc.parrafo(`Por corregir: ${q.textContent}`));
     doc.titulo("Corrientes y protecciones");
-    doc.tabla([["Tramo", 32], ["Fase mm²", 11, 1], ["Largo m", 12, 1], ["Prot. A", 11, 1], ["Tipo", 21], ["Icc máx. kA", 15, 1], ["Corte kA", 12, 1], ["Aguanta s", 15, 1], ["Icc mín. A", 14, 1], ["Dispara A", 14, 1], ["Cumple", 13]],
+    doc.tabla([["Tramo", 30], ["Fase mm²", 11, 1], ["Largo m", 12, 1], ["Prot. A", 11, 1], ["Tipo", 21], ["Icc máx. kA", 15, 1], ["Corte kA", 12, 1], ["Aguanta s", 15, 1], ["Icc mín. A", 14, 1], ["Dispara A", 14, 1], ["Cumple", 15]],
       r.filas.map((f) => (f.error ? [f.q.t.nombre, "", "", "", f.error, "", "", "", "", "", "No"] : [f.q.t.nombre, numero(f.q.r.s), f.q.f.largo ? numero(f.q.f.largo) : "", f.q.t.in || numero(f.q.t.i), K.CURVAS[f.curva][0], numero(f.iMax / 1000, 2), f.poder ? numero(f.poder) : "", f.termico === "bien" ? (f.aguanta >= 5 ? "5 o más" : numero(f.aguanta, 2)) : "Ver ficha", f.iMin ? numero(f.iMin, 0) : "", numero(f.umbral, 0), f.avisos.length ? "No" : f.dispara === null ? "Falta" : "Sí"])));
     const fichas = r.filas.filter((f) => f.termico === "ficha");
     if (fichas.length) { doc.titulo("Energía máxima que puede dejar pasar la protección"); doc.tabla([["Tramo", 80], ["Icc máxima kA", 40, 1], ["I²t máximo A²s", 50, 1]], fichas.map((f) => [f.q.t.nombre, numero(f.iMax / 1000, 2), numero(f.energia, 0)])); }
