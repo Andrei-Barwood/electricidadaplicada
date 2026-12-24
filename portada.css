@@ -194,5 +194,5 @@ html:not(.con3d) :is(#estado-anillo, .solo3d) { display: none; }
   .vineta li a { grid-template-columns: 1fr; gap: 0; }
 }
 /* Pantallas bajas: menos texto antes que texto cortado */
-@media (max-height: 700px) and (max-width: 820px) { .con3d .texto .suave.extra { display: none; } }
+@media (max-height: 760px) and (max-width: 820px) { .con3d .texto .suave.extra, .con3d #inicio .suave { display: none; } .con3d #inicio .bajada { font-size: 16px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

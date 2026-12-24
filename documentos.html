@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Documentos del proyecto eléctrico según su potencia</title>
+  <meta name="description" content="Ingresa la potencia declarada y obtén los planos, informes y cálculos que exige el RIC N°18 de la SEC, con el punto de cada uno y un PDF." />
+  <link rel="icon" href="favicon.jpeg?v=1" type="image/jpeg" />
+  <link rel="apple-touch-icon" href="favicon.jpeg?v=1" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://electricidadaplicada.app/documentos.html" />
+  <meta property="og:title" content="Documentos del proyecto eléctrico según su potencia" />
+  <meta property="og:description" content="Ingresa la potencia declarada y obtén los planos, informes y cálculos que exige el RIC N°18 de la SEC, con el punto de cada uno y un PDF." />
+  <meta property="og:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta property="og:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Documentos del proyecto eléctrico según su potencia" />
+  <meta name="twitter:description" content="Ingresa la potencia declarada y obtén los planos, informes y cálculos que exige el RIC N°18 de la SEC, con el punto de cada uno y un PDF." />
+  <meta name="twitter:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta name="twitter:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,650&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    (function () {
+      var t;
+      try { t = localStorage.getItem("ea-theme"); } catch (e) { t = null; }
+      if (t !== "day" && t !== "night") {
+        t = window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
+      }
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="portada.css" />
+  <link rel="stylesheet" href="documentos.css" />
+</head>
+<body class="pagina">
+  <div class="lamina" aria-hidden="true"></div>
+
+  <header class="barra">
+    <a class="marca" href="index.html">Electricidad Aplicada</a>
+    <div class="tema" role="group" aria-label="Tema de color">
+      <button type="button" id="theme-day">Día</button>
+      <button type="button" id="theme-night">Noche</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="entrada">
+      <h1>¿Qué documentos exige tu proyecto?</h1>
+      <p class="bajada">La potencia que declaras define cuánto hay que presentar a la SEC. Ingresa los datos y marca lo que ya tienes listo.</p>
+    </div>
+
+    <div class="mesa">
+      <form id="datos" novalidate>
+        <div class="campo">
+          <label for="kw">Potencia declarada</label>
+          <div class="potencia"><input id="kw" name="kw" type="text" inputmode="decimal" autocomplete="off" aria-describedby="kw-ayuda kw-error" /><span aria-hidden="true">kW</span></div>
+          <input id="kw-regla" type="range" min="0" max="1000" step="1" aria-label="Potencia declarada, de 1 a 1000 kW" />
+          <p id="kw-error" class="error" role="alert" hidden>Escribe una potencia mayor que cero, por ejemplo 12,5.</p>
+          <p id="kw-ayuda" class="suave">La suma de todos los artefactos, sin factor de demanda (punto 5.3).</p>
+        </div>
+
+        <div class="campo">
+          <label for="tipo">Destino de la instalación</label>
+          <select id="tipo" name="tipo">
+            <option value="vivienda">Vivienda</option>
+            <option value="edificio">Edificio o conjunto habitacional</option>
+            <option value="comercio">Comercio u oficina</option>
+            <option value="industria">Industria o taller</option>
+            <option value="otro">Otro destino</option>
+          </select>
+        </div>
+
+        <fieldset class="campo">
+          <legend>Empalme</legend>
+          <div class="par">
+            <label><input type="radio" name="empalme" value="bt" /><span>Baja tensión</span></label>
+            <label><input type="radio" name="empalme" value="mt" /><span>Media tensión</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset class="campo">
+          <legend>Casos que exigen memoria con cualquier potencia</legend>
+            <label class="casilla"><input type="checkbox" name="reunion" /><span>Local de reunión de personas</span></label>
+            <label class="casilla"><input type="checkbox" name="explosivo" /><span>Ambientes explosivos</span></label>
+        </fieldset>
+
+        <details id="mas">
+          <summary>Más datos de la instalación</summary>
+        <fieldset class="campo">
+          <legend>La instalación tiene</legend>
+            <label class="casilla"><input type="checkbox" name="tableros" /><span>Más de un cuadro de cargas</span></label>
+            <label class="casilla"><input type="checkbox" name="laminas" /><span>Más de una lámina</span></label>
+            <label class="casilla"><input type="checkbox" name="condensadores" /><span>Banco de condensadores</span></label>
+            <label class="casilla"><input type="checkbox" name="tta" /><span>Transferencia automática</span></label>
+            <label class="casilla"><input type="checkbox" name="respaldo" /><span>Respaldo de energía<small>UPS, generador o baterías</small></span></label>
+            <label class="casilla"><input type="checkbox" name="repetida" /><span>Varias instalaciones iguales<small>Se puede presentar como proyecto tipo</small></span></label>
+            <label class="casilla"><input type="checkbox" name="especial" /><span>Autogeneración o carga de vehículos eléctricos</span></label>
+        </fieldset>
+
+        <fieldset class="campo">
+          <legend>Para el informe</legend>
+          <label for="nombre">Nombre del proyecto</label>
+          <input id="nombre" name="nombre" type="text" autocomplete="off" />
+          <label for="direccion">Dirección y comuna</label>
+          <input id="direccion" name="direccion" type="text" autocomplete="off" />
+          <p class="suave">Tus datos quedan solo en este navegador.</p>
+        </fieldset>
+        </details>
+      </form>
+
+      <section id="resultado" aria-labelledby="titular">
+        <div class="resumen">
+          <div class="figura">
+            <svg viewBox="-165 -165 330 330" aria-hidden="true"><g id="anillos"></g><text id="centro" y="9"></text></svg>
+            <ul id="leyenda" aria-hidden="true"></ul>
+          </div>
+          <div class="dictamen" aria-live="polite">
+            <h2 id="titular"></h2>
+            <div id="porque"></div>
+            <p id="especial-nota" hidden>La autogeneración (RIC N°09) y la carga de vehículos eléctricos (RIC N°15) se comunican a la SEC por procedimientos propios, además de esto (punto 5.8).</p>
+          </div>
+        </div>
+
+        <div class="acciones">
+          <div class="avance"><span id="avance" role="status"></span><i><b id="avance-barra"></b></i></div>
+          <button type="button" class="boton" id="bajar">Descargar informe PDF</button>
+          <button type="button" class="boton segundo" id="limpiar">Empezar de nuevo</button>
+        </div>
+
+        <div id="lista"></div>
+
+        <p class="suave norma">Según el Pliego Técnico Normativo RIC N°18, Resolución Exenta N°33.877 de 2020. El número junto a cada documento es el punto que lo exige. Es una guía académica: antes de declarar, revisa el texto vigente en <a href="https://www.sec.cl/sitio-web/wp-content/uploads/2021/01/RIC-N18-Presentacion-de-Proyectos.pdf" target="_blank" rel="noopener">sec.cl</a>.</p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="pie">
+      <p>Andres Barbudo Rodriguez, CFT de Paillaco</p>
+      <p>Contacto personal: <a href="https://wa.me/56975622259" target="_blank" rel="noopener">WhatsApp +56 9 7562 2259</a></p>
+      <p>Material de apoyo académico.</p>
+  </footer>
+
+  <script src="vendor/jspdf.umd.min.js" defer></script>
+  <script src="proyecto.js" defer></script>
+  <script src="documentos.js" defer></script>
+</body>
+</html>
