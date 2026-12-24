@@ -138,6 +138,7 @@ iluminacion.html · .js · .css luminarias por recinto; cálculo en calculo-ilum
 protecciones.html · .js · .css coordinación y selectividad; cálculo en calculo-protecciones.js
 solar.html · .js · .css       generación fotovoltaica; cálculo y clima en calculo-solar.js
 eolica.html · .js · .css      generación eólica; cálculo y viento en calculo-eolica.js
+verificacion.html · .js · .css  verificación inicial (RIC N°19); criterios en calculo-verificacion.js
 simulador-solar.html · .js · .css   24 instalaciones solares para cablear; equipos, análisis y casos en casos-solares.js
 simulador-eolico.html        24 instalaciones eólicas; usa simulador-solar.js y .css, y sus casos están en casos-eolicos.js
 memoria.js                  documento PDF de las memorias: numeración, tablas, fórmulas y crédito
