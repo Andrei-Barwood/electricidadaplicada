@@ -127,9 +127,10 @@ Los informes PDF llevan solo la marca Snocomm. El pie del sitio, no el PDF, nomb
 ## Archivo
 
 ```
-index.html                  suite
+index.html                  portada: una escena 3D que se rearma al bajar
+portada.js · portada.css    figuras, cámara y estilos de la portada
 electricidad-aplicada.html  copia en sincronía
-vendor/                     html2canvas · jsPDF
+vendor/                     html2canvas · jsPDF · three.js (subconjunto)
 netlify.toml                configuración de build y publicación Netlify
 subestaciones_posts/        entradas Markdown para #subestaciones
 cms/                        CMS Ruby local (excluido de dist/)

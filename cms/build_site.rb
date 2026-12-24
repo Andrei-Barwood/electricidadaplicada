@@ -13,6 +13,8 @@ module SubestacionesCMS
 
     ROOT_FILES = %w[
       index.html
+      portada.css
+      portada.js
       simulador.html
       simulador.css
       sketch.js
