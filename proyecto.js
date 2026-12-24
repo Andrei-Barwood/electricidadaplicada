@@ -28,7 +28,7 @@ const Proyecto = (() => {
   menu.innerHTML = PASOS.map(([f, n]) => `<a href="${f}.html"${f === actual ? ' aria-current="page"' : ""}>${n}</a>`).join("");
   const aqui = menu.querySelector("[aria-current]");
   const centrar = () => { if (aqui) menu.scrollLeft = aqui.offsetLeft - menu.clientWidth / 2 + aqui.offsetWidth / 2; }; // en teléfono el menú se desliza
-  centrar(); document.fonts.ready.then(centrar);
+  centrar(); document.fonts.ready.then(centrar); addEventListener("load", centrar); addEventListener("resize", centrar);
 
   // Número como se escribe en Chile: 12,5
   const numero = (v, dec = 1) => Number(v).toLocaleString("es-CL", { maximumFractionDigits: dec });

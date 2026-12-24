@@ -202,7 +202,7 @@
       const modelo = (l) => T.curva(suelo, l.s, e.metodo);
       doc.tabla([[EJE(), 34, 1], ...(e.metodo === "W" ? [] : [["MN/2, m", 34, 1]]), ["Resistencia, ohm", 34, 1], ["Resistividad aparente, ohm·m", 34, 1], ["Modelo, ohm·m", e.metodo === "W" ? 68 : 34, 1]], sondeo.datos.map((l) => [numero(l.s, 2), ...(e.metodo === "W" ? [] : [numero(l.m, 2)]), numero(l.R, 3), numero(l.rho), numero(modelo(l))]));
       doc.tabla([["Estrato", 60], ["Espesor, m", 50, 1], ["Resistividad, ohm·m", 60, 1]], nombreCapas(suelo).map(([t, c]) => [t, c.h === INF ? "Sin límite" : numero(c.h, 2), numero(c.rho)]));
-      doc.figura(71, (d, x, y, w) => {
+      doc.figura(68, (d, x, y, w) => {
         const c = escala(sondeo), X = (k) => x + 16 + (w - 22) * c.x(k), Y = (k) => y + 59 - 53 * c.y(k);
         d.setDrawColor(215); d.setLineWidth(0.15); d.setFont("helvetica", "normal"); d.setFontSize(8); d.setTextColor(90);
         c.mx.forEach((m) => { d.line(X(m), y + 6, X(m), y + 59); d.text(numero(m), X(m), y + 63, { align: "center" }); });
