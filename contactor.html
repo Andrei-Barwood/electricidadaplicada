@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Contactor K1 en 3D</title>
+  <meta name="claude:search" content="Modelo 3D interactivo de un contactor tripolar, en español. Al bajar por la página el contactor gira, se despieza, se corta y cierra sus contactos en cámara lenta; también se puede arrastrar para verlo desde otro ángulo. Al final se prueba la retención 13-14 con pulsadores de marcha y parada." />
+  <meta name="description" content="Un contactor tripolar por dentro: bornes, riel DIN, despiece, circuito magnético y retención 13-14." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    // Mismo criterio que index.html: preferencia guardada o la del sistema.
+    (function () {
+      var root = document.documentElement;
+      if (root.getAttribute("data-theme")) return;
+      var t = null;
+      try { t = localStorage.getItem("ea-theme"); } catch (e) {}
+      if (t !== "day" && t !== "night") {
+        t = window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
+      }
+      root.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="componente.css" />
+</head>
+<body>
+  <header>
+    <a href="index.html#componentes">Electricidad Aplicada</a>
+  </header>
+
+  <main id="viaje">
+    <div id="escena" tabindex="0" role="img"
+         aria-label="Modelo 3D de un contactor tripolar. Usa las flechas izquierda y derecha para girarlo.">
+      <div id="marcas" aria-hidden="true"></div>
+      <p id="sin-3d" hidden>Este navegador no pudo abrir la vista 3D (WebGL). La explicación y el circuito de retención funcionan igual.</p>
+      <p id="pista">Arrastra hacia los lados para girarlo</p>
+    </div>
+
+    <div id="pasos">
+      <section>
+        <div class="texto">
+          <h1>Contactor K1</h1>
+          <p class="bajada">Un interruptor que se acciona con un electroimán. Baja para girarlo, abrirlo y ver cómo cierra.</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="texto">
+          <h2>Tres circuitos en una caja</h2>
+          <dl>
+            <div><dt>1/L1, 3/L2, 5/L3 a 2/T1, 4/T2, 6/T3</dt><dd>Fuerza: los tres polos que alimentan el motor.</dd></div>
+            <div><dt>A1, A2</dt><dd>Mando: la bobina del electroimán.</dd></div>
+            <div><dt>13, 14</dt><dd>Auxiliar normalmente abierto. La terminación 3 y 4 indica NA; 1 y 2, NC.</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section>
+        <div class="texto">
+          <h2>Por atrás, el riel</h2>
+          <p>La caja se cuelga del borde superior del riel DIN de 35 mm y la corredera de abajo la traba. Para sacarla se tira de esa corredera con un destornillador.</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="texto">
+          <h2>El despiece</h2>
+          <p>Atrás, lo magnético: núcleo fijo, bobina y armadura. Adelante, lo eléctrico: contactos fijos y puentes móviles.</p>
+          <p>El portacontactos une ambos mundos. Es aislante y viaja pegado a la armadura.</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="texto">
+          <h2>En reposo</h2>
+          <p>Sin tensión en la bobina, los resortes de retorno mantienen la armadura separada del núcleo.</p>
+          <p>Cada polo queda cortado en dos puntos: el puente móvil no toca ninguno de sus dos contactos fijos. Ese doble corte reparte el arco al abrir.</p>
+        </div>
+      </section>
+
+      <section class="largo">
+        <div class="texto">
+          <h2>Energizado, en cámara lenta</h2>
+          <p>El campo vence a los resortes y la armadura se va contra el núcleo. Los contactos se tocan antes del final; el último tramo comprime sus resortes y da la presión.</p>
+          <ol id="secuencia">
+            <li>Bobina con tensión</li>
+            <li>Contactos cerrados</li>
+            <li>Núcleo asentado</li>
+          </ol>
+          <p class="nota">En una bobina de CA la corriente es alta con el entrehierro abierto y baja al asentar el núcleo. Si la armadura se traba, la bobina se quema.</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="texto ancho">
+          <h2>La retención 13-14</h2>
+          <p>Pulsa Marcha y suelta. El auxiliar queda en paralelo con el pulsador y sostiene la bobina. Desconéctalo y prueba otra vez.</p>
+          <svg id="circuito" viewBox="0 0 400 170" role="img" aria-label="Circuito de mando: L1, parada S0, marcha S1 en paralelo con el auxiliar 13-14, bobina K1 y neutro">
+            <g id="hilos"></g>
+          </svg>
+          <div class="mandos">
+            <button id="marcha" type="button">Marcha S1</button>
+            <button id="parada" type="button">Parada S0</button>
+            <label for="aux"><input id="aux" type="checkbox" checked /> Auxiliar 13-14 conectado</label>
+          </div>
+          <p id="estado" role="status">Motor detenido.</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="texto">
+          <h2>Ahora cabléalo</h2>
+          <p>Arranque directo con termomagnético, diferencial, barras, contactor y motor.</p>
+          <p id="salida"><a class="boton" href="industrial.html">Abrir el simulador industrial</a></p>
+          <p><a class="boton segundo" href="rele-termico.html">Ver el relé térmico F2</a></p>
+          <p class="nota">Modelo didáctico propio. No representa una marca ni reemplaza la ficha del fabricante.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="visor3d.js"></script>
+  <script src="contactor.js"></script>
+</body>
+</html>

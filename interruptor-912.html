@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Interruptor 9/12 en 3D</title>
+  <meta name="claude:search" content="Modelo 3D interactivo de un interruptor simple 9/12 de instalación domiciliaria, en español. Al bajar por la página el interruptor gira, muestra sus bornes, se despieza y cierra su contacto en cámara lenta. Al final se prueba qué pasa en el portalámparas si corta la fase o si corta el neutro." />
+  <meta name="description" content="Un interruptor 9/12 por dentro: bornes L y 1, balancín, resorte, contacto y por qué debe cortar la fase." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    // Mismo criterio que index.html: preferencia guardada o la del sistema.
+    (function () {
+      var root = document.documentElement;
+      if (root.getAttribute("data-theme")) return;
+      var t = null;
+      try { t = localStorage.getItem("ea-theme"); } catch (e) {}
+      if (t !== "day" && t !== "night") {
+        t = window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
+      }
+      root.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="componente.css" />
+</head>
+<body>
+  <header>
+    <a href="index.html#componentes">Electricidad Aplicada</a>
+  </header>
+
+  <main id="viaje">
+    <div id="escena" tabindex="0" role="img"
+         aria-label="Modelo 3D de un interruptor 9/12. Usa las flechas izquierda y derecha para girarlo.">
+      <div id="marcas" aria-hidden="true"></div>
+      <p id="sin-3d" hidden>Este navegador no pudo abrir la vista 3D (WebGL). La explicación y la prueba de fase y neutro funcionan igual.</p>
+      <p id="pista">Arrastra hacia los lados para girarlo</p>
+    </div>
+
+    <div id="pasos">
+      <section>
+        <div class="texto">
+          <h1>Interruptor 9/12</h1>
+          <p class="bajada">Un mando, una luz, dos bornes. Baja para desmontarlo y ver qué pasa detrás de la tecla.</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="texto">
+          <h2>Lo que se ve en el muro</h2>
+          <p>La placa solo tapa y protege. La tecla es lo único que se toca, y es aislante.</p>
+          <p class="nota">Si la placa está quebrada o suelta, deja partes con tensión al alcance de la mano.</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="texto">
+          <h2>Por atrás, dos conductores</h2>
+          <dl>
+            <div><dt>L, el común</dt><dd>Llega la fase desde el automático.</dd></div>
+            <div><dt>1, la salida</dt><dd>Parte el retorno al contacto central del portalámparas.</dd></div>
+          </dl>
+          <p class="nota">El neutro no pasa por aquí: va directo al casquillo de la lámpara.</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="texto">
+          <h2>El despiece</h2>
+          <p>La caja va en el muro. El módulo lleva los bornes y el contacto, el bastidor lo fija y la placa cierra.</p>
+          <p class="nota">El 9/15 y el 9/32 repiten este mecanismo dos y tres veces. El 9/24 le agrega un segundo contacto fijo, y por eso conmuta.</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="texto">
+          <h2>Abierto</h2>
+          <p>El balancín metálico recibe la fase por su apoyo. Está inclinado hacia el lado sin contacto, así que el retorno queda sin tensión.</p>
+          <p class="nota">En celeste, lo que tiene tensión. Abierto no significa seguro: el borne L sigue vivo. Para intervenir se corta en el tablero y se comprueba la ausencia de tensión.</p>
+        </div>
+      </section>
+
+      <section class="largo">
+        <div class="texto">
+          <h2>El cierre, en cámara lenta</h2>
+          <p>La tecla arrastra un émbolo con resorte. Al pasar el centro, el resorte empuja el balancín hacia el otro lado de un golpe.</p>
+          <ol id="secuencia">
+            <li>La tecla se mueve</li>
+            <li>El émbolo cruza el centro</li>
+            <li>El contacto cierra de golpe</li>
+          </ol>
+          <p class="nota">Por eso suena. La velocidad del contacto no depende de la mano: aunque aprietes lento, el arco dura poco.</p>
+        </div>
+      </section>
+
+      <section class="prueba">
+        <div class="texto ancho">
+          <h2>¿Fase o neutro?</h2>
+          <p>La luz se apaga igual en los dos casos. Fíjate en el portalámparas.</p>
+          <fieldset id="cortes">
+            <legend>El interruptor corta</legend>
+            <label><input type="radio" name="corte" id="corte-fase" value="fase" checked /><span>La fase</span></label>
+            <label><input type="radio" name="corte" id="corte-neutro" value="neutro" /><span>El neutro</span></label>
+          </fieldset>
+          <div class="mandos">
+            <button id="tecla" type="button" aria-pressed="false">Accionar la tecla</button>
+          </div>
+          <svg id="circuito" viewBox="0 0 400 132" role="img" aria-label="Circuito de la lámpara con el interruptor en la fase o en el neutro">
+            <g id="hilos"></g>
+          </svg>
+          <p id="estado" role="status">Luz apagada.</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="texto">
+          <h2>Ahora cabléalo</h2>
+          <p>Dormitorio con un 9/12 y una lámpara, desde el tablero TDA.</p>
+          <p id="salida"><a class="boton" href="simulador.html">Abrir el simulador domiciliario</a></p>
+          <p><a class="boton segundo" href="conmutador-924.html">Ver el conmutador 9/24</a></p>
+          <p class="nota">Modelo didáctico propio. No representa una marca ni reemplaza la ficha del fabricante.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="visor3d.js"></script>
+  <script src="modulo-tecla.js"></script>
+  <script src="interruptor-912.js"></script>
+</body>
+</html>

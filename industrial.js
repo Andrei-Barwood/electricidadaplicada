@@ -1,6 +1,6 @@
 
 const COLORS = { bg: "#11131d", panel: "#1c2030", switch: "#252a3d", red: "#ff4d5e", L2: "#000000", L3: "#777777", N: "#f7f8ff", cyan: "#5de1ff", green: "#9de35d", amber: "#ffc857", muted: "#a6aec5", wireOff: "#3a4058", text: "#f2f4fa" };
-let nodes = [], wires = [], components = [], circuitAnalysis = { short: false, shortDetails: "", complete: false };
+let nodes = [], wires = [], components = [], circuitAnalysis = { short: false, shortDetails: "", shortWire: null, complete: false };
 let pointer = { x: 0, y: 0 }, draggingFrom = null, draggingComponent = null, resizingComponent = null, dragOffset = {x: 0, y: 0}, resizeStart = {w: 0, h: 0, mx: 0, my: 0}, selectedWireType = "L1";
 let activeLevel = null;
 
@@ -50,7 +50,19 @@ class Wire {
     }
     
     stroke(c); strokeWeight(active ? 4 : 2); noFill();
+    this.trace();
+  }
+  trace() {
     bezier(this.from.x, this.from.y, this.from.x, this.from.y + 60, this.to.x, this.to.y + 60, this.to.x, this.to.y);
+  }
+  // Cable que cierra un cortocircuito: se dibuja sobre los componentes para que no quede tapado.
+  drawShort() {
+    push();
+    noFill();
+    stroke(COLORS.amber);
+    strokeWeight(7);
+    this.trace();
+    pop();
   }
 }
 
@@ -145,6 +157,8 @@ class Contactor extends Component {
     
     this.no13 = this.addNode(id+"-13", -60, -20, "aux", "13");
     this.no14 = this.addNode(id+"-14", -60, 20, "aux", "14");
+    this.nc21 = this.addNode(id+"-21", 60, -20, "aux", "21");
+    this.nc22 = this.addNode(id+"-22", 60, 20, "aux", "22");
     
     this.active = false;
   }
@@ -164,7 +178,19 @@ class Contactor extends Component {
     if (this.active) {
       return [ [this.l1, this.t1], [this.l2, this.t2], [this.l3, this.t3], [this.no13, this.no14] ];
     }
-    return [];
+    return [ [this.nc21, this.nc22] ];
+  }
+  // ¿Quedaría alimentada la bobina de este contactor con el otro en el estado indicado y su marcha apretada?
+  wouldEnergize(marcha, otro, otroActivo) {
+    const previo = [this.active, otro.active, marcha.pressed];
+    this.active = false; otro.active = otroActivo; marcha.pressed = true;
+    const llega = llegaTension(this.a1) && llegaTension(this.a2);
+    [this.active, otro.active, marcha.pressed] = previo;
+    return llega;
+  }
+  // Enclavamiento eléctrico: el otro contactor cerrado impide energizar este, y abierto lo permite.
+  isInterlocked(marcha, otro) {
+    return this.wouldEnergize(marcha, otro, false) && !this.wouldEnergize(marcha, otro, true);
   }
   reset() { this.active = false; }
   draw() {
@@ -179,6 +205,11 @@ class Contactor extends Component {
     rectMode(CENTER);
     fill(COLORS.panel);
     rect(this.a1.x, this.y, 20 * s, 30 * s, Math.max(2, 3 * s));
+    // Contacto NC 21-22: cerrado en reposo, abierto con la bobina energizada
+    stroke(this.active ? COLORS.muted : COLORS.green);
+    strokeWeight(Math.max(2, 3 * s));
+    if (this.active) line(this.nc22.x, this.nc22.y, this.nc21.x - 22 * s, this.nc21.y + 6 * s);
+    else line(this.nc21.x, this.nc21.y, this.nc22.x, this.nc22.y);
     pop();
   }
 }
@@ -229,7 +260,15 @@ class Motor3Phase extends Component {
     this.v2 = this.addNode(id+"-V2", 0, 70, "load", "V2");
     this.w2 = this.addNode(id+"-W2", 40, 70, "load", "W2");
     this.running = false;
+    this.direction = 0; // 1 = horario mirando el eje (L1-L2-L3), -1 = antihorario
   }
+  // Gira si U1, V1 y W1 reciben tres fases distintas; el orden de las fases fija el sentido.
+  evaluateRotation() {
+    const orden = [this.u1, this.v1, this.w1].map(n => ["L1", "L2", "L3"].findIndex(p => n.potentials.has(p)));
+    this.running = orden.every(f => f >= 0) && new Set(orden).size === 3;
+    this.direction = this.running ? ((orden[1] - orden[0] + 3) % 3 === 1 ? 1 : -1) : 0;
+  }
+  get forward() { return this.running && this.direction === 1; }
   draw() {
     const { s } = this.getScale();
     this.drawBox(this.running ? COLORS.green : COLORS.switch);
@@ -238,6 +277,11 @@ class Motor3Phase extends Component {
     textAlign(CENTER, CENTER);
     textSize(Math.max(14, Math.round(28 * s)));
     text("M", this.x, this.y);
+    if (this.running) {
+      noStroke();
+      textSize(Math.max(9, Math.round(13 * s)));
+      text(this.direction === 1 ? "HORARIO" : "ANTIHORARIO", this.x, this.y + 30 * s);
+    }
     pop();
   }
 }
@@ -734,21 +778,21 @@ class DisyuntorDiferencialIndustrial extends Component {
 
 class ReleTermico extends Component {
   constructor(id, x, y, label="Relé Térmico F2") {
-    super(id, x, y, label, 140, 100);
+    super(id, x, y, label, 190, 130);
     this.interactive = true;
     this.tripped = false;
     // Potencia principal
-    this.l1 = this.addNode(id+"-L1", -40, -40, "main", "1");
-    this.l2 = this.addNode(id+"-L2", 0, -40, "main", "3");
-    this.l3 = this.addNode(id+"-L3", 40, -40, "main", "5");
-    this.t1 = this.addNode(id+"-T1", -40, 40, "main", "2");
-    this.t2 = this.addNode(id+"-T2", 0, 40, "main", "4");
-    this.t3 = this.addNode(id+"-T3", 40, 40, "main", "6");
+    this.l1 = this.addNode(id+"-L1", -50, -50, "main", "1/L1");
+    this.l2 = this.addNode(id+"-L2", 0, -50, "main", "3/L2");
+    this.l3 = this.addNode(id+"-L3", 50, -50, "main", "5/L3");
+    this.t1 = this.addNode(id+"-T1", -50, 50, "main", "2/T1");
+    this.t2 = this.addNode(id+"-T2", 0, 50, "main", "4/T2");
+    this.t3 = this.addNode(id+"-T3", 50, 50, "main", "6/T3");
     // Contactos auxiliares de mando
-    this.nc95 = this.addNode(id+"-95", -50, 0, "aux", "95");
-    this.nc96 = this.addNode(id+"-96", -25, 0, "aux", "96");
-    this.no97 = this.addNode(id+"-97", 25, 0, "aux", "97");
-    this.no98 = this.addNode(id+"-98", 50, 0, "aux", "98");
+    this.nc95 = this.addNode(id+"-95", -78, 5, "aux", "95");
+    this.nc96 = this.addNode(id+"-96", -44, 5, "aux", "96");
+    this.no97 = this.addNode(id+"-97", 44, 5, "aux", "97");
+    this.no98 = this.addNode(id+"-98", 78, 5, "aux", "98");
   }
   internalEdges() {
     let edges = [ [this.l1, this.t1], [this.l2, this.t2], [this.l3, this.t3] ];
@@ -759,23 +803,54 @@ class ReleTermico extends Component {
     }
     return edges;
   }
-  onPress() {
+  onPress(mx, my) {
+    // Solo el botón central dispara o repone; el resto del cuerpo sirve para mover el relé.
+    const { sx, sy } = this.getScale();
+    if (Math.abs(mx - this.x) > 24 * sx || Math.abs(my - this.y) > 14 * sy) return;
     this.tripped = !this.tripped;
     analizarCircuito();
   }
   reset() { this.tripped = false; }
   draw() {
     const { sx, sy, s } = this.getScale();
-    this.drawBox(this.tripped ? COLORS.red : COLORS.panel);
+    this.drawBox(this.tripped ? COLORS.red : COLORS.green);
     push();
     rectMode(CENTER);
-    fill(this.tripped ? COLORS.red : COLORS.muted);
+    // El rótulo dice lo que hará el botón: probar el disparo o reponer.
+    fill(this.tripped ? "#0369a1" : "#b91c1c");
     noStroke();
-    rect(this.x, this.y, 24 * sx, 12 * sy, Math.max(2, 3 * s));
+    rect(this.x, this.y, 46 * sx, 24 * sy, Math.max(2, 4 * s));
     fill("#ffffff");
     textAlign(CENTER, CENTER);
-    textSize(Math.max(7, Math.round(9 * s)));
-    text(this.tripped ? "TRIP" : "RESET", this.x, this.y);
+    textSize(Math.max(8, Math.round(11 * s)));
+    text(this.tripped ? "RESET" : "TEST", this.x, this.y);
+    pop();
+  }
+}
+
+class LamparaPiloto extends Component {
+  constructor(id, x, y, label="Lámpara H1") {
+    super(id, x, y, label, 110, 90);
+    this.x1 = this.addNode(id+"-X1", -38, 0, "load", "X1");
+    this.x2 = this.addNode(id+"-X2", 38, 0, "load", "X2");
+  }
+  get lit() {
+    const fase = n => ["L1", "L2", "L3"].some(p => n.potentials.has(p));
+    const neutro = n => n.potentials.has("N");
+    return (fase(this.x1) && neutro(this.x2)) || (fase(this.x2) && neutro(this.x1));
+  }
+  draw() {
+    const { s } = this.getScale();
+    this.drawBox(this.lit ? COLORS.amber : COLORS.switch);
+    push();
+    stroke(this.lit ? COLORS.amber : COLORS.muted);
+    strokeWeight(Math.max(1.5, 2 * s));
+    fill(this.lit ? COLORS.amber : COLORS.panel);
+    circle(this.x, this.y, 34 * s);
+    if (this.lit) stroke(COLORS.bg);
+    const d = 12 * s;
+    line(this.x - d, this.y - d, this.x + d, this.y + d);
+    line(this.x - d, this.y + d, this.x + d, this.y - d);
     pop();
   }
 }
@@ -950,6 +1025,8 @@ class MotorDC extends Component {
   }
 }
 
+const GIRO_INVERSO = "El motor gira en sentido antihorario: hay dos fases cambiadas entre las barras y el motor.";
+
 const LEVELS = [
   {
     id: "arranque-directo",
@@ -966,7 +1043,7 @@ const LEVELS = [
       const k1 = new Contactor("k1", 580, 360, "Contactor K1");
       const m1 = new Motor3Phase("m1", 920, 360, "Motor Trifásico M1");
       
-      return { check: () => k1.active && m1.running };
+      return { check: () => k1.active && m1.forward };
     }
   },
   {
@@ -986,13 +1063,13 @@ const LEVELS = [
       const k1 = new Contactor("k1", 580, 360, "Contactor K1");
       const m1 = new Motor3Phase("m1", 920, 360, "Motor M1");
 
-      return { check: () => k1.active && m1.running };
+      return { check: () => k1.active && m1.forward };
     }
   },
   {
     id: "control-fuerza-3",
     headline: "3 · Inversión de Giro Manual (K1 Horario / K2 Antihorario)",
-    objective: "Inversor de Giro con Enclavamiento Cruzado:\n1. Alimenta las Barras Tetrapolares a través de las protecciones.\n2. Conecta K1 para giro horario directo (L1->U1, L2->V1, L3->W1).\n3. Conecta K2 permutando dos fases (L1->W1, L2->V1, L3->U1).\n4. Comanda las bobinas para activar el sentido de giro deseado con protección de contactores.",
+    objective: "Inversor de Giro con Enclavamiento Cruzado:\n1. Alimenta las Barras Tetrapolares a través de las protecciones.\n2. Conecta K1 para giro horario directo (L1->U1, L2->V1, L3->W1).\n3. Conecta K2 permutando dos fases (L1->W1, L2->V1, L3->U1).\n4. Comanda cada bobina con su marcha y su retención 13-14, después de una Parada General común.\n5. Enclava: pasa el mando de K1 por el contacto 21-22 de K2, y el de K2 por el 21-22 de K1.\n6. Prueba: con un sentido andando, la otra marcha no debe hacer nada hasta que pulses Parada.",
     build() {
       const src = new Source3Phase(180, 80);
       const tm = new TermomagneticoIndustrial("tm", 400, 80);
@@ -1006,7 +1083,25 @@ const LEVELS = [
       const k2 = new Contactor("k2", 700, 360, "K2 (Antihorario)");
       const m1 = new Motor3Phase("m1", 960, 360, "Motor 3~");
 
-      return { check: () => (k1.active || k2.active) && m1.running };
+      return {
+        check: () => (k1.active || k2.active) && m1.running && k1.isInterlocked(pFwd, k2) && k2.isInterlocked(pRev, k1),
+        help: () => {
+          if (!m1.running) {
+            return k1.active || k2.active ? "Hay un contactor cerrado, pero el motor no recibe las tres fases en U1, V1 y W1."
+              : "Motor detenido. Pulsa Marcha FWD o Marcha REV.";
+          }
+          const activo = k1.active ? k1 : k2, otra = k1.active ? "Marcha REV" : "Marcha FWD";
+          if (activo === k1 !== (m1.direction === 1)) {
+            return `${activo.label} está cerrado, pero el motor gira al revés de lo que indica su nombre: revisa el orden de las fases.`;
+          }
+          const sueltos = [[k1, pFwd, k2], [k2, pRev, k1]].filter(([k, marcha, otro]) => !k.isInterlocked(marcha, otro));
+          if (sueltos.length > 0) {
+            const faltan = sueltos.map(([k, , otro]) => `el mando de ${k.label} por el 21-22 de ${otro.label}`).join(" y ");
+            return `El motor gira, pero falta enclavar: pasa ${faltan}.`;
+          }
+          return `Giro ${m1.direction === 1 ? "horario" : "antihorario"} con ${activo.label}. Para invertir, pulsa Parada General y después ${otra}.`;
+        }
+      };
     }
   },
   {
@@ -1065,6 +1160,51 @@ const LEVELS = [
       const m2 = new Motor3Phase("m2", 700, 560, "Bomba 2");
 
       return { check: () => k1.active || k2.active || m1.running || m2.running };
+    }
+  },
+  {
+    id: "control-fuerza-7",
+    headline: "7 · Arranque Directo con Relé Térmico F2",
+    objective: "Protección contra Sobrecarga del Motor:\n1. Alimenta las Barras Tetrapolares a través del Magnetotérmico y el Diferencial.\n2. Fuerza: lleva las Barras a K1 (L1, L2, L3), la salida de K1 a la entrada del relé F2 (1/L1, 3/L2, 5/L3) y la salida de F2 (2/T1, 4/T2, 6/T3) al motor (U1, V1, W1).\n3. Mando: intercala el contacto 95-96 de F2 en serie con la Parada, la Marcha y la bobina A1-A2, con retención 13-14.\n4. Señal: alimenta la lámpara H1 a través del contacto 97-98 de F2.\n5. Prueba: da Marcha y pulsa TEST en F2, que debe detener el motor y encender H1.\n6. Reposición: pulsa RESET y comprueba que el motor no parte hasta dar Marcha de nuevo.",
+    build() {
+      const src = new Source3Phase(180, 80);
+      const tm = new TermomagneticoIndustrial("tm", 400, 80, "Magnetotérmico General");
+      const dif = new DisyuntorDiferencialIndustrial("dif", 620, 80, "Diferencial General");
+      const bus = new BarraTetrapolar("bus", 920, 110, "Barras Distribución 3P+N");
+
+      const pStop = new Pushbutton("pStop", 180, 340, "Parada S0 (NC)", "NC");
+      const pStart = new Pushbutton("pStart", 340, 340, "Marcha S1 (NO)", "NO");
+      const k1 = new Contactor("k1", 600, 360, "Contactor K1");
+      const f2 = new ReleTermico("f2", 600, 660, "Relé Térmico F2");
+      const m1 = new Motor3Phase("m1", 940, 640, "Motor Trifásico M1");
+      const h1 = new LamparaPiloto("h1", 260, 660, "H1 Falla térmica");
+
+      // F2 protege solo si, al quitarlo, se quedan sin alimentación el motor y la bobina.
+      const enFuerza = () => ![m1.u1, m1.v1, m1.w1].some(n => llegaTension(n, f2));
+      const enMando = () => !(llegaTension(k1.a1, f2) && llegaTension(k1.a2, f2));
+      // H1 debe encender al disparar: un lado en 97-98 y el otro en neutro.
+      const enSenal = () => [[h1.x1, h1.x2], [h1.x2, h1.x1]].some(([a, b]) =>
+        b.potentials.has("N") && [[f2.no97, f2.no98], [f2.no98, f2.no97]].some(([c, d]) =>
+          ["L1", "L2", "L3"].some(p => c.potentials.has(p)) && unidos(d, a)));
+
+      return {
+        check: () => k1.active && m1.forward && !f2.tripped && enFuerza() && enMando() && enSenal(),
+        help: () => {
+          if (f2.tripped) {
+            if (m1.running) return "F2 disparó, pero el motor sigue girando: el contacto 95-96 no está en serie con la bobina de K1.";
+            return h1.lit
+              ? "F2 disparó: 95-96 soltó K1 y 97-98 encendió H1. Pulsa RESET en F2 y después Marcha."
+              : "F2 disparó y el motor está detenido. H1 no enciende: revisa 97-98 y el neutro de la lámpara.";
+          }
+          if (!k1.active) return "Cablea fuerza, mando y señal. Con todo conectado, pulsa Marcha.";
+          if (!m1.running) return "K1 está cerrado, pero el motor no recibe L1, L2 y L3 en U1, V1 y W1.";
+          if (!m1.forward) return GIRO_INVERSO;
+          if (!enFuerza()) return "El motor gira, pero hay fases que no pasan por F2: el relé no las mide.";
+          if (!enMando()) return "El motor gira, pero 95-96 no está en serie con la bobina: F2 no podría detenerlo.";
+          if (!enSenal()) return "Fuerza y mando están bien. Falta H1 a través del contacto 97-98.";
+          return "F2 mide las tres fases y manda sobre K1. Pulsa TEST en F2 para probar el disparo.";
+        }
+      };
     }
   },
   {
@@ -1180,14 +1320,110 @@ function generateLevelFallback(id) {
         const pStart = new Pushbutton("pStart", 350, 320, "Start", "NO");
         const k1 = new Contactor("k1", 600, 360, "Contactor K1");
         const m1 = new Motor3Phase("m1", 940, 360, "Motor 3~");
-        return { check: () => k1.active && m1.running };
+        return { check: () => k1.active && m1.forward };
       }
     }
   };
 }
 
+// Recorre cables y contactos cerrados desde un borne. Omite los contactos internos del componente indicado.
+function bornesUnidos(inicio, omitir) {
+  const vistos = new Set([inicio]), cola = [inicio];
+  const tramos = wires.map(w => [w.from, w.to]);
+  components.forEach(c => { if (c !== omitir) tramos.push(...c.internalEdges()); });
+  while (cola.length > 0) {
+    const actual = cola.shift();
+    tramos.forEach(([a, b]) => {
+      const otro = a === actual ? b : (b === actual ? a : null);
+      if (otro && !vistos.has(otro)) { vistos.add(otro); cola.push(otro); }
+    });
+  }
+  return vistos;
+}
+function unidos(a, b) { return bornesUnidos(a).has(b); }
+function llegaTension(borne, omitir) {
+  return Array.from(bornesUnidos(borne, omitir)).some(n => n.type.startsWith("source-"));
+}
+
+// Propaga las fases y el neutro por los cables y contactos cerrados. Devuelve los bornes en cortocircuito.
+// Con "omitir" se ignoran los contactos internos de ese componente.
+function propagarTension(cables, omitir) {
+  nodes.forEach(n => n.potentials.clear());
+  const sources = nodes.filter(n => n.type.startsWith("source-"));
+  sources.forEach(s => s.potentials.add(s.type.replace("source-", "")));
+
+  const adj = new Map();
+  nodes.forEach(n => adj.set(n, []));
+  cables.forEach(w => { adj.get(w.from).push(w.to); adj.get(w.to).push(w.from); });
+  components.filter(c => c !== omitir).forEach(c => {
+    c.internalEdges().forEach(([a, b]) => { adj.get(a).push(b); adj.get(b).push(a); });
+  });
+
+  const queue = [...sources];
+  while (queue.length > 0) {
+    const current = queue.shift();
+    const currentPots = Array.from(current.potentials);
+    adj.get(current).forEach(neighbor => {
+      let added = false;
+      currentPots.forEach(p => {
+        if (!neighbor.potentials.has(p)) {
+          neighbor.potentials.add(p);
+          added = true;
+        }
+      });
+      if (added) queue.push(neighbor);
+    });
+  }
+
+  return nodes.filter(n => {
+    const p = Array.from(n.potentials);
+    const phases = p.filter(x => x.startsWith("L"));
+    return phases.length > 1 || (phases.length > 0 && p.includes("N"));
+  });
+}
+
+// Registra el corto, busca el cable que lo cierra y deja el tablero sin tensión.
+function registrarCorto(enCorto) {
+  const unidas = ["L1", "L2", "L3", "N"].filter(p => enCorto.some(n => n.potentials.has(p)));
+  // Contactores que, abiertos por sí solos, eliminan el corto: si son dos o más, chocan entre ellos.
+  const choque = components.filter(c => c instanceof Contactor && c.active && propagarTension(wires, c).length === 0);
+  // Si no, el último cable tendido cuyo retiro, por sí solo, elimina el corto.
+  const culpable = choque.length > 1 ? null : [...wires].reverse().find(w => propagarTension(wires.filter(x => x !== w)).length === 0) || null;
+  const nombre = n => {
+    const c = components.find(c => c.nodes.includes(n));
+    return `${c ? c.label : "?"} (${n.label})`;
+  };
+  circuitAnalysis.short = true;
+  circuitAnalysis.shortWire = culpable;
+  let causa = "Hay más de un cable que cierra el corto: revisa las conexiones entre fases y neutro.";
+  if (choque.length > 1) causa = `Ocurre con ${choque.map(c => c.label).join(" y ")} cerrados a la vez: falta el enclavamiento entre ellos, con sus contactos 21-22.`;
+  else if (culpable) causa = `Revisa el cable marcado en amarillo, entre ${nombre(culpable.from)} y ${nombre(culpable.to)}.`;
+  circuitAnalysis.shortDetails = `Se unieron ${unidas.slice(0, -1).join(", ")} y ${unidas[unidas.length - 1]}. ${causa}`;
+
+  // Sin tensión, cada componente se apaga con su propia lógica.
+  nodes.forEach(n => n.potentials.clear());
+  components.forEach(c => {
+    c.evaluateElectromagnetics();
+    if (c instanceof Motor3Phase) c.evaluateRotation();
+  });
+}
+
+function mostrarEstado(titulo, color, fondo, borde, ayuda) {
+  const statEl = document.getElementById("circuit-status");
+  const statCard = statEl.closest(".status-card");
+  statEl.textContent = titulo;
+  statEl.style.color = color;
+  if (statCard) { statCard.style.background = `var(${fondo})`; statCard.style.borderColor = `var(${borde})`; }
+  const helpEl = document.getElementById("circuit-help");
+  if (helpEl) helpEl.textContent = ayuda;
+}
+
+function mostrarCorto() {
+  mostrarEstado("¡CORTOCIRCUITO!", COLORS.red, "--hot-bg", "--red", circuitAnalysis.shortDetails);
+}
+
 function analizarCircuito() {
-  circuitAnalysis = { short: false, shortDetails: "", complete: false };
+  circuitAnalysis = { short: false, shortDetails: "", shortWire: null, complete: false };
   let changed = true;
   let iterations = 0;
   
@@ -1195,44 +1431,10 @@ function analizarCircuito() {
     changed = false;
     iterations++;
     
-    nodes.forEach(n => n.potentials.clear());
-    const sources = nodes.filter(n => n.type.startsWith("source-"));
-    sources.forEach(s => s.potentials.add(s.type.replace("source-", "")));
-    
-    const adj = new Map();
-    nodes.forEach(n => adj.set(n, []));
-    wires.forEach(w => { adj.get(w.from).push(w.to); adj.get(w.to).push(w.from); });
-    components.forEach(c => {
-      c.internalEdges().forEach(([a, b]) => { adj.get(a).push(b); adj.get(b).push(a); });
-    });
-    
-    const queue = [...sources];
-    while(queue.length > 0) {
-      const current = queue.shift();
-      const currentPots = Array.from(current.potentials);
-      adj.get(current).forEach(neighbor => {
-        let added = false;
-        currentPots.forEach(p => {
-          if (!neighbor.potentials.has(p)) {
-            neighbor.potentials.add(p);
-            added = true;
-          }
-        });
-        if (added) queue.push(neighbor);
-      });
-    }
-    
-    let shorted = false;
-    nodes.forEach(n => {
-      const p = Array.from(n.potentials);
-      let phases = p.filter(x => x.startsWith("L"));
-      let neutrals = p.filter(x => x === "N");
-      if (phases.length > 1 || (phases.length > 0 && neutrals.length > 0)) shorted = true;
-    });
-    
-    if (shorted) {
-      circuitAnalysis.short = true;
-      break; 
+    const enCorto = propagarTension(wires);
+    if (enCorto.length > 0) {
+      registrarCorto(enCorto);
+      break;
     }
     
     components.forEach(c => {
@@ -1242,29 +1444,27 @@ function analizarCircuito() {
     });
   }
   
-  // Evaluate goal
-  if (!circuitAnalysis.short && activeLevel) {
-    components.filter(c => c instanceof Motor3Phase).forEach(motor => {
-        motor.running = motor.u1.potentials.has("L1") && motor.v1.potentials.has("L2") && motor.w1.potentials.has("L3");
-    });
-    circuitAnalysis.complete = activeLevel.rules.check();
-    
-    const statEl = document.getElementById("circuit-status");
-    const statCard = statEl.closest(".status-card");
-    if (circuitAnalysis.short) {
-      statEl.textContent = "¡CORTOCIRCUITO!";
-      statEl.style.color = COLORS.red;
-      if (statCard) { statCard.style.background = "var(--hot-bg)"; statCard.style.borderColor = "var(--red)"; }
-    } else if (circuitAnalysis.complete) {
-      statEl.textContent = "¡Plantilla completa!";
-      statEl.style.color = COLORS.green;
-      if (statCard) { statCard.style.background = "var(--ok-bg)"; statCard.style.borderColor = "var(--green)"; }
-    } else {
-      statEl.textContent = "Circuito incompleto o apagado.";
-      statEl.style.color = COLORS.cyan;
-      if (statCard) { statCard.style.background = "var(--micro-bg)"; statCard.style.borderColor = "var(--cyan)"; }
-    }
+  if (!activeLevel) return;
+  if (circuitAnalysis.short) {
+    mostrarCorto();
+    return;
   }
+  if (changed) { // no se estabilizó: algo abre y cierra sin parar
+    components.forEach(c => { if (c instanceof Contactor) c.active = false; });
+    components.filter(c => c instanceof Motor3Phase).forEach(motor => { motor.running = false; motor.direction = 0; });
+    mostrarEstado("Contactor vibrando", COLORS.red, "--hot-bg", "--red",
+      "Un contactor corta su propia bobina al cerrar y vuelve a empezar. Revisa los contactos 21-22: cada uno debe ir en el mando del otro contactor.");
+    return;
+  }
+
+  // Evaluate goal
+  components.filter(c => c instanceof Motor3Phase).forEach(motor => motor.evaluateRotation());
+  circuitAnalysis.complete = activeLevel.rules.check();
+  const alReves = !circuitAnalysis.complete && components.some(c => c instanceof Motor3Phase && c.direction === -1);
+  const ayuda = activeLevel.rules.help ? activeLevel.rules.help()
+    : alReves ? GIRO_INVERSO : "Cablea desde el tablero, de borne a borne.";
+  if (circuitAnalysis.complete) mostrarEstado("¡Plantilla completa!", COLORS.green, "--ok-bg", "--green", ayuda);
+  else mostrarEstado("Circuito incompleto o apagado.", COLORS.cyan, "--micro-bg", "--cyan", ayuda);
 }
 
 function setup() {
@@ -1282,7 +1482,10 @@ function setup() {
   const nextBtn = document.getElementById("next-level");
   if (nextBtn) nextBtn.addEventListener("click", () => nextLevelTemplate());
 
-  loadLevel("arranque-directo");
+  // industrial.html#control-fuerza-7 abre directamente esa plantilla.
+  const pedida = location.hash.slice(1);
+  const existe = Array.from(document.querySelectorAll("#level-select option")).some(o => o.value === pedida);
+  loadLevel(existe ? pedida : "arranque-directo");
   
   document.querySelectorAll(".wire-tool").forEach(btn => {
     btn.addEventListener("click", () => {
@@ -1381,6 +1584,7 @@ function draw() {
   background(COLORS.bg);
   wires.forEach(w => w.draw());
   components.forEach(c => c.draw());
+  if (circuitAnalysis.shortWire) circuitAnalysis.shortWire.drawShort();
   nodes.forEach(n => n.draw());
   
   if (draggingFrom) {
@@ -1435,9 +1639,16 @@ function mouseReleased() {
   if (draggingComponent) {
     draggingComponent = null;
     // Release momentary pushbuttons (preserve toggle sensors/switches)
-    components.filter(c => c instanceof Pushbutton && !c.isToggle).forEach(c => {
-      if (c.pressed) { c.pressed = false; analizarCircuito(); }
-    });
+    const previo = circuitAnalysis;
+    // Todos a la vez: de a uno, una marcha que Solución dejó apretada volvía a cerrar el contactor tras la parada.
+    const soltados = components.filter(c => c instanceof Pushbutton && !c.isToggle && c.pressed);
+    soltados.forEach(c => { c.pressed = false; });
+    if (soltados.length > 0) analizarCircuito();
+    // Si el pulsador provocó un corto, el aviso sigue a la vista aunque ya se haya soltado.
+    if (previo.short && !circuitAnalysis.short) {
+      circuitAnalysis = previo;
+      mostrarCorto();
+    }
     return false;
   }
   
@@ -1835,13 +2046,20 @@ document.addEventListener("DOMContentLoaded", syncColors);
 function copySystemReport() {
   const btn = document.getElementById("btn-copy-diag");
   let report = "--- REPORTE DE DIAGNÓSTICO INDUSTRIAL ---\n";
+  if (circuitAnalysis.short) report += `\n¡CORTOCIRCUITO! ${circuitAnalysis.shortDetails}\n`;
   components.forEach(c => {
     report += `\n[ ${c.label} ] (ID: ${c.id})\n`;
     if (c instanceof PLCLogo) {
       report += `  Estado: ${c.powered ? 'ENCENDIDO (Alimentación OK)' : 'APAGADO'}\n`;
     }
     if (c instanceof Motor3Phase) {
-      report += `  Estado Motor 3~: ${c.running ? 'GIRANDO A VELOCIDAD NOMINAL' : 'DETENIDO'}\n`;
+      report += `  Estado Motor 3~: ${c.running ? `GIRANDO A VELOCIDAD NOMINAL (${c.direction === 1 ? 'horario' : 'antihorario'})` : 'DETENIDO'}\n`;
+    }
+    if (c instanceof ReleTermico) {
+      report += `  Relé térmico: ${c.tripped ? 'DISPARADO (95-96 abierto, 97-98 cerrado)' : 'NORMAL (95-96 cerrado, 97-98 abierto)'}\n`;
+    }
+    if (c instanceof LamparaPiloto) {
+      report += `  Lámpara: ${c.lit ? 'ENCENDIDA' : 'APAGADA'}\n`;
     }
     if (c instanceof VFD) {
       report += `  Variador VFD: ${c.running ? `OPERANDO (${c.frequency.toFixed(1)} Hz, Dir: ${c.direction})` : 'DETENIDO'}\n`;
@@ -2096,6 +2314,31 @@ function autocompleteCurrentLevel() {
       activePLC = plc;
       window.savePLC();
     }
+  } else if (activeLevel.id === "control-fuerza-3") {
+    const src = getC("source"), tm = getC("tm"), dif = getC("dif"), bus = getC("bus");
+    const pStop = getC("pStop"), pFwd = getC("pFwd"), pRev = getC("pRev"), k1 = getC("k1"), k2 = getC("k2"), m1 = getC("m1");
+    connect(src.l1, tm.inL1, "L1"); connect(src.l2, tm.inL2, "L2"); connect(src.l3, tm.inL3, "L3"); connect(src.n, tm.inN, "N");
+    connect(tm.outL1, dif.inL1, "L1"); connect(tm.outL2, dif.inL2, "L2"); connect(tm.outL3, dif.inL3, "L3"); connect(tm.outN, dif.inN, "N");
+    connect(dif.outN, bus.bars[0][0], "N");
+    connect(dif.outL1, bus.bars[1][0], "L1");
+    connect(dif.outL2, bus.bars[2][0], "L2");
+    connect(dif.outL3, bus.bars[3][0], "L3");
+    // Fuerza: K1 directo, K2 con L1 y L3 cambiadas a la salida
+    connect(bus.bars[1][1], k1.l1, "L1"); connect(bus.bars[2][1], k1.l2, "L2"); connect(bus.bars[3][1], k1.l3, "L3");
+    connect(k1.t1, m1.u1, "L1"); connect(k1.t2, m1.v1, "L2"); connect(k1.t3, m1.w1, "L3");
+    connect(bus.bars[1][2], k2.l1, "L1"); connect(bus.bars[2][2], k2.l2, "L2"); connect(bus.bars[3][2], k2.l3, "L3");
+    connect(k2.t1, m1.w1, "L1"); connect(k2.t2, m1.v1, "L2"); connect(k2.t3, m1.u1, "L3");
+    // Mando: una parada común y una marcha con retención para cada sentido
+    connect(bus.bars[1][0], pStop.n1, "L1");
+    [[pFwd, k1, k2, 1], [pRev, k2, k1, 2]].forEach(([marcha, k, otro, borne]) => {
+      connect(pStop.n2, marcha.n1, "L1");
+      connect(marcha.n2, otro.nc21, "L1"); // enclavamiento: el mando pasa por el NC del otro contactor
+      connect(otro.nc22, k.a1, "L1");
+      connect(marcha.n1, k.no13, "L1");
+      connect(marcha.n2, k.no14, "L1");
+      connect(k.a2, bus.bars[0][borne], "N");
+    });
+    pFwd.pressed = true;
   } else if (activeLevel.id === "control-fuerza-4") {
     const src = getC("source"), tm = getC("tm"), dif = getC("dif"), bus = getC("bus");
     const pStop = getC("pStop"), pStart = getC("pStart"), k1 = getC("k1"), t1 = getC("t1"), k2 = getC("k2"), m1 = getC("m1"), m2 = getC("m2");
@@ -2145,6 +2388,33 @@ function autocompleteCurrentLevel() {
       connect(k3.a2, bus.bars[0][1], "N");
       pStart.pressed = true;
     }
+  } else if (activeLevel.id === "control-fuerza-7") {
+    const src = getC("source"), tm = getC("tm"), dif = getC("dif"), bus = getC("bus");
+    const pStop = getC("pStop"), pStart = getC("pStart"), k1 = getC("k1"), f2 = getC("f2"), m1 = getC("m1"), h1 = getC("h1");
+    f2.reset();
+    connect(src.l1, tm.inL1, "L1"); connect(src.l2, tm.inL2, "L2"); connect(src.l3, tm.inL3, "L3"); connect(src.n, tm.inN, "N");
+    connect(tm.outL1, dif.inL1, "L1"); connect(tm.outL2, dif.inL2, "L2"); connect(tm.outL3, dif.inL3, "L3"); connect(tm.outN, dif.inN, "N");
+    connect(dif.outN, bus.bars[0][0], "N");
+    connect(dif.outL1, bus.bars[1][0], "L1");
+    connect(dif.outL2, bus.bars[2][0], "L2");
+    connect(dif.outL3, bus.bars[3][0], "L3");
+    // Fuerza: barras -> K1 -> F2 -> motor
+    connect(bus.bars[1][1], k1.l1, "L1"); connect(bus.bars[2][1], k1.l2, "L2"); connect(bus.bars[3][1], k1.l3, "L3");
+    connect(k1.t1, f2.l1, "L1"); connect(k1.t2, f2.l2, "L2"); connect(k1.t3, f2.l3, "L3");
+    connect(f2.t1, m1.u1, "L1"); connect(f2.t2, m1.v1, "L2"); connect(f2.t3, m1.w1, "L3");
+    // Mando: 95-96 -> parada -> marcha en paralelo con 13-14 -> bobina
+    connect(bus.bars[1][2], f2.nc95, "L1");
+    connect(f2.nc96, pStop.n1, "L1");
+    connect(pStop.n2, pStart.n1, "L1");
+    connect(pStart.n2, k1.a1, "L1");
+    connect(pStart.n1, k1.no13, "L1");
+    connect(pStart.n2, k1.no14, "L1");
+    connect(k1.a2, bus.bars[0][1], "N");
+    // Señal: 97-98 -> H1
+    connect(f2.nc95, f2.no97, "L1");
+    connect(f2.no98, h1.x1, "L1");
+    connect(h1.x2, bus.bars[0][2], "N");
+    pStart.pressed = true;
   } else {
     // Autocompletado estándar para tableros industriales con contactor y motor
     const src = components.find(c => c instanceof Source3Phase);

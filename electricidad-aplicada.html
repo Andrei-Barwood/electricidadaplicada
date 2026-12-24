@@ -4,18 +4,18 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Electricidad Aplicada · Simuladores</title>
-  <meta name="description" content="Simulador de conexiones eléctricas de hogar (normativa SEC / Pliegos RIC) y simulador de topologías de subestaciones eléctricas (IEEE C37 / IEC 61936)." />
+  <meta name="description" content="Simuladores de conexiones eléctricas de hogar (normativa SEC / Pliegos RIC), tableros industriales y subestaciones (IEEE C37 / IEC 61936), y componentes eléctricos en 3D." />
   <link rel="icon" href="favicon.jpeg?v=1" type="image/jpeg" />
   <link rel="apple-touch-icon" href="favicon.jpeg?v=1" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://electricidadaplicada.app/" />
   <meta property="og:title" content="Electricidad Aplicada · Simuladores" />
-  <meta property="og:description" content="Simulador de conexiones de hogar y simulador de subestaciones eléctricas." />
+  <meta property="og:description" content="Simuladores de hogar, tableros industriales y subestaciones, y componentes eléctricos en 3D." />
   <meta property="og:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
   <meta property="og:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Electricidad Aplicada · Simuladores" />
-  <meta name="twitter:description" content="Simulador de conexiones de hogar y simulador de subestaciones eléctricas." />
+  <meta name="twitter:description" content="Simuladores de hogar, tableros industriales y subestaciones, y componentes eléctricos en 3D." />
   <meta name="twitter:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
   <meta name="twitter:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -236,8 +236,7 @@
       box-shadow: var(--shadow);
     }
 
-    #panel-simulador .simulador-frame-card,
-    #panel-substat .simulador-frame-card {
+    .simulador-frame-card.card {
       padding: 0;
       overflow: hidden;
       border-radius: 12px;
@@ -246,6 +245,14 @@
       background: #1c1c28;
       border: 1px solid var(--line);
     }
+
+    #panel-componentes h3 { font-family: var(--serif); font-size: 21px; font-weight: 650; margin: 18px 0 10px; }
+    .piezas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 14px; }
+    .pieza { display: block; padding: 14px 16px 16px; color: inherit; text-decoration: none; transition: border-color 0.15s ease; }
+    .pieza:hover, .pieza:focus-visible { border-color: var(--cyan); }
+    .pieza img { display: block; width: 100%; height: auto; margin-bottom: 8px; }
+    .pieza h4 { font-size: 17px; font-weight: 600; line-height: 1.3; }
+    .pieza p { font-size: 14px; margin-top: 2px; opacity: 0.85; }
 
     footer.site {
       margin-top: auto;
@@ -264,11 +271,18 @@
       header.topbar { padding: 12px; }
       .tabs-bar { width: 100%; }
       .nav-btn { flex: 1 1 auto; justify-content: center; font-size: 13px; padding: 9px 12px; }
-      #panel-simulador .simulador-frame-card,
-      #panel-substat .simulador-frame-card {
+      .simulador-frame-card.card {
         height: 82vh;
         min-height: 520px;
       }
+    }
+    @media (max-width: 600px) {
+      .tabs-bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .nav-btn { min-height: 48px; padding: 6px 10px; justify-content: flex-start; text-align: left; line-height: 1.25; }
+      .piezas { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .pieza { padding: 10px 12px 12px; }
+      .pieza h4 { font-size: 15px; }
+      .pieza p { font-size: 13px; line-height: 1.4; }
     }
   </style>
 </head>
@@ -284,8 +298,14 @@
         <button class="nav-btn active" type="button" role="tab" aria-selected="true" aria-controls="panel-simulador" data-panel="simulador">
           <span>⚡</span> Simulador de conexiones de hogar
         </button>
+        <button class="nav-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-industrial" data-panel="industrial">
+          <span>⚙️</span> Simulador industrial
+        </button>
         <button class="nav-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-substat" data-panel="substat">
           <span>🏭</span> Simulador de subestaciones
+        </button>
+        <button class="nav-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-componentes" data-panel="componentes">
+          <span>🔍</span> Componentes en 3D
         </button>
       </nav>
 
@@ -313,6 +333,23 @@
         </div>
       </section>
 
+      <section class="panel" id="panel-industrial" role="tabpanel">
+        <div class="hero">
+          <div>
+            <h2>Simulador <span>industrial</span></h2>
+            <p class="lede">Tableros de fuerza y mando con contactores: arranque directo, relé térmico, inversión de giro con enclavamiento, secuencias, estrella-triángulo, PLC y variador de frecuencia.</p>
+          </div>
+          <div class="hero-actions">
+            <a href="industrial.html" target="_blank" rel="noopener" class="btn primary">
+              <span>↗</span> Abrir en pantalla completa
+            </a>
+          </div>
+        </div>
+        <div class="card simulador-frame-card">
+          <iframe id="industrial-iframe" src="industrial.html" loading="lazy" title="Simulador de Tableros Industriales" style="width:100%; height:100%; border:none; display:block;" allow="fullscreen"></iframe>
+        </div>
+      </section>
+
       <section class="panel" id="panel-substat" role="tabpanel">
         <div class="hero">
           <div>
@@ -329,10 +366,60 @@
           <iframe id="substat-iframe" src="SubstationTopologySim/index.html" title="Simulador de Topologías de Subestaciones" style="width:100%; height:100%; border:none; display:block;" allow="fullscreen"></iframe>
         </div>
       </section>
+
+      <section class="panel" id="panel-componentes" role="tabpanel">
+        <div class="hero">
+          <div>
+            <h2>Componentes <span>en 3D</span></h2>
+            <p class="lede">Los aparatos de los simuladores, por dentro. Baja por cada página para girarlos, desarmarlos y verlos actuar; al final hay una prueba.</p>
+          </div>
+        </div>
+        <h3>En la casa</h3>
+        <div class="piezas">
+          <a class="card pieza" href="interruptor-912.html">
+            <img src="componentes/interruptor-912.webp" alt="" width="640" height="480" loading="lazy" />
+            <h4>Interruptor 9/12</h4>
+            <p>Cómo salta el contacto, y por qué debe cortar la fase.</p>
+          </a>
+          <a class="card pieza" href="conmutador-924.html">
+            <img src="componentes/conmutador-924.webp" alt="" width="640" height="480" loading="lazy" />
+            <h4>Conmutador 9/24</h4>
+            <p>Una luz mandada desde dos lugares.</p>
+          </a>
+          <a class="card pieza" href="automatico.html">
+            <img src="componentes/automatico.webp" alt="" width="640" height="480" loading="lazy" />
+            <h4>Automático 10 A</h4>
+            <p>Sobrecarga y cortocircuito, con el arco en cámara lenta.</p>
+          </a>
+          <a class="card pieza" href="diferencial.html">
+            <img src="componentes/diferencial.webp" alt="" width="640" height="480" loading="lazy" />
+            <h4>Diferencial 30 mA</h4>
+            <p>La resta entre fase y neutro, y cuándo no dispara.</p>
+          </a>
+        </div>
+        <h3>En el tablero industrial</h3>
+        <div class="piezas">
+          <a class="card pieza" href="contactor.html">
+            <img src="componentes/contactor.webp" alt="" width="640" height="480" loading="lazy" />
+            <h4>Contactor K1</h4>
+            <p>Bobina, contactos y retención 13-14.</p>
+          </a>
+          <a class="card pieza" href="rele-termico.html">
+            <img src="componentes/rele-termico.webp" alt="" width="640" height="480" loading="lazy" />
+            <h4>Relé térmico F2</h4>
+            <p>Bimetales, tiempo de disparo y reposición.</p>
+          </a>
+          <a class="card pieza" href="motor.html">
+            <img src="componentes/motor.webp" alt="" width="640" height="480" loading="lazy" />
+            <h4>Motor trifásico M1</h4>
+            <p>Campo giratorio, estrella y triángulo, falta de fase.</p>
+          </a>
+        </div>
+      </section>
     </main>
 
     <footer class="site">
-      <span>Electricidad Aplicada · Simulador de conexiones de hogar y Simulador de subestaciones.</span>
+      <span>Electricidad Aplicada · Simuladores de hogar, industrial y subestaciones, y componentes en 3D.</span>
       <span>Material de apoyo académico.</span>
     </footer>
   </div>
@@ -354,6 +441,7 @@
       function resolvePanel(raw) {
         var key = (raw || "").replace(/^#/, "").split("/")[0].toLowerCase();
         if (key === "substat" || key === "subestaciones") return "substat";
+        if (key === "industrial" || key === "componentes") return key;
         return "simulador";
       }
 

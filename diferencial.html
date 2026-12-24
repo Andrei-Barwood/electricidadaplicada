@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Diferencial 30 mA en 3D</title>
+  <meta name="claude:search" content="Modelo 3D interactivo de un interruptor diferencial de 25 A y 30 mA, en español. Al bajar por la página se ve el toroide que compara la fase con el neutro, el relé y la apertura de ambos polos en cámara lenta. Al final se prueban cuatro situaciones: consumo normal, carcasa con y sin tierra, y contacto entre fase y neutro." />
+  <meta name="description" content="Un diferencial por dentro: toroide, relé, botón de prueba, y por qué necesita la puesta a tierra." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    // Mismo criterio que index.html: preferencia guardada o la del sistema.
+    (function () {
+      var root = document.documentElement;
+      if (root.getAttribute("data-theme")) return;
+      var t = null;
+      try { t = localStorage.getItem("ea-theme"); } catch (e) {}
+      if (t !== "day" && t !== "night") {
+        t = window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
+      }
+      root.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="componente.css" />
+</head>
+<body>
+  <header>
+    <a href="index.html#componentes">Electricidad Aplicada</a>
+  </header>
+
+  <main id="viaje">
+    <div id="escena" tabindex="0" role="img"
+         aria-label="Modelo 3D de un interruptor diferencial. Usa las flechas izquierda y derecha para girarlo.">
+      <div id="marcas" aria-hidden="true"></div>
+      <p id="sin-3d" hidden>Este navegador no pudo abrir la vista 3D (WebGL). La explicación y la prueba de fugas funcionan igual.</p>
+      <p id="pista">Arrastra hacia los lados para girarlo</p>
+    </div>
+
+    <div id="pasos">
+      <section>
+        <div class="texto">
+          <h1>Diferencial 30 mA</h1>
+          <p class="bajada">Compara la corriente que sale con la que vuelve. Si falta un poco, corta. Baja para ver cómo hace la resta.</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="texto">
+          <h2>Lo que dice el frente</h2>
+          <dl>
+            <div><dt>25 A</dt><dd>Lo que soportan sus contactos. No limita la corriente: contra sobrecarga y cortocircuito necesita un automático.</dd></div>
+            <div><dt>IΔn 30 mA</dt><dd>La diferencia que lo hace abrir. A la mitad, 15 mA, no debe disparar.</dd></div>
+            <div><dt>T</dt><dd>Prueba: crea una fuga pequeña y real por dentro.</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section>
+        <div class="texto">
+          <h2>El despiece</h2>
+          <p>Dos polos que abren juntos, un toroide que los abraza a ambos, un relé muy sensible y una resistencia para la prueba.</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="texto">
+          <h2>Dos conductores, un anillo</h2>
+          <p>La fase y el neutro cruzan el mismo toroide antes de salir a la carga.</p>
+          <p class="nota">La tierra de protección nunca pasa por el diferencial. Si volviera por ahí, la fuga quedaría escondida.</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="texto">
+          <h2>La resta</h2>
+          <p>La corriente de la fase empuja el flujo en un sentido y la del neutro en el contrario. Si son iguales, se anulan: el anillo queda en calma con 1 A o con 25.</p>
+        </div>
+      </section>
+
+      <section class="largo">
+        <div class="texto">
+          <h2>Una fuga, en cámara lenta</h2>
+          <p>Parte de la corriente se va a tierra y vuelve menos por el neutro. Queda flujo sin compensar, y ese flujo hace trabajar al devanado.</p>
+          <ol id="secuencia">
+            <li>Vuelve menos de lo que sale</li>
+            <li>El devanado alimenta al relé</li>
+            <li>El relé suelta y abren los dos polos</li>
+          </ol>
+          <p class="nota">A 30 mA tiene hasta 300 ms para abrir; a 150 mA o más, hasta 40 ms.</p>
+        </div>
+      </section>
+
+      <section class="prueba">
+        <div class="texto ancho">
+          <h2>¿Corta o no corta?</h2>
+          <fieldset id="casos">
+            <legend>Situación, con 10 A de consumo</legend>
+            <label><input type="radio" name="caso" id="caso-normal" value="normal" checked /><span>Normal</span></label>
+            <label><input type="radio" name="caso" id="caso-tierra" value="tierra" /><span>Falla con tierra</span></label>
+            <label><input type="radio" name="caso" id="caso-sin" value="sin" /><span>Falla sin tierra</span></label>
+            <label><input type="radio" name="caso" id="caso-ambos" value="ambos" /><span>Tocar fase y neutro</span></label>
+          </fieldset>
+          <div class="mandos">
+            <button id="palanca" type="button">Bajar la palanca</button>
+            <button id="test" class="segundo" type="button">Botón T</button>
+            <button id="tocar" class="segundo" type="button">Tocar la carcasa</button>
+          </div>
+          <p id="reloj"></p>
+          <p id="estado" role="status"></p>
+          <svg id="circuito" viewBox="0 0 400 168" role="img" aria-label="Circuito con el diferencial, una carga de carcasa metálica, la tierra de protección y una persona">
+            <g id="hilos"></g>
+          </svg>
+          <p class="nota">Valores de ejemplo: persona de 1.000 Ω y falla a tierra de 2 A.</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="texto">
+          <h2>Pruébalo tú también</h2>
+          <p>Aprieta T cada cierto tiempo, según indique el fabricante. Si no salta, no protege: cámbialo.</p>
+          <p>T prueba el aparato, no la instalación. Que la tierra funcione hay que medirlo aparte.</p>
+          <p id="salida"><a class="boton" href="simulador.html#enchufe-10">Cablear un enchufe con tierra</a></p>
+          <p><a class="boton segundo" href="automatico.html">Ver el automático</a></p>
+          <p class="nota">Modelo didáctico propio. No representa una marca ni reemplaza la ficha del fabricante.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="visor3d.js"></script>
+  <script src="caja-riel.js"></script>
+  <script src="diferencial.js"></script>
+</body>
+</html>

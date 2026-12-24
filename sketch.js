@@ -3857,6 +3857,9 @@ function setup() {
     else if (e.key === "3") setWireType("tierra");
     else if (e.key === "4" || e.key.toLowerCase() === "b") setWireType("eraser");
   });
+  // simulador.html#escalera-924 abre directamente esa plantilla.
+  const pedida = typeof location !== "undefined" && location.hash ? location.hash.slice(1) : "";
+  if (optionIds.includes(pedida)) select.value = pedida;
   loadLevel(select.value || "dormitorio-912");
 }
 
