@@ -157,6 +157,8 @@ class Contactor extends Component {
     
     this.no13 = this.addNode(id+"-13", -60, -20, "aux", "13");
     this.no14 = this.addNode(id+"-14", -60, 20, "aux", "14");
+    this.nc21 = this.addNode(id+"-21", 60, -20, "aux", "21");
+    this.nc22 = this.addNode(id+"-22", 60, 20, "aux", "22");
     
     this.active = false;
   }
@@ -176,7 +178,19 @@ class Contactor extends Component {
     if (this.active) {
       return [ [this.l1, this.t1], [this.l2, this.t2], [this.l3, this.t3], [this.no13, this.no14] ];
     }
-    return [];
+    return [ [this.nc21, this.nc22] ];
+  }
+  // ¿Quedaría alimentada la bobina de este contactor con el otro en el estado indicado y su marcha apretada?
+  wouldEnergize(marcha, otro, otroActivo) {
+    const previo = [this.active, otro.active, marcha.pressed];
+    this.active = false; otro.active = otroActivo; marcha.pressed = true;
+    const llega = llegaTension(this.a1) && llegaTension(this.a2);
+    [this.active, otro.active, marcha.pressed] = previo;
+    return llega;
+  }
+  // Enclavamiento eléctrico: el otro contactor cerrado impide energizar este, y abierto lo permite.
+  isInterlocked(marcha, otro) {
+    return this.wouldEnergize(marcha, otro, false) && !this.wouldEnergize(marcha, otro, true);
   }
   reset() { this.active = false; }
   draw() {
@@ -191,6 +205,11 @@ class Contactor extends Component {
     rectMode(CENTER);
     fill(COLORS.panel);
     rect(this.a1.x, this.y, 20 * s, 30 * s, Math.max(2, 3 * s));
+    // Contacto NC 21-22: cerrado en reposo, abierto con la bobina energizada
+    stroke(this.active ? COLORS.muted : COLORS.green);
+    strokeWeight(Math.max(2, 3 * s));
+    if (this.active) line(this.nc22.x, this.nc22.y, this.nc21.x - 22 * s, this.nc21.y + 6 * s);
+    else line(this.nc21.x, this.nc21.y, this.nc22.x, this.nc22.y);
     pop();
   }
 }
@@ -1050,7 +1069,7 @@ const LEVELS = [
   {
     id: "control-fuerza-3",
     headline: "3 · Inversión de Giro Manual (K1 Horario / K2 Antihorario)",
-    objective: "Inversor de Giro con Enclavamiento Cruzado:\n1. Alimenta las Barras Tetrapolares a través de las protecciones.\n2. Conecta K1 para giro horario directo (L1->U1, L2->V1, L3->W1).\n3. Conecta K2 permutando dos fases (L1->W1, L2->V1, L3->U1).\n4. Comanda las bobinas para activar el sentido de giro deseado con protección de contactores.",
+    objective: "Inversor de Giro con Enclavamiento Cruzado:\n1. Alimenta las Barras Tetrapolares a través de las protecciones.\n2. Conecta K1 para giro horario directo (L1->U1, L2->V1, L3->W1).\n3. Conecta K2 permutando dos fases (L1->W1, L2->V1, L3->U1).\n4. Comanda cada bobina con su marcha y su retención 13-14, después de una Parada General común.\n5. Enclava: pasa el mando de K1 por el contacto 21-22 de K2, y el de K2 por el 21-22 de K1.\n6. Prueba: con un sentido andando, la otra marcha no debe hacer nada hasta que pulses Parada.",
     build() {
       const src = new Source3Phase(180, 80);
       const tm = new TermomagneticoIndustrial("tm", 400, 80);
@@ -1065,7 +1084,7 @@ const LEVELS = [
       const m1 = new Motor3Phase("m1", 960, 360, "Motor 3~");
 
       return {
-        check: () => (k1.active || k2.active) && m1.running,
+        check: () => (k1.active || k2.active) && m1.running && k1.isInterlocked(pFwd, k2) && k2.isInterlocked(pRev, k1),
         help: () => {
           if (!m1.running) {
             return k1.active || k2.active ? "Hay un contactor cerrado, pero el motor no recibe las tres fases en U1, V1 y W1."
@@ -1074,6 +1093,11 @@ const LEVELS = [
           const activo = k1.active ? k1 : k2, otra = k1.active ? "Marcha REV" : "Marcha FWD";
           if (activo === k1 !== (m1.direction === 1)) {
             return `${activo.label} está cerrado, pero el motor gira al revés de lo que indica su nombre: revisa el orden de las fases.`;
+          }
+          const sueltos = [[k1, pFwd, k2], [k2, pRev, k1]].filter(([k, marcha, otro]) => !k.isInterlocked(marcha, otro));
+          if (sueltos.length > 0) {
+            const faltan = sueltos.map(([k, , otro]) => `el mando de ${k.label} por el 21-22 de ${otro.label}`).join(" y ");
+            return `El motor gira, pero falta enclavar: pasa ${faltan}.`;
           }
           return `Giro ${m1.direction === 1 ? "horario" : "antihorario"} con ${activo.label}. Para invertir, pulsa Parada General y después ${otra}.`;
         }
@@ -1372,7 +1396,7 @@ function registrarCorto(enCorto) {
   circuitAnalysis.short = true;
   circuitAnalysis.shortWire = culpable;
   let causa = "Hay más de un cable que cierra el corto: revisa las conexiones entre fases y neutro.";
-  if (choque.length > 1) causa = `Ocurre con ${choque.map(c => c.label).join(" y ")} cerrados a la vez: falta el enclavamiento entre ellos.`;
+  if (choque.length > 1) causa = `Ocurre con ${choque.map(c => c.label).join(" y ")} cerrados a la vez: falta el enclavamiento entre ellos, con sus contactos 21-22.`;
   else if (culpable) causa = `Revisa el cable marcado en amarillo, entre ${nombre(culpable.from)} y ${nombre(culpable.to)}.`;
   circuitAnalysis.shortDetails = `Se unieron ${unidas.slice(0, -1).join(", ")} y ${unidas[unidas.length - 1]}. ${causa}`;
 
@@ -1423,6 +1447,13 @@ function analizarCircuito() {
   if (!activeLevel) return;
   if (circuitAnalysis.short) {
     mostrarCorto();
+    return;
+  }
+  if (changed) { // no se estabilizó: algo abre y cierra sin parar
+    components.forEach(c => { if (c instanceof Contactor) c.active = false; });
+    components.filter(c => c instanceof Motor3Phase).forEach(motor => { motor.running = false; motor.direction = 0; });
+    mostrarEstado("Contactor vibrando", COLORS.red, "--hot-bg", "--red",
+      "Un contactor corta su propia bobina al cerrar y vuelve a empezar. Revisa los contactos 21-22: cada uno debe ir en el mando del otro contactor.");
     return;
   }
 
@@ -2299,9 +2330,10 @@ function autocompleteCurrentLevel() {
     connect(k2.t1, m1.w1, "L1"); connect(k2.t2, m1.v1, "L2"); connect(k2.t3, m1.u1, "L3");
     // Mando: una parada común y una marcha con retención para cada sentido
     connect(bus.bars[1][0], pStop.n1, "L1");
-    [[pFwd, k1, 1], [pRev, k2, 2]].forEach(([marcha, k, borne]) => {
+    [[pFwd, k1, k2, 1], [pRev, k2, k1, 2]].forEach(([marcha, k, otro, borne]) => {
       connect(pStop.n2, marcha.n1, "L1");
-      connect(marcha.n2, k.a1, "L1");
+      connect(marcha.n2, otro.nc21, "L1"); // enclavamiento: el mando pasa por el NC del otro contactor
+      connect(otro.nc22, k.a1, "L1");
       connect(marcha.n1, k.no13, "L1");
       connect(marcha.n2, k.no14, "L1");
       connect(k.a2, bus.bars[0][borne], "N");
