@@ -55,6 +55,10 @@ module SubestacionesCMS
       sketch.js
       industrial.html
       industrial.js
+      simulador-solar.html
+      simulador-solar.css
+      simulador-solar.js
+      casos-solares.js
       componente.css
       visor3d.js
       aparatos3d.js

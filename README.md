@@ -137,6 +137,7 @@ tierra.html · .js · .css      sondeo, electrodo y contactos indirectos; cálcu
 iluminacion.html · .js · .css luminarias por recinto; cálculo en calculo-iluminacion.js
 protecciones.html · .js · .css coordinación y selectividad; cálculo en calculo-protecciones.js
 solar.html · .js · .css       generación fotovoltaica; cálculo y clima en calculo-solar.js
+simulador-solar.html · .js · .css   24 instalaciones solares para cablear; equipos, análisis y casos en casos-solares.js
 memoria.js                  documento PDF de las memorias: numeración, tablas, fórmulas y crédito
 memoria-capitulos.js        desarrollo de cada capítulo, con su normativa
 formulas.js                 composición de fórmulas en el PDF
