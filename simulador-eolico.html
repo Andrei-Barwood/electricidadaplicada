@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simulador eólico domiciliario | Electricidad Aplicada</title>
+  <meta name="description" content="Cablea 24 instalaciones eólicas domiciliarias en 3D: turbina, freno, rectificador, baterías, bombeo, viento con sol y trifásicas, con equipos, conductores y protecciones según la SEC.">
+  <link rel="stylesheet" href="simulador.css">
+  <link rel="stylesheet" href="tablero3d.css">
+  <link rel="stylesheet" href="simulador-solar.css">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <script src="https://cdn.jsdelivr.net/npm/p5@1.11.1/lib/p5.min.js"></script>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <p class="eyebrow"><a href="index.html" style="color:inherit; display:inline-block; padding:10px 0;">← Electricidad Aplicada</a></p>
+      <h1>Simulador eólico domiciliario</h1>
+      <p class="intro">Veinticuatro instalaciones con viento para cablear de borne a borne, con sus equipos, conductores y protecciones.</p>
+      <a class="salto" href="eolica.html">Calcular cuánto rinde una turbina en tu ciudad</a>
+    </header>
+
+    <section class="catalog" aria-label="Tipo de instalación y caso">
+      <div class="tier-tabs" role="group" aria-label="Tipo de instalación"></div>
+      <label class="level-picker">Caso
+        <select id="level-select"></select>
+      </label>
+      <p id="tier-blurb" class="tier-note"></p>
+      <p id="avance" class="avance"></p>
+    </section>
+
+    <section class="board-card" aria-label="Tablero del simulador">
+      <div id="simulator-canvas"></div>
+      <div class="toolbar">
+        <div class="wire-tools" role="group" aria-label="Herramienta">
+          <button class="wire-tool active" data-wire-type="auto" type="button" aria-pressed="true">Cablear</button>
+          <button class="wire-tool" data-wire-type="eraser" type="button" aria-pressed="false">Borrar</button>
+          <button id="undo-wire" class="button secondary" type="button">Deshacer</button>
+          <button id="clear-wires" class="button secondary" type="button">Limpiar</button>
+        </div>
+        <div class="toolbar-actions">
+          <button id="ver-3d" class="button secondary" type="button">Ver en 3D</button>
+          <button id="theme-toggle" class="button secondary" type="button">Tema</button>
+          <button id="btn-export-pdf" class="button secondary" type="button">Lámina en PDF</button>
+          <button id="btn-siguiente" class="button secondary" type="button">Tender un cable</button>
+          <button id="btn-autocomplete" class="button ready" type="button">Solución</button>
+          <button id="next-level" class="button" type="button">Siguiente caso</button>
+        </div>
+      </div>
+      <ul class="colores" aria-label="Color de los conductores">
+        <li><i style="background:#ED4329"></i>Positivo CC y fase 3 (W)</li><li><i style="background:#15151d"></i>Negativo CC y fase 2 (V)</li><li><i style="background:#5A64BF"></i>Fase 1 (U)</li><li><i style="background:#F4F6FA"></i>Neutro</li><li><i style="background:#3E9B4F"></i>Tierra</li>
+      </ul>
+    </section>
+
+    <section class="status-grid">
+      <article class="status-card">
+        <span class="status-label">Revisión</span>
+        <strong id="circuit-status" aria-live="polite"></strong>
+        <p id="circuit-help"></p>
+        <ul id="revision"></ul>
+      </article>
+      <article class="status-card instructions">
+        <span class="status-label">Objetivo</span>
+        <strong id="level-title"></strong>
+        <p id="level-objective"></p>
+        <p id="en-obra"></p>
+        <p class="status-label" style="margin-top:18px">Equipos</p>
+        <ul id="equipos"></ul>
+      </article>
+    </section>
+
+    <section class="status-card ancha">
+      <span class="status-label">Conductores y protecciones</span>
+      <div class="tabla"><table>
+        <thead><tr><th scope="col">Tramo</th><th scope="col">Diseño</th><th scope="col">Conductor</th><th scope="col">Protección</th><th scope="col">Norma</th></tr></thead>
+        <tbody id="cableado"></tbody>
+      </table></div>
+    </section>
+    <p class="disclaimer">Simulación de conexiones para estudiar y proyectar. No reemplaza el proyecto ni la declaración TE4 de un instalador autorizado.</p>
+  </main>
+
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="vendor/fuente-formulas.js"></script>
+<script src="formulas.js"></script>
+<script src="memoria.js"></script>
+<script src="calculo-alimentadores.js"></script>
+<script src="calculo-solar.js"></script>
+<script src="calculo-eolica.js"></script>
+<script src="casos-solares.js"></script>
+<script src="casos-eolicos.js"></script>
+<script src="simulador-solar.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="visor3d.js"></script>
+<script src="caja-riel.js"></script>
+<script src="modulo-tecla.js"></script>
+<script src="modelo-contactor.js"></script>
+<script src="modelo-rele-termico.js"></script>
+<script src="modelo-automatico.js"></script>
+<script src="modelo-diferencial.js"></script>
+<script src="modelo-motor.js"></script>
+<script src="aparatos3d.js"></script>
+<script src="tablero3d.js"></script>
+</body>
+</html>

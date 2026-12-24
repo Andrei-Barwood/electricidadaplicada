@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Generación eólica domiciliaria: viento, turbina y producción</title>
+  <meta name="description" content="Calcula cuánto rinde un aerogenerador domiciliario en tu ciudad, con sus conductores y protecciones según la RGR N°03/2020 de la SEC y memoria de cálculo en PDF." />
+  <link rel="icon" href="favicon.jpeg?v=1" type="image/jpeg" />
+  <link rel="apple-touch-icon" href="favicon.jpeg?v=1" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://electricidadaplicada.app/eolica.html" />
+  <meta property="og:title" content="Generación eólica domiciliaria: viento, turbina y producción" />
+  <meta property="og:description" content="Calcula cuánto rinde un aerogenerador domiciliario en tu ciudad, con sus conductores y protecciones según la RGR N°03/2020 de la SEC y memoria de cálculo en PDF." />
+  <meta property="og:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta property="og:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Generación eólica domiciliaria: viento, turbina y producción" />
+  <meta name="twitter:description" content="Calcula cuánto rinde un aerogenerador domiciliario en tu ciudad, con sus conductores y protecciones según la RGR N°03/2020 de la SEC y memoria de cálculo en PDF." />
+  <meta name="twitter:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta name="twitter:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,650&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    (function () {
+      var t;
+      try { t = localStorage.getItem("ea-theme"); } catch (e) { t = null; }
+      if (t !== "day" && t !== "night") {
+        t = window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
+      }
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="portada.css" />
+  <link rel="stylesheet" href="proyecto.css" />
+  <link rel="stylesheet" href="solar.css" />
+  <link rel="stylesheet" href="eolica.css" />
+</head>
+<body class="pagina">
+  <div class="lamina" aria-hidden="true"></div>
+
+  <header class="barra">
+    <a class="marca" href="index.html">Electricidad Aplicada</a>
+    <nav class="capitulos" aria-label="Diagnósticos del proyecto" id="pasos"></nav>
+    <div class="tema" role="group" aria-label="Tema de color">
+      <button type="button" id="theme-day">Día</button>
+      <button type="button" id="theme-night">Noche</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="entrada">
+      <h1>Generación eólica</h1>
+      <p class="bajada">Tres palas a 120°, como las tres fases. La energía crece con el cubo del viento: al doble de velocidad, ocho veces más.</p>
+      <p><a href="simulador-eolico.html">Cablear 24 instalaciones en el simulador eólico</a></p>
+    </div>
+
+    <section class="solar" aria-labelledby="veredicto">
+      <svg viewBox="-170 -166 340 326" role="img" aria-label="La torre a escala, con el viento que crece con la altura"><g id="torre-g"></g></svg>
+      <div>
+        <div aria-live="polite">
+          <p class="cifra"><span id="energia"></span> <small>al año</small></p>
+          <h2 id="veredicto"></h2>
+          <ul id="avisos"></ul>
+          <dl class="datos-g" id="resumen"></dl>
+        </div>
+        <svg viewBox="0 -14 420 184" role="img" aria-label="Energía generada cada mes"><g id="barras"></g></svg>
+        <p class="suave">kWh generados por mes<span id="n-solar" hidden>: <i class="clave b-viento-c"></i>viento y <i class="clave b-sol-c"></i>sol</span><span id="n-consumo" hidden>. La línea es tu consumo mensual</span>.</p>
+      </div>
+    </section>
+
+    <div class="acciones">
+      <button type="button" class="boton" id="bajar">Descargar memoria de cálculo</button>
+      <button type="button" class="boton segundo" data-memoria-completa>Memoria completa</button>
+    </div>
+
+    <section class="bloque" aria-labelledby="t-lugar">
+      <h2 id="t-lugar">El lugar y la torre</h2>
+      <div class="ajustes">
+        <div class="campo"><label for="ciudad">Ciudad</label><select id="ciudad" data-k="ciudad"></select></div>
+        <div class="campo"><label for="terreno">Alrededor de la torre</label><select id="terreno" data-k="terreno"></select></div>
+        <div class="campo"><label for="torre">Altura del buje: <output id="torre-v" for="torre"></output></label><input type="range" id="torre" data-k="torre" min="6" max="40" step="1" /></div>
+        <div class="campo corto"><label for="obstaculo">Árbol o casa más alta, m</label><input type="text" inputmode="decimal" id="obstaculo" data-k="obstaculo" autocomplete="off" placeholder="Opcional" /></div>
+        <div class="campo corto"><label for="distancia">A qué distancia, m</label><input type="text" inputmode="decimal" id="distancia" data-k="distancia" autocomplete="off" placeholder="Opcional" /></div>
+        <div class="campo corto"><label for="deslinde">Torre a deslinde, m</label><input type="text" inputmode="decimal" id="deslinde" data-k="deslinde" autocomplete="off" placeholder="Opcional" /></div>
+        <div class="campo corto"><label for="consumo">Consumo mensual, kWh</label><input type="text" inputmode="decimal" id="consumo" data-k="consumo" autocomplete="off" placeholder="Opcional" /></div>
+        <fieldset class="campo ancho"><legend>Los excedentes</legend><div class="par"><label><input type="radio" name="modo" data-k="modo" value="red" /><span>Se inyectan a la red</span></label><label><input type="radio" name="modo" data-k="modo" value="sin" /><span>No se inyectan</span></label></div></fieldset>
+        <label class="casilla" id="con-solar"><input type="checkbox" data-k="conSolar" /><span id="solar-kw"></span></label>
+      </div>
+      <details><summary>Usar una medición propia</summary><div class="ajustes">
+        <div class="campo corto"><label for="medida">Viento medio anual, m/s</label><input type="text" inputmode="decimal" id="medida" data-k="medida" autocomplete="off" placeholder="Opcional" /></div>
+        <div class="campo corto"><label for="hmedida">Medido a, m de altura</label><input type="text" inputmode="decimal" id="hmedida" data-k="hmedida" autocomplete="off" /></div>
+        <div class="campo corto"><label for="altura">Altura sobre el mar, m</label><input type="text" inputmode="decimal" id="altura" data-k="altura" autocomplete="off" placeholder="De la ciudad" /></div>
+        <div class="campo corto"><label for="k">Forma de Weibull, k</label><input type="text" inputmode="decimal" id="k" data-k="k" autocomplete="off" /></div>
+        <div class="campo corto"><label for="perdidas">Pérdidas, %</label><input type="text" inputmode="decimal" id="perdidas" data-k="perdidas" autocomplete="off" /></div>
+      </div><p class="suave">El viento viene de NASA POWER, a 50 m y en celdas de unos 50 km: no ve canales, cerros ni bosques, y ahí se decide todo. Antes de comprar, mide un año o usa el valor de tu punto en el <a href="https://eolico.minenergia.cl/" target="_blank" rel="noopener">Explorador Eólico</a>.</p></details>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-curva">
+      <h2 id="t-curva">La turbina y las horas de viento</h2>
+      <svg class="curva" viewBox="0 0 640 304" role="img" aria-label="Potencia de la turbina para cada velocidad y horas del año en que sopla ese viento"><g id="curva"></g></svg>
+      <p class="suave">Arriba, lo que entrega la turbina a cada viento. Abajo, cuántas horas al año sopla. La energía es el producto de ambas.</p>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-equipo">
+      <h2 id="t-equipo">Los equipos</h2>
+      <div class="ajustes">
+        <div class="campo"><label for="turbina">Aerogenerador</label><select id="turbina" data-k="turbina"></select></div>
+        <div class="campo corto"><label for="empalme">Empalme, kW</label><input type="text" inputmode="decimal" id="empalme" data-k="empalme" autocomplete="off" /></div>
+        <div class="campo corto"><label for="lt">Torre a controlador, m</label><input type="text" inputmode="decimal" id="lt" data-k="lt" autocomplete="off" /></div>
+        <div class="campo corto"><label for="lca">Inversor a empalme, m</label><input type="text" inputmode="decimal" id="lca" data-k="lca" autocomplete="off" /></div>
+        <div class="campo corto"><label for="cable">Cable fijo</label><select id="cable" data-k="cable"></select></div>
+        <div class="campo"><label for="rcd">Diferencial</label><select id="rcd" data-k="rcd"><option value="A">Tipo A, hasta 1 % de CC</option><option value="B">Tipo B, sobre 1 % de CC</option></select></div>
+      </div>
+      <div class="ajustes" data-si="turbina=otro">
+        <div class="campo corto"><label for="t-kw">Potencia nominal, kW</label><input type="text" inputmode="decimal" id="t-kw" data-k="propia.kw" autocomplete="off" /></div>
+        <div class="campo corto"><label for="t-d">Diámetro del rotor, m</label><input type="text" inputmode="decimal" id="t-d" data-k="propia.d" autocomplete="off" /></div>
+        <div class="campo corto"><label for="t-vr">Viento nominal, m/s</label><input type="text" inputmode="decimal" id="t-vr" data-k="propia.vr" autocomplete="off" /></div>
+        <div class="campo corto"><label for="t-vin">Arranca a, m/s</label><input type="text" inputmode="decimal" id="t-vin" data-k="propia.vin" autocomplete="off" /></div>
+        <div class="campo corto"><label for="t-vout">Se detiene a, m/s</label><input type="text" inputmode="decimal" id="t-vout" data-k="propia.vout" autocomplete="off" /></div>
+        <div class="campo corto"><label for="t-pmax">Potencia máxima, kW</label><input type="text" inputmode="decimal" id="t-pmax" data-k="propia.pmax" autocomplete="off" /></div>
+        <div class="campo corto"><label for="t-vg">Tensión del generador, V</label><input type="text" inputmode="decimal" id="t-vg" data-k="propia.vg" autocomplete="off" /></div>
+        <div class="campo corto"><label for="t-ki">Inversor, kW</label><input type="text" inputmode="decimal" id="t-ki" data-k="propia.ki" autocomplete="off" /></div>
+        <div class="campo corto"><label for="t-aep">kWh al año a 5 m/s</label><input type="text" inputmode="decimal" id="t-aep" data-k="propia.aep" autocomplete="off" placeholder="Si la ficha lo trae" /></div>
+        <div class="campo corto"><label for="t-tres">Sistema</label><select id="t-tres" data-k="propia.tres"><option value="">Monofásico</option><option value="si">Trifásico</option></select></div>
+      </div>
+      <dl class="equipos" id="equipos"></dl>
+      <p class="suave">El THHN no sirve en este circuito: fuera de las partes móviles, la instrucción solo admite RV-K, RZ1 o RZ1-K.</p>
+    </section>
+
+    <p class="suave norma">Con inyección rigen la instrucción RGR N°03/2020 de la SEC y la norma técnica Netbilling de la CNE. Sin inyección, el RIC N°09. La torre y su fundación necesitan cálculo estructural. Los equipos de la lista son valores típicos: usa los de tu ficha. Es una guía académica: antes de declarar, revisa los textos vigentes en <a href="https://www.sec.cl/" target="_blank" rel="noopener">sec.cl</a>.</p>
+  </main>
+
+  <footer class="pie">
+      <p>Andres Barbudo Rodriguez, CFT de Paillaco</p>
+      <p>Contacto personal: <a href="https://wa.me/56975622259" target="_blank" rel="noopener">WhatsApp +56 9 7562 2259</a></p>
+      <p>Material de apoyo académico.</p>
+  </footer>
+
+  <script src="vendor/jspdf.umd.min.js" defer></script>
+  <script src="vendor/fuente-formulas.js" defer></script>
+  <script src="proyecto.js" defer></script>
+  <script src="calculo-cargas.js" defer></script>
+  <script src="calculo-alimentadores.js" defer></script>
+  <script src="calculo-cortocircuito.js" defer></script>
+  <script src="calculo-tierra.js" defer></script>
+  <script src="calculo-iluminacion.js" defer></script>
+  <script src="calculo-protecciones.js" defer></script>
+  <script src="calculo-solar.js" defer></script>
+  <script src="calculo-eolica.js" defer></script>
+  <script src="formulas.js" defer></script>
+  <script src="memoria.js" defer></script>
+  <script src="memoria-capitulos.js" defer></script>
+  <script src="eolica.js" defer></script>
+</body>
+</html>

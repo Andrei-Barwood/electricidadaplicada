@@ -1,4 +1,4 @@
-/* Simulador solar domiciliario: equipos, análisis eléctrico y los 24 casos. Sin gráfica, para poder probarlo aparte.
+/* Simuladores solar y eólico: equipos y análisis eléctrico de ambos, y los 24 casos solares (los eólicos, en casos-eolicos.js). Sin gráfica, para poder probarlo aparte.
    En continua suma las tensiones de módulos y baterías; en alterna sigue fase, neutro y tierra. Un equipo parte solo si
    todo lo que necesita está bien conectado, y una protección cuenta solo si al abrirla corta lo que debe cortar. */
 const CasosSolares = (() => {
@@ -37,12 +37,25 @@ const CasosSolares = (() => {
     enchufe: () => TIPOS.luz(),
     auto: () => ({ w: 140, h: 150, b: TIPOS.luz().b }),
     luzcc: () => ({ w: 120, h: 120, b: [f("p", -25, 1, "pos", "+"), f("n", 25, 1, "neg", "−")] }),
+    bomba: () => TIPOS.auto(),
+    // Viento: el generador entrega tres fases de tensión y frecuencia variables
+    aero: () => ({ w: 170, h: 200, b: [f("U", -48, -1, "L1"), f("V", -16, -1, "L2"), f("W", 16, -1, "L3"), f("pe", 50, -1, "PE", "PE")] }),
+    aerocc: () => ({ w: 170, h: 200, b: [f("neg", -34, -1, "neg", "−"), f("pos", 4, -1, "pos", "+"), f("pe", 48, -1, "PE", "PE")] }),
+    freno: () => ({ w: 140, h: 170, corta: true, b: ["U", "V", "W"].flatMap((n, i) => [f(`i${n}`, -36 + i * 36, 1, `L${i + 1}`, n), f(`o${n}`, -36 + i * 36, -1, `L${i + 1}`, n)]), une: ["U", "V", "W"].map((n) => [`i${n}`, `o${n}`]) }),
+    tm3: () => TIPOS.freno(),
+    dps3: () => ({ w: 140, h: 170, b: [f("U", -36, 1, "L1"), f("V", 0, 1, "L2"), f("W", 36, 1, "L3"), f("pe", 0, -1, "PE", "PE")] }),
+    rect: () => ({ w: 270, h: 170, b: [...fases3(-110, 34), f("dp", 50, 1, "pos", "DESC+"), f("dn", 100, 1, "neg", "DESC−"), f("pos", -60, -1, "pos", "CC+"), f("neg", -15, -1, "neg", "CC−"), f("pe", 60, -1, "PE", "PE")] }),
+    ctrl: () => ({ w: 270, h: 170, b: [...fases3(-110, 34), f("dp", 50, 1, "pos", "DESC+"), f("dn", 100, 1, "neg", "DESC−"), f("bp", -60, -1, "pos", "BAT+"), f("bn", -15, -1, "neg", "BAT−"), f("pe", 60, -1, "PE", "PE")] }),
+    ctrlhib: () => ({ w: 350, h: 180, b: [...fases3(-150, 34), f("p1", -32, 1, "pos", "PV+"), f("m1", 10, 1, "neg", "PV−"), f("dp", 92, 1, "pos", "DESC+"), f("dn", 142, 1, "neg", "DESC−"), f("bp", -60, -1, "pos", "BAT+"), f("bn", -15, -1, "neg", "BAT−"), f("pe", 60, -1, "PE", "PE")] }),
+    resistencia: () => ({ w: 130, h: 120, b: [f("a", -26, 1, "pos", "R1"), f("b", 26, 1, "neg", "R2")] }),
     medidor: () => ({ w: 140, h: 150, corta: true, b: [f("iL", -36, 1, "L1", "L"), f("iN", 36, 1, "N", "N"), f("oL", -36, -1, "L1", "L"), f("oN", 0, -1, "N", "N"), f("com", 40, -1, "dato", "COM")], une: [["iL", "oL"], ["iN", "oN"]] }),
-    conmutador: () => ({ w: 190, h: 170, b: [f("rL", -60, 1, "L1", "RED L"), f("rN", -24, 1, "N", "RED N"), f("sL", 24, 1, "L1", "SOL L"), f("sN", 60, 1, "N", "SOL N"), f("oL", -20, -1, "L1", "L"), f("oN", 20, -1, "N", "N")] }),
+    conmutador: (o) => ({ w: 190, h: 170, b: [f("rL", -60, 1, "L1", "RED L"), f("rN", -24, 1, "N", "RED N"), f("sL", 24, 1, "L1", `${(o.otra || "sol").toUpperCase()} L`), f("sN", 60, 1, "N", `${(o.otra || "sol").toUpperCase()} N`), f("oL", -20, -1, "L1", "L"), f("oN", 20, -1, "N", "N")] }),
   };
+  function fases3(x0, paso) { return ["U", "V", "W"].map((n, i) => f(n, x0 + i * paso, 1, `L${i + 1}`)); }
   function mppts(n, x0 = 0) { return Array.from({ length: n }, (_, i) => { const c = x0 + (i - (n - 1) / 2) * 100; return [f(`p${i + 1}`, c - 22, 1, "pos", n > 1 ? `${i + 1}+` : "PV+"), f(`m${i + 1}`, c + 22, 1, "neg", n > 1 ? `${i + 1}−` : "PV−")]; }).flat(); }
 
-  const NOMBRES = { panel: "Módulo 550 W", panel12: "Módulo 180 W", seccionador: "Seccionador CC", fusibles: "Fusibles gPV", dpscc: "DPS CC tipo 2", repartidor: "Repartidor CC", inversor: "Inversor", inversor3: "Inversor trifásico", hibrido: "Inversor híbrido", micro: "Microinversor", aislado: "Inversor aislado", regulador: "Regulador MPPT", bateria: "Batería", tm2: "Termomagnético 2P", id2: "Diferencial 2P", tm4: "Termomagnético 4P", id4: "Diferencial 4P", red: "Empalme", red3: "Empalme trifásico", tablero: "Barras del tablero", tierra: "Barra de tierra", luz: "Luces", enchufe: "Enchufes", auto: "Cargador de auto", luzcc: "Luz de 12 V", medidor: "Medidor de inyección", conmutador: "Conmutador 1-0-2" };
+  const NOMBRES = { panel: "Módulo 550 W", panel12: "Módulo 180 W", seccionador: "Seccionador CC", fusibles: "Fusibles gPV", dpscc: "DPS CC tipo 2", repartidor: "Repartidor CC", inversor: "Inversor", inversor3: "Inversor trifásico", hibrido: "Inversor híbrido", micro: "Microinversor", aislado: "Inversor aislado", regulador: "Regulador MPPT", bateria: "Batería", tm2: "Termomagnético 2P", id2: "Diferencial 2P", tm4: "Termomagnético 4P", id4: "Diferencial 4P", red: "Empalme", red3: "Empalme trifásico", tablero: "Barras del tablero", tierra: "Barra de tierra", luz: "Luces", enchufe: "Enchufes", auto: "Cargador de auto", luzcc: "Luz de 12 V", medidor: "Medidor de inyección", conmutador: "Conmutador 1-0-2", bomba: "Bomba de agua", aero: "Aerogenerador", aerocc: "Aerogenerador", freno: "Freno de la turbina", tm3: "Termomagnético 3P", dps3: "DPS de la turbina", rect: "Rectificador eólico", ctrl: "Controlador eólico", ctrlhib: "Controlador eólico y solar", resistencia: "Resistencia de descarga" };
+  const CARGAS = ["luz", "enchufe", "auto", "bomba"], EOLICOS = ["rect", "ctrl", "ctrlhib"], FASES = ["U", "V", "W"];
 
   /* ---------- Armado: instancia los equipos de un caso con sus posiciones ---------- */
 
@@ -74,17 +87,25 @@ const CasosSolares = (() => {
 
   function estudiar(comps, cables, omitir, polo) {
     const r = redes(comps, cables, omitir, polo), faltas = [], v = new Map(), grupo = new Map();
+    // Viento: un controlador trabaja si recibe las tres fases de una turbina suelta de freno y tiene su resistencia de descarga
+    const aeros = comps.filter((c) => c.tipo === "aero"), tres = (c, k = "") => FASES.map((q) => r(c.n[k + q])), iguales = (a, b) => new Set(a).size === 3 && new Set(b).size === 3 && a.every((q) => b.includes(q));
+    const frenada = (a) => comps.some((c) => c.tipo === "freno" && c.abierto && (iguales(tres(c, "i"), tres(a)) || iguales(tres(c, "o"), tres(a)))), viento = new Map();
+    comps.filter((c) => EOLICOS.includes(c.tipo)).forEach((c) => {
+      if (r(c.n.dp) === r(c.n.dn)) faltas.push({ t: `La salida de descarga de ${c.nombre} quedó en cortocircuito.`, corto: true });
+      viento.set(c, { gen: aeros.find((a) => iguales(tres(c), tres(a)) && !frenada(a)) || null, desc: comps.some((q) => q.tipo === "resistencia" && ((r(q.n.a) === r(c.n.dp) && r(q.n.b) === r(c.n.dn)) || (r(q.n.a) === r(c.n.dn) && r(q.n.b) === r(c.n.dp)))) });
+    });
+    const rectifica = (c) => c.tipo === "rect" && viento.get(c).gen && viento.get(c).desc;
     // Continua: cada módulo o batería fija una diferencia de tensión entre sus redes
-    const fuentes = comps.filter((c) => ["panel", "panel12", "bateria"].includes(c.tipo)).map((c) => ({ c, a: r(c.n.neg), b: r(c.n.pos), e: c.tipo === "bateria" ? c.o.v : c.o.v || MOD.vmp, solar: c.tipo !== "bateria" }));
+    const fuentes = comps.filter((c) => ["panel", "panel12", "bateria"].includes(c.tipo) || rectifica(c)).map((c) => ({ c, a: r(c.n.neg), b: r(c.n.pos), e: c.o.v || MOD.vmp, solar: c.tipo.startsWith("panel"), viento: c.tipo === "rect" }));
     const vecinas = new Map(), agrega = (k, x) => { if (!vecinas.has(k)) vecinas.set(k, []); vecinas.get(k).push(x); }; fuentes.forEach((q) => { if (q.a === q.b) faltas.push({ t: `${q.c.nombre} en cortocircuito: su positivo y su negativo quedaron unidos.`, corto: true }); else { agrega(q.a, [q.b, q.e, q]); agrega(q.b, [q.a, -q.e, q]); } });
     let g = 0; vecinas.forEach((_, k) => { if (v.has(k)) return; g += 1; v.set(k, 0); grupo.set(k, g); const cola = [k]; while (cola.length) { const x = cola.pop(); vecinas.get(x).forEach(([y, e]) => { if (!v.has(y)) { v.set(y, v.get(x) + e); grupo.set(y, g); cola.push(y); } }); } });
     if (fuentes.some((q) => q.a !== q.b && Math.abs(v.get(q.b) - v.get(q.a) - q.e) > 0.01)) faltas.push({ t: "Hay ramas en paralelo con distinta tensión: deben tener la misma cantidad de módulos o baterías, y la misma polaridad.", corto: true });
     const tension = (p, n) => { const a = r(p), b = r(n); return v.has(a) && grupo.get(a) === grupo.get(b) ? v.get(a) - v.get(b) : null; };
     // Módulos o baterías que de verdad aportan entre dos bornes: se podan las ramas que no cierran circuito
-    const aportan = (p, n, solar) => {
+    const aportan = (p, n) => {
       let l = fuentes.filter((q) => q.a !== q.b && grupo.get(q.a) === grupo.get(r(p))).map((q) => ({ a: q.a, b: q.b, q })); l.push({ a: r(p), b: r(n) });
       for (let cambia = true; cambia;) { const g = new Map(); l.forEach((x) => [x.a, x.b].forEach((k) => g.set(k, (g.get(k) || 0) + 1))); const s = l.filter((x) => g.get(x.a) > 1 && g.get(x.b) > 1); cambia = s.length !== l.length; l = s; }
-      return l.filter((x) => x.q && x.q.solar === solar).length;
+      return l.filter((x) => x.q).map((x) => x.q);
     };
 
     // Alterna: etiquetas de cada red. LS y NS son la salida de un inversor que forma su propia red
@@ -92,9 +113,11 @@ const CasosSolares = (() => {
     fuentes.forEach((q) => { pon(q.c.n.neg, "CC"); pon(q.c.n.pos, "CC"); });
     comps.forEach((c) => { if (c.tipo === "tierra") pon(c.nodos[0], "PE"); if (c.tipo === "red" && !c.abierto) { pon(c.n.L, "L1"); pon(c.n.N, "N"); } if (c.tipo === "red3" && !c.abierto) ["L1", "L2", "L3", "N"].forEach((k) => pon(c.n[k], k)); });
 
-    const est = new Map(); comps.forEach((c) => est.set(c, {}));
-    const entradas = (c) => { const l = []; for (let i = 1; c.n[`p${i}`]; i++) { const t = tension(c.n[`p${i}`], c.n[`m${i}`]), e = { i, t, serie: 0, paralelo: 0, ok: false }; if (t !== null) { const u = c.o.vmod || MOD.vmp, k = aportan(c.n[`p${i}`], c.n[`m${i}`], true); e.serie = Math.round(t / u); e.paralelo = e.serie > 0 ? k / e.serie : 0; e.modulos = k; e.frio = t * ((MOD.voc * FRIO) / MOD.vmp); e.ok = t >= (c.o.vmin || 90) && e.frio <= (c.o.vmax || 600) && Number.isInteger(e.paralelo); } l.push(e); } return l; };
-    const bateriaOk = (c) => { const t = tension(c.n.bp, c.n.bn); return { t, ok: t !== null && Math.abs(t - c.o.vb) < c.o.vb * 0.1, n: t === null ? 0 : aportan(c.n.bp, c.n.bn, false) }; };
+    aeros.forEach((a) => FASES.forEach((k) => pon(a.n[k], `G:${a.id}:${k}`)));
+
+    const est = new Map(); comps.forEach((c) => est.set(c, { ...(viento.get(c) || {}) }));
+    const entradas = (c) => { const l = []; for (let i = 1; c.n[`p${i}`]; i++) { const t = tension(c.n[`p${i}`], c.n[`m${i}`]), e = { i, t, serie: 0, paralelo: 0, ok: false }; if (t !== null) { const u = c.o.vmod || MOD.vmp, l1 = aportan(c.n[`p${i}`], c.n[`m${i}`]), k = l1.filter((q) => q.solar).length, eo = l1.filter((q) => q.viento).length; e.serie = Math.round(t / u); e.paralelo = e.serie > 0 ? k / e.serie : 0; e.modulos = k; e.frio = t * ((MOD.voc * FRIO) / MOD.vmp); e.ok = t >= (c.o.vmin || 90) && e.frio <= (c.o.vmax || 600) && Number.isInteger(e.paralelo); if (eo) Object.assign(e, { viento: eo, serie: 0, paralelo: eo, frio: t, ok: eo === l1.length && t >= (c.o.vmin || 90) && t <= (c.o.vmax || 600) }); } l.push(e); } return l; };
+    const bateriaOk = (c) => { const t = tension(c.n.bp, c.n.bn); return { t, ok: t !== null && Math.abs(t - c.o.vb) < c.o.vb * 0.1, n: t === null ? 0 : aportan(c.n.bp, c.n.bn).filter((q) => q.c.tipo === "bateria").length }; };
     comps.forEach((c) => {
       const e = est.get(c); if (c.n.p1) { e.pv = entradas(c); if (c.tipo !== "repartidor") e.pv.forEach((x) => { if (x.t !== null && x.t < -1) faltas.push({ t: `Polaridad invertida en ${c.nombre}${e.pv.length > 1 ? `, entrada ${x.i}` : ""}: llegan ${num(x.t)} V.` }); else if (x.t !== null && x.frio > (c.o.vmax || 600)) faltas.push({ t: `${c.nombre}: ${num(x.frio)} V en frío superan los ${c.o.vmax || 600} V que admite.` }); }); }
       if (c.n.bp) { e.bat = bateriaOk(c); if (e.bat.t !== null && e.bat.t < -1) faltas.push({ t: `Polaridad invertida en la batería de ${c.nombre}.`, corto: true }); else if (e.bat.t !== null && !e.bat.ok && c.tipo !== "regulador") faltas.push({ t: `${c.nombre} pide ${c.o.vb} V y el banco entrega ${num(e.bat.t)} V.` }); }
@@ -106,48 +129,58 @@ const CasosSolares = (() => {
       if (c.tipo === "inversor" || c.tipo === "micro") { e.red = tiene(c.n.L, "L1") && tiene(c.n.N, "N"); e.sol = e.pv.some((x) => x.ok); e.marcha = e.red && e.sol; }
       if (c.tipo === "inversor3") { e.red = ["L1", "L2", "L3"].every((k) => ["L1", "L2", "L3"].some((q) => tiene(c.n[k], q))) && new Set(["L1", "L2", "L3"].map((k) => r(c.n[k]))).size === 3 && tiene(c.n.N, "N"); e.sol = e.pv.some((x) => x.ok); e.marcha = e.red && e.sol; }
       if (c.tipo === "regulador") { e.sol = e.pv.some((x) => x.ok); e.marcha = e.sol && e.bat.ok; }
-      if (["luz", "enchufe", "auto"].includes(c.tipo)) e.marcha = (tiene(c.n.L, "L1") && tiene(c.n.N, "N")) || (tiene(c.n.L, "LS") && tiene(c.n.N, "NS"));
+      if (c.tipo === "rect") e.marcha = Boolean(rectifica(c));
+      if (c.tipo === "ctrl") e.marcha = Boolean(e.gen && e.desc && e.bat.ok);
+      if (c.tipo === "ctrlhib") { e.sol = e.pv.some((x) => x.ok); e.marcha = Boolean(e.gen && e.desc && e.bat.ok); }
+      if (c.tipo === "aerocc") { const t = tension(c.n.pos, c.n.neg); e.t = t; e.marcha = t !== null && Math.abs(t - c.o.v) < c.o.v * 0.1; if (t !== null && t < -1) faltas.push({ t: `Polaridad invertida en ${c.nombre}: la batería se descarga por el rectificador.`, corto: true }); else if (t !== null && !e.marcha) faltas.push({ t: `${c.nombre} pide ${c.o.v} V y el banco entrega ${num(t)} V.` }); }
+      if (CARGAS.includes(c.tipo)) e.marcha = (tiene(c.n.L, "L1") && tiene(c.n.N, "N")) || (tiene(c.n.L, "LS") && tiene(c.n.N, "NS"));
       if (c.tipo === "luzcc") { const t = tension(c.n.p, c.n.n); e.marcha = t !== null && Math.abs(t - 12) < 2; if (t !== null && t > 15) faltas.push({ t: `${c.nombre} recibe ${num(t)} V: se quema.` }); }
       if (c.n.pe) e.tierra = tiene(c.n.pe, "PE");
     });
+    // La turbina gira cargada si algún controlador la toma; suelta, se embala
+    aeros.forEach((a) => { const e = est.get(a), usa = comps.filter((c) => est.get(c).gen === a); e.frenada = frenada(a); e.marcha = usa.some((c) => est.get(c).marcha); e.suelta = !e.marcha && !e.frenada && cables.some((k) => k.some((q) => q.comp === a && FASES.includes(q.clave))); });
     const vistas = new Set(); et.forEach((s) => {
-      const f3 = ["L1", "L2", "L3", "N"].filter((x) => s.has(x)); let t = null;
-      if (f3.length > 1) t = [`Cortocircuito en alterna: se unieron ${f3.slice(0, -1).join(", ")} y ${f3[f3.length - 1]}.`, true]; else if (s.has("CC") && (f3.length || s.has("LS") || s.has("NS"))) t = ["Se unieron un conductor de continua y uno de alterna.", true]; else if (s.has("LS") && s.has("NS")) t = ["La salida del inversor quedó en cortocircuito.", true]; else if (s.has("LS") && f3.length || s.has("NS") && f3.some((x) => x !== "N")) t = ["La salida del inversor quedó unida a la red: son dos fuentes sin sincronizar.", true];
+      const f3 = ["L1", "L2", "L3", "N"].filter((x) => s.has(x)); let t = null; const gs = [...s].filter((x) => x.startsWith("G:")), turbinas = new Set(gs.map((x) => x.split(":")[1])).size;
+      if (turbinas > 1) t = ["Dos aerogeneradores quedaron en paralelo en alterna: sus frecuencias no coinciden. Júntalos en continua, después de rectificar.", true]; else if (gs.length > 1) t = ["Se unieron dos fases del aerogenerador: la turbina se frena de golpe.", true]; else if (gs.length && s.has("PE")) t = ["Una fase del aerogenerador quedó unida a tierra.", true]; else if (gs.length && (f3.length || s.has("LS") || s.has("NS") || s.has("CC"))) t = ["El aerogenerador quedó unido sin rectificar: su tensión y su frecuencia cambian con el viento.", true];
+      else if (f3.length > 1) t = [`Cortocircuito en alterna: se unieron ${f3.slice(0, -1).join(", ")} y ${f3[f3.length - 1]}.`, true]; else if (s.has("CC") && (f3.length || s.has("LS") || s.has("NS"))) t = ["Se unieron un conductor de continua y uno de alterna.", true]; else if (s.has("LS") && s.has("NS")) t = ["La salida del inversor quedó en cortocircuito.", true]; else if (s.has("LS") && f3.length || s.has("NS") && f3.some((x) => x !== "N")) t = ["La salida del inversor quedó unida a la red: son dos fuentes sin sincronizar.", true];
       else if (s.has("PE") && (f3.some((x) => x !== "N") || s.has("LS"))) t = ["Una fase quedó unida a tierra: el diferencial abre.", true]; else if (s.has("PE") && (s.has("N") || s.has("NS"))) t = ["El neutro y la tierra quedaron unidos aguas abajo: el diferencial abre.", true]; else if (s.has("PE") && s.has("CC")) t = ["Un polo de continua quedó unido a tierra: el inversor detecta la fuga y no parte.", true];
       if (t && !vistas.has(t[0])) { vistas.add(t[0]); faltas.push({ t: t[0], corto: t[1] }); }
     });
     return { r, est, faltas, tension, tiene, et, v, grupo };
   }
 
-  const generadores = ["inversor", "inversor3", "hibrido", "micro", "regulador"];
+  const generadores = ["inversor", "inversor3", "hibrido", "micro", "regulador", "ctrlhib"];
   /* Devuelve { faltas, revision: [{ t, ok, d }], completo, est, culpable, vivos }. revision es la lista que ve la persona. */
   function analizar(caso, comps, cables) {
     const x = estudiar(comps, cables), rev = [], si = (t, ok, d = "") => rev.push({ t, ok: Boolean(ok), d }), de = (...t) => comps.filter((c) => t.includes(c.tipo)), { est } = x;
+    de(...EOLICOS).forEach((c) => { const e = est.get(c); si(`${c.nombre}: tres fases de la turbina`, e.gen, e.gen ? `${e.gen.o.vg} V` : ""); si(`${c.nombre}: resistencia de descarga`, e.desc); if (e.bat) si(`${c.nombre}: salida al banco`, e.bat.ok, e.bat.t === null ? "" : `${num(e.bat.t, 1)} V`); });
+    de("aerocc").forEach((c) => si(`${c.nombre}: carga la batería`, est.get(c).marcha, est.get(c).t === null ? "" : `${num(est.get(c).t)} V`));
     de(...generadores).forEach((c) => {
       const e = est.get(c), plan = caso.arreglo && caso.arreglo[c.id];
-      if (e.pv) e.pv.forEach((q) => { const pide = plan && plan[q.i - 1]; if (!pide) return; const [s, p] = pide, ok = q.ok && q.serie === s && q.paralelo === p; si(`${c.nombre}${e.pv.length > 1 ? `, entrada ${q.i}` : ""}: ${p > 1 ? `${p} strings` : s === 1 ? "un módulo" : "un string"}${s === 1 ? "" : ` de ${s} módulos`}`, ok, q.t === null ? "Sin tensión" : `${num(q.t)} V`); });
+      if (e.pv) e.pv.forEach((q) => { const pide = plan && plan[q.i - 1]; if (!pide) return; if (pide[0] === "viento") { si(`${c.nombre}: ${pide[1] > 1 ? `${pide[1]} turbinas rectificadas` : "continua del rectificador"}`, q.ok && q.viento === pide[1], q.t === null ? "Sin tensión" : `${num(q.t)} V`); return; } const [s, p] = pide, ok = q.ok && q.serie === s && q.paralelo === p; si(`${c.nombre}${e.pv.length > 1 ? `, entrada ${q.i}` : ""}: ${p > 1 ? `${p} strings` : s === 1 ? "un módulo" : "un string"}${s === 1 ? "" : ` de ${s} módulos`}`, ok, q.t === null ? "Sin tensión" : `${num(q.t)} V`); });
       if (c.tipo === "regulador") si(`${c.nombre}: salida al banco de ${c.o.vb} V`, e.bat.ok, e.bat.t === null ? "" : `${num(e.bat.t)} V`);
       if (c.tipo === "hibrido") si(caso.bancos ? `${c.nombre}: ${caso.bancos} baterías en paralelo` : `${c.nombre}: batería conectada`, e.bat.ok && (!caso.bancos || e.bat.n === caso.bancos), e.bat.t === null ? "" : `${num(e.bat.t, 1)} V`);
       if (["inversor", "inversor3", "micro", "hibrido"].includes(c.tipo)) si(`${c.nombre}: conectado a la red`, e.red, c.tipo === "inversor3" ? "380 V" : "220 V");
     });
     de("aislado").forEach((c) => si(`${c.nombre}: alimentado por el banco`, est.get(c).bat.ok, est.get(c).bat.t === null ? "" : `${num(est.get(c).bat.t)} V`));
-    de("luz", "enchufe", "auto", "luzcc").forEach((c) => si(`${c.nombre}: con energía`, est.get(c).marcha));
+    de(...CARGAS, "luzcc").forEach((c) => si(`${c.nombre}: con energía`, est.get(c).marcha));
 
     // Una protección vale si, al abrir cada uno de sus polos, algo que estaba andando se detiene
-    const anda = (y) => comps.map((c) => { const e = y.est.get(c); return [e.marcha, e.red, ...(e.pv || []).flatMap((q) => [q.ok, q.ok ? q.modulos : 0]), e.bat && e.bat.ok, e.bat && e.bat.ok ? e.bat.n : 0].map(Number).join(","); }).join("|"), base = anda(x);
+    const anda = (y) => comps.map((c) => { const e = y.est.get(c); return [e.marcha, e.red, Boolean(e.gen), ...(e.pv || []).flatMap((q) => [q.ok, q.ok ? q.modulos + (q.viento || 0) : 0]), e.bat && e.bat.ok, e.bat && e.bat.ok ? e.bat.n : 0].map(Number).join(","); }).join("|"), base = anda(x);
     comps.filter((c) => c.corta).forEach((c) => {
-      if (c.abierto) { si(`${c.nombre}: cerrado y en servicio`, false, "Abierto"); return; } const ok = !x.faltas.length && c.une.every(([a]) => anda(estudiar(comps, cables, c, a)) !== base); let d = "";
-      if (ok && ["id2", "id4"].includes(c.tipo) && comps.some((q) => ["tm2", "tm4"].includes(q.tipo))) d = "Protege personas"; si(`${c.nombre}: corta todos sus polos`, ok, d);
+      if (c.abierto) { si(`${c.nombre}: ${c.tipo === "freno" ? "en marcha" : "cerrado y en servicio"}`, false, c.tipo === "freno" ? "Frenada" : "Abierto"); return; } const ok = !x.faltas.length && c.une.every(([a]) => anda(estudiar(comps, cables, c, a)) !== base); let d = "";
+      if (ok && ["id2", "id4"].includes(c.tipo) && comps.some((q) => ["tm2", "tm4"].includes(q.tipo))) d = "Protege personas"; si(`${c.nombre}: ${c.tipo === "freno" ? "detiene la turbina" : "corta todos sus polos"}`, ok, d);
     });
     de("dpscc").forEach((c) => { const t = x.tension(c.n.p, c.n.n); si(`${c.nombre}: entre polos y a tierra`, t !== null && t > 1 && est.get(c).tierra && comps.some((q) => est.get(q).pv && est.get(q).pv.some((m) => m.i && x.r(q.n[`p${m.i}`]) === x.r(c.n.p) && x.r(q.n[`m${m.i}`]) === x.r(c.n.n)))); });
-    if (comps.some((c) => c.tipo === "tierra")) { const l = comps.filter((c) => c.n.pe && c.tipo !== "dpscc"), hay = l.filter((c) => est.get(c).tierra).length; si("Tierra de protección en marcos y equipos", hay === l.length, `${hay} de ${l.length}`); }
+    de("dps3").forEach((c) => { const q = FASES.map((k) => x.r(c.n[k])); si(`${c.nombre}: entre fases y a tierra`, est.get(c).tierra && new Set(q).size === 3 && comps.some((a) => a.tipo === "aero" && FASES.every((k) => q.includes(x.r(a.n[k]))))); });
+    if (comps.some((c) => c.tipo === "tierra")) { const l = comps.filter((c) => c.n.pe && !c.tipo.startsWith("dps")), hay = l.filter((c) => est.get(c).tierra).length; si("Tierra de protección en marcos y equipos", hay === l.length, `${hay} de ${l.length}`); }
     de("medidor").forEach((c) => { const i = comps.find((q) => q.id === caso.controla); si("Comunicación entre medidor e inversor", x.r(c.n.com) === x.r(i.n.com)); });
-    de("conmutador").forEach((c) => { const p = c.pos, prueba = [1, 2].map((k) => { c.pos = k; const y = estudiar(comps, cables), ok = !y.faltas.length && de("luz", "enchufe").every((q) => y.est.get(q).marcha); c.pos = p; return ok; }); si("Conmutador: la casa funciona con la red (1)", prueba[0]); si("Conmutador: la casa funciona con el sol (2)", prueba[1]); });
+    de("conmutador").forEach((c) => { const p = c.pos, prueba = [1, 2].map((k) => { c.pos = k; const y = estudiar(comps, cables), ok = !y.faltas.length && de(...CARGAS).every((q) => y.est.get(q).marcha); c.pos = p; return ok; }); si("Conmutador: la casa funciona con la red (1)", prueba[0]); si(`Conmutador: la casa funciona con el ${c.o.otra || "sol"} (2)`, prueba[1]); });
     const completo = !x.faltas.length && rev.length > 0 && rev.every((q) => q.ok);
     let culpable = null; if (x.faltas.some((q) => q.corto)) for (let i = cables.length - 1; i >= 0 && !culpable; i--) if (!estudiar(comps, cables.filter((_, k) => k !== i)).faltas.some((q) => q.corto)) culpable = cables[i];
     // Cables con energía: los que están en una red con fuente activa
-    const vivos = new Set(); if (!x.faltas.length) cables.forEach((k) => { const s = x.et.get(x.r(k[0])); if (!s) return; if (["L1", "L2", "L3", "LS"].some((q) => s.has(q)) || (s.has("CC") && comps.some((c) => { const e = est.get(c); return (e.pv && e.pv.some((q) => q.ok && x.grupo.get(x.r(c.n[`p${q.i}`])) === x.grupo.get(x.r(k[0])))) || (e.bat && e.bat.ok && x.grupo.get(x.r(c.n.bp)) === x.grupo.get(x.r(k[0]))); }))) vivos.add(k); });
-    const kw = comps.reduce((t, c) => { const e = est.get(c); return e.pv && e.marcha && !x.faltas.length ? t + e.pv.reduce((a, q) => a + (q.ok ? q.modulos : 0), 0) * (c.o.pmod || 550) : t; }, 0) / 1000;
+    const vivos = new Set(); if (!x.faltas.length) cables.forEach((k) => { const s = x.et.get(x.r(k[0])); if (!s) return; const g = [...s].find((q) => q.startsWith("G:")); if (g) { if (est.get(comps.find((c) => c.id === g.split(":")[1])).marcha) vivos.add(k); return; } if (["L1", "L2", "L3", "LS"].some((q) => s.has(q)) || (s.has("CC") && comps.some((c) => { const e = est.get(c); return (e.pv && e.pv.some((q) => q.ok && x.grupo.get(x.r(c.n[`p${q.i}`])) === x.grupo.get(x.r(k[0])))) || (c.tipo === "aerocc" && e.marcha && x.grupo.get(x.r(c.n.pos)) === x.grupo.get(x.r(k[0]))) || (e.bat && e.bat.ok && x.grupo.get(x.r(c.n.bp)) === x.grupo.get(x.r(k[0]))); }))) vivos.add(k); });
+    const kw = comps.reduce((t, c) => { const e = est.get(c); if (c.tipo.startsWith("aero")) return t + (e.marcha && !x.faltas.length ? c.o.kw * 1000 : 0); return e.pv && e.marcha && !x.faltas.length ? t + e.pv.reduce((a, q) => a + (q.ok ? q.modulos : 0), 0) * (c.o.pmod || 550) : t; }, 0) / 1000;
     return { ...x, revision: rev, completo, culpable, vivos, kw };
   }
 
@@ -216,6 +249,6 @@ const CasosSolares = (() => {
     r.revision = r.revision.map((x, i) => (/^Conmutador/.test(x.t) ? x : { ...x, ok: qs[i].ok || s[i].ok })); r.completo = !r.faltas.length && r.revision.every((x) => x.ok); return r;
   };
 
-  return { TIPOS, NOMBRES, GRUPOS, CASOS, ANCHO, armar, cablesDe, analizar: analizarCaso, cableado, equipos, faltaEnObra, MOD };
+  return { TEMA: { clave: "ea-casos-solares", titulo: "Generación solar domiciliaria", archivo: "lamina-solar" }, TIPOS, NOMBRES, GRUPOS, CASOS, ANCHO, armar, cablesDe, analizar: analizarCaso, cableado, equipos, faltaEnObra, banco, MOD, NORMALES };
 })();
 if (typeof module !== "undefined") module.exports = CasosSolares;

@@ -47,6 +47,10 @@ module SubestacionesCMS
       solar.css
       solar.js
       calculo-solar.js
+      eolica.html
+      eolica.css
+      eolica.js
+      calculo-eolica.js
       formulas.js
       memoria.js
       memoria-capitulos.js
@@ -59,6 +63,8 @@ module SubestacionesCMS
       simulador-solar.css
       simulador-solar.js
       casos-solares.js
+      simulador-eolico.html
+      casos-eolicos.js
       componente.css
       visor3d.js
       aparatos3d.js

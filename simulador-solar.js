@@ -1,6 +1,6 @@
-/* Simulador solar domiciliario: plano 2D, mandos y lámina en PDF. La parte eléctrica y los casos están en
-   casos-solares.js; la vista 3D, en tablero3d.js y aparatos3d.js, que leen nodes, wires, components y activeLevel. */
-const COLORS = {};
+/* Simuladores solar y eólico domiciliarios: plano 2D, mandos y lámina en PDF. La parte eléctrica y los casos están en
+   casos-solares.js y casos-eolicos.js; la vista 3D, en tablero3d.js y aparatos3d.js, que leen nodes, wires, components y activeLevel. */
+const COLORS = {}, SIM = typeof CasosEolicos !== "undefined" ? CasosEolicos : CasosSolares;
 // Continua: rojo y negro (RGR N°02/2024). Alterna: azul, negro y rojo, neutro blanco y tierra verde (RIC N°04)
 const CABLES = { pos: "#ED4329", neg: "#15151d", L1: "#5A64BF", L2: "#15151d", L3: "#ED4329", N: "#F4F6FA", PE: "#3E9B4F", dato: "#CEB143" };
 const PAPELES = { pos: "Positivo", neg: "Negativo", L1: "Fase", L2: "Fase 2", L3: "Fase 3", N: "Neutro", PE: "Tierra", dato: "Datos" };
@@ -35,34 +35,34 @@ class EquipoSolar {
 const $ = (id) => document.getElementById(id);
 function analizarCircuito() {
   if (!activeLevel) return;
-  const pares = wires.map((w) => [w.from.q, w.to.q]), a = CasosSolares.analizar(activeLevel.caso, components.map((c) => c.q), pares), cable = (p) => wires[pares.indexOf(p)];
+  const pares = wires.map((w) => [w.from.q, w.to.q]), a = SIM.analizar(activeLevel.caso, components.map((c) => c.q), pares), cable = (p) => wires[pares.indexOf(p)];
   circuitAnalysis = { faltas: a.faltas, revision: a.revision, completo: a.completo, culpable: a.culpable ? cable(a.culpable) : null, vivos: new Set([...a.vivos].map(cable)), kw: a.kw };
   components.forEach((c) => { c.est = a.est.get(c.q); });
   if (a.completo) marcarHecho(activeLevel.id);
   escribirEstado();
 }
 function escribirEstado() {
-  const { faltas, revision, completo, kw } = circuitAnalysis, tarjeta = $("circuit-status").closest(".status-card"), listos = revision.filter((r) => r.ok).length;
+  const { faltas, revision, completo, kw } = circuitAnalysis, tarjeta = $("circuit-status").closest(".status-card"), abiertos = components.filter((c) => c.interactive && !c.closed), suelta = abiertos.length && components.some((c) => c.est.suelta), listos = revision.filter((r) => r.ok).length;
   const [titulo, clase] = faltas.length ? ["Hay una falla", "falla"] : completo ? ["Caso completo", "listo"] : [`${listos} de ${revision.length} puntos listos`, ""];
   $("circuit-status").textContent = titulo; tarjeta.dataset.estado = clase;
-  $("circuit-help").textContent = faltas.length ? faltas.map((f) => f.t).join(" ") + (circuitAnalysis.culpable ? " El cable que la causa queda marcado en amarillo." : "") : completo ? (kw ? `${kw.toLocaleString("es-CL", { maximumFractionDigits: 2 })} kWp en marcha. Prueba abrir una protección o cortar la red.` : "Todo conectado y en marcha.") : "Une los bornes. El color del cable lo pone el borne donde partes.";
+  $("circuit-help").textContent = faltas.length ? faltas.map((f) => f.t).join(" ") + (circuitAnalysis.culpable ? " El cable que la causa queda marcado en amarillo." : "") : completo ? (kw ? `${kw.toLocaleString("es-CL", { maximumFractionDigits: 2 })} kW en marcha. Prueba abrir una protección o cortar la red.` : "Todo conectado y en marcha.") : suelta ? "La turbina quedó sin carga y se embala. Pon el freno antes de abrir su circuito." : abiertos.length ? `En reposo: ${lista(abiertos.map((c) => c.label))}. Tócalo de nuevo para volver.` : "Une los bornes. El color del cable lo pone el borne donde partes.";
   $("revision").replaceChildren(...revision.map((r) => { const li = document.createElement("li"); li.className = r.ok ? "ok" : ""; li.textContent = r.t; const s = document.createElement("span"); s.textContent = r.ok ? (r.d ? `${r.d}, listo` : "Listo") : r.d || "Pendiente"; li.append(s); return li; }));
 }
-const hechos = () => { try { return JSON.parse(localStorage.getItem("ea-casos-solares")) || []; } catch (e) { return []; } };
-function marcarHecho(id) { const l = hechos(); if (l.includes(id)) return; try { localStorage.setItem("ea-casos-solares", JSON.stringify([...l, id])); } catch (e) { /* sin almacenamiento */ } rotularCasos(); }
-function rotularCasos() { const l = hechos(); document.querySelectorAll("#level-select option").forEach((o) => { const c = CasosSolares.CASOS.find((x) => x.id === o.value); o.textContent = `${c.n}. ${c.t}${l.includes(c.id) ? " ✓" : ""}`; }); $("avance").textContent = `${l.length} de 24 casos completos`; }
+const hechos = () => { try { return JSON.parse(localStorage.getItem(SIM.TEMA.clave)) || []; } catch (e) { return []; } };
+function marcarHecho(id) { const l = hechos(); if (l.includes(id)) return; try { localStorage.setItem(SIM.TEMA.clave, JSON.stringify([...l, id])); } catch (e) { /* sin almacenamiento */ } rotularCasos(); }
+function rotularCasos() { const l = hechos(); document.querySelectorAll("#level-select option").forEach((o) => { const c = SIM.CASOS.find((x) => x.id === o.value); o.textContent = `${c.n}. ${c.t}${l.includes(c.id) ? " ✓" : ""}`; }); $("avance").textContent = `${l.length} de 24 casos completos`; }
 
 const lista = (l) => (l.length > 1 ? `${l.slice(0, -1).join(", ")} y ${l[l.length - 1]}` : l[0]);
 function loadLevel(id) {
-  const caso = CasosSolares.CASOS.find((c) => c.id === id) || CasosSolares.CASOS[0], a = CasosSolares.armar(caso), g = CasosSolares.GRUPOS.find(([k]) => k === caso.g);
+  const caso = SIM.CASOS.find((c) => c.id === id) || SIM.CASOS[0], a = SIM.armar(caso), g = SIM.GRUPOS.find(([k]) => k === caso.g);
   components = a.comps.map((q) => new EquipoSolar(q)); nodes = components.flatMap((c) => c.nodes); wires = []; historia = []; draggingFrom = draggingComponent = null;
   activeLevel = { id: caso.id, headline: caso.t, objective: caso.o, caso };
-  resizeCanvas(CasosSolares.ANCHO, a.alto); document.querySelector("#simulator-canvas canvas").style.setProperty("aspect-ratio", `${width} / ${height}`);
+  resizeCanvas(SIM.ANCHO, a.alto); document.querySelector("#simulator-canvas canvas").style.setProperty("aspect-ratio", `${width} / ${height}`);
   $("level-select").value = caso.id; $("level-title").textContent = `${caso.n}. ${caso.t}`; $("level-objective").textContent = caso.o; $("tier-blurb").textContent = g[2];
-  const resta = CasosSolares.faltaEnObra(caso); $("en-obra").hidden = !resta.length; $("en-obra").textContent = `Este ejercicio aísla una parte. En obra agrega ${lista(resta)}.`;
+  const resta = SIM.faltaEnObra(caso); $("en-obra").hidden = !resta.length; $("en-obra").textContent = `Este ejercicio aísla una parte. En obra agrega ${lista(resta)}.`;
   document.querySelectorAll(".tier-tabs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tier === caso.g)));
-  $("equipos").replaceChildren(...CasosSolares.equipos(caso).map(([n, k]) => { const li = document.createElement("li"); li.textContent = k > 1 ? `${k} × ${n}` : n; return li; }));
-  $("cableado").replaceChildren(...CasosSolares.cableado(caso).map((f) => { const tr = document.createElement("tr"); [f.tramo, f.i, f.cable, f.prot, f.punto].forEach((t) => { const td = document.createElement("td"); td.textContent = t; tr.append(td); }); return tr; }));
+  $("equipos").replaceChildren(...SIM.equipos(caso).map(([n, k]) => { const li = document.createElement("li"); li.textContent = k > 1 ? `${k} × ${n}` : n; return li; }));
+  $("cableado").replaceChildren(...SIM.cableado(caso).map((f) => { const tr = document.createElement("tr"); [f.tramo, f.i, f.cable, f.prot, f.punto].forEach((t) => { const td = document.createElement("td"); td.textContent = t; tr.append(td); }); return tr; }));
   history.replaceState(null, "", `#${caso.id}`);
   analizarCircuito();
 }
@@ -81,20 +81,26 @@ function resolver() { recordar(); components.forEach((c) => { c.closed = true; c
 function simbolo(c, L) {
   const { x, y, w, h, tipo } = c, igual = (px, py) => { L.linea(px - 9, py - 3, px + 9, py - 3); L.linea(px - 9, py + 3, px + 9, py + 3); }, onda = (px, py) => L.curva([px - 10, py], [px - 4, py - 13], [px + 4, py + 13], [px + 10, py]);
   if (tipo.startsWith("panel")) { L.caja(x, y + 6, w - 44, h - 62); for (let i = 1; i < 6; i++) L.linea(x - (w - 44) / 2 + (i * (w - 44)) / 6, y + 6 - (h - 62) / 2, x - (w - 44) / 2 + (i * (w - 44)) / 6, y + 6 + (h - 62) / 2); L.linea(x - (w - 44) / 2, y + 6, x + (w - 44) / 2, y + 6); return; }
-  if (["seccionador", "fusibles", "tm2", "tm4", "id2", "id4"].includes(tipo)) {
+  if (["seccionador", "fusibles", "tm2", "tm3", "tm4", "id2", "id4", "freno"].includes(tipo)) {
     const xs = c.nodes.filter((n) => n.dy < 0).map((n) => n.x);
     xs.forEach((px) => { L.linea(px, y - h / 2 + 34, px, y - 22); L.linea(px, y + 22, px, y + h / 2 - 52); L.linea(c.closed ? px : px - 13, y - 20, px, y + 22); if (tipo.startsWith("tm")) { L.linea(px - 4, y - 26, px + 4, y - 18); L.linea(px + 4, y - 26, px - 4, y - 18); } if (tipo === "fusibles") L.caja(px, y, 11, 26); });
+    if (tipo === "freno") L.linea(xs[0], y - 30, xs[2], y - 30);
     if (tipo.startsWith("id")) L.elipse((xs[0] + xs[xs.length - 1]) / 2, y + 25, xs[xs.length - 1] - xs[0] + 18, 9); return;
   }
   if (tipo === "dpscc") { L.linea(c.n.p.x, y - h / 2 + 34, x, y - 8); L.linea(c.n.n.x, y - h / 2 + 34, x, y - 8); L.caja(x, y + 6, 18, 28); L.linea(x - 13, y + 18, x + 13, y - 6); L.linea(x, y + 20, x, y + h / 2 - 52); return; }
   if (["repartidor", "tablero"].includes(tipo)) { [-9, 9].forEach((d) => L.linea(x - w / 2 + 16, y + d, x + w / 2 - 16, y + d, 4)); return; }
   if (["inversor", "inversor3", "micro", "aislado", "hibrido", "regulador"].includes(tipo)) { const a = tipo === "micro" ? 34 : 46; L.caja(x, y, a, a); L.linea(x - a / 2, y + a / 2, x + a / 2, y - a / 2); igual(x - a / 5, y - a / 4); if (tipo === "regulador") igual(x + a / 5, y + a / 4); else onda(x + a / 5, y + a / 4); return; }
+  if (tipo.startsWith("aero")) { const cy = y - 24, R = 56; L.elipse(x, cy, R * 2, R * 2); [0, 120, 240].forEach((a) => { const q = ((a - 90) * Math.PI) / 180; L.linea(x, cy, x + R * Math.cos(q), cy + R * Math.sin(q), 5); }); L.linea(x, cy, x, y + 46, 3); return; }
+  if (["rect", "ctrl", "ctrlhib"].includes(tipo)) { L.caja(x, y - 4, 46, 46); L.linea(x - 23, y + 19, x + 23, y - 27); onda(x - 9, y - 15); igual(x + 9, y + 8); return; }
+  if (tipo === "resistencia") { L.caja(x, y + 4, 70, 20); return; }
+  if (tipo === "dps3") { c.nodes.filter((n) => n.dy < 0).forEach((n) => L.linea(n.x, y - h / 2 + 34, x, y - 8)); L.caja(x, y + 6, 18, 28); L.linea(x - 13, y + 18, x + 13, y - 6); L.linea(x, y + 20, x, y + h / 2 - 52); return; }
+  if (tipo === "bomba") { L.elipse(x, y + 12, 42, 42, c.on); L.texto("M", x, y + 12, 16); return; }
   if (tipo === "bateria") { [-24, 0].forEach((d) => { L.linea(x + d, y - 8, x + d, y + 28); L.linea(x + d + 12, y + 2, x + d + 12, y + 18, 4); }); return; }
   if (["luz", "luzcc"].includes(tipo)) { L.elipse(x, y + 6, 34, 34, c.on); L.linea(x - 12, y - 6, x + 12, y + 18); L.linea(x + 12, y - 6, x - 12, y + 18); return; }
   if (tipo === "enchufe") { L.elipse(x, y + 6, 38, 38, c.on); [-9, 0, 9].forEach((d) => L.elipse(x + d, y + 6, 4, 4)); return; }
   if (tipo === "auto") { L.caja(x, y + 14, 60, 18); L.caja(x - 2, y - 1, 32, 14); [-17, 17].forEach((d) => L.elipse(x + d, y + 25, 12, 12, c.on)); return; }
   if (tipo === "medidor") { L.elipse(x, y - 4, 44, 44); L.texto("kWh", x, y - 4, 12); return; }
-  if (tipo === "conmutador") { L.texto(["0", "1  Red", "2  Sol"][c.q.pos], x, y, 15); return; }
+  if (tipo === "conmutador") { L.texto(["0", "1  Red", c.o.otra ? "2  Viento" : "2  Sol"][c.q.pos], x, y, 15); return; }
   if (tipo.startsWith("red")) { L.elipse(x, y - 14, 32, 32); onda(x, y - 14); if (!c.closed) L.linea(x - 18, y + 4, x + 18, y - 32, 3); }
 }
 // Recorrido ortogonal de cada cable, con el mismo trazador del tablero 3D. Se rehace solo si algo cambió.
@@ -147,10 +153,10 @@ function draw() {
 
 function syncColors() { const r = getComputedStyle(document.documentElement); Object.entries({ bg: "--bg", panel: "--panel", line: "--line", text: "--text", muted: "--muted", cyan: "--cyan", amber: "--amber", red: "--red", green: "--green" }).forEach(([k, v]) => { COLORS[k] = r.getPropertyValue(v).trim(); }); }
 function setup() {
-  syncColors(); pixelDensity(Math.min(window.devicePixelRatio || 1, 2)); createCanvas(CasosSolares.ANCHO, 700).parent("simulator-canvas"); textFont("IBM Plex Sans");
+  syncColors(); pixelDensity(Math.min(window.devicePixelRatio || 1, 2)); createCanvas(SIM.ANCHO, 700).parent("simulator-canvas"); textFont("IBM Plex Sans");
   const select = $("level-select"), pestanas = document.querySelector(".tier-tabs");
-  CasosSolares.GRUPOS.forEach(([k, nombre]) => {
-    const l = CasosSolares.CASOS.filter((c) => c.g === k), og = document.createElement("optgroup"), b = document.createElement("button"), chico = document.createElement("small"); og.label = nombre;
+  SIM.GRUPOS.forEach(([k, nombre]) => {
+    const l = SIM.CASOS.filter((c) => c.g === k), og = document.createElement("optgroup"), b = document.createElement("button"), chico = document.createElement("small"); og.label = nombre;
     l.forEach((c) => { const o = document.createElement("option"); o.value = c.id; og.append(o); }); select.append(og);
     b.type = "button"; b.dataset.tier = k; b.textContent = nombre; chico.textContent = l.length === 1 ? "1 caso" : `${l.length} casos`; b.append(chico); b.addEventListener("click", () => { if (activeLevel.caso.g !== k) loadLevel(l[0].id); }); pestanas.append(b);
   });
@@ -159,7 +165,7 @@ function setup() {
   $("undo-wire").addEventListener("click", () => { if (historia.length) { wires = historia.pop(); analizarCircuito(); } });
   $("clear-wires").addEventListener("click", () => quitar([]));
   $("btn-siguiente").addEventListener("click", () => siguienteCable()); $("btn-autocomplete").addEventListener("click", () => resolver());
-  $("next-level").addEventListener("click", () => loadLevel(CasosSolares.CASOS[activeLevel.caso.n % 24].id));
+  $("next-level").addEventListener("click", () => loadLevel(SIM.CASOS[activeLevel.caso.n % 24].id));
   $("btn-export-pdf").addEventListener("click", () => lamina()); $("theme-toggle").addEventListener("click", () => { const d = document.documentElement; d.setAttribute("data-theme", d.getAttribute("data-theme") === "day" ? "night" : "day"); syncColors(); });
   loadLevel(location.hash.slice(1));
 }
@@ -181,15 +187,15 @@ function mouseReleased() { if (draggingComponent) { if (!movido) { draggingCompo
 /* ---------- Lámina en PDF ---------- */
 
 function lamina() {
-  const caso = activeLevel.caso, d = Memoria.documento("Lámina de cableado", `Generación solar domiciliaria. Caso ${caso.n}: ${caso.t}`), nombre = (n) => `${n.dueno.label}, ${n.label === "+" ? "positivo" : n.label === "−" ? "negativo" : n.papel === "PE" ? (n.dueno.tipo === "tierra" ? `tornillo ${n.q.clave.slice(1)}` : "tierra") : n.label.replace("−", "-")}`;
-  d.seccion("Objeto"); d.texto(caso.o); const resta = CasosSolares.faltaEnObra(caso); if (resta.length) d.texto(`El caso aísla una parte de la instalación. La obra debe incorporar además ${lista(resta)}.`);
+  const caso = activeLevel.caso, d = Memoria.documento("Lámina de cableado", `${SIM.TEMA.titulo}. Caso ${caso.n}: ${caso.t}`), nombre = (n) => `${n.dueno.label}, ${n.label === "+" ? "positivo" : n.label === "−" ? "negativo" : n.papel === "PE" ? (n.dueno.tipo === "tierra" ? `tornillo ${n.q.clave.slice(1)}` : "tierra") : n.label.replace("−", "-")}`;
+  d.seccion("Objeto"); d.texto(caso.o); const resta = SIM.faltaEnObra(caso); if (resta.length) d.texto(`El caso aísla una parte de la instalación. La obra debe incorporar además ${lista(resta)}.`);
   d.seccion("Diagrama de conexiones"); d.figura((170 * height) / width + 2, (doc, X, Y, ANCHO) => dibujarPlano(lapizPDF(doc, X, Y, ANCHO / width)), wires.length ? "Conexiones tendidas en el simulador. Rojo y negro en continua; azul, negro y rojo para las fases; el neutro se dibuja en gris, y la tierra, en verde." : "Equipos del caso, sin cablear.");
-  d.seccion("Equipos"); d.tabla("Equipos del caso", [["Equipo", 130], ["Cantidad", 40, true]], CasosSolares.equipos(caso).map(([n, k]) => [n, String(k)]));
+  d.seccion("Equipos"); d.tabla("Equipos del caso", [["Equipo", 130], ["Cantidad", 40, true]], SIM.equipos(caso).map(([n, k]) => [n, String(k)]));
   d.seccion("Conductores y protecciones"); d.texto("Corrientes de diseño con el factor 1,25 que exigen las instrucciones técnicas. En alterna se considera instalación embutida a 30 °C; confirma la sección con la longitud y el agrupamiento reales.");
-  d.tabla("Conductores y protecciones", [["Tramo", 42], ["Diseño", 18, true], ["Conductor", 37], ["Protección", 38], ["Norma", 35]], CasosSolares.cableado(caso).map((f) => [f.tramo, f.i || "No aplica", f.cable, f.prot, f.punto]));
+  d.tabla("Conductores y protecciones", [["Tramo", 42], ["Diseño", 18, true], ["Conductor", 37], ["Protección", 38], ["Norma", 35]], SIM.cableado(caso).map((f) => [f.tramo, f.i || "No aplica", f.cable, f.prot, f.punto]));
   if (wires.length) { d.seccion("Lista de conexiones"); d.tabla("Conexiones, de borne a borne", [["N°", 12, true], ["Desde", 64], ["Hasta", 64], ["Conductor", 30]], wires.map((w, i) => [String(i + 1), nombre(w.from), nombre(w.to), PAPELES[w.type]])); }
   d.seccion("Revisión"); if (circuitAnalysis.faltas.length) d.texto(`Fallas detectadas: ${circuitAnalysis.faltas.map((f) => f.t).join(" ")}`); d.tabla("Revisión del cableado", [["Punto", 138], ["Estado", 32]], circuitAnalysis.revision.map((r) => [r.d ? `${r.t} (${r.d.replace("−", "-")})` : r.t, r.ok ? "Listo" : "Pendiente"]));
-  d.bajar(`lamina-solar-${caso.n}.pdf`);
+  d.bajar(`${SIM.TEMA.archivo}-${caso.n}.pdf`);
 }
 function lapizPDF(doc, X, Y, k) {
   const px = (x) => X + x * k, py = (y) => Y + y * k, tinta = (c, g) => { doc.setDrawColor(c); doc.setLineWidth(g * k); }, bez = (a, b, c, d) => doc.lines([[(b[0] - a[0]) * k, (b[1] - a[1]) * k, (c[0] - a[0]) * k, (c[1] - a[1]) * k, (d[0] - a[0]) * k, (d[1] - a[1]) * k]], px(a[0]), py(a[1])), tono = (t) => (t === "N" ? "#8E9BB5" : CABLES[t]);

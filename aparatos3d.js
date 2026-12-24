@@ -566,9 +566,9 @@ const Aparatos3D = (() => {
 
   // Protección modular de dos o cuatro polos: termomagnético, diferencial, seccionador o portafusibles
   function modular(c, T) {
-    const { K, X, fundir, letrero } = T, { M, grupo, bloque, tornillo, mat } = K, tipo = c.tipo, cuatro = /4$/.test(tipo), xs = cuatro ? POLO4 : [-0.9, 0.9], ancho = xs.length * 1.8;
+    const { K, X, fundir, letrero } = T, { M, grupo, bloque, tornillo, mat } = K, tipo = c.tipo, cuatro = /4$/.test(tipo), xs = cuatro ? POLO4 : /3$|freno/.test(tipo) ? [-1.8, 0, 1.8] : [-0.9, 0.9], ancho = xs.length * 1.8;
     const sube = c.nodes.filter((n) => n.initialDy < 0), baja = c.nodes.filter((n) => n.initialDy > 0), dif = tipo.startsWith("id");
-    const dice = { tm2: `C${c.o.a} 2P`, tm4: `C${c.o.a} 4P`, id2: `${c.o.ma} mA tipo A`, id4: `${c.o.ma} mA tipo A`, seccionador: "600 V CC", fusibles: "gPV" }[tipo];
+    const dice = { tm2: `C${c.o.a} 2P`, tm3: `C${c.o.a} 3P`, freno: "Freno", tm4: `C${c.o.a} 4P`, id2: `${c.o.ma} mA tipo A`, id4: `${c.o.ma} mA tipo A`, seccionador: "600 V CC", fusibles: "gPV" }[tipo];
     const q = CajaRiel.crear(K, { ancho, polos: xs, largoRiel: ancho + 1 }), fijo = grupo(q.riel, q.costado, q.cuerpo, letrero(tipo === "fusibles" && !/gPV/.test(c.label) ? "Fusible CC" : dice, ancho - 0.4, 0.6, 0, -1.55, 6.01));
     xs.forEach((x, i) => fijo.add(tornillo(x, 3.35, 4.42, 0.3), tornillo(x, -3.35, 4.42, 0.3), letrero(sube[i].label, 0.9, 0.5, x, 2.62, 4.42), letrero(baja[i].label, 0.9, 0.5, x, -2.62, 4.42)));
     fijo.add(bloque(M.hueco, [0.4 - ancho / 2, ancho / 2 - 0.4], [-0.8, 1.6], [4.5, 4.55]));
@@ -576,12 +576,12 @@ const Aparatos3D = (() => {
     // El portafusibles bascula el cajón completo; los demás, una palanca
     const eje0 = dif ? [cuatro ? 0 : -0.5] : xs, mano = tipo === "fusibles" ? grupo(...xs.flatMap((x) => [bloque(X.negro, [x - 0.6, x + 0.6], [-0.7, 1.1], [0.2, 1.25]), bloque(mat("#CEB143", 0, 0.5), [x - 0.35, x + 0.35], [0.55, 0.85], [1.25, 1.35])])) : palanca(T, eje0);
     const gira = grupo(fundir(mano)); gira.position.set(0, 0.4, 5.2);
-    return { grupo: grupo(fundir(fijo), gira), medidas: [ancho + 0.1, 8.6], alza: ALZA, zonas, bornes: bornes(...sube.map((n, i) => [n, [xs[i], 3.35, 4.6], ARRIBA]), ...baja.map((n, i) => [n, [xs[i], -3.35, 4.6], ABAJO])), animar: animarMano(c, gira), estado: () => (c.closed ? "" : "Abierto") };
+    return { grupo: grupo(fundir(fijo), gira), medidas: [ancho + 0.1, 8.6], alza: ALZA, zonas, bornes: bornes(...sube.map((n, i) => [n, [xs[i], 3.35, 4.6], ARRIBA]), ...baja.map((n, i) => [n, [xs[i], -3.35, 4.6], ABAJO])), animar: animarMano(c, gira), estado: () => (c.closed ? "" : tipo === "freno" ? "Frenada" : "Abierto") };
   }
   function descargador(c, T) {
-    const { K, fundir, letrero } = T, { M, grupo, bloque, tornillo, mat } = K, xs = [-0.9, 0.9], q = CajaRiel.crear(K, { ancho: 3.6, polos: xs, largoRiel: 4.6 }), g = grupo(q.riel, q.costado, q.cuerpo, letrero("DPS tipo 2", 3.1, 0.6, 0, -1.55, 6.01), tornillo(0, -3.35, 4.42, 0.3), letrero("PE", 0.9, 0.5, 0, -2.62, 4.42));
-    [c.n.p, c.n.n].forEach((n, i) => g.add(tornillo(xs[i], 3.35, 4.42, 0.3), letrero(n.label, 0.9, 0.5, xs[i], 2.62, 4.42), bloque(M.base, [xs[i] - 0.7, xs[i] + 0.7], [-0.9, 1.7], [4.5, 6.4]), bloque(mat("#92C21D", 0, 0.5), [xs[i] - 0.25, xs[i] + 0.25], [0.7, 1.2], [6.4, 6.45])));
-    return { grupo: fundir(g), medidas: [3.7, 8.6], alza: ALZA, bornes: bornes([c.n.p, [xs[0], 3.35, 4.6], ARRIBA], [c.n.n, [xs[1], 3.35, 4.6], ARRIBA], [c.n.pe, [0, -3.35, 4.6], ABAJO]) };
+    const { K, fundir, letrero } = T, { M, grupo, bloque, tornillo, mat } = K, tres = c.tipo === "dps3", xs = tres ? [-1.8, 0, 1.8] : [-0.9, 0.9], ancho = xs.length * 1.8, vivos = tres ? [c.n.U, c.n.V, c.n.W] : [c.n.p, c.n.n], q = CajaRiel.crear(K, { ancho, polos: xs, largoRiel: ancho + 1 }), g = grupo(q.riel, q.costado, q.cuerpo, letrero("DPS tipo 2", 3.1, 0.6, 0, -1.55, 6.01), tornillo(0, -3.35, 4.42, 0.3), letrero("PE", 0.9, 0.5, 0, -2.62, 4.42));
+    vivos.forEach((n, i) => g.add(tornillo(xs[i], 3.35, 4.42, 0.3), letrero(n.label, 0.9, 0.5, xs[i], 2.62, 4.42), bloque(M.base, [xs[i] - 0.7, xs[i] + 0.7], [-0.9, 1.7], [4.5, 6.4]), bloque(mat("#92C21D", 0, 0.5), [xs[i] - 0.25, xs[i] + 0.25], [0.7, 1.2], [6.4, 6.45])));
+    return { grupo: fundir(g), medidas: [ancho + 0.1, 8.6], alza: ALZA, bornes: bornes(...vivos.map((n, i) => [n, [xs[i], 3.35, 4.6], ARRIBA]), [c.n.pe, [0, -3.35, 4.6], ABAJO]) };
   }
   function moduloFV(c, T) {
     const { K, X, fundir, borne, letrero } = T, { grupo, bloque, mat } = K, W = 4.1, celda = mat("#262f7a", 0.5, 0.25), g = grupo(bloque(X.estano, [-W, W], [-2.75, 1.45], [0, 0.4]), bloque(celda, [0.14 - W, W - 0.14], [-2.6, 1.3], [0.35, 0.44])), hilo = K.M.claro, y = 2.15;
@@ -597,11 +597,13 @@ const Aparatos3D = (() => {
       const e = c.est, cc = (e.pv || []).filter((q) => q.ok), v = cc.map((q) => Math.round(q.t)).join(" / ");
       if (circuitAnalysis.faltas.length) return ["Falla", "Revisa el cableado", true];
       if (c.tipo === "medidor") return [c.n.iL.dueno && circuitAnalysis.vivos.size ? "0 W a la red" : "Sin tensión", "Inyección cero", circuitAnalysis.vivos.size > 0];
-      if (c.tipo === "conmutador") return [["0", "1 Red", "2 Sol"][c.q.pos], "Toca para girar", c.q.pos > 0];
+      if (c.tipo === "conmutador") return [["0", "1 Red", c.o.otra ? "2 Viento" : "2 Sol"][c.q.pos], "Toca para girar", c.q.pos > 0];
+      if (c.tipo === "rect") return [e.marcha ? `${c.o.v} V CC` : !e.gen ? "Faltan fases" : "Falta la descarga", e.marcha ? "Rectificando" : "", e.marcha];
+      if (c.tipo === "ctrl" || c.tipo === "ctrlhib") return [e.marcha ? "Cargando" : !e.gen ? "Faltan fases" : !e.desc ? "Falta la descarga" : "Sin batería", e.bat && e.bat.ok ? `${Math.round(e.bat.t)} V` : "", e.marcha];
       if (c.tipo === "aislado") return [e.marcha ? "220 V" : "Sin batería", e.marcha ? "50 Hz" : "", e.marcha];
       if (c.tipo === "regulador") return [e.marcha ? "Cargando" : e.bat && e.bat.ok ? "Espera el sol" : "Sin batería", v ? `${v} V` : "", e.marcha];
       if (c.tipo === "hibrido") return [e.red ? "En la red" : e.respaldo ? "Respaldo" : "Detenido", v ? `${v} V CC` : e.bat && e.bat.ok ? "Batería" : "", e.respaldo];
-      return [e.marcha ? "Generando" : e.sol ? "Espera la red" : "Sin sol", v ? `${v} V CC` : "", e.marcha];
+      return [e.marcha ? "Generando" : e.sol ? "Espera la red" : "Sin energía", v ? `${v} V CC` : "", e.marcha];
     };
     return { ...final, animar() { const [a, b, viva] = lee(); p.escribir(dosLineas ? [a, b] : [a], Boolean(viva)); } };
   }
@@ -636,13 +638,37 @@ const Aparatos3D = (() => {
     else {
       const testigo = mat("#1c1c28", 0, 0.4, { emissive: "#92C21D", emissiveIntensity: 0 }); animar = () => { testigo.emissiveIntensity = c.on ? 1.8 : 0; };
       if (c.tipo === "enchufe") { g.add(...[placa(M.base, 4.5, 2.7, 0.2, 0, 1.1), placa(M.claro, 4.8, 3, 0.3, 1.1, 1.5, [-0.95, 0, 0.95].map((x) => ({ x, y: 0, r: 0.21 })))].map((o) => { o.position.y -= 0.5; return o; })); extra.add(eje(testigo, 0.14, 1.4, 1.62, 1.95, 0.55)); }
-      else { g.add(...[placa(M.claro, 5.4, 3.7, 0.7, 0, 2.2), bloque(M.base, [-1.5, 1.5], [-0.9, 0.1], [2.2, 2.3]), letrero("7,4 kW", 2.6, 0.7, 0, -0.4, 2.31, { color: CLARA }), eje(X.negro, 0.55, 2.2, 3, 0, -1.25)].map((o) => { o.position.y -= 0.6; return o; })); extra.add(eje(testigo, 0.2, 2.1, 2.35, 0, 0.6)); }
+      else if (c.tipo === "bomba") {
+        g.add(...[bloque(M.base, [-2.6, 2.6], [-1.9, -1.5], [0, 2.6]), eje(X.indigo, 1.5, 0, 2.4, -0.6, 0, 40), eje(X.estano, 1.5, 2.4, 2.6, -0.6, 0, 40), bloque(X.indigo, [0.6, 2.6], [-0.5, 0.5], [0.8, 1.8]), eje(M.hueco, 0.42, 1.8, 1.85, 2, 0)].map((o) => { o.position.y -= 0.6; return o; }));
+        const aspas = grupo(...[0, 60, 120].map((a) => { const b = bloque(X.laton, [-1.15, 1.15], [-0.14, 0.14], [2.6, 2.75]); b.rotation.z = (a * Math.PI) / 180; return b; })), giro = { v: 0 }; aspas.position.set(-0.6, -0.6, 0); extra.add(aspas);
+        animar = (seguir, dt) => { seguir(giro, "v", c.on ? 9 : 0, 3); aspas.rotation.z -= giro.v * dt; return giro.v > 0.01; };
+      } else { g.add(...[placa(M.claro, 5.4, 3.7, 0.7, 0, 2.2), bloque(M.base, [-1.5, 1.5], [-0.9, 0.1], [2.2, 2.3]), letrero("7,4 kW", 2.6, 0.7, 0, -0.4, 2.31, { color: CLARA }), eje(X.negro, 0.55, 2.2, 3, 0, -1.25)].map((o) => { o.position.y -= 0.6; return o; })); extra.add(eje(testigo, 0.2, 2.1, 2.35, 0, 0.6)); }
     }
     return { grupo: grupo(fundir(g), extra), medidas: [Math.max(5.6, c.initialW / PX), c.initialH / PX - 0.1], bornes: bornes(...lista), animar };
+  }
+  /* ================= Eólica domiciliaria ================= */
+
+  // Rotor de tres palas sobre su torre. Gira si algún equipo toma su energía; suelto, se embala; con el freno, se detiene
+  function aerogenerador(c, T) {
+    const { K, X, eje, fundir, letrero, borne } = T, { M, grupo, placa, bloque, malla } = K, cy = 1.35, L = 3.5, yb = -c.initialH / PX / 2 + 0.75, g = grupo(bloque(X.estano, [-0.32, 0.32], [yb + 2.25, cy], [0.1, 1.2]), placa(M.base, 7.4, 1.5, 0.2, 0, 0.5), eje(X.estano, 0.75, 0.6, 2.2, 0, cy));
+    g.children[1].position.y = yb + 1.55; g.add(letrero(c.label, 7, 0.6, 0, yb + 1.95, 0.52, { color: CLARA }));
+    const lista = c.nodes.map((n) => { const x = n.initialDx / PX; g.add(...borne(x, yb, 1, n.papel === "PE" ? X.tierra : X.laton), letrero(n.label, 0.9, 0.45, x, yb + 1.2, 0.52, { color: CLARA })); return [n, [x, yb, 1.15], ABAJO]; });
+    const pala = () => { const s = new THREE.Shape(); s.moveTo(-0.16, 0); s.quadraticCurveTo(-0.62, L * 0.28, -0.1, L); s.lineTo(0.1, L); s.lineTo(0.2, 0); return malla(new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelEnabled: false }), M.claro, 0, 0, 2.35); };
+    const rotor = grupo(...[0, 120, 240].map((a) => { const p = grupo(pala()); p.rotation.z = (a * Math.PI) / 180; return p; }), eje(X.laton, 0.5, 2.2, 2.8)), giro = grupo(fundir(rotor)), est = { v: 0 }; giro.position.y = cy; giro.rotation.z = 0.35;
+    const suelta = () => c.est.suelta && !circuitAnalysis.faltas.length;
+    return { grupo: grupo(fundir(g), giro), medidas: [c.initialW / PX - 0.6, c.initialH / PX - 0.1], bornes: bornes(...lista), estado: () => (c.est.frenada ? "Frenada" : suelta() && circuitAnalysis.revision.some((q) => q.d === "Abierto") ? "Sin carga: se embala" : ""),
+      animar(seguir, dt) { seguir(est, "v", c.on ? 2.6 : suelta() ? 7 : 0, 1.6); giro.rotation.z -= est.v * dt; return est.v > 0.01; } };
+  }
+  function resistencia(c, T) {
+    const { K, X, eje, fundir, letrero, borne } = T, { M, grupo, bloque, mat } = K, y = c.initialH / PX / 2 - 0.6, ascua = mat("#5b3a34", 0.2, 0.6), g = grupo(bloque(M.base, [-2.8, 2.8], [-1.5, 0.9], [0, 0.4]), bloque(X.negro, [-2.8, -2.5], [-1.2, 0.6], [0.4, 2]), bloque(X.negro, [2.5, 2.8], [-1.2, 0.6], [0.4, 2]), letrero(c.label, 5, 0.6, 0, -2.3, 0.06, { fondo: CLARA }));
+    for (let i = 0; i < 9; i++) g.add(bloque(ascua, [-2.3 + i * 0.52, -2.02 + i * 0.52], [-1.05, 0.45], [0.8, 1.8])); void eje;
+    const lista = c.nodes.map((n) => { const x = n.initialDx / PX; g.add(...borne(x, y, 1), letrero(n.label, 0.8, 0.45, x + (x < 0 ? -0.95 : 0.95), y, 0.06, { fondo: CLARA })); return [n, [x, y, 1.15], ARRIBA]; });
+    return { grupo: fundir(g), medidas: [5.9, c.initialH / PX - 0.1], bornes: bornes(...lista) };
   }
   const SOLAR = {
     panel: moduloFV, panel12: moduloFV, seccionador: modular, fusibles: modular, tm2: modular, id2: modular, tm4: modular, id4: modular, dpscc: descargador, repartidor: dosBarras, tablero: dosBarras,
     inversor: conPantalla, inversor3: conPantalla, hibrido: conPantalla, micro: conPantalla, aislado: conPantalla, regulador: conPantalla, medidor: conPantalla, conmutador: conPantalla,
+    aero: aerogenerador, aerocc: aerogenerador, freno: modular, tm3: modular, dps3: descargador, rect: conPantalla, ctrl: conPantalla, ctrlhib: conPantalla, resistencia, bomba: carga,
     bateria: bateriaCC, red: empalme, red3: empalme, tierra: barraTierra, luz: carga, luzcc: carga, enchufe: carga, auto: carga,
   };
 
