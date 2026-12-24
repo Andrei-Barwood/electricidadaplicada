@@ -35,6 +35,27 @@ const Visor3D = (() => {
     boton.addEventListener("click", (e) => { if (e.detail === 0 && !apretado) { bajar(); soltar(); } });
   }
 
+  // Reloj para simulaciones: llama avanzar(dt en segundos) mientras la sección se vea y activo() lo pida.
+  // Devuelve la función que lo echa a andar cuando cambia el estado.
+  function latido(seccion, activo, avanzar) {
+    let andando = false, visible = false, previo = 0;
+    const seguirAndando = () => {
+      if (andando || !visible || !activo()) return;
+      andando = true;
+      requestAnimationFrame(latir);
+    };
+    function latir(ahora) {
+      andando = false;
+      avanzar(clamp((ahora - previo) / 1000, 0, 0.1));
+      previo = ahora;
+      seguirAndando();
+    }
+    const arrancar = () => { if (!andando) previo = performance.now(); seguirAndando(); };
+    const vigia = new IntersectionObserver(([e]) => { visible = e.isIntersecting; arrancar(); });
+    vigia.observe(seccion);
+    return arrancar;
+  }
+
   // Devuelve null si el navegador no tiene WebGL.
   function crear() {
     const escena = $("escena");
@@ -385,5 +406,5 @@ const Visor3D = (() => {
     return { scene, corte, caja, mat, M, V, grupo, malla, bloque, placa, perfil, tubo, resorte, tornillo, rotulo, conductor, encender, iniciar };
   }
 
-  return { $, clamp, mix, smooth, pulsador, crear };
+  return { $, clamp, mix, smooth, pulsador, latido, crear };
 })();

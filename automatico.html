@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Automático 10 A en 3D</title>
+  <meta name="claude:search" content="Modelo 3D interactivo de un interruptor automático termomagnético de riel, en español. Al bajar por la página se ve el recorrido de la corriente, el bimetal que dispara por sobrecarga y la bobina que dispara por cortocircuito, con el arco en cámara lenta. Al final se prueba con distintas corrientes y se rearma." />
+  <meta name="description" content="Un automático C10 por dentro: bimetal, bobina, cámara apagachispas, curva de disparo y rearme." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    // Mismo criterio que index.html: preferencia guardada o la del sistema.
+    (function () {
+      var root = document.documentElement;
+      if (root.getAttribute("data-theme")) return;
+      var t = null;
+      try { t = localStorage.getItem("ea-theme"); } catch (e) {}
+      if (t !== "day" && t !== "night") {
+        t = window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
+      }
+      root.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="componente.css" />
+</head>
+<body>
+  <header>
+    <a href="index.html">Electricidad Aplicada</a>
+  </header>
+
+  <main id="viaje">
+    <div id="escena" tabindex="0" role="img"
+         aria-label="Modelo 3D de un automático termomagnético. Usa las flechas izquierda y derecha para girarlo.">
+      <div id="marcas" aria-hidden="true"></div>
+      <p id="sin-3d" hidden>Este navegador no pudo abrir la vista 3D (WebGL). La explicación y la prueba de disparo funcionan igual.</p>
+      <p id="pista">Arrastra hacia los lados para girarlo</p>
+    </div>
+
+    <div id="pasos">
+      <section>
+        <div class="texto">
+          <h1>Automático 10 A</h1>
+          <p class="bajada">Dos protecciones en 18 milímetros: una siente el calor y la otra, el golpe. Baja para verlas trabajar.</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="texto">
+          <h2>Lo que dice el frente</h2>
+          <dl>
+            <div><dt>C10</dt><dd>Curva C, 10 A nominales. El disparo magnético actúa entre 5 y 10 veces la nominal.</dd></div>
+            <div><dt>6000</dt><dd>Poder de corte: la mayor corriente de cortocircuito, en amperes, que puede interrumpir.</dd></div>
+            <div><dt>3</dt><dd>Clase de limitación de energía, la más exigente de las tres.</dd></div>
+          </dl>
+          <p class="nota">La curva B actúa entre 3 y 5 veces, y la D entre 10 y 20.</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="texto">
+          <h2>El despiece</h2>
+          <p>Bobina, contactos, cámara apagachispas y bimetal. Los dos sensores empujan la misma palanca de disparo.</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="texto">
+          <h2>Todo en serie</h2>
+          <p>La corriente entra por el borne 1, cruza la bobina, pasa por los contactos, recorre el bimetal y sale por el borne 2.</p>
+          <p class="nota">Por eso el automático protege al conductor: mide exactamente lo que circula por él.</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="texto">
+          <h2>Sobrecarga: el bimetal</h2>
+          <p>Con algo más de la nominal, el bimetal se calienta de a poco, se curva y empuja la palanca. Mientras mayor la corriente, antes llega.</p>
+          <p class="nota">No debe disparar a 1,13 veces la nominal y sí debe hacerlo a 1,45 veces, antes de una hora.</p>
+        </div>
+      </section>
+
+      <section class="largo">
+        <div class="texto">
+          <h2>Cortocircuito, en cámara lenta</h2>
+          <p>El campo de la bobina dispara el percutor. Golpea la palanca y separa los contactos antes de que el bimetal alcance a calentarse.</p>
+          <ol id="secuencia">
+            <li>El percutor golpea</li>
+            <li>Los contactos se separan y nace el arco</li>
+            <li>La cámara lo divide y lo apaga</li>
+          </ol>
+          <p class="nota">En la realidad todo esto cabe en unos milisegundos.</p>
+        </div>
+      </section>
+
+      <section class="prueba">
+        <div class="texto ancho">
+          <h2>Hazlo saltar</h2>
+          <p>Sube la palanca, elige la corriente y observa cuál de las dos protecciones actúa.</p>
+          <fieldset id="cargas">
+            <legend>Corriente del circuito</legend>
+            <label><input type="radio" name="carga" id="carga-1" value="1" /><span>10 A</span></label>
+            <label><input type="radio" name="carga" id="carga-2" value="1.45" /><span>14,5 A</span></label>
+            <label><input type="radio" name="carga" id="carga-3" value="2.55" checked /><span>25,5 A</span></label>
+            <label><input type="radio" name="carga" id="carga-4" value="100" /><span>Corto, 1.000 A</span></label>
+          </fieldset>
+          <div class="mandos">
+            <button id="palanca" type="button">Subir la palanca</button>
+          </div>
+          <div id="calor" aria-hidden="true"><i></i><b>Disparo</b></div>
+          <p id="reloj">Bimetal frío</p>
+          <p id="estado" role="status">Circuito abierto.</p>
+          <svg id="circuito" viewBox="0 0 400 124" role="img" aria-label="Circuito con el automático Q1 en la fase, una carga y un posible cortocircuito">
+            <g id="hilos"></g>
+          </svg>
+          <p class="nota">Curva simulada para un C10. La real está en la ficha del fabricante.</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="texto">
+          <h2>Si saltó, avisó</h2>
+          <p>Si vuelve a caer apenas lo subes, hay una falla: no insistas. Desconecta las cargas, busca el corto y mide la aislación.</p>
+          <p>Si cae después de un rato, hay sobrecarga. Reparte consumos; no lo cambies por uno mayor sin revisar la sección del conductor.</p>
+          <p id="salida"><a class="boton" href="simulador.html#basico-diag-corto">Diagnosticar un corto en el simulador</a></p>
+          <p class="nota">Protege la instalación, no a las personas: el contacto con una fase lo detecta el diferencial. Modelo didáctico propio, no representa una marca.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="visor3d.js"></script>
+  <script src="automatico.js"></script>
+</body>
+</html>

@@ -3,7 +3,7 @@
 (() => {
   "use strict";
 
-  const { $, clamp, mix, smooth, pulsador } = Visor3D;
+  const { $, clamp, mix, smooth, pulsador, latido } = Visor3D;
   let pedirCuadro = () => {};
 
   /* ---------- Modelo térmico ----------
@@ -94,24 +94,12 @@
     ].join("");
   }
 
-  // El reloj corre solo mientras la prueba está a la vista y hay algo que calentar o enfriar.
-  let andando = false, visible = false, previo = 0;
-  function arrancar() {
-    if (andando || !visible || !(mando.k1 || f2.calor > 0)) return;
-    andando = true;
-    previo = performance.now();
-    requestAnimationFrame(latir);
-  }
-  function latir(ahora) {
-    andando = false;
-    avanzar(clamp((ahora - previo) / 1000, 0, 0.1));
+  // Corre solo mientras la prueba está a la vista y hay algo que calentar o enfriar.
+  const arrancar = latido(document.querySelector(".prueba .texto"), () => mando.k1 || f2.calor > 0, (dt) => {
+    avanzar(dt);
     avisar();
     pedirCuadro();
-    previo = ahora;
-    if (visible && (mando.k1 || f2.calor > 0)) { andando = true; requestAnimationFrame(latir); }
-  }
-  const vigia = new IntersectionObserver(([e]) => { visible = e.isIntersecting; arrancar(); });
-  vigia.observe(document.querySelector(".prueba .texto"));
+  });
 
   pulsador($("marcha"), (v) => { mando.s1 = v; evaluarMando(); });
   pulsador($("parada"), (v) => { mando.s0 = v; evaluarMando(); });
