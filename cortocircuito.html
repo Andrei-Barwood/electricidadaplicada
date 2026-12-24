@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cortocircuito: poder de corte y disparo</title>
+  <meta name="description" content="Calcula la corriente de cortocircuito en cada tablero y al final de cada circuito, y revisa si protecciones y conductores responden, con informe en PDF." />
+  <link rel="icon" href="favicon.jpeg?v=1" type="image/jpeg" />
+  <link rel="apple-touch-icon" href="favicon.jpeg?v=1" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://electricidadaplicada.app/cortocircuito.html" />
+  <meta property="og:title" content="Cortocircuito: poder de corte y disparo" />
+  <meta property="og:description" content="Calcula la corriente de cortocircuito en cada tablero y al final de cada circuito, y revisa si protecciones y conductores responden, con informe en PDF." />
+  <meta property="og:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta property="og:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Cortocircuito: poder de corte y disparo" />
+  <meta name="twitter:description" content="Calcula la corriente de cortocircuito en cada tablero y al final de cada circuito, y revisa si protecciones y conductores responden, con informe en PDF." />
+  <meta name="twitter:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta name="twitter:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,650&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    (function () {
+      var t;
+      try { t = localStorage.getItem("ea-theme"); } catch (e) { t = null; }
+      if (t !== "day" && t !== "night") {
+        t = window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
+      }
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="portada.css" />
+  <link rel="stylesheet" href="proyecto.css" />
+  <link rel="stylesheet" href="alimentadores.css" />
+  <link rel="stylesheet" href="cortocircuito.css" />
+</head>
+<body class="pagina">
+  <div class="lamina" aria-hidden="true"></div>
+
+  <header class="barra">
+    <a class="marca" href="index.html">Electricidad Aplicada</a>
+    <nav class="capitulos" aria-label="Diagnósticos del proyecto" id="pasos"></nav>
+    <div class="tema" role="group" aria-label="Tema de color">
+      <button type="button" id="theme-day">Día</button>
+      <button type="button" id="theme-night">Noche</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="entrada">
+      <h1>Cortocircuito</h1>
+      <p class="bajada">La falla es mayor cerca del empalme y se debilita con cada metro de cable. La protección tiene que poder abrir la mayor y alcanzar a ver la menor.</p>
+    </div>
+
+    <div id="sin-cargas" hidden>
+      <p>Este cálculo usa los tramos de alimentadores, que parten del análisis de cargas, y todavía no hay ninguno.</p>
+      <a class="boton" href="cargas.html">Anotar las cargas</a>
+    </div>
+
+    <div id="con-cargas">
+      <div class="ajustes">
+        <fieldset class="campo ancho"><legend>Qué sabes de la red</legend><div class="par">
+          <label><input type="radio" name="tipo" value="trafo" /><span>El transformador</span></label><label><input type="radio" name="tipo" value="dato" /><span>La corriente informada</span></label></div></fieldset>
+        <div class="campo corto" data-fuente="trafo"><label for="kva">Potencia, kVA</label><input type="text" inputmode="decimal" id="kva" autocomplete="off" /></div>
+        <div class="campo corto" data-fuente="trafo"><label for="ucc">Ucc, %</label><input type="text" inputmode="decimal" id="ucc" autocomplete="off" /></div>
+        <div class="campo corto" data-fuente="trafo"><label for="largo">Largo de la red, m</label><input type="text" inputmode="decimal" id="largo" autocomplete="off" /></div>
+        <div class="campo corto" data-fuente="trafo"><label for="seccion">Sección de la red, mm²</label><input type="text" inputmode="decimal" id="seccion" autocomplete="off" /></div>
+        <div class="campo corto" data-fuente="trafo"><label for="material">Material</label><select id="material"><option value="al">Aluminio</option><option value="cu">Cobre</option></select></div>
+        <div class="campo" data-fuente="dato" hidden><label for="ka">Corriente, kA</label><input type="text" inputmode="decimal" id="ka" autocomplete="off" aria-describedby="ka-nota" /></div>
+        <p class="suave" id="ka-nota" data-fuente="dato" hidden></p>
+      </div>
+      <p class="suave supuesto" data-fuente="trafo">Los valores iniciales son supuestos. Pide a la distribuidora los del transformador que te alimenta, o el nivel de cortocircuito en el empalme.</p>
+
+      <p id="falta" class="error" hidden>Completa los datos de la red para calcular.</p>
+
+      <div id="resultado">
+        <section class="balance" aria-labelledby="veredicto">
+          <svg viewBox="-14 -312 366 340" aria-hidden="true"><g id="plano"></g></svg>
+          <div aria-live="polite">
+            <dl class="cifra"><dt>En el empalme</dt><dd id="icc"></dd></dl>
+            <h2 id="veredicto"></h2>
+            <div id="notas"></div>
+            <ul id="avisos"></ul>
+            <p class="suave">Cada arco une los puntos con la misma corriente de falla. El recorrido parte en la red, en dorado, y se aleja del origen con cada tramo.</p>
+          </div>
+        </section>
+
+        <div class="acciones">
+          <button type="button" class="boton" id="bajar">Descargar informe PDF</button>
+          <a class="boton segundo" href="alimentadores.html">Cambiar largos o secciones</a>
+        </div>
+
+        <div id="tramos"></div>
+      </div>
+    </div>
+
+    <p class="suave norma">Niveles de cortocircuito exigidos en la memoria por el RIC N°18 (6.2.3.2.7) y poder de corte en el empalme según el RIC N°01 (8.2). El cálculo sigue el método de las impedancias de la IEC 60909. Es una guía académica: antes de declarar, revisa los pliegos vigentes en <a href="https://www.sec.cl/reglamento-de-seguridad-de-las-instalaciones-de-consumo-de-energia-electrica-decreto-08/" target="_blank" rel="noopener">sec.cl</a>.</p>
+  </main>
+
+  <footer class="pie">
+      <p>Andres Barbudo Rodriguez, CFT de Paillaco</p>
+      <p>Contacto personal: <a href="https://wa.me/56975622259" target="_blank" rel="noopener">WhatsApp +56 9 7562 2259</a></p>
+      <p>Material de apoyo académico.</p>
+  </footer>
+
+  <script src="vendor/jspdf.umd.min.js" defer></script>
+  <script src="proyecto.js" defer></script>
+  <script src="calculo-cargas.js" defer></script>
+  <script src="calculo-alimentadores.js" defer></script>
+  <script src="calculo-cortocircuito.js" defer></script>
+  <script src="cortocircuito.js" defer></script>
+</body>
+</html>

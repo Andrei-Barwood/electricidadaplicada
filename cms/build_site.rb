@@ -27,6 +27,10 @@ module SubestacionesCMS
       alimentadores.css
       alimentadores.js
       calculo-alimentadores.js
+      cortocircuito.html
+      cortocircuito.css
+      cortocircuito.js
+      calculo-cortocircuito.js
       simulador.html
       simulador.css
       sketch.js

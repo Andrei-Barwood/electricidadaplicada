@@ -21,6 +21,13 @@ const Proyecto = (() => {
   }
   const archivo = (nombre) => (nombre || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "proyecto";
 
+  // Pasos del proyecto, en orden. El menú de cada página sale de aquí.
+  const PASOS = [["documentos", "Documentos"], ["cargas", "Cargas"], ["alimentadores", "Alimentadores"], ["cortocircuito", "Cortocircuito"]];
+  const menu = document.getElementById("pasos"), actual = location.pathname.split("/").pop().replace(".html", "");
+  menu.innerHTML = PASOS.map(([f, n]) => `<a href="${f}.html"${f === actual ? ' aria-current="page"' : ""}>${n}</a>`).join("");
+  const aqui = menu.querySelector("[aria-current]");
+  if (aqui) menu.scrollLeft = aqui.offsetLeft - menu.clientWidth / 2 + aqui.offsetWidth / 2; // en teléfono el menú se desliza
+
   // Número como se escribe en Chile: 12,5
   const numero = (v, dec = 1) => Number(v).toLocaleString("es-CL", { maximumFractionDigits: dec });
 

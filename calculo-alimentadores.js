@@ -126,6 +126,24 @@ const CalculoAlimentadores = (() => {
     return { kw, i, idis, in: idis ? elegirProteccion(idis) || 0 : 0 };
   }
 
-  return { cargaDe, S, CABLES, METODOS, CAPACIDAD, DUCTOS, R20, MAX_TRAMO, MAX_TOTAL, factorAgrupacion, factorTemperatura, proteccionPE, caida, dimensionar, desdeCargas };
+  const NUEVO = { temp: 30, neutro: "lineal", reunion: false, filas: {}, subs: [] };
+  // Lo elegido para un tramo, o lo habitual si no se ha tocado
+  function ajuste(t, e) {
+    const grueso = t.tipo === "alimentador" || t.tipo === "sub", d = e.reunion ? (grueso ? "RZ1K" : "H07Z1") : grueso ? "RVK" : "H07V";
+    const f = { largo: "", cable: d, metodo: grueso ? "B1" : "A1", circuitos: 1, seccion: "", desde: "general", ...(e.filas[t.id] || {}) }, m = CABLES[f.cable].metodos;
+    return { ...f, metodo: m.includes(f.metodo) ? f.metodo : m[0] };
+  }
+  /* Todos los tramos en orden: alimentador, cada subalimentador con sus circuitos y los circuitos del tablero general.
+     Devuelve [{ t: tramo, f: lo elegido, r: resultado, padre }]. */
+  function arbol(base, e, cargas) {
+    const tri = cargas.sistema === "tri", temp = +e.temp || 30;
+    const dim = (t, previa) => { const f = ajuste(t, e); return { t, f, r: dimensionar({ ...t, largo: +f.largo || 0, cable: f.cable, metodo: f.metodo, circuitos: +f.circuitos || 1, forzada: f.seccion || null, temp, neutro: e.neutro, reunion: e.reunion, previa }) }; };
+    const general = dim(base[0], 0), circuitos = base.slice(1), g = general.r.total || 0;
+    const padre = (t) => { const d = ajuste(t, e).desde; return e.subs.some((s) => s.id === d) ? d : "general"; };
+    const subs = e.subs.map((s) => dim({ id: s.id, nombre: s.nombre, desde: "Tablero general", hasta: s.nombre, tipo: "sub", tres: tri, fase: "3F", fp: +cargas.fp || 0.93, ...cargaDe(circuitos.filter((t) => padre(t) === s.id), tri) }, g));
+    return [general, ...subs.flatMap((s) => [s, ...circuitos.filter((t) => padre(t) === s.t.id).map((t) => ({ ...dim({ ...t, desde: s.t.nombre }, s.r.total || g), padre: s.t.id }))]), ...circuitos.filter((t) => padre(t) === "general").map((t) => ({ ...dim(t, g), padre: "general" }))];
+  }
+
+  return { cargaDe, NUEVO, ajuste, arbol, S, CABLES, METODOS, CAPACIDAD, DUCTOS, R20, MAX_TRAMO, MAX_TOTAL, factorAgrupacion, factorTemperatura, proteccionPE, caida, dimensionar, desdeCargas };
 })();
 if (typeof module !== "undefined") module.exports = CalculoAlimentadores;

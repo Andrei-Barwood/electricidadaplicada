@@ -10,33 +10,11 @@
   if (!base.length) return;
 
   const tri = cargas.sistema === "tri";
-  let e = { temp: 30, neutro: "lineal", reunion: Boolean(guardado.reunion), filas: {}, subs: [], ...(guardado.alimentadores || {}) };
+  let e = { ...structuredClone(A.NUEVO), reunion: Boolean(guardado.reunion), ...(guardado.alimentadores || {}) };
   const LETRAS = { alimentador: "Alimentador", sub: "Subalimentador", iluminacion: "Iluminación", enchufes: "Enchufes", motor: "Motor", clima: "Climatización" };
 
-  const ajuste = (t) => {
-    const grueso = t.tipo === "alimentador" || t.tipo === "sub", d = e.reunion ? (grueso ? "RZ1K" : "H07Z1") : grueso ? "RVK" : "H07V";
-    return { largo: "", cable: d, metodo: grueso ? "B1" : "A1", circuitos: 1, seccion: "", desde: "general", ...(e.filas[t.id] || {}) };
-  };
-
-  /* ---------- Cálculo de todo el árbol ---------- */
-
   let tramos = [];
-  function calcular() {
-    const temp = +e.temp || 30, listo = {}, dim = (t, previa) => {
-      const f = ajuste(t), metodo = A.CABLES[f.cable].metodos.includes(f.metodo) ? f.metodo : A.CABLES[f.cable].metodos[0];
-      const r = A.dimensionar({ ...t, largo: +f.largo || 0, cable: f.cable, metodo, circuitos: +f.circuitos || 1, forzada: f.seccion || null, temp, neutro: e.neutro, reunion: e.reunion, previa });
-      return { t, f: { ...f, metodo }, r };
-    };
-    const general = dim(base[0], 0);
-    listo.general = general;
-    const circuitos = base.slice(1), padre = (t) => { const d = ajuste(t).desde; return e.subs.some((s) => s.id === d) ? d : "general"; };
-    const subs = e.subs.map((s) => {
-      const c = A.cargaDe(circuitos.filter((t) => padre(t) === s.id), tri);
-      return (listo[s.id] = dim({ id: s.id, nombre: s.nombre, desde: "Tablero general", hasta: s.nombre, tipo: "sub", tres: tri, fase: "3F", fp: +cargas.fp || 0.93, ...c }, general.r.total || 0));
-    });
-    tramos = [general, ...subs.flatMap((s) => [s, ...circuitos.filter((t) => padre(t) === s.t.id).map((t) => ({ ...dim({ ...t, desde: s.t.nombre }, s.r.total || general.r.total || 0), padre: s.t.id }))]), ...circuitos.filter((t) => padre(t) === "general").map((t) => ({ ...dim(t, general.r.total || 0), padre: "general" }))];
-    Proyecto.guardar({ alimentadores: e });
-  }
+  function calcular() { tramos = A.arbol(base, e, cargas); Proyecto.guardar({ alimentadores: e }); }
 
   /* ---------- Fichas ---------- */
 
@@ -153,7 +131,7 @@
     doc.titulo("Criterios");
     const metodos = [...new Set(tramos.map((q) => q.f.metodo))].map((m) => `${m}, ${A.METODOS[m].toLowerCase()}`).join("; ");
     doc.parrafo(`Capacidad según la tabla 4.4 del RIC N°04, con los factores de las tablas 4.6 y 4.7. Instalación: ${metodos}. Ductos según las tablas 4.17 y 4.19, con todos los conductores a la sección mayor. Motores y climatización a 1,25 veces su corriente (RIC N°07).`, 90, 9);
-    doc.parrafo("Caída con la resistencia de la tabla 4.1 llevada a la temperatura de servicio y una reactancia de 0,08 ohm/km. Límites de 3 % por tramo y 5 % en total (RIC N°03, 5.1.3). Conductor de protección según el anexo 6.7 del RIC N°06. Falta verificar la capacidad de cortocircuito. Apoyo académico: antes de declarar, revisa los pliegos vigentes en sec.cl.", 90, 9);
+    doc.parrafo("Caída con la resistencia de la tabla 4.1 llevada a la temperatura de servicio y una reactancia de 0,08 ohm/km. Límites de 3 % por tramo y 5 % en total (RIC N°03, 5.1.3). Conductor de protección según el anexo 6.7 del RIC N°06. La capacidad de cortocircuito se verifica en su propio informe. Apoyo académico: antes de declarar, revisa los pliegos vigentes en sec.cl.", 90, 9);
     doc.bajar(`alimentadores-${Proyecto.archivo(p.nombre)}.pdf`);
   });
 
