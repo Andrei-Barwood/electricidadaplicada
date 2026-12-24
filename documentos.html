@@ -33,13 +33,17 @@
     })();
   </script>
   <link rel="stylesheet" href="portada.css" />
-  <link rel="stylesheet" href="documentos.css" />
+  <link rel="stylesheet" href="proyecto.css" />
 </head>
 <body class="pagina">
   <div class="lamina" aria-hidden="true"></div>
 
   <header class="barra">
     <a class="marca" href="index.html">Electricidad Aplicada</a>
+    <nav class="capitulos" aria-label="Diagnósticos del proyecto">
+      <a href="documentos.html" aria-current="page">Documentos</a>
+      <a href="cargas.html">Cargas</a>
+    </nav>
     <div class="tema" role="group" aria-label="Tema de color">
       <button type="button" id="theme-day">Día</button>
       <button type="button" id="theme-night">Noche</button>
@@ -59,7 +63,7 @@
           <div class="potencia"><input id="kw" name="kw" type="text" inputmode="decimal" autocomplete="off" aria-describedby="kw-ayuda kw-error" /><span aria-hidden="true">kW</span></div>
           <input id="kw-regla" type="range" min="0" max="1000" step="1" aria-label="Potencia declarada, de 1 a 1000 kW" />
           <p id="kw-error" class="error" role="alert" hidden>Escribe una potencia mayor que cero, por ejemplo 12,5.</p>
-          <p id="kw-ayuda" class="suave">La suma de todos los artefactos, sin factor de demanda (punto 5.3).</p>
+          <p id="kw-ayuda" class="suave">La suma de todos los artefactos, sin factor de demanda (punto 5.3). <a href="cargas.html">Calcularla con el análisis de cargas</a>.</p>
         </div>
 
         <div class="campo">
