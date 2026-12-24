@@ -13,6 +13,8 @@ module SubestacionesCMS
 
     ROOT_FILES = %w[
       index.html
+      portada.css
+      portada.js
       simulador.html
       simulador.css
       sketch.js
@@ -20,7 +22,15 @@ module SubestacionesCMS
       industrial.js
       componente.css
       visor3d.js
+      aparatos3d.js
+      tablero3d.js
+      tablero3d.css
       caja-riel.js
+      modelo-contactor.js
+      modelo-rele-termico.js
+      modelo-automatico.js
+      modelo-diferencial.js
+      modelo-motor.js
       modulo-tecla.js
       contactor.html
       contactor.js

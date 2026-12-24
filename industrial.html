@@ -6,13 +6,16 @@
   <title>Simulador Industrial | Electricidad Aplicada</title>
   <meta name="description" content="Simulador de tableros industriales: contactores, relé térmico, inversión de giro, estrella-triángulo, PLC y variador de frecuencia.">
   <link rel="stylesheet" href="simulador.css">
+  <link rel="stylesheet" href="tablero3d.css">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <script src="https://cdn.jsdelivr.net/npm/p5@1.11.1/lib/p5.min.js"></script>
 </head>
 <body>
   <main class="app-shell">
     <header class="topbar">
       
-      <p class="eyebrow">Electricidad Aplicada · laboratorio</p>
+      <p class="eyebrow"><a href="index.html" style="color:inherit; display:inline-block; padding:10px 0;">← Electricidad Aplicada</a></p>
       <h1>Simulador Industrial</h1>
       <p class="intro">Automatización industrial: Fuerza, Control, Contactores y Motores Trifásicos. Arrastra de un borne a otro para tender la fase o el neutro.</p>
       <a href="simulador.html" class="button ready" style="position:absolute; top:20px; right:20px; text-decoration:none;" id="modo-domiciliario">🏠 Modo Domiciliario</a>
@@ -92,6 +95,7 @@
           <button class="wire-tool" data-wire-type="eraser" type="button"><span style="margin-right: 4px;">✂</span> Borrador</button>
         </div>
         <div class="toolbar-actions">
+          <button id="ver-3d" class="button secondary" type="button">Ver en 3D</button>
           <button id="theme-toggle" class="button secondary" type="button">◑ Tema</button>
           <button id="undo-wire" class="button secondary" type="button">↩ Deshacer</button>
           <button id="clear-wires" class="button secondary" type="button">Limpiar todo</button>
@@ -164,6 +168,17 @@
   .plc-toolbar button.active { background: white !important; color: black !important; }
 </style>
 
-<script src="industrial.js?v=2.9_lienzo"></script>
+<script src="industrial.js?v=3.0_tablero3d"></script>
+<script src="vendor/three.min.js"></script>
+<script src="visor3d.js"></script>
+<script src="caja-riel.js"></script>
+<script src="modulo-tecla.js"></script>
+<script src="modelo-contactor.js"></script>
+<script src="modelo-rele-termico.js"></script>
+<script src="modelo-automatico.js"></script>
+<script src="modelo-diferencial.js"></script>
+<script src="modelo-motor.js"></script>
+<script src="aparatos3d.js"></script>
+<script src="tablero3d.js"></script>
 </body>
 </html>

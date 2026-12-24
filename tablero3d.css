@@ -1,0 +1,36 @@
+/* Tablero 3D de los simuladores. Colores de simulador.css. */
+#simulator-canvas.en-3d { display: block; background: none; }
+#simulator-canvas.en-3d > canvas { display: none; }
+.tablero3d { position: relative; width: 100%; height: clamp(420px, 74vh, 760px); }
+.tablero3d[hidden] { display: none; }
+.t3-lienzo { position: absolute; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+#simulator-canvas .t3-lienzo canvas { width: 100% !important; height: 100% !important; max-width: none; aspect-ratio: auto; margin: 0; }
+.t3-rotulos { position: absolute; inset: 0; overflow: hidden; pointer-events: none; border-radius: 12px; }
+.t3-rotulos span { position: absolute; left: 0; top: 0; padding: 2px 9px; border-radius: 6px; background: var(--cyan); color: #1c1c28; font-size: 13px; font-weight: 600; line-height: 1.4; white-space: nowrap; }
+html[data-theme="day"] .t3-rotulos span { color: #fff; }
+.t3-rotulos span[hidden] { display: none; }
+.t3-aviso { position: absolute; left: 12px; top: 12px; max-width: calc(100% - 24px); margin: 0; padding: 6px 12px; border-radius: 8px; background: var(--panel-2); color: var(--text); border: 1px solid var(--line); font-size: 14px; pointer-events: none; }
+.t3-mandos { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 8px; pointer-events: none; }
+.t3-mandos > * { pointer-events: auto; }
+.t3-grupo { display: flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+.t3-mandos button { min-height: 40px; min-width: 40px; padding: 0 12px; border: 0; background: var(--panel-2); color: var(--text); font: 500 14px/1 "IBM Plex Sans", system-ui, sans-serif; cursor: pointer; touch-action: manipulation; }
+.t3-grupo button + button { border-left: 1px solid var(--line); }
+.t3-mandos .t3-tapas { border: 1px solid var(--line); border-radius: 9px; }
+.t3-mandos button:hover { color: var(--cyan); }
+.t3-mandos button[aria-pressed="true"] { background: var(--cyan); color: #1c1c28; }
+html[data-theme="day"] .t3-mandos button[aria-pressed="true"] { color: #fff; }
+.t3-mandos button:focus-visible { outline: 2px solid var(--cyan); outline-offset: -3px; }
+.t3-cuadro { position: absolute; z-index: 2; left: 12px; right: 12px; top: 12px; max-height: calc(100% - 24px); overflow: auto; padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); font-size: 14px; }
+.t3-cuadro[hidden] { display: none; }
+.t3-cuadro h3 { margin: 0 0 10px; font-size: 16px; }
+.t3-cuadro > div { overflow-x: auto; }
+.t3-cuadro table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.t3-cuadro th, .t3-cuadro td { padding: 7px 10px 7px 0; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.t3-cuadro th { color: var(--muted); font-weight: 500; }
+.t3-cuadro p { margin: 12px 0; }
+.t3-cuadro button { min-height: 40px; padding: 0 16px; border: 1px solid var(--cyan); border-radius: 9px; background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+@media (max-width: 680px) {
+  .tablero3d { height: 66vh; height: 66svh; }
+  .t3-mandos { left: 8px; right: 8px; bottom: 8px; gap: 6px; }
+  .t3-mandos button { min-width: 36px; padding: 0 8px; font-size: 13px; }
+}

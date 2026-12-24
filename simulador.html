@@ -6,13 +6,16 @@
   <title>Simulador eléctrico | Electricidad Aplicada</title>
   <meta name="description" content="Setenta y dos conexiones domiciliarias en cuatro dificultades: 9/12, 9/15, 9/32, 9/24, cruce, enchufes y timbre.">
   <link rel="stylesheet" href="simulador.css">
+  <link rel="stylesheet" href="tablero3d.css">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <script src="https://cdn.jsdelivr.net/npm/p5@1.11.1/lib/p5.min.js"></script>
 </head>
 <body>
   <main class="app-shell">
     <header class="topbar">
       
-      <p class="eyebrow">Electricidad Aplicada · laboratorio</p>
+      <p class="eyebrow"><a href="index.html" style="color:inherit; display:inline-block; padding:10px 0;">← Electricidad Aplicada</a></p>
       <h1>Simulador eléctrico</h1>
       <p class="intro">Setenta y dos conexiones de una vivienda, en cuatro dificultades. Arrastra de un borne a otro para tender la fase o el neutro.</p>
       <!-- <a href="industrial.html" class="button ready" style="position:absolute; top:20px; right:20px; text-decoration:none;">⚡ Modo Industrial</a> -->
@@ -136,6 +139,7 @@
           <button class="wire-tool" data-wire-type="eraser" type="button"><span style="margin-right: 4px;">✂</span> Borrador</button>
         </div>
         <div class="toolbar-actions">
+          <button id="ver-3d" class="button secondary" type="button">Ver en 3D</button>
           <button id="wire-tda" class="button secondary" type="button">🔌 Cablear Tablero</button>
           <button id="toggle-load-table" class="button secondary" type="button">📋 Cuadro de Cargas</button>
           <button id="theme-toggle" class="button secondary" type="button">◑ Tema</button>
@@ -169,5 +173,16 @@
     <p class="disclaimer">Simulación técnica interactiva para el taller. Cumple con la normativa chilena SEC (Pliegos RIC): canalización de Fase, Neutro y Tierra de Protección (PE) obligatoria en tomacorrientes e instalaciones interiores.</p>
   </main>
   <script src="sketch.js"></script>
+  <script src="vendor/three.min.js"></script>
+  <script src="visor3d.js"></script>
+  <script src="caja-riel.js"></script>
+  <script src="modulo-tecla.js"></script>
+  <script src="modelo-contactor.js"></script>
+  <script src="modelo-rele-termico.js"></script>
+  <script src="modelo-automatico.js"></script>
+  <script src="modelo-diferencial.js"></script>
+  <script src="modelo-motor.js"></script>
+  <script src="aparatos3d.js"></script>
+  <script src="tablero3d.js"></script>
 </body>
 </html>
