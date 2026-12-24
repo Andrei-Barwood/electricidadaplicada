@@ -2,6 +2,10 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "electricidad-aplicada",
   "compatibility_date": "2026-11-19",
+  // dist/ no está en el repositorio: wrangler lo genera antes de publicar.
+  "build": {
+    "command": "bundle install --gemfile cms/Gemfile && ruby cms/build_site.rb"
+  },
   "assets": {
     "directory": "./dist"
   }
