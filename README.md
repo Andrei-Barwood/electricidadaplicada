@@ -28,7 +28,7 @@ Snocomm. Geometría de la corriente. Cálculo en el navegador, sin servidor, sin
 ◐  Color HEX → HSB
 ```
 
-Plantillas de 10 a 500 kW para instalaciones típicas de la Región de Los Ríos. Una plantilla llena todos los paneles a la vez. El informe PDF sale de cada servicio: A4, crédito **Snocomm**.
+Plantillas de 10 a 500 kW para instalaciones típicas de la Región de Los Ríos. Una plantilla llena todos los paneles a la vez. El informe PDF sale de cada servicio: A4, crédito **Autor: Andres Barbudo Rodriguez - Snocomm**.
 
 Material de apoyo académico. No sustituye catálogo, ensayo de tipo ni memoria de cálculo.
 
@@ -120,7 +120,7 @@ Abrir `index.html` o visitar el dominio.
 
 Tema día / noche según el sistema, o a mano. Las plantillas viven en la galería del inicio y en el selector de cada panel. **Exportar PDF** captura el panel activo.
 
-Los informes PDF llevan solo la marca Snocomm. El pie del sitio, no el PDF, nombra al autor.
+Todos los documentos que genera el sitio (informes PDF, diagrama imprimible, reporte SCADA y planos DXF) llevan el crédito «Autor: Andres Barbudo Rodriguez - Snocomm».
 
 ---
 
@@ -132,6 +132,7 @@ portada.js · portada.css    figuras, cámara y estilos de la portada
 documentos.html · .js        documentos que exige el RIC N°18 según la potencia, con PDF
 cargas.html · .js · .css    cuadro de cargas, demanda y empalme; el cálculo va en calculo-cargas.js
 alimentadores.html · .js · .css  sección, ducto y caída de tensión; el cálculo va en calculo-alimentadores.js
+cortocircuito.html · .js · .css  corrientes de falla y respuesta de las protecciones; cálculo en calculo-cortocircuito.js
 proyecto.js · .css          datos guardados, informe PDF y estilos comunes a los diagnósticos
 tablero3d.js · .css         tablero 3D de los simuladores: cámara, cables y manos
 aparatos3d.js               aparatos del tablero, uno por componente del simulador

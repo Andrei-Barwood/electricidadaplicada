@@ -1,0 +1,21 @@
+/* Cortocircuito. Comparte la disposición de alimentadores.css. */
+.ajustes .corto { flex: 0 1 178px; }
+.ajustes .ancho { flex-basis: 360px; }
+.ajustes #ka-nota { padding-bottom: 12px; }
+.supuesto { margin: -14px 0 32px; font-size: 15px; max-width: 72ch; }
+.balance { grid-template-columns: minmax(240px, 440px) minmax(0, 1fr); }
+.balance .suave { font-size: 15px; }
+.cifra { margin: 0 0 14px; } .cifra dt { color: var(--muted); font-size: 15px; }
+.cifra dd { margin: 0; font: 650 clamp(34px, 4vw, 56px)/1.05 var(--serif); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.eje { stroke: var(--muted); stroke-width: 1.2; } .eje-t { fill: var(--muted); font: 500 12.5px var(--sans); }
+.arco { fill: none; stroke: var(--line); } .arco-t { fill: var(--muted); font: 500 12px var(--sans); }
+.via { stroke: var(--cyan); stroke-width: 1.8; } .nodo { fill: var(--cyan); }
+.via.gruesa { stroke-width: 3; } .via.red { stroke: #CEB143; stroke-width: 3; } .nodo.red { fill: #CEB143; }
+.via.mala { stroke: var(--falla); } .nodo.mala { fill: var(--falla); }
+.tramo .curva { margin-left: auto; display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; }
+.curva select { min-height: 42px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--papel); color: var(--foam); font: 400 16px var(--sans); }
+.tramo .salida dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 32px; margin: 0; }
+.salida dd { font-size: 20px; } .salida dl p { margin-top: 3px; color: var(--muted); font-size: 15px; }
+.salida .no dd { color: var(--falla); } html[data-theme="night"] .salida .ojo dd { color: #E3CA75; } html[data-theme="day"] .salida .ojo dd { color: #7A6410; }
+@media (max-width: 760px) { .tramo .curva { margin: 8px 0 0; width: 100%; justify-content: space-between; } .tramo .salida dl { grid-template-columns: minmax(0, 1fr); gap: 12px; } .ajustes .corto { flex: 1 1 140px; } }
+@media (max-width: 640px) { .balance { grid-template-columns: minmax(0, 1fr); } }

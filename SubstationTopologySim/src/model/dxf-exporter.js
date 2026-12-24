@@ -411,6 +411,9 @@ export class DxfExporter {
       }
     }
 
+    // Crédito de autor, bajo el dibujo
+    addText(DXF_LAYERS.TEXTS.name, { x: padding, y: padding * 0.4 }, 5, 'Autor: Andres Barbudo Rodriguez - Snocomm');
+
     lines.push('  0', 'ENDSEC');
 
     // --- FIN DE FICHERO DXF ---

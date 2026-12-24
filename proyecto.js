@@ -4,6 +4,7 @@ const Proyecto = (() => {
   "use strict";
 
   const CLAVE = "ea-proyecto";
+  const CREDITO = "Autor: Andres Barbudo Rodriguez - Snocomm"; // va al pie de todos los documentos
 
   function leer() {
     try { return JSON.parse(localStorage.getItem(CLAVE)) || {}; } catch (e) { return {}; }
@@ -20,6 +21,13 @@ const Proyecto = (() => {
     try { localStorage.setItem(CLAVE, JSON.stringify(datos)); } catch (e) { /* nada que borrar */ }
   }
   const archivo = (nombre) => (nombre || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "proyecto";
+
+  // Pasos del proyecto, en orden. El menú de cada página sale de aquí.
+  const PASOS = [["documentos", "Documentos"], ["cargas", "Cargas"], ["alimentadores", "Alimentadores"], ["cortocircuito", "Cortocircuito"]];
+  const menu = document.getElementById("pasos"), actual = location.pathname.split("/").pop().replace(".html", "");
+  menu.innerHTML = PASOS.map(([f, n]) => `<a href="${f}.html"${f === actual ? ' aria-current="page"' : ""}>${n}</a>`).join("");
+  const aqui = menu.querySelector("[aria-current]");
+  if (aqui) menu.scrollLeft = aqui.offsetLeft - menu.clientWidth / 2 + aqui.offsetWidth / 2; // en teléfono el menú se desliza
 
   // Número como se escribe en Chile: 12,5
   const numero = (v, dec = 1) => Number(v).toLocaleString("es-CL", { maximumFractionDigits: dec });
@@ -40,6 +48,7 @@ const Proyecto = (() => {
   function informe(titulo) {
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ unit: "mm", format: "a4" });
+    doc.setProperties({ title: titulo, author: "Andres Barbudo Rodriguez", creator: "Snocomm" });
     const X = 30, ANCHO = 170, TOPE = 277;
     let y = 24;
     const letra = (tam, peso = "normal", gris = 48) => { doc.setFont("helvetica", peso); doc.setFontSize(tam); doc.setTextColor(gris); };
@@ -90,7 +99,7 @@ const Proyecto = (() => {
       },
       bajar(archivo) {
         const n = doc.getNumberOfPages();
-        for (let i = 1; i <= n; i++) { doc.setPage(i); letra(8.5, "normal", 120); doc.text("Snocomm", X, 287); doc.text(`Página ${i} de ${n}`, X + ANCHO, 287, { align: "right" }); }
+        for (let i = 1; i <= n; i++) { doc.setPage(i); letra(8.5, "normal", 120); doc.text(CREDITO, X, 287); doc.text(`Página ${i} de ${n}`, X + ANCHO, 287, { align: "right" }); }
         doc.save(archivo);
       },
     };
