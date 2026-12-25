@@ -38,7 +38,7 @@ else (() => {
   // Otra pestaña, o una página guardada por el botón Atrás, no debe seguir escribiendo sobre el proyecto recién abierto
   const ABIERTO = "ea-abierto", cual = () => { try { return localStorage.getItem(ABIERTO) || ""; } catch (e) { return ""; } }, mio = cual(), revisar = () => { if (cual() !== mio) location.reload(); }; addEventListener("storage", (ev) => { if (ev.key === ABIERTO) revisar(); }); addEventListener("pageshow", (ev) => { if (ev.persisted) revisar(); });
   const leerRespaldo = () => { try { return localStorage.getItem(RESPALDO) || ""; } catch (e) { return ""; } }, anotar = (f) => { try { if (f) localStorage.setItem(RESPALDO, f); else localStorage.removeItem(RESPALDO); } catch (e) { /* sin almacenamiento */ } };
-  const tira = document.createElement("div"); tira.className = "archivo"; tira.innerHTML = `<p><b></b> <span></span></p><div><button type="button" data-a="guardar">Guardar proyecto</button><button type="button" data-a="abrir">Abrir</button><button type="button" data-a="nuevo">Nuevo</button></div><input type="file" accept=".json,application/json" hidden /><p class="error" role="status" hidden></p>
+  const tira = document.createElement("div"); tira.className = "archivo"; tira.innerHTML = `<p><b></b> <span></span></p><div><button type="button" data-a="guardar">Guardar proyecto</button><button type="button" data-a="abrir">Abrir</button><button type="button" data-a="nuevo">Nuevo</button><a href="plantillas.html">Plantillas</a></div><input type="file" accept=".json,application/json" hidden /><p class="error" role="status" hidden></p>
     <dialog aria-labelledby="dlg-t"><h2 id="dlg-t"></h2><p></p><div class="acciones"><button type="button" class="boton" data-d="guardar"></button><button type="button" class="boton segundo" data-d="seguir"></button><button type="button" class="boton segundo" data-d="cancelar">Cancelar</button></div></dialog>`;
   main.prepend(tira); const $ = (s) => tira.querySelector(s), dlg = $("dialog"), entrada = $("input"), aviso = (t) => { $(".error").textContent = t; $(".error").hidden = !t; };
 
@@ -52,15 +52,20 @@ else (() => {
     const cuando = new Date().toISOString(), p = Proyecto.leer(), blob = new Blob([ArchivoProyecto.empaquetar(p, await fotos(), cuando)], { type: "application/json" }), u = URL.createObjectURL(blob), a = document.createElement("a"), d = new Date(), dos = (n) => String(n).padStart(2, "0");
     a.href = u; a.download = `${Proyecto.archivo(p.nombre)}-${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}.json`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 30000); anotar(cuando); rotular();
   }
-  async function reemplazar(proyecto, lista, cuando) {
+  async function reemplazar(proyecto, lista, cuando, ir) {
     const antes = await fotos(), hayBase = await Proyecto.fotos("readonly", () => ({ result: true })); if (hayBase) { if (!(await ponerFotos(lista))) { aviso("Las fotos no caben en este dispositivo. Tu proyecto quedó como estaba."); return; } } else if (lista.length) { aviso("Este navegador no deja guardar fotos, por ejemplo en navegación privada. Tu proyecto quedó como estaba."); return; }
-    try { localStorage.setItem(CLAVE, JSON.stringify(proyecto)); localStorage.setItem(ABIERTO, String(Date.now())); } catch (e) { if (hayBase) await ponerFotos(antes); aviso("No hay espacio en este navegador. Tu proyecto quedó como estaba."); return; } anotar(cuando); location.reload();
+    try { localStorage.setItem(CLAVE, JSON.stringify(proyecto)); localStorage.setItem(ABIERTO, String(Date.now())); } catch (e) { if (hayBase) await ponerFotos(antes); aviso("No hay espacio en este navegador. Tu proyecto quedó como estaba."); return; } anotar(cuando); if (ir) location.href = ir; else location.reload();
   }
   // Pregunta antes de reemplazar. Responde "guardar", "seguir" o "cancelar"
   const preguntar = (titulo, cuerpo, si, no) => new Promise((listo) => { $("dialog h2").textContent = titulo; $("dialog p").textContent = cuerpo; $("[data-d=guardar]").textContent = si; $("[data-d=seguir]").textContent = no; dlg.returnValue = "cancelar"; dlg.onclose = () => listo(dlg.returnValue || "cancelar"); dlg.showModal(); });
   dlg.addEventListener("click", (ev) => { const d = ev.target.dataset.d; if (d) dlg.close(d); });
   const vacio = async () => { const p = Proyecto.leer(); return !p.nombre && !(p.cargas && ["alumbrado", "fuerza", "clima"].some((k) => (p.cargas[k] || []).some((c) => ["luces", "enchufes", "otros", "kw", "w"].some((v) => +c[v] > 0)))) && !(p.mantenimiento && (p.mantenimiento.registro || []).length) && !(p.emergencia && (p.emergencia.cargas || []).length) && !(p.eficiencia && (p.eficiencia.zonas || []).length) && !(p.verificacion && Object.keys(p.verificacion.circ || {}).length) && !(await fotos()).length; };
   const actual = () => { const n = Proyecto.leer().nombre; return n ? `«${n}»` : "el proyecto actual"; };
+
+  // Abre un proyecto armado en la página, como una plantilla. armar recibe los datos de la persona que se conservan
+  ArchivoProyecto.usar = async (armar, nombre, ir) => {
+    const r = (await vacio()) ? "seguir" : await preguntar(`Usar «${nombre}»`, `Reemplaza ${actual()}, con sus cálculos, registros y fotos. Se conservan tus datos de instalador y tu cable habitual.`, "Guardar el actual y usar", "Usar sin guardar"); if (r === "cancelar") return; if (r === "guardar") await guardar(); await reemplazar(armar(ArchivoProyecto.nuevo(Proyecto.leer())), [], "", ir);
+  };
 
   tira.addEventListener("click", async (ev) => {
     const a = ev.target.dataset.a; if (!a) return; aviso(""); if (a === "guardar") await guardar(); if (a === "abrir") entrada.click();

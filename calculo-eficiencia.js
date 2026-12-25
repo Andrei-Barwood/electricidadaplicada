@@ -58,8 +58,8 @@ const CalculoEficiencia = (() => {
      Cuando no cumple, propone la menor sección que sí lo hace. */
   function caidas(tramos, A) {
     return (tramos || []).map(({ t, f, r }) => {
-      const alim = t.tipo === "alimentador" || t.tipo === "sub", max = alim ? MAX_ALIMENTADOR : MAX_DERIVACION, x = { nombre: t.nombre, alim, max, largo: num(f.largo), cable: f.cable, s: r.error ? null : r.s, pct: r.error || r.pct == null ? null : r.pct, error: r.error || "", ok: null, propone: null };
-      if (x.pct === null) return x; x.ok = x.pct <= max + 1e-6; if (!x.ok) { const S = A.serie(f.cable).S; for (let k = r.k + 1; k < S.length; k++) { const q = A.caida({ ...t, largo: x.largo, cable: f.cable, k }); if (q.pct <= max + 1e-6) { x.propone = S[k]; x.con = q.pct; break; } } } return x;
+      const alim = t.tipo === "alimentador" || t.tipo === "sub", max = alim ? MAX_ALIMENTADOR : MAX_DERIVACION, x = { nombre: t.nombre, alim, max, largo: num(f.largo), cable: f.cable, s: r.error ? null : r.s, par: r.par || 1, pct: r.error || r.pct == null ? null : r.pct, error: r.error || "", ok: null, propone: null };
+      if (x.pct === null) return x; x.ok = x.pct <= max + 1e-6; if (!x.ok) { const S = A.serie(f.cable).S; for (let k = r.k + 1; k < S.length; k++) { const q = A.caida({ ...t, largo: x.largo, cable: f.cable, k, par: x.par }); if (q.pct <= max + 1e-6) { x.propone = S[k]; x.con = q.pct; break; } } } return x;
     });
   }
 

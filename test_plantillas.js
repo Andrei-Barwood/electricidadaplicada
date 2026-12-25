@@ -1,0 +1,17 @@
+// Pasa las 24 plantillas por todos los cálculos: ninguna debe dejar errores ni avisos sin resolver. Uso: node test_plantillas.js
+const assert = require("assert"), P = require("./plantillas.js"), K = { C: require("./calculo-cargas.js"), A: require("./calculo-alimentadores.js"), K: require("./calculo-cortocircuito.js"), T: require("./calculo-tierra.js"), I: require("./calculo-iluminacion.js"), E: require("./calculo-emergencia.js") }, PR = require("./calculo-protecciones.js"), AR = require("./archivo-proyecto.js");
+const COMUNAS = ["Corral", "Futrono", "La Unión", "Lago Ranco", "Lanco", "Los Lagos", "Máfil", "Mariquina", "Paillaco", "Panguipulli", "Río Bueno", "Valdivia"];
+// Con el empalme mínimo de 25 A de las viviendas y el circuito de cocina de 16 A que exige el RIC N°10, 5.2, la razón es 1,56 y no llega a 1,6
+const SABIDO = { cabana: [/razón con Alimentador general es 1,56/], "casa-rural": [/razón con Alimentador general es 1,56/] };
+assert.strictEqual(P.LISTA.length, 24); assert.strictEqual(new Set(P.LISTA.map((t) => t.id)).size, 24); assert.deepStrictEqual([...new Set(P.LISTA.map((t) => t.comuna))].sort(), [...COMUNAS].sort()); let tramosTotal = 0; const kws = [];
+P.LISTA.forEach((t) => {
+  const p = P.armar(t, K), r = K.C.evaluar(p.cargas), tri = p.cargas.sistema === "tri", tr = K.A.arbol(K.A.desdeCargas(p.cargas, r), p.alimentadores, p.cargas), f = K.K.evaluar(tr, p.cortocircuito, p.cortocircuito.curvas, tri), co = PR.evaluar(f, p.protecciones, {}, "lineal"), q = K.T.resolver(p.tierra).q, luz = p.iluminacion.recintos.map((g) => K.I.resolver(g)), em = p.emergencia && K.E.evaluar(p.emergencia, { tri, iNormal: 0 });
+  const l = [...r.avisos, ...tr.flatMap((x) => (x.r.error ? [[`${x.t.nombre}: ${x.r.error}`]] : x.r.avisos)), ...f.filas.flatMap((x) => (x.avisos || [x.error]).map((y) => [`${x.q.t.nombre}: ${y}`])), ...co.avisos, ...K.T.contactos(f, p.tierra, q).filter((x) => x.ok === false || x.falta).map((x) => [`Contacto: ${x.t.nombre}`]), ...luz.flatMap((x) => (x.q ? x.avisos : [["Sin luz"]])), ...(em ? em.avisos : [])].map((x) => x[0]).filter((x) => !(SABIDO[t.id] || []).some((re) => re.test(x)));
+  assert.deepStrictEqual(l, [], `${t.id}: ${l.join(" | ")}`); assert.strictEqual(r.empalme.estado, "bien", t.id); assert(r.instalada <= 500 && q.R <= 20 && !p.mt, t.id); assert(tr.every((x) => +x.f.largo > 0), t.id); assert(p.reunion || p.alimentadores.habitual === "THHN");
+  // El THHN no va bajo tierra ni en recintos húmedos, y en locales de reunión no hay cables con halógenos
+  tr.forEach((x) => { if (x.f.cable === "THHN") assert(!t.humedo && x.f.metodo !== "D1", `${t.id}: ${x.t.nombre}`); if (p.reunion) assert(K.A.CABLES[x.f.cable].libre, `${t.id}: ${x.t.nombre}`); });
+  assert.deepStrictEqual(AR.desempaquetar(AR.empaquetar(p, [], "")).proyecto, JSON.parse(JSON.stringify(p)), t.id); tramosTotal += tr.length; kws.push(r.instalada);
+});
+assert(Math.min(...kws) < 3.5 && Math.max(...kws) > 480); kws.sort((a, b) => a - b).reduce((a, b) => { assert(b / a < 2.1, `Salto de ${a} a ${b} kW`); return b; });
+{ const propio = AR.nuevo({ alimentadores: { habitual: "THHN" }, verificacion: { inst: { nombre: "A", licencia: "B" } } }), p = P.armar(P.LISTA[0], K, propio); assert.strictEqual(p.verificacion.inst.nombre, "A"); assert.strictEqual(p.alimentadores.habitual, "THHN"); assert(p.alimentadores.filas.general.largo > 0); }
+console.log(`Plantillas: todo correcto (24 obras, ${tramosTotal} tramos, de ${Math.min(...kws).toFixed(1)} a ${Math.max(...kws).toFixed(0)} kW).`);

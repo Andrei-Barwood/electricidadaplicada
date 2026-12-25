@@ -55,4 +55,9 @@ r = A.dimensionar({ tipo: "enchufes", i: 9.8, idis: 9.8, in: 16, tres: false, la
 r = A.dimensionar({ tipo: "alimentador", i: 47, idis: 51, in: 63, tres: true, largo: 18, cable: "THHN", metodo: "B1", temp: 30, circuitos: 1, neutro: "nolineal", fp: 0.93 });
 assert.strictEqual(A.nombreSeccion("THHN", r.s, true), "6 AWG (13,3 mm²)"); assert.strictEqual(A.nombreSeccion("THHN", r.neutro), "4 AWG"); assert.strictEqual(A.nombreSeccion("THHN", 126.7), "250 kcmil");
 assert.strictEqual(A.serie("THHN").S.length, A.CALIBRES.length); assert(["A1", "B1"].every((m) => A.serie("THHN").CAPACIDAD[90][m].length === 17) && A.serie("THHN").DUCTOS.thhn.length === 17 && A.serie("THHN").R20.concentrico.length === 17);
+// Conductores en paralelo, RIC N°04, 5.28. 750 A en RV-K, tipo D1, 40 m
+{ const t = { tipo: "alimentador", i: 700, idis: 750, in: 800, tres: true, fp: 0.93, largo: 40, cable: "RVK", metodo: "D1", temp: 30, circuitos: 1, neutro: "lineal" }, r = A.dimensionar(t), f = A.factorTemperatura(30, 90, true);
+  assert(!r.error && r.par >= 2 && r.s >= 50 && r.capacidad >= 800, JSON.stringify(r)); assert(Math.abs(r.capacidad - A.CAPACIDAD[90].D1[r.k] * A.factorAgrupacion(3 * r.par) * f * r.par) < 1e-6); assert(A.dimensionar({ ...t, par: 1 }).error); if (r.par > 2) assert(A.dimensionar({ ...t, par: r.par - 1 }).error);
+  const uno = A.caida({ ...t, k: 10 }).pct, dos = A.caida({ ...t, k: 10, par: 2 }).pct; assert(Math.abs(uno / dos - 2) < 1e-9);
+  assert(A.dimensionar({ ...t, i: 60, idis: 60, in: 63, par: 2 }).s === 50); assert(A.dimensionar({ ...t, i: 60, idis: 60, in: 63, par: 2, forzada: 25 }).avisos.some(([, p]) => p === "RIC N°04, 5.28")); assert(A.dimensionar({ ...t, tipo: "motor" }).error); assert(A.dimensionar({ ...t, i: 60, idis: 60, in: 63 }).par === 1); assert(A.nombreJuego("RVK", 120, 2) === "2 × 120 mm²"); }
 console.log("Cálculo de alimentadores: todo correcto.");

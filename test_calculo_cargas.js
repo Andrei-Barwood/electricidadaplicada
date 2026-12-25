@@ -52,4 +52,7 @@ Object.values(C.EMPALMES).forEach((l) => l.slice(1).forEach(([a, kw], i) => asse
 // Reparto de fases
 const p = { ...base, sistema: "tri", consumidor: "comercio", alumbrado: [3000, 2000, 2000, 1000, 1000].map((otros) => ({ otros, fase: "L1" })) };
 assert(C.evaluar(p).desequilibrio > 1.9); C.equilibrar(p); cerca(C.evaluar(p).desequilibrio, 0, 1e-9, "3-2-2-1-1 reparte 3-3-3");
+// Factor de demanda de fuerza y climatización, solo con estudio (RIC N°03, 6.3)
+{ const p = { sistema: "tri", consumidor: "otro", viviendas: 1, fp: 0.93, alumbrado: [], fuerza: [{ clase: "motor", kw: "15", rpm: "1500", cantidad: 2 }], clima: [{ cantidad: 1, w: 10000, fase: "3F" }] }, u = C.evaluar(p), h = C.evaluar({ ...p, fd: 0.5 });
+  assert(Math.abs(u.demanda - 40) < 1e-9 && u.fd === 1 && !u.avisos.length); assert(Math.abs(h.demanda - 20) < 1e-9 && Math.abs(h.iMax - u.iMax / 2) < 1e-9 && h.instalada === u.instalada); assert.strictEqual(h.avisos.length, 1); assert.strictEqual(C.evaluar({ ...p, fd: 0.5, estudio: "Alternan" }).avisos.length, 0); assert.strictEqual(C.evaluar({ ...p, fd: 3 }).fd, 1); assert.strictEqual(C.evaluar({ ...p, fd: "" }).fd, 1); }
 console.log("Cálculo de cargas: todo correcto.");

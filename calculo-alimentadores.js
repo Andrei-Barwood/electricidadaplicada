@@ -54,6 +54,8 @@ const CalculoAlimentadores = (() => {
     const mm = `${Number(v).toLocaleString("es-CL", { maximumFractionDigits: 2 })} mm²`; if (!CABLES[cable].awg) return mm;
     const c = CALIBRES[AWG.S.indexOf(+v)]; return `${c} ${+c >= 250 ? "kcmil" : "AWG"}${detalle ? ` (${mm})` : ""}`;
   }
+  // Con conductores en paralelo: "2 × 4/0 AWG"
+  const nombreJuego = (cable, v, par, detalle) => `${par > 1 ? `${par} × ` : ""}${nombreSeccion(cable, v, detalle)}`;
   const resistencia = (cable, v) => { const q = serie(cable); return q.R20[CABLES[cable].r][q.S.indexOf(+v)]; };
 
   // Tabla 4.6
@@ -67,25 +69,30 @@ const CalculoAlimentadores = (() => {
   const proteccionPE = (s, l = S) => (s <= 25 ? s : s <= 50 ? siguiente(25, l) : siguiente(s / 2, l));
 
   const MINIMA = { alimentador: 4, sub: 2.5, iluminacion: 1.5, enchufes: 2.5, clima: 2.5, motor: 2.5 }; // RIC N°04, 5.4; RIC N°07, 5.5.1 y 7.3.4
-  const PROTECCIONES = [6, 10, 16, 20, 25, 30, 32, 35, 40, 50, 63, 80, 90, 100, 125, 150, 160, 200, 225, 250, 320, 350, 400, 450, 500, 630];
+  const PROTECCIONES = [6, 10, 16, 20, 25, 30, 32, 35, 40, 50, 63, 80, 90, 100, 125, 150, 160, 200, 225, 250, 320, 350, 400, 450, 500, 630, 800, 1000];
 
   // Caída en % para una sección. b = 2 en monofásico (ida y vuelta), 1 en trifásico
-  function caida({ i, largo, tres, fp, cable, k }) {
+  function caida({ i, largo, tres, fp, cable, k, par = 1 }) {
     const c = CABLES[cable], r = serie(cable).R20[c.r][k] * (1 + 0.00393 * (c.temp - 20)), sen = Math.sqrt(1 - fp * fp);
-    const v = ((tres ? 1 : 2) * i * (r * fp + X * sen) * largo) / 1000; // volts entre fase y neutro
+    const v = ((tres ? 1 : 2) * i * (r * fp + X * sen) * largo) / 1000 / par; // volts entre fase y neutro
     return { volts: tres ? v * RAIZ3 : v, pct: (v / VF) * 100 };
   }
 
   /* t = { tipo, i (corriente que circula), idis (corriente de diseño, con el 1,25 de motores y climatización), in (protección),
            tres, largo, cable, metodo, temp, circuitos, neutro: "lineal" | "nolineal" | "filtros", conNeutro, fp, forzada, previa (% aguas arriba) } */
+  const MAX_PAR = 6, MIN_PAR = 50; // RIC N°04, 5.28: en paralelo solo desde 50 mm², todos iguales y del mismo largo
   function dimensionar(t) {
+    const pedido = Math.min(MAX_PAR, Math.max(0, Math.round(+t.par || 0))), r = unaVez(t, pedido || 1); if (pedido || !r.error || !r.insuficiente || t.forzada || !["alimentador", "sub"].includes(t.tipo)) return r;
+    for (let par = 2; par <= MAX_PAR; par++) { const q = unaVez(t, par); if (!q.error) return q; } return r;
+  }
+  function unaVez(t, par) {
     const cable = CABLES[t.cable], { S, CAPACIDAD, DUCTOS } = serie(t.cable), tabla = CAPACIDAD[cable.temp][t.metodo], enterrado = t.metodo[0] === "D";
-    const activos = (t.tres ? 3 : 2) * Math.max(1, t.circuitos || 1), enDucto = ["A1", "A2", "B1", "B2", "D1"].includes(t.metodo);
-    const fn = enDucto ? factorAgrupacion(activos) : 1, ft = factorTemperatura(t.temp, cable.temp, enterrado);
+    const activos = (t.tres ? 3 : 2) * Math.max(1, t.circuitos || 1) * par, enDucto = ["A1", "A2", "B1", "B2", "D1"].includes(t.metodo);
+    const fn = enDucto || par > 1 ? factorAgrupacion(activos) : 1, ft = factorTemperatura(t.temp, cable.temp, enterrado);
     const pide = Math.max(t.idis || t.i, t.in || 0), minimo = Math.max(MINIMA[t.tipo], 0), previa = t.previa || 0, avisos = [];
     if (!ft) return { error: `Sobre 60 °C de ambiente la tabla 4.7 no da factor.`, avisos };
-    const capacidad = (k) => (tabla[k] ? tabla[k] * fn * ft : 0), con = (k) => (t.largo ? caida({ ...t, k }) : null);
-    const cumple = (k) => { const d = con(k); return { capacidad: capacidad(k) >= pide - 1e-6, minima: S[k] >= minimo, tramo: !d || d.pct <= MAX_TRAMO + 1e-6, total: !d || d.pct + previa <= MAX_TOTAL + 1e-6 }; };
+    const capacidad = (k) => (tabla[k] ? tabla[k] * fn * ft * par : 0), con = (k) => (t.largo ? caida({ ...t, k, par }) : null);
+    const cumple = (k) => { const d = con(k); return { capacidad: capacidad(k) >= pide - 1e-6, minima: S[k] >= (par > 1 ? MIN_PAR : minimo), tramo: !d || d.pct <= MAX_TRAMO + 1e-6, total: !d || d.pct + previa <= MAX_TOTAL + 1e-6 }; };
     const todos = (q) => q.capacidad && q.minima && q.tramo && q.total;
     let k = S.findIndex((s, n) => todos(cumple(n)));
     const auto = k, porque = [];
@@ -94,14 +101,14 @@ const CalculoAlimentadores = (() => {
       if (k > soloCapacidad) porque.push(!cumple(k - 1).minima ? "minima" : "caida"); else porque.push("capacidad");
     }
     if (t.forzada) k = S.indexOf(+t.forzada);
-    if (k < 0) return { error: previa >= MAX_TOTAL ? "El tramo anterior ya ocupa toda la caída permitida." : `No basta con ${nombreSeccion(t.cable, S[S.length - 1])}: se requieren conductores en paralelo o un tramo más corto.`, avisos, fn, ft, pide };
+    if (k < 0) return { error: previa >= MAX_TOTAL ? "El tramo anterior ya ocupa toda la caída permitida." : `No basta con ${nombreSeccion(t.cable, S[S.length - 1])}: se requieren conductores en paralelo o un tramo más corto.`, insuficiente: previa < MAX_TOTAL, par, avisos, fn, ft, pide };
     const s = S[k], q = cumple(k), d = con(k);
     const neutro = t.tres && t.conNeutro === false ? null : t.tres && t.neutro === "nolineal" ? siguiente(s * 1.5, S) : s; // RIC N°03, 6.4
     const pe = proteccionPE(s, S);
     if (["alimentador", "sub"].includes(t.tipo) && !cable.alimenta) avisos.push(["El cable H07Z1 no se permite como alimentador ni subalimentador.", "RIC N°04, tabla 4.2"]);
     if (t.reunion && !cable.libre) avisos.push(["En un local de reunión de personas el cable debe ser libre de halógenos.", "RIC N°04, 5.5"]);
     if (!q.capacidad) avisos.push([`Transporta ${Math.floor(capacidad(k) * 10) / 10} A y necesita ${Math.ceil(pide * 10) / 10} A.`, "RIC N°04, 6.2"]);
-    if (!q.minima) avisos.push([`La sección mínima es ${String(minimo).replace(".", ",")} mm².`, "RIC N°04, 5.4"]);
+    if (!q.minima) avisos.push(par > 1 ? ["En paralelo cada conductor es de 50 mm² o más.", "RIC N°04, 5.28"] : [`La sección mínima es ${String(minimo).replace(".", ",")} mm².`, "RIC N°04, 5.4"]);
     if (!q.tramo) avisos.push(["La caída del tramo supera el 3 %.", "RIC N°03, 5.1.3"]);
     if (!q.total) avisos.push(["La caída acumulada supera el 5 %.", "RIC N°03, 5.1.3"]);
 
@@ -112,7 +119,7 @@ const CalculoAlimentadores = (() => {
       if (Math.max(1, t.circuitos || 1) === 1 && fila) ducto = Math.max(fila[cantidad - 1], enterrado ? 25 : 0);
       else area = Infinity;
     }
-    return { s, k, auto: auto >= 0 ? S[auto] : null, neutro, pe, capacidad: capacidad(k), fn, ft, pide, activos, volts: d && d.volts, pct: d && d.pct, total: d && d.pct + previa, ducto, sinTabla: area === Infinity, porque: porque[0], ok: todos(q) && avisos.length === 0, avisos };
+    return { s, k, par, auto: auto >= 0 ? S[auto] : null, neutro, pe, capacidad: capacidad(k), fn, ft, pide, activos, volts: d && d.volts, pct: d && d.pct, total: d && d.pct + previa, ducto, sinTabla: area === Infinity, porque: porque[0], ok: todos(q) && avisos.length === 0, avisos };
   }
 
   const elegirProteccion = (i) => PROTECCIONES.find((q) => q >= i - 1e-6) || null;
@@ -156,13 +163,13 @@ const CalculoAlimentadores = (() => {
      Devuelve [{ t: tramo, f: lo elegido, r: resultado, padre }]. */
   function arbol(base, e, cargas) {
     const tri = cargas.sistema === "tri", temp = +e.temp || 30;
-    const dim = (t0, previa) => { const f = ajuste(t0, e), t = +f.in && t0.in ? { ...t0, in: +f.in, propuesta: t0.in } : t0; return { t, f, r: dimensionar({ ...t, largo: +f.largo || 0, cable: f.cable, metodo: f.metodo, circuitos: +f.circuitos || 1, forzada: f.seccion || null, temp, neutro: e.neutro, reunion: e.reunion, previa }) }; };
+    const dim = (t0, previa) => { const f = ajuste(t0, e), t = +f.in && t0.in ? { ...t0, in: +f.in, propuesta: t0.in } : t0; return { t, f, r: dimensionar({ ...t, largo: +f.largo || 0, cable: f.cable, metodo: f.metodo, circuitos: +f.circuitos || 1, forzada: f.seccion || null, par: +f.par || 0, temp, neutro: e.neutro, reunion: e.reunion, previa }) }; };
     const general = dim(base[0], 0), circuitos = base.slice(1), g = general.r.total || 0;
     const padre = (t) => { const d = ajuste(t, e).desde; return e.subs.some((s) => s.id === d) ? d : "general"; };
     const subs = e.subs.map((s) => dim({ id: s.id, nombre: s.nombre, desde: "Tablero general", hasta: s.nombre, tipo: "sub", tres: tri, fase: "3F", fp: +cargas.fp || 0.93, ...cargaDe(circuitos.filter((t) => padre(t) === s.id), tri) }, g));
     return [general, ...subs.flatMap((s) => [s, ...circuitos.filter((t) => padre(t) === s.t.id).map((t) => ({ ...dim({ ...t, desde: s.t.nombre }, s.r.total || g), padre: s.t.id }))]), ...circuitos.filter((t) => padre(t) === "general").map((t) => ({ ...dim(t, g), padre: "general" }))];
   }
 
-  return { serie, nombreSeccion, resistencia, CALIBRES, PROTECCIONES, X, cargaDe, NUEVO, ajuste, arbol, S, CABLES, METODOS, CAPACIDAD, DUCTOS, R20, MAX_TRAMO, MAX_TOTAL, factorAgrupacion, factorTemperatura, proteccionPE, caida, dimensionar, desdeCargas };
+  return { serie, nombreSeccion, nombreJuego, MAX_PAR, resistencia, CALIBRES, PROTECCIONES, X, cargaDe, NUEVO, ajuste, arbol, S, CABLES, METODOS, CAPACIDAD, DUCTOS, R20, MAX_TRAMO, MAX_TOTAL, factorAgrupacion, factorTemperatura, proteccionPE, caida, dimensionar, desdeCargas };
 })();
 if (typeof module !== "undefined") module.exports = CalculoAlimentadores;

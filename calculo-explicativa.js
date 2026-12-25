@@ -42,10 +42,10 @@ const CalculoExplicativa = (() => {
     d.tramos.forEach(({ t, f, r }) => {
       const L = +f.largo || 0, c = A.CABLES[f.cable].nombre, tres = Boolean(t.tres), troncal = t.tipo === "alimentador" || t.tipo === "sub", In = t.in || 0;
       if (!L) faltan.push(t.nombre); else {
-        const n = tres ? 3 : 1, igual = r.pe === r.s && (!r.neutro || r.neutro === r.s);
-        if (MULTI.includes(f.metodo) && igual) suma("Conductores", `Cable multiconductor ${c}, ${n + (r.neutro ? 1 : 0) + 1} × ${nombreS(f.cable, r.s)}`, "m", L * k);
-        else { (tres ? ["L1", "L2", "L3"] : [d.tri && COLOR[t.fase] ? t.fase : "L1"]).forEach((x) => suma("Conductores", `${c} de ${nombreS(f.cable, r.s)}, ${COLOR[x]}`, "m", L * k)); if (r.neutro) suma("Conductores", `${c} de ${nombreS(f.cable, r.neutro)}, ${COLOR.N}`, "m", L * k); suma("Conductores", `${c} de ${nombreS(f.cable, r.pe)}, ${COLOR.PE}`, "m", L * k); }
-        if (r.ducto) suma("Canalizaciones", `Ducto de ${r.ducto} mm, ${LUGAR[f.metodo] || "a la vista"}`, "m", L * k); else if (["E", "F"].includes(f.metodo)) suma("Canalizaciones", "Bandeja o escalerilla con tapa y soportes", "m", L * k);
+        const par = r.par || 1, n = tres ? 3 : 1, igual = r.pe === r.s && (!r.neutro || r.neutro === r.s);
+        if (MULTI.includes(f.metodo) && igual) suma("Conductores", `Cable multiconductor ${c}, ${n + (r.neutro ? 1 : 0) + 1} × ${nombreS(f.cable, r.s)}`, "m", L * k * par);
+        else { (tres ? ["L1", "L2", "L3"] : [d.tri && COLOR[t.fase] ? t.fase : "L1"]).forEach((x) => suma("Conductores", `${c} de ${nombreS(f.cable, r.s)}, ${COLOR[x]}`, "m", L * k * par)); if (r.neutro) suma("Conductores", `${c} de ${nombreS(f.cable, r.neutro)}, ${COLOR.N}`, "m", L * k * par); suma("Conductores", `${c} de ${nombreS(f.cable, r.pe)}, ${COLOR.PE}`, "m", L * k * par); }
+        if (r.ducto) suma("Canalizaciones", `Ducto de ${r.ducto} mm, ${LUGAR[f.metodo] || "a la vista"}`, "m", L * k * par); else if (["E", "F"].includes(f.metodo)) suma("Canalizaciones", "Bandeja o escalerilla con tapa y soportes", "m", L * k);
       }
       const curva = d.curva(t.id), kA = d.poder(t.id), polos = troncal ? (tres ? 4 : 2) : tres ? 3 : 1;
       if (curva === "M") suma("Protecciones", `Guardamotor tripolar, ajuste a ${num(t.i, 1)} A`, "un", 1); else if (In) suma("Protecciones", `Termomagnético ${polos}P, ${curva === "R" ? "regulable" : `curva ${curva}`}, ${In} A${kA ? `, ${num(kA)} kA` : ""}`, "un", 1);

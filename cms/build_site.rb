@@ -72,6 +72,10 @@ module SubestacionesCMS
       eficiencia.css
       eficiencia.js
       calculo-eficiencia.js
+      plantillas.html
+      plantillas.css
+      plantillas.js
+      selector-plantillas.js
       formulas.js
       memoria.js
       memoria-capitulos.js
