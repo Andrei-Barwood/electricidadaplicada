@@ -269,8 +269,8 @@ const Aparatos3D = (() => {
       bornes: bornes(...[c.l1, c.l2, c.l3].map((n, i) => [n, [P[i], 4.0, 5.9], ARRIBA]), ...[c.t1, c.t2, c.t3].map((n, i) => [n, [P[i], -2.35, 5.2], ABAJO]),
         ...[c.nc95, c.nc96, c.no97, c.no98].map((n, i) => [n, [A[i], -1.06, 6.1], ABAJO])),
       zonas: [
-        { p: [-1.55, 1.35, 6.9], r: 0.5, texto: "Probar el disparo", al: () => { c.tripped = true; } },
-        { p: [-1.55, 2.25, 7.0], r: 0.5, texto: "Reponer", al: () => { c.tripped = false; } },
+        { p: [-1.55, 1.35, 6.9], r: 0.5, texto: "Probar el disparo", al: () => { if (c.disparar) c.disparar(true); else c.tripped = true; } },
+        { p: [-1.55, 2.25, 7.0], r: 0.5, texto: "Reponer", al: () => { if (c.disparar) c.disparar(false); else c.tripped = false; } },
       ],
       soloZonas: true, estado: () => (c.tripped ? "Disparado" : ""),
       animar(seguir) {
@@ -415,7 +415,7 @@ const Aparatos3D = (() => {
   }
   function temporizador(c, T) {
     const { K, eje, fundir, letrero, borne } = T, { M, grupo, placa, bloque } = K;
-    const g = grupo(placa(M.base, 5.4, 5.2, 0.25, 0, 5), letrero(c.label, 4.8, 0.7, 0, 1.6, 5.01, { color: CLARA }), eje(M.carrete, 0.95, 5, 5.3, 0, -0.1), letrero(`${c.delayMs / 1000} s`, 2.4, 0.6, 0, -1.7, 5.01, { color: CLARA }));
+    const g = grupo(placa(M.base, 5.4, 5.2, 0.25, 0, 5), letrero(c.label, 4.8, 0.7, 0, 1.6, 5.01, { color: CLARA }), eje(M.carrete, 0.95, 5, 5.3, 0, -0.1), letrero(c.delayMs ? `${c.delayMs / 1000} s` : "Por ajustar", 2.4, 0.6, 0, -1.7, 5.01, { color: CLARA }));
     const lista = [[c.a1, -1.8, 1], [c.nc1, 0, 1], [c.no1, 1.8, 1], [c.a2, -1.8, -1], [c.nc2, 0, -1], [c.no2, 1.8, -1]];
     lista.forEach(([n, x, s]) => g.add(...borne(x, s * 3.15, 1.5), letrero(n.label, 1.2, 0.42, x, s * 2.3, 5.01, { color: CLARA })));
     const aguja = bloque(M.oro, [-0.07, 0.07], [0, 0.85], [5.3, 5.36]), giro = grupo(aguja); giro.position.y = -0.1;
@@ -693,10 +693,16 @@ const Aparatos3D = (() => {
     return { grupo: fundir(g), medidas: [m * 2 + 0.7, 6.5], bornes: bornes(...lista) };
   }
   // Obra en ejecución: los mismos cuerpos, con lo elegido o lo ocurrido bajo cada aparato
-  const OBRA = { ...SOLAR, tm1: modular, electrodo, equipo: carga, clima: carga, equipo3: carga, barras: barrasObra };
+  // En una obra el motor lleva además su borne de tierra
+  function motorObra(c, T) {
+    const { K, X, fundir, letrero, borne } = T, { grupo, bloque } = K, r = motor(c, T), x = 3.15, y = 4.1; r.grupo.add(fundir(grupo(bloque(X.negro, [2.45, 3.85], [y - 0.75, y + 0.5], [0, 0.6]), ...borne(x, y, 1, X.tierra), letrero("PE", 0.9, 0.42, x, y - 0.62, 0.61, { color: CLARA }))));
+    return { ...r, medidas: [7.7, 9.1], bornes: [...r.bornes, ...bornes([c.pe, [x, y, 1.15], ARRIBA])] };
+  }
+  const relojObra = (c, T) => { const r = temporizador(c, T); return { ...r, estado: () => c.dicho || r.estado() }; };
+  const OBRA = { ...SOLAR, tm1: modular, sec4: modular, electrodo, equipo: carga, clima: carga, equipo3: carga, barras: barrasObra, red3s: SOLAR.red3, contactor, rele: releTermico, temporizador: relojObra, pulsador: mando22, piloto: mando22, motor: motorObra, variador };
 
   const FABRICA = {
-    EquipoObra: (c, T) => ({ ...OBRA[c.tipo](c, T), estado: () => c.aviso }),
+    EquipoObra: (c, T) => { const q = (OBRA[c.tipo] || carga)(c, T), dicho = q.estado; return { ...q, estado: () => c.aviso || (dicho && c.dinamico ? dicho() : "") }; },
     EquipoSolar: (c, T) => SOLAR[c.tipo](c, T),
     Contactor: contactor, ReleTermico: releTermico, Motor3Phase: motor, Pushbutton: mando22, LamparaPiloto: mando22,
     Source3Phase: alimentacion, BarraTetrapolar: barras, BarraBipolar: barras, VFD: variador, PLCLogo: plc, Timer: temporizador, PanelSolar: panelSolar,

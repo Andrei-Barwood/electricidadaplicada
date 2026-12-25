@@ -121,6 +121,9 @@ module SubestacionesCMS
       ejecucion.css
       ejecucion.js
       calculo-ejecucion.js
+      calculo-hojas.js
+      calculo-partidores.js
+      calculo-montaje.js
       tablero3d.css
       caja-riel.js
       modelo-contactor.js

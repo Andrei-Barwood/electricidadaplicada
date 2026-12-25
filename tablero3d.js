@@ -25,7 +25,7 @@ const Tablero3D = (() => {
     enFalla: () => circuitAnalysis.culpables || new Set(circuitAnalysis.culpable ? [circuitAnalysis.culpable] : []),
     guardar: () => recordar(),
     repetido: (a, b) => repetido(a, b),
-    apretar() {}, soltar() {},
+    apretar(c) { if (c.onPress) c.onPress(); }, soltar() { if (typeof soltarTodo === "function") soltarTodo(); },
     accionar(c) { c.onPress(); analizarCircuito(); },
   } : INDUSTRIAL ? {
     sueltos: () => [],

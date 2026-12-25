@@ -17,7 +17,7 @@
     <header class="topbar">
       <p class="eyebrow"><a href="index.html" style="color:inherit; display:inline-block; padding:10px 0;">← Electricidad Aplicada</a></p>
       <h1>Ejecución de obras</h1>
-      <label class="level-picker">Obra<select id="obra"></select></label>
+      <div class="elige"><label class="level-picker">Obra<select id="obra"></select></label><label class="level-picker" hidden>Parte de la obra<select id="hoja"></select></label></div>
       <p class="intro" id="obra-texto"></p>
       <a class="salto" href="plantillas.html">Ver las plantillas</a>
     </header>
@@ -35,6 +35,7 @@
       <div class="mano" role="group" aria-label="Cable en la mano">
         <label>Cable<select id="cable"></select></label>
         <label>Sección<select id="seccion"></select></label>
+        <label hidden>Cables por fase<select id="juego"></select></label>
         <div id="colores" role="group" aria-label="Color"></div>
       </div>
       <div class="toolbar">
@@ -55,12 +56,14 @@
       <div><dl id="medidores"></dl><p id="desvio" class="suave" aria-live="polite"></p>
       <h3>Secuencímetro</h3><div class="mide"><label>Punto<select id="punto"></select></label><button type="button" class="button" id="medir">Medir</button></div><p id="lectura" role="status"></p></div></div>
     </section>
-    <section class="status-card ancha"><h2>El tablero</h2>
-      <div id="gabinete"><label>Gabinete<select id="modulos"></select></label><label class="casilla"><input type="checkbox" id="bandeja" /><span>Con bandejas portaconductores</span></label></div>
+    <section class="status-card ancha"><h2 id="t-tablero">El tablero</h2>
+      <label class="partida" hidden>Tipo de partida<select id="partida"></select></label>
+      <ul id="ajustes"></ul>
+      <div id="gabinete"><label>Gabinete<select id="modulos"></select></label><label class="casilla"><input type="checkbox" id="bandeja" /><span>Con bandejas portaconductores</span></label><label class="casilla" hidden><input type="checkbox" id="medida" /><span>Con instrumentos de tensión y corriente por fase</span></label></div>
       <ul id="protecciones"></ul></section>
     <section class="status-grid">
       <article class="status-card"><h2 id="t-revision">Revisión</h2><div id="resultado"></div></article>
-      <article class="status-card"><h2>Las cargas</h2><ul id="cargas"></ul></article>
+      <article class="status-card"><h2 id="t-cargas">Las cargas</h2><ul id="cargas"></ul></article>
     </section>
     <p class="disclaimer">Los circuitos, las secciones y las protecciones salen de la plantilla. La disposición del tablero es una propuesta. Es práctica académica: enseña orden y criterio, y no reemplaza el trabajo en terreno ni la licencia SEC.</p>
   </main>
@@ -77,6 +80,9 @@
 <script src="calculo-piscinas.js"></script>
 <script src="plantillas.js"></script>
 <script src="calculo-ejecucion.js"></script>
+<script src="calculo-hojas.js"></script>
+<script src="calculo-partidores.js"></script>
+<script src="calculo-montaje.js"></script>
 <script src="plano-equipos.js"></script>
 <script src="ejecucion.js"></script>
 <script src="vendor/three.min.js"></script>

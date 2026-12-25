@@ -1,0 +1,24 @@
+/* Montaje de una obra completa: qué hojas tiene, cómo se arma cada una y cuánto falta. Solo cálculo, sin página.
+   Las hojas de clase "tablero" las lleva calculo-ejecucion.js; las demás, calculo-hojas.js. raiz es lo guardado de la obra:
+   el estado del tablero general, más raiz.hojas = { id: estado } y raiz.partida = { circuito: tipo } */
+const CalculoMontaje = (() => {
+  "use strict";
+
+  const nodo = typeof module !== "undefined", q = (n, g) => (nodo ? require(n) : g()), A = q("./calculo-alimentadores.js", () => CalculoAlimentadores), J = q("./calculo-ejecucion.js", () => CalculoEjecucion), H = q("./calculo-hojas.js", () => CalculoHojas), PT = q("./calculo-partidores.js", () => CalculoPartidores);
+  const motorDe = (o, x) => ({ id: x.t.id, nombre: x.t.nombre, kw: x.t.kw, i: x.t.i, cable: x.f.cable, metodo: x.f.metodo, s: x.r.s, pe: x.r.pe, habitual: o.p.alimentadores.reunion ? "H07Z1" : o.p.alimentadores.habitual === "THHN" ? "THHN" : "H07V", mojado: o.mojados.includes(x.t.id), reunion: o.reunion });
+  const esMotor = (x) => x.t.tipo === "motor" && !x.t.in;
+
+  // Hojas de la obra, en el orden en que se construyen
+  function plan(p0, t, raiz = {}) {
+    const l = []; J.tableros(p0, raiz.fases || null).forEach((h) => {
+      l.push({ id: h.id, nombre: h.nombre, grupo: "Tableros", clase: "tablero", abre: () => J.obra(p0, t, raiz.fases || null, h.id) }); let o = null; const ob = () => (o = o || J.obra(p0, t, raiz.fases || null, h.id));
+      h.circuitos.forEach((id) => { const x = ob().circuitos.find((c) => c.t.id === id); if (!x || !esMotor(x)) return; const base = PT.habitual(x.t.kw), tipo = (raiz.partida || {})[id] || base; l.push({ id: `p-${id}`, nombre: `Partidor de ${x.t.nombre}`, grupo: `Partidores del ${h.nombre[0].toLowerCase()}${h.nombre.slice(1)}`, clase: "partidor", circuito: id, tipo, firma: [tipo, x.t.kw, x.f.cable, x.f.metodo, x.r.s, ob().mojados.includes(id)].join("|"), abre: () => PT.hoja(motorDe(ob(), x), tipo) }); });
+    });
+    return l;
+  }
+  const motor = (o) => (o.H ? H : J), estadoDe = (raiz, id) => (id === "general" ? raiz : (raiz.hojas || {})[id]), lista = (raiz, id) => Boolean((estadoDe(raiz, id) || {}).hecha);
+  // Hojas que piden lo mismo que otra: su montaje se puede repetir
+  const iguales = (l, id) => { const x = l.find((h) => h.id === id); return x && x.firma ? l.filter((h) => h.id !== id && h.firma === x.firma) : []; };
+  return { plan, motor, estadoDe, lista, iguales, esMotor };
+})();
+if (typeof module !== "undefined") module.exports = CalculoMontaje;
