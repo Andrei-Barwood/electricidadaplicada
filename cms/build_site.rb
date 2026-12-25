@@ -159,6 +159,7 @@ module SubestacionesCMS
       conmutador-924.js
       _headers
       favicon.jpeg
+      vista-previa.jpg
     ].freeze
 
     module_function
