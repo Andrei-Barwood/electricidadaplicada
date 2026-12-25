@@ -12,6 +12,7 @@ const CalculoCortocircuito = (() => {
   const CURVAS = { B: ["Curva B", 5], C: ["Curva C", 10], D: ["Curva D", 20], M: ["Guardamotor", 13], R: ["Regulable, a 10 In", 10] };
   const HABITUAL = { alimentador: "D", sub: "D", iluminacion: "B", enchufes: "C", motor: "M", clima: "C" }; // RIC N°10, 5.1.4.2
 
+  const habitual = (t) => (t.ascensor ? "C" : HABITUAL[t.tipo]); // el ascensor parte con variador, sin golpe de corriente
   const mas = (a, b) => ({ r: a.r + b.r, x: a.x + b.x }), modulo = (z) => Math.hypot(z.r, z.x);
 
   /* Red hasta el empalme. f = { tipo: "trafo", kva, ucc, largo, seccion, material } o { tipo: "dato", ka }.
@@ -56,7 +57,7 @@ const CalculoCortocircuito = (() => {
       const nk = k * (r.par || 1), energia = (nk * r.s) ** 2, tFase = energia / iMax ** 2, tPe = (nk * r.pe) ** 2 / iTierra ** 2, aguanta = Math.min(tFase, tPe), limite = tPe < tFase ? (nk * r.pe) ** 2 : energia;
       const termico = aguanta >= 0.1 ? "bien" : "ficha"; // bajo 0,1 s manda la energía que deja pasar la protección
       // Disparo con la falla más débil: fase a tierra o a neutro, al final, con el conductor caliente
-      const curva = CURVAS[curvas[t.id]] ? curvas[t.id] : HABITUAL[t.tipo], nominal = t.tipo === "motor" && !t.in ? t.i : t.in, umbral = CURVAS[curva][1] * nominal;
+      const curva = CURVAS[curvas[t.id]] ? curvas[t.id] : habitual(t), nominal = t.tipo === "motor" && !t.in ? t.i : t.in, umbral = CURVAS[curva][1] * nominal;
       const dispara = z.completo ? iMin >= umbral : null;
       if (dispara === false) avisos.push(`La falla al final es de ${Math.floor(iMin)} A y la protección pide ${Math.ceil(umbral)} A para abrir al instante.`);
       return { q, iMax, iFin, iMin: z.completo ? iMin : null, pide, poder, energia: limite, aguanta: Math.min(5, aguanta), termico, curva, umbral, dispara, avisos, z, ini };
@@ -64,6 +65,6 @@ const CalculoCortocircuito = (() => {
     return { z0, iEmpalme: maxima(z0), filas };
   }
 
-  return { X, CMAX, CMIN, RHO, CURVAS, HABITUAL, PODERES, red, evaluar, modulo };
+  return { X, CMAX, CMIN, RHO, CURVAS, HABITUAL, habitual, PODERES, red, evaluar, modulo };
 })();
 if (typeof module !== "undefined") module.exports = CalculoCortocircuito;

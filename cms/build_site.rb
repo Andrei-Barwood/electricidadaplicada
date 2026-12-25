@@ -77,6 +77,10 @@ module SubestacionesCMS
       plantillas.js
       plantillas-salud.js
       selector-plantillas.js
+      ascensores.html
+      ascensores.css
+      ascensores.js
+      calculo-ascensores.js
       recintos.html
       recintos.css
       recintos.js

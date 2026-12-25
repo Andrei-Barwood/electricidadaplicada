@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ascensores y escaleras mecánicas, RIC N°11</title>
+  <meta name="description" content="Calcula la instalación de ascensores según el RIC N°11: potencia del motor, factor de demanda por cantidad, alimentador, protecciones, circuitos de cabina y pozo, con memoria en PDF." />
+  <link rel="icon" href="favicon.jpeg?v=1" type="image/jpeg" />
+  <link rel="apple-touch-icon" href="favicon.jpeg?v=1" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://electricidadaplicada.app/ascensores.html" />
+  <meta property="og:title" content="Ascensores y escaleras mecánicas, RIC N°11" />
+  <meta property="og:description" content="Calcula la instalación de ascensores según el RIC N°11: potencia del motor, factor de demanda por cantidad, alimentador, protecciones, circuitos de cabina y pozo, con memoria en PDF." />
+  <meta property="og:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta property="og:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Ascensores y escaleras mecánicas, RIC N°11" />
+  <meta name="twitter:description" content="Calcula la instalación de ascensores según el RIC N°11: potencia del motor, factor de demanda por cantidad, alimentador, protecciones, circuitos de cabina y pozo, con memoria en PDF." />
+  <meta name="twitter:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta name="twitter:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,650&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    (function () {
+      var t;
+      try { t = localStorage.getItem("ea-theme"); } catch (e) { t = null; }
+      if (t !== "day" && t !== "night") {
+        t = window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
+      }
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="portada.css" />
+  <link rel="stylesheet" href="proyecto.css" />
+  <link rel="stylesheet" href="ascensores.css" />
+</head>
+<body class="pagina">
+  <div class="lamina" aria-hidden="true"></div>
+
+  <header class="barra">
+    <a class="marca" href="index.html">Electricidad Aplicada</a>
+    <nav class="capitulos" aria-label="Diagnósticos del proyecto" id="pasos"></nav>
+    <div class="tema" role="group" aria-label="Tema de color">
+      <button type="button" id="theme-day">Día</button>
+      <button type="button" id="theme-night">Noche</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="entrada">
+      <h1>Ascensores</h1>
+      <p class="bajada">Mientras una cabina sube, su contrapeso baja. El motor solo vence la diferencia, y mientras más ascensores hay, menos parten juntos.</p>
+    </div>
+
+    <section class="vista" aria-labelledby="veredicto">
+      <svg viewBox="-180 -140 360 284" role="img" aria-label="Corte de las cajas de ascensor, con cabina, contrapeso y cable viajero"><g id="corte"></g></svg>
+      <div aria-live="polite">
+        <h2 id="veredicto"></h2>
+        <dl class="fic" id="grupo"></dl>
+        <ul class="lista mal" id="avisos"></ul>
+        <ul class="lista" id="falta"></ul>
+      </div>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-al">
+      <h2 id="t-al">El alimentador</h2>
+      <div class="ajustes">
+        <div class="campo corto"><label for="L">Tablero general a ascensores, m</label><input type="text" inputmode="decimal" id="L" data-k="L" autocomplete="off" /></div>
+        <div class="campo corto"><label for="otros">Otras cargas en la línea, kW</label><input type="text" inputmode="decimal" id="otros" data-k="otros" autocomplete="off" placeholder="Opcional" /></div>
+        <div class="campo"><label for="metodo">Instalación</label><select id="metodo" data-k="metodo"><option value="B1">En ducto a la vista</option><option value="A1">En ducto embutido</option><option value="E">En bandeja</option><option value="D1">En ducto enterrado</option></select></div>
+        <label class="casilla"><input type="checkbox" id="sala" data-k="sala" /><span>Con sala de máquinas</span></label>
+      </div>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-eq">
+      <h2 id="t-eq">Los equipos</h2>
+      <div class="ajustes"><div class="campo"><label for="tipo-nuevo">Agregar un equipo</label><select id="tipo-nuevo"></select></div><button type="button" class="boton segundo" id="agregar">Agregar</button></div>
+      <ul id="equipos"></ul>
+    </section>
+
+    <div class="acciones">
+      <button type="button" class="boton" id="bajar">Descargar memoria</button>
+      <button type="button" class="boton segundo" id="a-cargas">Llevar a Cargas</button>
+      <button type="button" class="boton segundo" id="a-emergencia" hidden>Llevar a Emergencia</button>
+    </div>
+    <p class="suave" id="llevado" role="status"></p>
+
+    <div id="con">
+      <section class="bloque" aria-labelledby="t-cir"><h2 id="t-cir">Circuitos aparte del motor</h2><ul id="circuitos"></ul></section>
+      <section class="bloque" aria-labelledby="t-items"><h2 id="t-items">Lo que también exige el pliego</h2><ul id="items"></ul></section>
+    </div>
+
+    <p class="suave norma">Según el RIC N°11, sección 8, y el RIC N°07, tabla 7.1. La potencia se estima con 75 kg por persona, contrapeso a media carga y rendimientos usuales: cuando tengas la placa del controlador, usa su corriente. Aquí se calcula la parte eléctrica. La mecánica, el montaje y la certificación del ascensor los hace la empresa autorizada. Es una guía académica: revisa los textos vigentes en <a href="https://www.sec.cl/" target="_blank" rel="noopener">sec.cl</a>.</p>
+  </main>
+
+  <footer class="pie">
+      <p>Andres Barbudo Rodriguez, CFT de Paillaco</p>
+      <p>Contacto personal: <a href="https://wa.me/56975622259" target="_blank" rel="noopener">WhatsApp +56 9 7562 2259</a></p>
+      <p>Material de apoyo académico.</p>
+  </footer>
+
+  <script src="vendor/jspdf.umd.min.js" defer></script>
+  <script src="vendor/fuente-formulas.js" defer></script>
+  <script src="proyecto.js" defer></script>
+  <script src="archivo-proyecto.js" defer></script>
+  <script src="calculo-cargas.js" defer></script>
+  <script src="calculo-alimentadores.js" defer></script>
+  <script src="calculo-cortocircuito.js" defer></script>
+  <script src="calculo-tierra.js" defer></script>
+  <script src="calculo-iluminacion.js" defer></script>
+  <script src="calculo-protecciones.js" defer></script>
+  <script src="calculo-solar.js" defer></script>
+  <script src="calculo-eolica.js" defer></script>
+  <script src="calculo-emergencia.js" defer></script>
+  <script src="calculo-eficiencia.js" defer></script>
+  <script src="calculo-recintos.js" defer></script>
+  <script src="calculo-ascensores.js" defer></script>
+  <script src="formulas.js" defer></script>
+  <script src="memoria.js" defer></script>
+  <script src="memoria-capitulos.js" defer></script>
+  <script src="ascensores.js" defer></script>
+</body>
+</html>
