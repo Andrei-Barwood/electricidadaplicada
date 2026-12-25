@@ -6,7 +6,7 @@ const CalculoHojas = (() => {
 
   const A = typeof module !== "undefined" ? require("./calculo-alimentadores.js") : CalculoAlimentadores, FA = ["L1", "L2", "L3"], VF = 220, HEX = Math.sqrt(3) / 2, VOLT = [[VF, 0], [-VF / 2, -VF * HEX], [-VF / 2, VF * HEX]];
   const COLORES = { azul: ["Azul", "#6D78DB"], negro: ["Negro", "#15151d"], rojo: ["Rojo", "#ED4329"], blanco: ["Blanco", "#F4F6FA"], verde: ["Verde", "#3E9B4F"] }, FASES = ["azul", "negro", "rojo"]; // RIC N°04, 5.32
-  const modulo = ([a, b]) => Math.hypot(a, b), resta = (a, b) => [a[0] - b[0], a[1] - b[1]], esFase = (p) => p[0] === "L", minus = (t) => t[0].toLowerCase() + t.slice(1), mayus = (t) => t[0].toUpperCase() + t.slice(1), num = (v, d = 1) => Number(v).toLocaleString("es-CL", { maximumFractionDigits: d });
+  const modulo = ([a, b]) => Math.hypot(a, b), resta = (a, b) => [a[0] - b[0], a[1] - b[1]], esFase = (p) => p[0] === "L", minus = (t) => (/^[A-ZÁÉÍÓÚ]{2}/.test(t) ? t : t[0].toLowerCase() + t.slice(1)), mayus = (t) => t[0].toUpperCase() + t.slice(1), num = (v, d = 1) => Number(v).toLocaleString("es-CL", { maximumFractionDigits: d });
   const capacidad = (c, s, metodo = "A1") => { const q = A.serie(c), t = q.CAPACIDAD[A.CABLES[c].temp][metodo] || q.CAPACIDAD[A.CABLES[c].temp].A1; return t[q.S.indexOf(+s)] || 0; };
 
   /* Tensión de cada punto por el método de los nodos. ramas: [punto, punto, conductancia]; fijas: Map(punto -> [real, imaginaria]) */

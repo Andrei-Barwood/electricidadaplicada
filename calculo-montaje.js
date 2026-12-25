@@ -4,7 +4,7 @@
 const CalculoMontaje = (() => {
   "use strict";
 
-  const nodo = typeof module !== "undefined", q = (n, g) => (nodo ? require(n) : g()), A = q("./calculo-alimentadores.js", () => CalculoAlimentadores), J = q("./calculo-ejecucion.js", () => CalculoEjecucion), H = q("./calculo-hojas.js", () => CalculoHojas), PT = q("./calculo-partidores.js", () => CalculoPartidores), PL = q("./calculo-paralelo.js", () => CalculoParalelo), EM = q("./calculo-emergencia.js", () => CalculoEmergencia), TR = q("./calculo-transferencia.js", () => CalculoTransferencia), SG = q("./calculo-seguridad.js", () => CalculoSeguridad), RE = q("./calculo-recintos.js", () => CalculoRecintos), SA = q("./calculo-salas.js", () => CalculoSalas), AS = q("./calculo-ascensores.js", () => CalculoAscensores), PI = q("./calculo-piscinas.js", () => CalculoPiscinas), ES = q("./calculo-especiales.js", () => CalculoEspeciales);
+  const nodo = typeof module !== "undefined", q = (n, g) => (nodo ? require(n) : g()), A = q("./calculo-alimentadores.js", () => CalculoAlimentadores), J = q("./calculo-ejecucion.js", () => CalculoEjecucion), H = q("./calculo-hojas.js", () => CalculoHojas), PT = q("./calculo-partidores.js", () => CalculoPartidores), PL = q("./calculo-paralelo.js", () => CalculoParalelo), EM = q("./calculo-emergencia.js", () => CalculoEmergencia), TR = q("./calculo-transferencia.js", () => CalculoTransferencia), SG = q("./calculo-seguridad.js", () => CalculoSeguridad), RE = q("./calculo-recintos.js", () => CalculoRecintos), SA = q("./calculo-salas.js", () => CalculoSalas), AS = q("./calculo-ascensores.js", () => CalculoAscensores), PI = q("./calculo-piscinas.js", () => CalculoPiscinas), ES = q("./calculo-especiales.js", () => CalculoEspeciales), PB = q("./calculo-pruebas.js", () => CalculoPruebas);
   const motorDe = (o, x) => ({ id: x.t.id, nombre: x.t.nombre, kw: x.t.kw, i: x.t.i, cable: x.f.cable, metodo: x.f.metodo, s: x.r.s, pe: x.r.pe, habitual: o.p.alimentadores.reunion ? "H07Z1" : o.p.alimentadores.habitual === "THHN" ? "THHN" : "H07V", mojado: o.mojados.includes(x.t.id), reunion: o.reunion });
   const esMotor = (x) => x.t.tipo === "motor" && !x.t.in;
 
@@ -40,7 +40,8 @@ const CalculoMontaje = (() => {
     });
     l.push(...especiales(p0, t, raiz.fases || null), ...salas(p0), ...emergencia(p0, tablero(p0, t, raiz.fases || null))); return l;
   }
-  const motor = (o) => (o.H ? H : J), estadoDe = (raiz, id) => (id === "general" ? raiz : (raiz.hojas || {})[id]), lista = (raiz, id) => Boolean((estadoDe(raiz, id) || {}).hecha);
+  // El motor de una hoja, con sus pruebas incluidas en el avance y en la guía
+  const { correcto, avance, siguiente, etapas, revisar } = PB, motor = (o) => ({ ...(o.H ? H : J), correcto, avance, siguiente, etapas, revisar }), estadoDe = (raiz, id) => (id === "general" ? raiz : (raiz.hojas || {})[id]), lista = (raiz, id) => Boolean((estadoDe(raiz, id) || {}).hecha);
   // Hojas que piden lo mismo que otra: su montaje se puede repetir
   const iguales = (l, id) => { const x = l.find((h) => h.id === id); return x && x.firma ? l.filter((h) => h.id !== id && h.firma === x.firma) : []; };
   return { plan, motor, estadoDe, lista, iguales, esMotor };

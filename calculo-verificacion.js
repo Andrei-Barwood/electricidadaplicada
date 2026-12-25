@@ -13,7 +13,7 @@ const CalculoVerificacion = (() => {
 
   // Tabla 19.2.1, 220 V: impedancia máxima del lazo por corriente nominal y curva
   const TABLA = { 2: [22, 11, 5.5], 4: [11, 5.5, 2.8], 6: [7.3, 3.65, 1.83], 10: [4.4, 2.2, 1.1], 16: [2.8, 1.4, 0.7], 20: [2.2, 1.1, 0.55], 25: [1.8, 0.9, 0.45], 32: [1.4, 0.7, 0.34], 35: [1.3, 0.65, 0.31], 40: [1.1, 0.55, 0.27], 50: [0.9, 0.45, 0.22], 63: [0.7, 0.35, 0.17] }, VECES = { B: 5, C: 10, D: 20, M: 13, R: 10 };
-  const zMax = (curva, In) => { const k = "BCD".indexOf(curva); return k >= 0 && TABLA[In] ? TABLA[In][k] : Math.floor((VN / (VECES[curva] * In)) * 100) / 100; };
+  const zMax = (curva, In) => { const k = "BCD".indexOf(curva); if (k >= 0 && TABLA[In]) return TABLA[In][k]; const z = VN / (VECES[curva] * In), d = z < 0.1 ? 1000 : 100; return Math.floor(z * d) / d; }; // bajo 0,1 ohm, tres decimales: con dos, un alimentador grande se rechazaba por redondeo
   const LAZO_TT = 80; // anexo 19.2 y 7.6.6.4
   // Tiempos máximos de los diferenciales, en ms: a la corriente asignada (IEC 61008-1)
   const T_DIF = { general: [0, 300], S: [130, 500] };
@@ -62,7 +62,9 @@ const CalculoVerificacion = (() => {
     const f = new Set(d.fotos || []), pide = ["tableros", "protecciones", "canalizaciones"]; if (circuitos.some((c) => puesto(c.m.pe))) pide.push("continuidad"); if (circuitos.some((c) => puesto(c.m.ais))) pide.push("aislamiento"); if (circuitos.some((c) => puesto(c.m.zs))) pide.push("lazo"); if (difs.some((q) => puesto(q.m.i) || puesto(q.m.t))) pide.push("diferencial"); if (ra !== null) pide.push("tierra"); if (recintos.some((q) => q.v !== null)) pide.push("iluminacion");
     const sinFoto = pide.filter((k) => !f.has(k)); total += pide.length; hechos += pide.length - sinFoto.length; if (sinFoto.length) faltan.push([`Fotos: ${sinFoto.map((k) => ETAPAS[k].toLowerCase()).join(", ")}.`, "8.1.2.3"]);
     ["nombre", "licencia", "fecha", "equipo"].forEach((k) => { total += 1; if (e.inst[k]) hechos += 1; }); if (!e.inst.nombre || !e.inst.licencia) faltan.push(["Identifica al instalador autorizado y su licencia.", "5.4"]); if (!e.inst.equipo) faltan.push(["Identifica el instrumento de medida.", "7.1.2"]);
-    return { esquema, aisMin, inspeccion, circuitos, difs, tierra, generales, recintos, sinFoto, fallas, faltan, total, hechos, conforme: !fallas.length && hechos === total, tableros: [...new Set(circuitos.map((c) => c.tablero))] };
+    // Lecturas traídas del simulador de ejecución: sirven para practicar el informe, nunca para declarar
+    if (e.practica) faltan.unshift([`Las medidas son de práctica, simuladas en «${e.practica.obra}». No acreditan nada: reemplázalas por las de terreno.`, "8.1.2"]);
+    return { esquema, aisMin, inspeccion, circuitos, difs, tierra, generales, recintos, sinFoto, fallas, faltan, total, hechos, practica: e.practica || null, conforme: !e.practica && !fallas.length && hechos === total, tableros: [...new Set(circuitos.map((c) => c.tablero))] };
   }
 
   return { INSPECCION, GENERALES, ETAPAS, TABLA, VECES, NUEVO, LAZO_TT, VN, zMax, lazo, evaluar, num };

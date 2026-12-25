@@ -511,6 +511,7 @@ const Tablero3D = (() => {
     const radio = (e) => (e.pointerType === "touch" ? 26 : 15);
 
     function conectar(a, b) {
+      if (typeof midiendo === "function" && midiendo()) { pista = ""; medirEntre(a.nodo, b.nodo); return; }
       if (motor.repetido(a.nodo, b.nodo)) { decir("Esos bornes ya están unidos."); return; }
       motor.guardar();
       pista = "";
