@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mi avance de práctica | Electricidad Aplicada</title>
+  <meta name="description" content="La ruta de las 48 obras del simulador de ejecución, los errores que más se repiten con su punto del RIC, los exámenes y una constancia de práctica en PDF." />
+  <meta name="robots" content="noindex" />
+  <link rel="icon" href="favicon.jpeg?v=1" type="image/jpeg" />
+  <link rel="apple-touch-icon" href="favicon.jpeg?v=1" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,650&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    (function () {
+      var t;
+      try { t = localStorage.getItem("ea-theme"); } catch (e) { t = null; }
+      if (t !== "day" && t !== "night") t = window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="portada.css" />
+  <link rel="stylesheet" href="proyecto.css" />
+  <link rel="stylesheet" href="avance.css" />
+</head>
+<body class="pagina">
+  <div class="lamina" aria-hidden="true"></div>
+
+  <header class="barra">
+    <a class="marca" href="index.html">Electricidad Aplicada</a>
+    <nav class="capitulos" aria-label="Práctica"><a href="ejecucion.html">Ejecución de obras</a><a href="plantillas.html">Plantillas</a></nav>
+    <div class="tema" role="group" aria-label="Tema de color">
+      <button type="button" id="theme-day">Día</button>
+      <button type="button" id="theme-night">Noche</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="entrada">
+      <h1>Mi avance</h1>
+      <p class="bajada" id="resumen" aria-live="polite">Leyendo tu práctica…</p>
+      <p id="sigue"></p>
+    </div>
+
+    <section aria-labelledby="t-ruta"><h2 id="t-ruta">La ruta</h2>
+      <p class="suave">Las 48 obras, de menos a más partes distintas que montar y, dentro de cada nivel, de menor a mayor potencia.</p>
+      <div id="ruta"></div>
+    </section>
+
+    <section aria-labelledby="t-errores"><h2 id="t-errores">Lo que más se te repite</h2><ol id="errores"></ol></section>
+
+    <section aria-labelledby="t-notas"><h2 id="t-notas">Exámenes y diagnósticos</h2><div id="notas"></div></section>
+
+    <section aria-labelledby="t-constancia"><h2 id="t-constancia">Constancia de práctica</h2>
+      <p>Un PDF con la obra, sus etapas, tus resultados y las observaciones que quedan. Es un ejercicio académico: no acredita competencias ante la SEC ni reemplaza la licencia.</p>
+      <div class="fila"><label>Obra<select id="c-obra"></select></label><label>A nombre de, si quieres<input type="text" id="c-nombre" maxlength="80" autocomplete="name" /></label><button type="button" class="boton" id="c-bajar">Descargar constancia</button></div>
+      <p class="error" id="c-dice" role="status"></p>
+    </section>
+
+    <section aria-labelledby="t-archivo"><h2 id="t-archivo">Guardar tu práctica</h2>
+      <p>Vive solo en este navegador. Guárdala como archivo para llevarla a otro equipo o no perderla. Va aparte de tus proyectos, que no cambian.</p>
+      <div class="fila"><button type="button" class="boton" id="a-guardar">Guardar práctica</button><button type="button" class="boton segundo" id="a-abrir">Abrir práctica</button><input type="file" id="a-archivo" accept=".json,application/json" hidden /></div>
+      <p class="error" id="a-dice" role="status"></p>
+      <dialog id="a-dialogo" aria-labelledby="a-t"><h2 id="a-t">Abrir esta práctica</h2><p id="a-que"></p><div class="fila"><button type="button" class="boton" data-r="guardar">Guardar la actual y abrir</button><button type="button" class="boton segundo" data-r="abrir">Abrir sin guardar</button><button type="button" class="boton segundo" data-r="">Cancelar</button></div></dialog>
+    </section>
+  </main>
+
+  <footer class="pie">
+      <p>Andres Barbudo Rodriguez, CFT de Paillaco</p>
+      <p>Contacto personal: <a href="https://wa.me/56975622259" target="_blank" rel="noopener">WhatsApp +56 9 7562 2259</a></p>
+      <p>Material de apoyo académico.</p>
+  </footer>
+
+  <script src="vendor/jspdf.umd.min.js" defer></script>
+  <script src="vendor/fuente-formulas.js" defer></script>
+  <script src="calculo-cargas.js" defer></script>
+  <script src="calculo-alimentadores.js" defer></script>
+  <script src="calculo-cortocircuito.js" defer></script>
+  <script src="calculo-tierra.js" defer></script>
+  <script src="calculo-iluminacion.js" defer></script>
+  <script src="calculo-protecciones.js" defer></script>
+  <script src="calculo-emergencia.js" defer></script>
+  <script src="calculo-recintos.js" defer></script>
+  <script src="calculo-ascensores.js" defer></script>
+  <script src="calculo-piscinas.js" defer></script>
+  <script src="plantillas.js" defer></script>
+  <script src="plantillas-salud.js" defer></script>
+  <script src="calculo-ejecucion.js" defer></script>
+  <script src="calculo-hojas.js" defer></script>
+  <script src="calculo-partidores.js" defer></script>
+  <script src="calculo-paralelo.js" defer></script>
+  <script src="calculo-transferencia.js" defer></script>
+  <script src="calculo-seguridad.js" defer></script>
+  <script src="calculo-salas.js" defer></script>
+  <script src="calculo-especiales.js" defer></script>
+  <script src="calculo-verificacion.js" defer></script>
+  <script src="calculo-pruebas.js" defer></script>
+  <script src="calculo-montaje.js" defer></script>
+  <script src="calculo-diagnostico.js" defer></script>
+  <script src="calculo-avance.js" defer></script>
+  <script src="formulas.js" defer></script>
+  <script src="memoria.js" defer></script>
+  <script src="avance.js" defer></script>
+</body>
+</html>

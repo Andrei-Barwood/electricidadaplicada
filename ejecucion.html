@@ -19,15 +19,23 @@
       <h1>Ejecución de obras</h1>
       <div class="elige"><label class="level-picker">Obra<select id="obra"></select></label><label class="level-picker" hidden>Parte de la obra<select id="hoja"></select></label></div>
       <p class="intro" id="obra-texto"></p>
-      <a class="salto" href="plantillas.html">Ver las plantillas</a>
+      <a class="salto" href="avance.html">Mi avance</a> <a class="salto" href="plantillas.html">Ver las plantillas</a>
     </header>
 
     <div class="tier-tabs" role="group" aria-label="Cómo quieres practicar">
       <button type="button" data-modo-obra="guiado">Guiado<small>Te digo el paso que sigue</small></button>
       <button type="button" data-modo-obra="libre">Libre<small>Reviso cuando me lo pides</small></button>
       <button type="button" data-modo-obra="diagnostico">Diagnóstico<small>Encuentra la falla midiendo</small></button>
+      <button type="button" data-modo-obra="examen">Examen<small>Sin ayudas y con nota</small></button>
     </div>
     <ol id="etapas" aria-label="Avance por etapa"></ol>
+    <section class="status-card ancha" id="ex" aria-label="El examen">
+      <div class="ex-elige"><p>Montas una parte desde cero, la pruebas y la energizas. No te digo el paso ni si va bien: las observaciones llegan al entregar. Tu práctica guardada no se toca.</p>
+        <div class="mide"><label>Parte<select id="ex-obra-parte"></select></label><label>Tiempo<select id="ex-tiempo"></select></label><button type="button" class="button" id="ex-empezar">Empezar</button></div>
+        <p class="suave">Una falta grave de seguridad impide aprobar. Si cierras la página, el examen se retoma, pero el reloj sigue corriendo.</p></div>
+      <div class="ex-corre"><div><p class="suave" id="ex-que"></p><strong id="ex-reloj" role="timer"></strong></div><div class="mide"><button type="button" class="button" id="ex-entregar">Entregar</button><button type="button" class="button secondary" id="ex-dejar">Abandonar</button></div></div>
+      <div class="ex-nota"><div id="ex-nota" aria-live="polite"></div><div class="mide"><button type="button" class="button" id="ex-otro">Otro examen</button><a class="salto" href="avance.html">Ver mi avance</a></div></div>
+    </section>
     <section class="status-card ancha solo-dx" id="dx" aria-label="La falla">
       <div class="dos"><div><p class="suave" id="dx-obra"></p><blockquote id="dx-dicho" aria-live="polite"></blockquote><p class="suave" id="dx-quedo"></p></div>
       <div><p>Código <strong id="dx-codigo"></strong> <button type="button" class="button secondary" id="dx-copiar">Copiar enlace</button></p>
@@ -35,11 +43,14 @@
         <div class="mide"><label>Repetir un código<input type="text" id="dx-entra" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC-DEF-GHJ" /></label><button type="button" class="button secondary" id="dx-abrir">Abrir</button></div><p class="suave" id="codigo-mal" role="status"></p></div></div>
     </section>
 
+    <details class="status-card ancha" id="datos" hidden><summary>Datos del proyecto</summary><dl id="datos-lista"></dl><div id="datos-tabla"></div></details>
+
     <section class="board-card" aria-label="La obra">
       <div id="paso" aria-live="polite"><div><strong id="paso-titulo"></strong><p id="paso-detalle"></p><p id="paso-lee" aria-hidden="true"></p></div><span id="cuenta"></span><div id="paso-boton"></div></div>
       <div id="simulator-canvas"></div>
       <div id="lcd" role="status" hidden><p id="lcd-que"></p><strong id="lcd-lee"></strong><p id="lcd-entre"></p><p id="lcd-nota"></p></div>
       <p id="evento" role="status"></p>
+      <p id="no-guarda" role="status" hidden>El navegador no dejó guardar este cambio: se quedó sin espacio o estás en navegación privada. Si cierras la página, se pierde.</p>
       <div class="mano" role="group" aria-label="Cable en la mano">
         <label>Cable<select id="cable"></select></label>
         <label>Sección<select id="seccion"></select></label>
@@ -130,6 +141,7 @@
 <script src="calculo-pruebas.js"></script>
 <script src="calculo-montaje.js"></script>
 <script src="calculo-diagnostico.js"></script>
+<script src="calculo-avance.js"></script>
 <script src="plano-equipos.js"></script>
 <script src="ejecucion.js"></script>
 <script src="vendor/three.min.js"></script>

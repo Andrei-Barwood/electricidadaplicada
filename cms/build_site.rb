@@ -131,6 +131,10 @@ module SubestacionesCMS
       calculo-pruebas.js
       calculo-montaje.js
       calculo-diagnostico.js
+      calculo-avance.js
+      avance.html
+      avance.js
+      avance.css
       tablero3d.css
       caja-riel.js
       modelo-contactor.js
