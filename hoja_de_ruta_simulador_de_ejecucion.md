@@ -25,7 +25,7 @@ Los prompts 1 a 5 van en ese orden. Después puedes elegir, respetando la column
 | [x] | 6. Conductores en paralelo y grandes corrientes | Montar alimentadores de hasta cuatro cables por fase y 1000 A. | 5 |
 | [x] | 7. Emergencia y transferencia | Instalar la luz de emergencia y pasar la carga al generador sin poner en paralelo las fuentes. | 5 |
 | [x] | 8. Recintos médicos y sistema IT | Montar tableros de aislación y la equipotencialidad de una sala. | 7 |
-| [ ] | 9. Ascensores y piscinas | Montar las instalaciones especiales del RIC N°11. | 8 |
+| [x] | 9. Ascensores y piscinas | Montar las instalaciones especiales del RIC N°11. | 8 |
 | [ ] | 10. Pruebas y energización | Medir en el orden de la norma antes de dar tensión. | 1, y conviene después del 9 |
 | [ ] | 11. Fallas ocultas para diagnosticar | Llegar a una obra que no funciona y encontrar la causa midiendo. | 10 |
 | [ ] | 12. Avance, evaluación y constancia | Ver el progreso de la cabaña a los 500 kW y medir lo aprendido. | 10, y mejor al final |
@@ -442,4 +442,5 @@ Qué se terminó, cuándo y qué quedó pendiente.
 | 6 | 25-12-2026 | El RIC no trae tabla de torque: se anota el de la ficha. El esfuerzo en barras usa IEC 60865-1 de memoria, con 10 cm entre ejes y cobre de 120 N/mm²: confirmar con el fabricante del tablero. |
 | 7 | 25-12-2026 | Las plantillas de restaurante, hostal, escuela y supermercado respaldan con baterías, no con generador: la transferencia se practica en las obras de salud. Tiempos de retorno y enfriamiento propuestos como buena práctica. |
 | 8 | 25-12-2026 | Cada recinto se practica como sala tipo. El vigilante, el panel y el transformador siguen lo que pide el RIC N°11: falta contrastar los bornes con un equipo real. Salida de los conductores aislados en azul y negro, propuesta por confirmar. |
+| 9 | 25-12-2026 | Rendimiento medido en un navegador con procesador 4 veces más lento, no en un teléfono real. En la piscina se ubican la fuente y el enchufe; los demás equipos van por su tablero. |
 |  |  |  |
