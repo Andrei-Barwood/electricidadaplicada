@@ -143,7 +143,7 @@ verificacion.html · .js · .css  verificación inicial (RIC N°19); criterios e
 explicativa.html · .js · .css   memoria explicativa (RIC N°18); distancias y cubicación en calculo-explicativa.js
 recintos.html · .js · .css recintos de uso médico (RIC N°11); cálculo en calculo-recintos.js
 hospital.html · biblioteca-hospital.html  electricidad hospitalaria: motor en calculo-hospital.js, 89 casos en casos-hospital.js y referencias en biblioteca-hospital.js
-plantillas.html · selector-plantillas.js 24 instalaciones comunes de 3 a 500 kW, definidas en plantillas.js
+plantillas.html · selector-plantillas.js 48 instalaciones de 3 a 500 kW: 24 comunes en plantillas.js y 24 de salud en plantillas-salud.js
 eficiencia.html · .js · .css eficiencia energética en edificios (RIC N°14); cálculo en calculo-eficiencia.js
 archivo-proyecto.js           guardar y abrir proyectos como archivo JSON, con sus fotos
 mantenimiento.html · .js · .css programa de mantenimiento (RIC N°17); tareas y fechas en calculo-mantenimiento.js

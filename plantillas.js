@@ -59,14 +59,16 @@ const Plantillas = (() => {
     const alimentadores = { ...K.A.NUEVO, habitual: "THHN", reunion: Boolean(t.reunion), filas, subs }, [kva, linea, seccion] = t.red;
     // Cabeceras: curva D si la falla más débil la abre, porque así espera a los circuitos; si no, magnético regulable desde 100 A o curva C
     const curvas = {}, red = { tipo: "trafo", kva, ucc: 4, largo: linea, seccion, material: "al", ka: "" }, tramos = K.A.arbol(K.A.desdeCargas(cargas, r), alimentadores, cargas); K.K.evaluar(tramos, red, {}, !mono).filas.filter((f) => !f.q.padre).forEach((f) => { curvas[f.q.t.id] = f.iMin >= 20 * f.q.t.in ? "D" : f.q.t.in >= 100 ? "R" : "C"; }); Object.assign(curvas, t.curvas || {});
-    // Electrodo: la menor cantidad de barras que baja de 20 ohm en arcilla compacta, 200 ohm·m. Se reemplaza por el sondeo de la obra
-    const tierra = { modo: "suelo", terreno: 5, electrodo: "barras", limite: "20", esquema: "TN", mt: false, dif: {}, lecturas: [], capas: 0, metodo: "S", barras: { n: 1, L: 3, d: 16, s: 3 } }; for (let n = 1; n <= 30; n++) { tierra.barras.n = n; if (K.T.resolver(tierra).q.R <= 19.5) break; }
+    // Electrodo: la menor cantidad de barras que baja de 20 ohm en arcilla compacta, 200 ohm·m. Van a 6 m, el doble de su largo (RIC N°06, 8.3.2). Se reemplaza por el sondeo de la obra
+    const tierra = { modo: "suelo", terreno: 5, electrodo: "barras", limite: "20", esquema: "TN", mt: false, dif: {}, lecturas: [], capas: 0, metodo: "S", barras: { n: 1, L: 3, d: 16, s: 6 } }; for (let n = 1; n <= 30; n++) { tierra.barras.n = n; if (K.T.resolver(tierra).q.R <= 19.5) break; }
     const recintos = t.luz.map((z, i) => ({ id: `r${i + 1}`, ...K.I.NUEVO, ...(LUZ[z.lum] || K.I.deLuminaria(z.lum)), ...z, ...(LUZ[z.lum] ? { lum: "otra" } : {}) })), p = { nombre: t.nombre, kw: Math.round(r.instalada * 100) / 100, tipo: t.tipo, mt: false, reunion: Boolean(t.reunion), tableros: Boolean(subs.length) || [r.kwA, r.kwF, r.kwC].filter(Boolean).length > 1, cargas, alimentadores, cortocircuito: { ...red, curvas }, tierra, iluminacion: { recintos }, protecciones: t.suave ? { ...SUAVE } : {}, explicativa: { comuna: t.comuna, superficie: t.m2, gen: {} } };
     if (t.em) { const [destino, a1, b1] = t.em; p.emergencia = { ...K.E.NUEVO, destino, pisos: t.pisos || 1, sistema: "", fuente: "bateria", cargas: [{ id: "e1", nombre: "Central de alarma y citofonía", kw: 0.3, fp: 0.93, arr: "no", grupo: 2, serv: "alarma" }], zonas: [{ id: "z1", nombre: t.luz[0].nombre, tipo: "antipanico", a: a1, b: b1, h: 2.5, lm: 300, ang: 120, normal: 0 }], puntos: { extincion: 2, salidas: 2, tableros: 1 } }; p.respaldo = true; p.explicativa.gen.emergencia = true; }
-    if (t.medicos && K.R) { p.medicos = { recintos: t.medicos.map(([tipo, nombre, cantidad, camas], i) => ({ id: `m${i + 1}`, ...K.R.nuevo(tipo), nombre, cantidad, ...(camas ? { camas } : {}), Le: 8 })), items: {} }; p.explicativa.gen.medicos = true; }
+    if (t.medicos && K.R) { p.medicos = { recintos: t.medicos.map((x, i) => { if (!Array.isArray(x)) { const { en, ...z } = x; return z; } const [tipo, nombre, cantidad, camas] = x; return { id: `m${i + 1}`, ...K.R.nuevo(tipo), nombre, cantidad, ...(camas ? { camas } : {}), Le: 8 }; }), items: {} }; p.explicativa.gen.medicos = true;
+      // En salud el respaldo es un grupo electrógeno, con UPS para el grupo 2
+      if (p.emergencia) { p.emergencia.fuente = "grupo"; p.emergencia.cargas.push(...K.R.emergencia(K.R.evaluar(p.medicos))); p.tta = true; } }
     return { ...propio, ...p, ...(propio.alimentadores && propio.alimentadores.habitual !== undefined ? { alimentadores: { ...alimentadores, habitual: propio.alimentadores.habitual } } : {}) };
   }
 
-  return { GRUPOS, LISTA, armar };
+  return { GRUPOS, LISTA, armar, armadores: { a, m, q, c, r } };
 })();
 if (typeof module !== "undefined") module.exports = Plantillas;

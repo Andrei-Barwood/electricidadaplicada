@@ -4,18 +4,18 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Plantillas de instalaciones comunes en Los Ríos</title>
-  <meta name="description" content="24 instalaciones típicas de la Región de Los Ríos, de 3 a 500 kW en baja tensión, con cargas, conductores, protecciones, tierra e iluminación listos para ajustar a tu obra." />
+  <meta name="description" content="48 instalaciones de la Región de Los Ríos, 24 de ellas de salud, de 3 a 500 kW en baja tensión, con cargas, conductores, protecciones, tierra e iluminación listos para ajustar a tu obra." />
   <link rel="icon" href="favicon.jpeg?v=1" type="image/jpeg" />
   <link rel="apple-touch-icon" href="favicon.jpeg?v=1" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://electricidadaplicada.app/plantillas.html" />
   <meta property="og:title" content="Plantillas de instalaciones comunes en Los Ríos" />
-  <meta property="og:description" content="24 instalaciones típicas de la Región de Los Ríos, de 3 a 500 kW en baja tensión, con cargas, conductores, protecciones, tierra e iluminación listos para ajustar a tu obra." />
+  <meta property="og:description" content="48 instalaciones de la Región de Los Ríos, 24 de ellas de salud, de 3 a 500 kW en baja tensión, con cargas, conductores, protecciones, tierra e iluminación listos para ajustar a tu obra." />
   <meta property="og:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
   <meta property="og:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Plantillas de instalaciones comunes en Los Ríos" />
-  <meta name="twitter:description" content="24 instalaciones típicas de la Región de Los Ríos, de 3 a 500 kW en baja tensión, con cargas, conductores, protecciones, tierra e iluminación listos para ajustar a tu obra." />
+  <meta name="twitter:description" content="48 instalaciones de la Región de Los Ríos, 24 de ellas de salud, de 3 a 500 kW en baja tensión, con cargas, conductores, protecciones, tierra e iluminación listos para ajustar a tu obra." />
   <meta name="twitter:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
   <meta name="twitter:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -51,8 +51,10 @@
   <main>
     <div class="entrada">
       <h1>Plantillas</h1>
-      <p class="bajada">24 instalaciones comunes de la Región de Los Ríos, de 3 a 500 kW en baja tensión. Elige la más parecida a tu obra y cambia lo que haga falta.</p>
+      <p class="bajada">48 instalaciones de la Región de Los Ríos, de 3 a 500 kW en baja tensión: 24 obras comunes y 24 establecimientos de salud. Elige la más parecida a la tuya y cambia lo que haga falta.</p>
     </div>
+
+    <div class="par familias" role="group" aria-label="Familia de plantillas" id="familias"></div>
 
     <section class="elige" aria-label="Elegir una plantilla">
       <svg viewBox="-190 -182 380 364" role="group" aria-label="Plantillas en espiral: mientras más lejos del centro, más potencia"><g id="espiral"></g></svg>
@@ -61,6 +63,7 @@
 
     <div id="obras"></div>
 
+    <p class="suave norma" id="nota-salud" hidden>En salud todo recinto cuenta como local de reunión de personas (RIC N°11, 3.4.3), así que los cables son libres de halógenos y no se usa THHN. Los grupos de los recintos que el pliego no nombra se confirman con el equipo clínico, y si hay gases medicinales se revisa además el RIC N°12.</p>
     <p class="suave norma">Las potencias, los largos, el terreno y la red son valores típicos, no datos de tu obra: mide, pregunta a la distribuidora y revisa las fichas antes de usarlos. El factor de demanda de cada plantilla es una hipótesis que debes respaldar con antecedentes (RIC N°03, 6.3). El THHN va solo en ambientes secos; bajo tierra y en recintos húmedos se usa RV-K (RIC N°04, 7.9.6).</p>
   </main>
 
@@ -89,6 +92,7 @@
   <script src="memoria.js" defer></script>
   <script src="memoria-capitulos.js" defer></script>
   <script src="plantillas.js" defer></script>
+  <script src="plantillas-salud.js" defer></script>
   <script src="selector-plantillas.js" defer></script>
 </body>
 </html>
