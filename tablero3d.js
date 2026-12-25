@@ -16,7 +16,7 @@ const Tablero3D = (() => {
   /* ---------- Lo que cambia entre simuladores ---------- */
 
   const COLOR = SOLAR ? { pos: ["#ED4329", "#ED4329"], neg: ["#15151d", "#15151d"], L1: ["#6D78DB", "#5A64BF"], L2: ["#15151d", "#15151d"], L3: ["#ED4329", "#ED4329"], N: ["#F4F6FA", "#FFFFFF"], PE: ["#3E9B4F", "#3E9B4F"], dato: ["#CEB143", "#CEB143"] } : INDUSTRIAL
-    ? { L1: ["#ED4329", "#ED4329"], L2: ["#15151d", "#15151d"], L3: ["#8E9BB5", "#7c86a3"], N: ["#F4F6FA", "#FFFFFF"] }
+    ? { L1: ["#6D78DB", "#5A64BF"], L2: ["#15151d", "#15151d"], L3: ["#ED4329", "#ED4329"], N: ["#F4F6FA", "#FFFFFF"], ccL1: ["#ED4329", "#ED4329"], ccL3: ["#8E9BB5", "#7c86a3"] }
     : { fase: ["#ED4329", "#ED4329"], neutro: ["#F4F6FA", "#FFFFFF"], tierra: ["#3E9B4F", "#3E9B4F"] };
 
   const motor = SOLAR ? {
@@ -200,6 +200,7 @@ const Tablero3D = (() => {
     const materiales = {};
     const esDia = () => document.documentElement.getAttribute("data-theme") === "day";
     function material(tipo, modo) { // modo: "" sin tensión, "vivo", "falla"
+      if (INDUSTRIAL && esContinua() && COLOR[`cc${tipo}`]) tipo = `cc${tipo}`; // positivo en rojo
       const clave = tipo + modo;
       if (materiales[clave]) return materiales[clave];
       const color = (COLOR[tipo] || COLOR[Object.keys(COLOR)[0]])[esDia() ? 1 : 0];

@@ -1,8 +1,14 @@
 
-const COLORS = { bg: "#11131d", panel: "#1c2030", switch: "#252a3d", red: "#ff4d5e", L2: "#000000", L3: "#777777", N: "#f7f8ff", cyan: "#5de1ff", green: "#9de35d", amber: "#ffc857", muted: "#a6aec5", wireOff: "#3a4058", text: "#f2f4fa" };
+const COLORS = { bg: "#11131d", panel: "#1c2030", switch: "#252a3d", red: "#ff4d5e", N: "#f7f8ff", cyan: "#5de1ff", green: "#9de35d", amber: "#ffc857", muted: "#a6aec5", wireOff: "#3a4058", text: "#f2f4fa" };
 let nodes = [], wires = [], components = [], circuitAnalysis = { short: false, shortDetails: "", shortWire: null, complete: false };
 let pointer = { x: 0, y: 0 }, draggingFrom = null, draggingComponent = null, resizingComponent = null, dragOffset = {x: 0, y: 0}, resizeStart = {w: 0, h: 0, mx: 0, my: 0}, selectedWireType = "L1";
 let activeLevel = null;
+
+// Colores de fase del RIC N°04, 5.32: azul, negro y rojo. La plantilla de la escuela trabaja en corriente continua:
+// ahí L1 es el positivo, L2 el puente entre baterías y L3 la barra de 5 V.
+const FASES = { L1: "#6D78DB", L2: "#15151d", L3: "#ED4329" }, CONTINUA = { L1: "#ED4329", L2: "#15151d", L3: "#8E9BB5" };
+function esContinua() { return Boolean(activeLevel) && activeLevel.id === "plc-escuela"; }
+function colorFase(tipo) { return tipo === "N" ? COLORS.N : (esContinua() ? CONTINUA : FASES)[tipo]; }
 
 class Node {
   constructor(id, x, y, type, label = "") {
@@ -13,10 +19,8 @@ class Node {
   draw(interactive = true) {
     const isHover = interactive && this.isHovered(mouseX, mouseY);
     let fillCol = COLORS.switch;
-    if (this.potentials.has("L1")) fillCol = COLORS.red;
-    else if (this.potentials.has("L2")) fillCol = COLORS.L2;
-    else if (this.potentials.has("L3")) fillCol = COLORS.L3;
-    else if (this.potentials.has("N")) fillCol = COLORS.N;
+    const potencial = ["L1", "L2", "L3", "N"].find((p) => this.potentials.has(p));
+    if (potencial) fillCol = colorFase(potencial);
     
     stroke(isHover ? COLORS.cyan : COLORS.muted);
     strokeWeight(isHover ? 3 : 2);
@@ -42,14 +46,13 @@ class Wire {
     
     let c = COLORS.wireOff;
     if (active) {
-        if (this.type === "L1") c = COLORS.red;
-        if (this.type === "L2") c = COLORS.L2;
-        if (this.type === "L3") c = "#10b981"; // Green for 5V
-        if (this.type === "L3") c = COLORS.L3;
-        if (this.type === "N") c = COLORS.N;
+        c = colorFase(this.type) || c;
     }
     
-    stroke(c); strokeWeight(active ? 4 : 2); noFill();
+    noFill();
+    // Borde: sin él, el negro se pierde de noche y el blanco de día
+    if (active) { stroke(COLORS.muted); strokeWeight(6.5); this.trace(); }
+    stroke(c); strokeWeight(active ? 4 : 2);
     this.trace();
   }
   trace() {
@@ -889,6 +892,8 @@ class BarraTetrapolar extends Component {
       stroke(COLORS.cyan);
       strokeWeight(Math.max(1, 1.8 * s));
       rect(this.x, busY, this.w - 20 * sx, Math.max(6, 11 * sy), Math.max(2, 3 * s));
+      // Marca de fase en los extremos (RIC N°02, 6.2.9). En corriente continua la barra no lleva fases.
+      if (!esContinua()) { fill(colorFase(["N", "L1", "L2", "L3"][i])); [-1, 1].forEach((lado) => rect(this.x + lado * (this.w / 2 - 16 * sx), busY, 12 * sx, Math.max(6, 11 * sy), Math.max(2, 3 * s))); }
       
       // Bornes visuales de conexión
       fill("#0f172a");
@@ -1543,6 +1548,16 @@ function fitCanvas() {
   if (lienzo) lienzo.style.setProperty("aspect-ratio", `${width} / ${height}`);
 }
 
+// Los botones de cable muestran el color y el nombre que corresponden a la plantilla
+const ROTULOS = { L1: "L1 (R)", L2: "L2 (S)", L3: "L3 (T)", N: "Neutro" }, ROTULOS_CC = { L1: "Positivo", L2: "Puente en serie", L3: "Positivo 5 V", N: "Negativo" };
+function rotularCables() {
+  document.querySelectorAll(".wire-tool").forEach((boton) => {
+    const tipo = boton.dataset.wireType, punto = boton.querySelector(".swatch"); if (!punto || !ROTULOS[tipo]) return;
+    if (tipo !== "N") punto.style.background = colorFase(tipo);
+    boton.lastChild.textContent = ` ${(esContinua() ? ROTULOS_CC : ROTULOS)[tipo]}`;
+  });
+}
+
 function loadLevel(id) {
   const def = LEVELS.find(l => l.id === id) || generateLevelFallback(id);
   nodes = []; wires = []; components = []; draggingFrom = null;
@@ -1559,6 +1574,7 @@ function loadLevel(id) {
   }
   
   // Update difficulty indicator and active tier tab
+  rotularCables();
   if (select && select.selectedOptions[0]) {
     const opt = select.selectedOptions[0];
     const diffEl = document.getElementById("level-difficulty");

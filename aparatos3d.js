@@ -29,6 +29,7 @@ const Aparatos3D = (() => {
       rojo: mat("#ED4329", 0, 0.42), verde: mat("#3E9B4F", 0, 0.42), indigo: mat("#485199", 0, 0.5),
       negro: mat("#262636", 0, 0.55), laton: mat("#d8b98a", 0.6, 0.35), cobre: mat("#c8743c", 0.6, 0.35),
       estano: mat("#aeb6c4", 0.6, 0.35), tierra: mat("#3E9B4F", 0.3, 0.45),
+      azul: mat("#6D78DB", 0, 0.42), blanco: mat("#F4F6FA", 0, 0.42),
     };
 
     // Une en una sola malla por material todo lo que no se mueve entre sí. Baja mucho las llamadas de dibujo.
@@ -346,7 +347,7 @@ const Aparatos3D = (() => {
     const xs = [-3, -1, 1, 3], g = grupo(placa(M.base, 9, 2.9, 0.25, 0, 0.9), letrero("Red 380/220 V", 5.4, 0.7, 0, 0.75, 0.91, { color: CLARA }));
     [c.l1, c.l2, c.l3, c.n].forEach((n, i) => {
       g.add(...borne(xs[i], -0.75, 1.5), letrero(n.label, 0.9, 0.5, xs[i], 0.12, 0.92, { color: CLARA }),
-        tubo(mat(["#ED4329", "#262636", "#8E9BB5", "#EAEEF4"][i], 0, 0.5), [V(xs[i], 1.4, 0.5), V(xs[i], 2.2, 0.5), V(xs[i], 3.2, 0.5)], 0.2));
+        tubo(mat(["#6D78DB", "#262636", "#ED4329", "#EAEEF4"][i], 0, 0.5), [V(xs[i], 1.4, 0.5), V(xs[i], 2.2, 0.5), V(xs[i], 3.2, 0.5)], 0.2));
     });
     return { grupo: fundir(g), medidas: [9.2, 3.1], bornes: bornes(...[c.l1, c.l2, c.l3, c.n].map((n, i) => [n, [xs[i], -0.75, 1.7], ABAJO])) };
   }
@@ -355,12 +356,14 @@ const Aparatos3D = (() => {
   function barras(c, T) {
     const { K, X, fundir, letrero } = T, { grupo, placa, bloque, tornillo } = K, n = c.bars.length;
     const medio = c.initialW / PX / 2 - 0.4, alto = n * 1.05 + 0.9, g = grupo(placa(X.negro, medio * 2 + 0.6, alto, 0.2, 0, 0.35)), lista = [];
+    const fases = n === 4 && !(typeof esContinua === "function" && esContinua()); // marca de color por fase, RIC N°02, 6.2.9
     const nombres = n === 4 ? ["N", "L1", "L2", "L3"] : c.bars.map((b) => b[0].label.replace(/ 1$/, "").replace(/.*\//, "").trim());
     c.bars.forEach((fila, i) => {
       const y = ((n - 1) / 2 - i) * 1.05, arriba = i < n / 2, orilla = i === 0 || i === n - 1, z = orilla ? 0.9 : 1.7;
       const mt = nombres[i] === "N" || (n !== 4 && i === 0) ? X.estano : X.cobre;
       g.add(bloque(mt, [-medio, medio], [y - 0.36, y + 0.36], [z - 0.25, z]),
         ...[-1, 1].map((s) => bloque(X.indigo, [s * (medio - 0.15) - 0.15, s * (medio - 0.15) + 0.15], [y - 0.4, y + 0.4], [0.3, z - 0.2])),
+        ...(fases ? [-1, 1].map((s) => bloque(X[["blanco", "azul", "negro", "rojo"][i]], [s * (medio - 0.17) - 0.18, s * (medio - 0.17) + 0.18], [y - 0.38, y + 0.38], [z - 0.27, z + 0.03])) : []),
         letrero(nombres[i], 0.95, 0.5, -medio + 0.85, y, z + 0.01));
       fila.forEach((nodo) => {
         const x = nodo.initialDx / PX + (orilla ? 0 : 0.95) + 0.25;

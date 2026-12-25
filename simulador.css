@@ -122,7 +122,8 @@ select { width: 100%; background: var(--panel); color: var(--text); border: 1px 
 .wire-tool:focus-visible, .button:focus-visible, .tier-tabs button:focus-visible, select:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .swatch, .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
 .fase { background: var(--red); }
-.neutro { background: var(--white-wire); }
+.negro { background: #15151d; box-shadow: 0 0 0 1px var(--muted); } .wire-tool .swatch { box-shadow: 0 0 0 1px var(--muted); }
+.neutro { background: #F4F6FA; box-shadow: 0 0 0 1px var(--muted); } /* blanco también de día: RIC N°04, 5.32 */
 .tierra, .pe { background: #16a34a; }
 html[data-theme="night"] .tierra, html[data-theme="night"] .pe { background: #9de35d; }
 .carga { background: var(--amber); }
