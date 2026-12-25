@@ -2,7 +2,7 @@
 (() => {
   "use strict";
 
-  const P = Plantillas, A = CalculoAlimentadores, { numero } = Proyecto, $ = (id) => document.getElementById(id), K = { C: CalculoCargas, A, K: CalculoCortocircuito, T: CalculoTierra, I: CalculoIluminacion, E: CalculoEmergencia, R: CalculoRecintos, S: CalculoAscensores };
+  const P = Plantillas, A = CalculoAlimentadores, { numero } = Proyecto, $ = (id) => document.getElementById(id), K = { C: CalculoCargas, A, K: CalculoCortocircuito, T: CalculoTierra, I: CalculoIluminacion, E: CalculoEmergencia, R: CalculoRecintos, S: CalculoAscensores, W: CalculoPiscinas };
   const FAMILIAS = { obras: ["Obras comunes", () => P.LISTA], salud: ["Salud", () => PlantillasSalud.LISTA] }, armadas = {};
   // Cada familia se calcula la primera vez que se abre
   const familia = (k) => (armadas[k] = armadas[k] || FAMILIAS[k][1]().map((t) => { const p = P.armar(t, K), r = K.C.evaluar(p.cargas), tramos = A.arbol(A.desdeCargas(p.cargas, r), p.alimentadores, p.cargas); return { t, r, tramos, p, kw: r.instalada }; }).sort((a, b) => a.kw - b.kw));

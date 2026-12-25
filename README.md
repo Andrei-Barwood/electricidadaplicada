@@ -141,6 +141,7 @@ solar.html · .js · .css       generación fotovoltaica; cálculo y clima en ca
 eolica.html · .js · .css      generación eólica; cálculo y viento en calculo-eolica.js
 verificacion.html · .js · .css  verificación inicial (RIC N°19); criterios en calculo-verificacion.js
 explicativa.html · .js · .css   memoria explicativa (RIC N°18); distancias y cubicación en calculo-explicativa.js
+piscinas.html · .js · .css piscinas y fuentes (RIC N°11); cálculo en calculo-piscinas.js
 ascensores.html · .js · .css ascensores (RIC N°11); cálculo en calculo-ascensores.js
 recintos.html · .js · .css recintos de uso médico (RIC N°11); cálculo en calculo-recintos.js
 hospital.html · biblioteca-hospital.html  electricidad hospitalaria: motor en calculo-hospital.js, 89 casos en casos-hospital.js y referencias en biblioteca-hospital.js

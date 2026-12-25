@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Piscinas y fuentes de agua, RIC N°11</title>
+  <meta name="description" content="Dibuja las zonas 0, 1 y 2 de tu piscina según el RIC N°11 y revisa focos, enchufes, bombas, diferenciales, grado IP y conexión equipotencial, con memoria en PDF." />
+  <link rel="icon" href="favicon.jpeg?v=1" type="image/jpeg" />
+  <link rel="apple-touch-icon" href="favicon.jpeg?v=1" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://electricidadaplicada.app/piscinas.html" />
+  <meta property="og:title" content="Piscinas y fuentes de agua, RIC N°11" />
+  <meta property="og:description" content="Dibuja las zonas 0, 1 y 2 de tu piscina según el RIC N°11 y revisa focos, enchufes, bombas, diferenciales, grado IP y conexión equipotencial, con memoria en PDF." />
+  <meta property="og:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta property="og:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Piscinas y fuentes de agua, RIC N°11" />
+  <meta name="twitter:description" content="Dibuja las zonas 0, 1 y 2 de tu piscina según el RIC N°11 y revisa focos, enchufes, bombas, diferenciales, grado IP y conexión equipotencial, con memoria en PDF." />
+  <meta name="twitter:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta name="twitter:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,650&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    (function () {
+      var t;
+      try { t = localStorage.getItem("ea-theme"); } catch (e) { t = null; }
+      if (t !== "day" && t !== "night") {
+        t = window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
+      }
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="portada.css" />
+  <link rel="stylesheet" href="proyecto.css" />
+  <link rel="stylesheet" href="piscinas.css" />
+</head>
+<body class="pagina">
+  <div class="lamina" aria-hidden="true"></div>
+
+  <header class="barra">
+    <a class="marca" href="index.html">Electricidad Aplicada</a>
+    <nav class="capitulos" aria-label="Diagnósticos del proyecto" id="pasos"></nav>
+    <div class="tema" role="group" aria-label="Tema de color">
+      <button type="button" id="theme-day">Día</button>
+      <button type="button" id="theme-night">Noche</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="entrada">
+      <h1>Piscinas y fuentes</h1>
+      <p class="bajada">Alrededor del agua hay zonas, como ondas que se alejan. Mientras más cerca, menos tensión y más protección.</p>
+    </div>
+
+    <section class="vista" aria-labelledby="veredicto">
+      <svg id="svg" viewBox="-9 -7 18 14" role="img" aria-label="Planta de la piscina con sus zonas y equipos, a escala"><g id="planta"></g></svg>
+      <div aria-live="polite">
+        <h2 id="veredicto"></h2>
+        <dl class="fic" id="medidas"></dl>
+        <ul class="lista mal" id="avisos"></ul>
+        <ul class="lista" id="falta"></ul>
+      </div>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-ag">
+      <h2 id="t-ag">El agua</h2>
+      <div class="ajustes">
+        <div class="campo corto"><label for="uso">Qué es</label><select id="uso" data-k="uso"><option value="piscina">Piscina</option><option value="fuente">Fuente de agua</option></select></div>
+        <div class="campo"><label for="forma">Forma</label><select id="forma" data-k="forma"></select></div>
+        <div class="campo corto"><label for="a" id="n-a">Largo, m</label><input type="text" inputmode="decimal" id="a" data-k="a" autocomplete="off" /></div>
+        <div class="campo corto" id="c-b"><label for="b">Ancho, m</label><input type="text" inputmode="decimal" id="b" data-k="b" autocomplete="off" /></div>
+        <div class="campo corto"><label for="prof">Profundidad media, m</label><input type="text" inputmode="decimal" id="prof" data-k="prof" autocomplete="off" /></div>
+        <div class="campo corto" id="c-tramp"><label for="tramp">Altura del trampolín, m</label><input type="text" inputmode="decimal" id="tramp" data-k="tramp" autocomplete="off" placeholder="Si hay" /></div>
+      </div>
+      <div class="marcas" id="solo-piscina"><label class="casilla"><input type="checkbox" id="interior" data-k="interior" /><span>Está bajo techo</span></label><label class="casilla"><input type="checkbox" id="chorro" data-k="chorro" /><span>Se limpia con chorros de agua</span></label><label class="casilla"><input type="checkbox" id="chica" data-k="chica" /><span>Es chica: no caben enchufes fuera de la zona 1</span></label></div>
+      <details><summary>Caudal, bomba y temperatura</summary><div class="ajustes">
+        <div class="campo corto"><label for="horas">Renovar el agua en, horas</label><input type="text" inputmode="decimal" id="horas" data-k="horas" autocomplete="off" /></div>
+        <div class="campo corto"><label for="H">Altura de bombeo, m</label><input type="text" inputmode="decimal" id="H" data-k="H" autocomplete="off" /></div>
+        <div class="campo corto"><label for="sube">Subir la temperatura, °C</label><input type="text" inputmode="decimal" id="sube" data-k="sube" autocomplete="off" placeholder="Opcional" /></div>
+        <div class="campo corto"><label for="en">En cuántas horas</label><input type="text" inputmode="decimal" id="en" data-k="en" autocomplete="off" /></div>
+      </div><dl class="fic" id="agua"></dl></details>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-eq">
+      <h2 id="t-eq">Los equipos</h2>
+      <p class="suave">La distancia se mide desde el borde del agua, como un hilo tirante que rodea muros y tabiques. Bajo el agua, la distancia es 0 y la altura es negativa.</p>
+      <div class="ajustes"><div class="campo"><label for="tipo-nuevo">Agregar un equipo</label><select id="tipo-nuevo"></select></div><button type="button" class="boton segundo" id="agregar">Agregar</button></div>
+      <ul id="equipos"></ul>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-un">
+      <h2 id="t-un">Todo al mismo potencial</h2>
+      <p class="suave">Marca lo que es metálico o conductor dentro de las zonas. Todo eso se une entre sí.</p>
+      <div class="marcas" id="partes"></div>
+      <div class="ajustes">
+        <div class="campo corto"><label for="Leq">Metros por cada unión</label><input type="text" inputmode="decimal" id="Leq" data-k="Leq" autocomplete="off" /></div>
+        <label class="casilla"><input type="checkbox" id="mec" data-k="mec" /><span>El conductor va protegido en ducto</span></label>
+      </div>
+    </section>
+
+    <div class="acciones">
+      <button type="button" class="boton" id="bajar">Descargar memoria</button>
+      <button type="button" class="boton segundo" id="a-cargas">Llevar a Cargas</button>
+    </div>
+    <p class="suave" id="llevado" role="status"></p>
+
+    <section class="bloque" id="con" aria-labelledby="t-items"><h2 id="t-items">Lo que también exige el pliego</h2><ul id="items"></ul></section>
+
+    <p class="suave norma">Según el RIC N°11, 5.7 y 5.8, y el RIC N°06, anexo 6.4. El caudal, la bomba y el calor son estimaciones, con 50 % de rendimiento, un COP de 5 y sin contar lo que se pierde por evaporación. Donde un muro corta el paso, las zonas reales son más chicas que las del dibujo. Es una guía académica: revisa los textos vigentes en <a href="https://www.sec.cl/" target="_blank" rel="noopener">sec.cl</a>.</p>
+  </main>
+
+  <footer class="pie">
+      <p>Andres Barbudo Rodriguez, CFT de Paillaco</p>
+      <p>Contacto personal: <a href="https://wa.me/56975622259" target="_blank" rel="noopener">WhatsApp +56 9 7562 2259</a></p>
+      <p>Material de apoyo académico.</p>
+  </footer>
+
+  <script src="vendor/jspdf.umd.min.js" defer></script>
+  <script src="vendor/fuente-formulas.js" defer></script>
+  <script src="proyecto.js" defer></script>
+  <script src="archivo-proyecto.js" defer></script>
+  <script src="calculo-cargas.js" defer></script>
+  <script src="calculo-alimentadores.js" defer></script>
+  <script src="calculo-cortocircuito.js" defer></script>
+  <script src="calculo-tierra.js" defer></script>
+  <script src="calculo-iluminacion.js" defer></script>
+  <script src="calculo-protecciones.js" defer></script>
+  <script src="calculo-solar.js" defer></script>
+  <script src="calculo-eolica.js" defer></script>
+  <script src="calculo-emergencia.js" defer></script>
+  <script src="calculo-eficiencia.js" defer></script>
+  <script src="calculo-recintos.js" defer></script>
+  <script src="calculo-ascensores.js" defer></script>
+  <script src="calculo-piscinas.js" defer></script>
+  <script src="formulas.js" defer></script>
+  <script src="memoria.js" defer></script>
+  <script src="memoria-capitulos.js" defer></script>
+  <script src="piscinas.js" defer></script>
+</body>
+</html>
