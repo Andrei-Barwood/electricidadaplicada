@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Electricidad hospitalaria: dos aventuras y 89 casos</title>
+  <meta name="description" content="Aprende electricidad hospitalaria con 89 casos en dos aventuras: sistema IT, transformador de aislación, equipotencialidad, respaldo y selectividad, según el RIC N°11." />
+  <link rel="icon" href="favicon.jpeg?v=1" type="image/jpeg" />
+  <link rel="apple-touch-icon" href="favicon.jpeg?v=1" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://electricidadaplicada.app/hospital.html" />
+  <meta property="og:title" content="Electricidad hospitalaria: dos aventuras y 89 casos" />
+  <meta property="og:description" content="Aprende electricidad hospitalaria con 89 casos en dos aventuras: sistema IT, transformador de aislación, equipotencialidad, respaldo y selectividad, según el RIC N°11." />
+  <meta property="og:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta property="og:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Electricidad hospitalaria: dos aventuras y 89 casos" />
+  <meta name="twitter:description" content="Aprende electricidad hospitalaria con 89 casos en dos aventuras: sistema IT, transformador de aislación, equipotencialidad, respaldo y selectividad, según el RIC N°11." />
+  <meta name="twitter:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta name="twitter:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,650&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    (function () {
+      var t;
+      try { t = localStorage.getItem("ea-theme"); } catch (e) { t = null; }
+      if (t !== "day" && t !== "night") {
+        t = window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
+      }
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="portada.css" />
+  <link rel="stylesheet" href="proyecto.css" />
+  <link rel="stylesheet" href="hospital.css" />
+</head>
+<body class="pagina">
+  <div class="lamina" aria-hidden="true"></div>
+
+  <header class="barra">
+    <a class="marca" href="index.html">Electricidad Aplicada</a>
+    <nav class="capitulos" aria-label="Diagnósticos del proyecto" id="pasos"></nav>
+    <div class="tema" role="group" aria-label="Tema de color">
+      <button type="button" id="theme-day">Día</button>
+      <button type="button" id="theme-night">Noche</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="entrada">
+      <h1>Electricidad hospitalaria</h1>
+      <p class="bajada">Dos aventuras y 89 casos. En cada uno hay un paciente, una medida y una decisión, y el cálculo responde según el RIC N°11.</p>
+      <p><a class="enlace" href="biblioteca-hospital.html">Ver la biblioteca</a></p>
+    </div>
+
+    <div class="par aventuras" role="group" aria-label="Aventura" id="aventuras"></div>
+    <p class="suave" id="bajada-av"></p>
+
+    <section class="juego">
+      <div>
+        <svg viewBox="-180 -180 360 360" role="group" aria-label="Casos de la aventura: cada anillo es un acto"><g id="mandala"></g></svg>
+        <p class="suave" id="avance" role="status"></p>
+        <label class="ir" for="ir">Ir a un caso</label><select id="ir"></select>
+      </div>
+      <article id="caso"></article>
+    </section>
+
+    <p class="suave norma">Los casos se adaptaron de <a href="https://entregametusalas.uk/" target="_blank" rel="noopener">CYBERIA-MED y Proyecto Hob Mills × Celeste Mirage</a>. Son ficción de homenaje, sin relación con los titulares de Cyberia ni de RoboCop, y ningún hecho médico es real. Sirven para estudiar: un recinto de verdad lo proyecta un instalador clase A o B (RIC N°11, 3.4.1.2), con los pliegos vigentes y junto al equipo clínico.</p>
+  </main>
+
+  <footer class="pie">
+      <p>Andres Barbudo Rodriguez, CFT de Paillaco</p>
+      <p>Contacto personal: <a href="https://wa.me/56975622259" target="_blank" rel="noopener">WhatsApp +56 9 7562 2259</a></p>
+      <p>Material de apoyo académico.</p>
+  </footer>
+
+  <script src="proyecto.js" defer></script>
+  <script src="calculo-alimentadores.js" defer></script>
+  <script src="calculo-hospital.js" defer></script>
+  <script src="casos-hospital.js" defer></script>
+  <script src="biblioteca-hospital.js" defer></script>
+  <script src="hospital.js" defer></script>
+</body>
+</html>

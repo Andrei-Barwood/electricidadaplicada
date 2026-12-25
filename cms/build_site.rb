@@ -76,6 +76,14 @@ module SubestacionesCMS
       plantillas.css
       plantillas.js
       selector-plantillas.js
+      hospital.html
+      hospital.css
+      hospital.js
+      calculo-hospital.js
+      casos-hospital.js
+      biblioteca-hospital.html
+      biblioteca-hospital.js
+      biblioteca-pagina.js
       formulas.js
       memoria.js
       memoria-capitulos.js
