@@ -130,6 +130,7 @@ module SubestacionesCMS
       calculo-especiales.js
       calculo-pruebas.js
       calculo-montaje.js
+      calculo-diagnostico.js
       tablero3d.css
       caja-riel.js
       modelo-contactor.js

@@ -135,7 +135,7 @@ const CalculoEjecucion = (() => {
     const p = new Map([...ob.bornes.keys()].map((k) => [k, k])), raiz = (n) => { while (p.get(n) !== n) n = p.get(n); return n; }, une = (a, b) => p.set(raiz(a), raiz(b));
     ob.comps.forEach((c) => {
       if (c.tipo === "tablero") ["L", "N"].forEach((k) => [2, 3, 4].forEach((i) => une(`${c.id}.${k}1`, `${c.id}.${k}${i}`))); if (c.tipo === "barras") c.bornes.forEach((b) => une(b.id, `${c.id}.${b.papel}-1`)); if (c.tipo === "tierra") c.bornes.slice(1).forEach((b) => une(c.bornes[0].id, b.id)); if (c.tipo.startsWith("red")) { if (c.tipo !== "red3s") une(`${c.id}.N`, `${c.id}.ts`); else if (electrodo) une(`${c.id}.N`, `${c.id}.PE`); } if (c.tipo === "electrodo" && electrodo) une(`${c.id}.tp`, `${c.id}.ts`);
-      if (c.corta && cerrados.has(c.id)) c.bornes.filter((b) => b.clave[0] === "i").map((b) => b.clave.slice(1)).forEach((k) => { if (!(abre && abre.id === c.id && (!abre.polo || abre.polo === k))) une(`${c.id}.i${k}`, `${c.id}.o${k}`); });
+      if (c.corta && cerrados.has(c.id)) c.bornes.filter((b) => b.clave[0] === "i").map((b) => b.clave.slice(1)).forEach((k) => { if (!(abre && abre.id === c.id && (!abre.polo || abre.polo === k)) && !(ob.averia && ob.averia.abre.has(`${c.id}.i${k}|${c.id}.o${k}`))) une(`${c.id}.i${k}`, `${c.id}.o${k}`); });
     }); cables.forEach((w) => une(w.a, w.b)); return raiz;
   }
   const papel = (ob, b) => ob.bornes.get(b).papel, esUnion = (ob, w) => { const l = [papel(ob, w.a), papel(ob, w.b)]; return l.includes("N") && l.includes("PE"); };

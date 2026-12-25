@@ -25,8 +25,15 @@
     <div class="tier-tabs" role="group" aria-label="Cómo quieres practicar">
       <button type="button" data-modo-obra="guiado">Guiado<small>Te digo el paso que sigue</small></button>
       <button type="button" data-modo-obra="libre">Libre<small>Reviso cuando me lo pides</small></button>
+      <button type="button" data-modo-obra="diagnostico">Diagnóstico<small>Encuentra la falla midiendo</small></button>
     </div>
     <ol id="etapas" aria-label="Avance por etapa"></ol>
+    <section class="status-card ancha solo-dx" id="dx" aria-label="La falla">
+      <div class="dos"><div><p class="suave" id="dx-obra"></p><blockquote id="dx-dicho" aria-live="polite"></blockquote><p class="suave" id="dx-quedo"></p></div>
+      <div><p>Código <strong id="dx-codigo"></strong> <button type="button" class="button secondary" id="dx-copiar">Copiar enlace</button></p>
+        <div class="mide"><label>Nivel<select id="nivel"><option value="normal">Una falla</option><option value="alto">Dos fallas</option></select></label><button type="button" class="button" id="dx-nueva">Otra falla</button><button type="button" class="button secondary" id="dx-azar">En cualquier obra</button></div>
+        <div class="mide"><label>Repetir un código<input type="text" id="dx-entra" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC-DEF-GHJ" /></label><button type="button" class="button secondary" id="dx-abrir">Abrir</button></div><p class="suave" id="codigo-mal" role="status"></p></div></div>
+    </section>
 
     <section class="board-card" aria-label="La obra">
       <div id="paso" aria-live="polite"><div><strong id="paso-titulo"></strong><p id="paso-detalle"></p><p id="paso-lee" aria-hidden="true"></p></div><span id="cuenta"></span><div id="paso-boton"></div></div>
@@ -43,6 +50,11 @@
         <span>Medir con</span><div id="aparatos"></div>
         <label class="casilla"><input type="checkbox" id="sueltos" /><span>Aparatos desconectados</span></label><label class="casilla"><input type="checkbox" id="electrodo" /><span>Electrodo suelto</span></label>
       </div>
+      <div class="medir solo-dx" role="group" aria-label="Trabajo seguro y maniobras">
+        <button type="button" class="button" id="dx-bloquear"></button><p id="dx-seguro" role="status"></p>
+        <label>Soltar el neutro de<select id="dx-suelta"></select></label><label>Accionar con la mano<select id="dx-mano"></select></label>
+        <div class="mide"><label>Leer la placa de<select id="dx-placa"></select></label><button type="button" class="button secondary" id="dx-leer">Leer</button></div>
+      </div>
       <div class="toolbar">
         <div class="toolbar-actions">
           <button id="revisar" class="button" type="button">Revisar</button>
@@ -56,6 +68,12 @@
       </div>
     </section>
 
+    <section class="status-grid solo-dx">
+      <article class="status-card"><h2>Qué encontraste</h2>
+        <div id="dx-responde"><div class="mide"><label>Qué falla es<select id="dx-tipo"></select></label><label>Dónde<select id="dx-lugar"></select></label></div><div class="mide"><button type="button" class="button" id="dx-responder">Responder</button><button type="button" class="button secondary" id="dx-rendir">Ver la respuesta</button></div></div>
+        <div id="dx-final" aria-live="polite" hidden></div></article>
+      <article class="status-card"><h2>Tu recorrido</h2><ol id="dx-log"></ol></article>
+    </section>
     <section class="status-card ancha" id="pruebas"><h2>Pruebas</h2>
       <p class="suave">En el orden del RIC N°19, 7.1.3. Si cambias algo del montaje, se borran solo las que dependen de eso y hay que repetirlas (7.1.6).</p>
       <ul id="pruebas-lista"></ul>
@@ -74,14 +92,14 @@
       <div class="mide"><label>Circuito<select id="falla-en"></select></label><label>Falla<select id="falla-tipo"></select></label><button type="button" class="button" id="provocar">Provocar</button></div>
       <div class="dos"><div id="falla-dibujo"></div><div><ul id="falla-clave"></ul><div id="falla-lee" role="status"></div></div></div>
     </section>
-    <section class="status-card ancha"><h2 id="t-tablero">El tablero</h2>
+    <section class="status-card ancha" id="caja-tablero"><h2 id="t-tablero">El tablero</h2>
       <label class="partida" hidden>Tipo de partida<select id="partida"></select></label>
       <div id="planta" hidden></div>
       <ul id="ajustes"></ul>
       <div id="gabinete"><label>Gabinete<select id="modulos"></select></label><label class="casilla"><input type="checkbox" id="bandeja" /><span>Con bandejas portaconductores</span></label><label class="casilla" hidden><input type="checkbox" id="medida" /><span>Con instrumentos de tensión y corriente por fase</span></label><label class="casilla" hidden><input type="checkbox" id="cuadro" /><span>Con cuadro indicador y diagrama unilineal en la puerta</span></label></div>
       <ul id="protecciones"></ul></section>
     <section class="status-grid">
-      <article class="status-card"><h2 id="t-revision">Revisión</h2><div id="resultado"></div></article>
+      <article class="status-card" id="caja-revision"><h2 id="t-revision">Revisión</h2><div id="resultado"></div></article>
       <article class="status-card"><h2 id="t-cargas">Las cargas</h2><ul id="cargas"></ul></article>
     </section>
     <details class="status-card ancha" id="mapa" hidden><summary>La obra completa <span id="mapa-cuenta"></span></summary><ul id="mapa-lista"></ul></details>
@@ -111,6 +129,7 @@
 <script src="calculo-verificacion.js"></script>
 <script src="calculo-pruebas.js"></script>
 <script src="calculo-montaje.js"></script>
+<script src="calculo-diagnostico.js"></script>
 <script src="plano-equipos.js"></script>
 <script src="ejecucion.js"></script>
 <script src="vendor/three.min.js"></script>
