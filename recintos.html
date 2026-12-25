@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Recintos de uso médico, RIC N°11</title>
+  <meta name="description" content="Calcula recintos médicos según el RIC N°11: grupo, sistema IT, transformador de aislación, equipotencialidad, enchufes y respaldo, con memoria en PDF." />
+  <link rel="icon" href="favicon.jpeg?v=1" type="image/jpeg" />
+  <link rel="apple-touch-icon" href="favicon.jpeg?v=1" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://electricidadaplicada.app/recintos.html" />
+  <meta property="og:title" content="Recintos de uso médico, RIC N°11" />
+  <meta property="og:description" content="Calcula recintos médicos según el RIC N°11: grupo, sistema IT, transformador de aislación, equipotencialidad, enchufes y respaldo, con memoria en PDF." />
+  <meta property="og:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta property="og:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Recintos de uso médico, RIC N°11" />
+  <meta name="twitter:description" content="Calcula recintos médicos según el RIC N°11: grupo, sistema IT, transformador de aislación, equipotencialidad, enchufes y respaldo, con memoria en PDF." />
+  <meta name="twitter:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta name="twitter:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,650&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    (function () {
+      var t;
+      try { t = localStorage.getItem("ea-theme"); } catch (e) { t = null; }
+      if (t !== "day" && t !== "night") {
+        t = window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
+      }
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="portada.css" />
+  <link rel="stylesheet" href="proyecto.css" />
+  <link rel="stylesheet" href="recintos.css" />
+</head>
+<body class="pagina">
+  <div class="lamina" aria-hidden="true"></div>
+
+  <header class="barra">
+    <a class="marca" href="index.html">Electricidad Aplicada</a>
+    <nav class="capitulos" aria-label="Diagnósticos del proyecto" id="pasos"></nav>
+    <div class="tema" role="group" aria-label="Tema de color">
+      <button type="button" id="theme-day">Día</button>
+      <button type="button" id="theme-night">Noche</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="entrada">
+      <h1>Recintos médicos</h1>
+      <p class="bajada">Mientras más cerca del corazón, menos puede fallar. Al centro van los recintos donde la vida depende de los equipos, y hacia afuera los que toleran esperar.</p>
+    </div>
+
+    <section class="vista" aria-labelledby="veredicto">
+      <div><svg viewBox="-172 -172 344 344" role="img" aria-label="Recintos por grupo: el grupo 2 al centro"><g id="anillos"></g></svg><ul id="por-grupo"></ul></div>
+      <div aria-live="polite">
+        <h2 id="veredicto"></h2>
+        <p class="alcance" id="resumen"></p>
+        <ul class="lista mal" id="avisos"></ul>
+        <ul class="lista" id="falta"></ul>
+      </div>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-rec">
+      <h2 id="t-rec">Los recintos</h2>
+      <div class="ajustes"><div class="campo"><label for="tipo-nuevo">Agregar un recinto</label><select id="tipo-nuevo"></select></div><button type="button" class="boton segundo" id="agregar">Agregar</button><p class="dato"><a href="plantillas.html#salud">Partir de una plantilla de salud</a></p></div>
+      <ul id="recintos"></ul>
+    </section>
+
+    <div class="acciones">
+      <button type="button" class="boton" id="bajar">Descargar memoria</button>
+      <button type="button" class="boton segundo" id="llevar">Llevar a Emergencia</button>
+    </div>
+    <p class="suave" id="llevado" role="status"></p>
+
+    <section class="bloque" id="con" aria-labelledby="t-items">
+      <h2 id="t-items">Lo que también exige el pliego</h2>
+      <ul id="items"></ul>
+    </section>
+
+    <p class="suave norma">Según el RIC N°11, sección 3, y el RIC N°08, 7.1. Las potencias de los equipos son valores típicos: usa las de placa. La clasificación de cada recinto se acuerda con el equipo clínico, y el proyecto lo hace un instalador clase A o B (3.4.1.2). Para practicar antes, están las <a href="hospital.html">aventuras hospitalarias</a>. Es una guía académica: revisa los textos vigentes en <a href="https://www.sec.cl/" target="_blank" rel="noopener">sec.cl</a>.</p>
+  </main>
+
+  <footer class="pie">
+      <p>Andres Barbudo Rodriguez, CFT de Paillaco</p>
+      <p>Contacto personal: <a href="https://wa.me/56975622259" target="_blank" rel="noopener">WhatsApp +56 9 7562 2259</a></p>
+      <p>Material de apoyo académico.</p>
+  </footer>
+
+  <script src="vendor/jspdf.umd.min.js" defer></script>
+  <script src="vendor/fuente-formulas.js" defer></script>
+  <script src="proyecto.js" defer></script>
+  <script src="archivo-proyecto.js" defer></script>
+  <script src="calculo-cargas.js" defer></script>
+  <script src="calculo-alimentadores.js" defer></script>
+  <script src="calculo-cortocircuito.js" defer></script>
+  <script src="calculo-tierra.js" defer></script>
+  <script src="calculo-iluminacion.js" defer></script>
+  <script src="calculo-protecciones.js" defer></script>
+  <script src="calculo-solar.js" defer></script>
+  <script src="calculo-eolica.js" defer></script>
+  <script src="calculo-emergencia.js" defer></script>
+  <script src="calculo-eficiencia.js" defer></script>
+  <script src="calculo-recintos.js" defer></script>
+  <script src="formulas.js" defer></script>
+  <script src="memoria.js" defer></script>
+  <script src="memoria-capitulos.js" defer></script>
+  <script src="recintos.js" defer></script>
+</body>
+</html>

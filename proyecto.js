@@ -32,7 +32,7 @@ const Proyecto = (() => {
   // Etapas del proyecto y sus pasos, en orden. El menú de cada página sale de aquí.
   const ETAPAS = [
     ["Proyecto", [["documentos", "Documentos"], ["cargas", "Cargas"], ["alimentadores", "Alimentadores"], ["iluminacion", "Iluminación"]]],
-    ["Seguridad", [["cortocircuito", "Cortocircuito"], ["tierra", "Tierra"], ["protecciones", "Protecciones"], ["emergencia", "Emergencia"]]],
+    ["Seguridad", [["cortocircuito", "Cortocircuito"], ["tierra", "Tierra"], ["protecciones", "Protecciones"], ["emergencia", "Emergencia"], ["recintos", "Médicos"]]],
     ["Energía", [["solar", "Solar"], ["eolica", "Eólica"], ["eficiencia", "Eficiencia"]]],
     ["Entrega", [["verificacion", "Verificación"], ["explicativa", "Memoria"], ["mantenimiento", "Mantenimiento"]]],
   ];

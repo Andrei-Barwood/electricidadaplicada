@@ -1,0 +1,17 @@
+// Prueba los recintos de uso médico del RIC N°11. Uso: node test_calculo_recintos.js
+const assert = require("assert"), R = require("./calculo-recintos.js"), H = require("./calculo-hospital.js"), igual = assert.strictEqual, cerca = (a, b, t = 1e-6) => assert(Math.abs(a - b) <= t, `${a} ≠ ${b}`), N = (tipo, x = {}) => ({ id: "a", ...R.nuevo(tipo), L: 15, L1: 20, Le: 12, ...x }), hay = (l, re) => l.some(([t]) => re.test(t));
+// Pabellón: 800 + 400 + 1000 + 300 + 180 = 2.680 VA dentro del IT; la mesa va fuera
+{ const q = R.recinto(N("quirofano")); igual(q.g, 2); cerca(q.it.S, 2.68); igual(q.it.kva, 3.15); igual(q.it.n, 1); cerca(q.it.I, 3150 / 220); igual(q.it.term, 16); assert(!q.it.prim.error && !q.it.sec.error && q.it.sec.total <= 5); igual(q.enchufes, 6); cerca(q.eq.R, (0.0178 * 12) / 4 + 0.06); igual(q.eq.s, 4); igual(q.avisos.length, 0); igual(q.falta.length, 0); }
+// Seis camas UCI: 1.390 VA cada una = 8,34 kVA, un transformador de 10. Con ocho, 11,12 kVA: dos de 6,3
+{ igual(R.recinto(N("uci", { camas: 6 })).it.kva, 10); const q = R.recinto(N("uci", { camas: 8 })); igual(q.it.n, 2); igual(q.it.kva, 6.3); igual(q.enchufes, 48); assert(!q.avisos.length); }
+{ const q = R.recinto(N("quirofano", { cargas: [{ n: "a", va: 4900 }, { n: "b", va: 4900 }, { n: "c", va: 4900 }] })); assert(hay(q.avisos, /un transformador/)); }
+assert(hay(R.recinto(N("quirofano", { L: 26 })).avisos, /máximo es 25 m/)); igual(R.recinto(N("quirofano", { L: 25 })).avisos.length, 0); assert(hay(R.recinto(N("quirofano", { kva: 2 })).avisos, /no alcanza/)); assert(hay(R.recinto(N("quirofano", { kva: 12.5 })).avisos, /0,5 a 10/)); assert(hay(R.recinto(N("quirofano", { grupo: 1 })).avisos, /pliego lo pone en el grupo 2/)); assert(hay(R.recinto(N("quirofano", { L: "" })).falta, /falta el largo entre/));
+// Equipotencial: 40 m piden 0,0178·40/6 + 0,06 = 0,179 con 6 mm²; con 0,25 ohm en uniones no hay sección que sirva
+{ igual(R.recinto(N("uci", { Le: 40 })).eq.s, 6); assert(hay(R.recinto(N("uci", { Rc: 250 })).avisos, /barra/)); igual(R.recinto(N("box", { Le: 90 })).eq.s, 4); igual(R.recinto(N("farmacia")).eq, null); }
+// Equipos de 5 kVA o más salen solos del IT
+{ const q = R.recinto(N("angiografia", { cargas: [{ n: "x", va: 5000 }, { n: "y", va: 900 }] })); igual(q.fuera.length, 1); cerca(q.it.S, 0.9); }
+// Los grupos que nombra el pliego coinciden con los de las aventuras
+[["quirofano", "quirofano"], ["parto", "parto"], ["uci", "uci"], ["recuperacion", "recuperacion"], ["neonatos", "neonatos"], ["dialisis", "renal"], ["angiografia", "angiografia"], ["urgencia", "urgencia"], ["laboratorio", "cultivo"], ["radioscopia", "radioscopia"], ["esterilizacion", "esterilizacion"], ["farmacia", "sangre"], ["apoyo", "oficinas"]].forEach(([a, b]) => igual(R.TIPOS[a][1], H.RECINTOS[b][1], a));
+Object.keys(R.TIPOS).forEach((k) => { const q = R.recinto(N(k)); assert(!q.avisos.length && !q.falta.length, `${k}: ${JSON.stringify([q.avisos, q.falta])}`); });
+{ const r = R.evaluar({ recintos: [N("box", { cantidad: 10 }), N("quirofano", { id: "b", cantidad: 2, anestesia: true })], items: { separados: true } }); igual(r.enchufes, 52); igual(r.trafos, 2); igual(r.porGrupo[1].n, 10); assert(r.items.some((q) => q.id === "explosion") && r.items.find((q) => q.id === "separados").listo); const m = R.emergencia(r); igual(m[1].grupo, 2); cerca(m[0].kw, 3.895); igual(m[0].id, "med-a"); }
+igual(R.evaluar({}).hay, false); console.log("Recintos médicos: todo correcto.");

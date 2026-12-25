@@ -46,4 +46,6 @@ cerca(q.R, 2.75, 0.01); cerca(v.Km, 0.77, 0.006); cerca(v.malla, 747.4, 4); cerc
 cerca(T.seccion(6814, 0.5), 17.2, 0.1);
 // Diferencial de 30 mA con 20 ohm: 0,6 V; automático que abre con 160 A y 0,5 ohm: 80 V, no cumple
 assert(T.contacto(20, 0.03, 50).ok); assert(!T.contacto(0.5, 160, 50).ok);
+// Un proyecto que solo trae las barras, como el de una plantilla
+{ const e = { modo: "suelo", terreno: 5, electrodo: "barras", barras: { n: 3, L: 1.5, d: 16, s: 3 } }; assert(T.resolver(e).q.R > 0); assert(T.entradaMalla(e).a === 6 && T.falla(e).t === 0.5 && T.conFalla({ ...e, electrodo: "malla", mt: true }) === false); }
 console.log("Cálculo de puesta a tierra: todo correcto.");

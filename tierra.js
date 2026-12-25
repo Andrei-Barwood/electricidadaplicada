@@ -7,7 +7,7 @@
   const guardado = Proyecto.leer(), { cargas } = guardado, g0 = guardado.tierra || {};
   const e = {
     modo: "suelo", terreno: 6, rho: "", metodo: "S", fecha: "", capas: 0, lecturas: [], electrodo: "barras", limite: "20", mt: Boolean(guardado.mt), esquema: "TN", humedo: false, dif: {}, ...g0,
-    barras: { n: 3, L: 1.5, d: 16, s: 3, ...g0.barras }, malla: { a: 6, b: 4, nx: 3, ny: 2, h: 0.6, sec: 25, nb: 0, Lb: 1.5, ...g0.malla }, falla: { Ig: "", t: 0.5, rhoS: 3000, hs: 0.1, peso: 50, ...g0.falla },
+    barras: { n: 3, L: 1.5, d: 16, s: 3, ...g0.barras }, malla: { ...T.MALLA, ...g0.malla }, falla: { ...T.FALLA, ...g0.falla },
   };
   const EJEMPLO = [[1, 0.25, 26.2], [1.5, 0.25, 10.8], [2, 0.25, 5.55], [3, 0.25, 2.02], [4, 0.5, 1.85], [6, 0.5, 0.62], [8, 0.5, 0.295], [10, 1, 0.352], [15, 1, 0.142], [20, 1, 0.082], [30, 2.5, 0.1], [40, 2.5, 0.0615], [50, 2.5, 0.0427]];
   const escapar = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
