@@ -18,6 +18,7 @@ module SubestacionesCMS
       documentos.html
       documentos.js
       proyecto.js
+      archivo-proyecto.js
       proyecto.css
       cargas.html
       cargas.css

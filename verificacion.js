@@ -76,9 +76,9 @@
 
   /* ---------- Fotos ---------- */
 
-  // Sin IndexedDB, por ejemplo en navegación privada, las fotos duran mientras la página esté abierta
-  const abrir = () => new Promise((si) => { try { const p = indexedDB.open("ea-verificacion", 1); p.onupgradeneeded = () => p.result.createObjectStore("fotos", { keyPath: "id" }); p.onsuccess = () => si(p.result); p.onerror = () => si(null); } catch (x) { si(null); } }), bd = abrir();
-  async function conBase(modo, fn) { const b = await bd; if (!b) return null; return new Promise((si) => { const t = b.transaction("fotos", modo), q = fn(t.objectStore("fotos")); t.oncomplete = () => si(q && q.result); t.onerror = t.onabort = () => { $("foto-error").textContent = "No queda espacio en el dispositivo: descarga el informe antes de cerrar."; $("foto-error").hidden = false; si(null); }; }); }
+  // Sin base de datos, por ejemplo en navegación privada, las fotos duran mientras la página esté abierta
+  let hayBase = false; Proyecto.fotos("readonly", () => null).then((r) => { hayBase = Boolean(r); });
+  async function conBase(modo, fn) { const r = await Proyecto.fotos(modo, fn); if (r === null && hayBase) { $("foto-error").textContent = "No queda espacio en el dispositivo: descarga el informe antes de cerrar."; $("foto-error").hidden = false; } return r; }
   const guardarFoto = (f) => conBase("readwrite", (s) => s.put(f));
   // Al redibujarla se achica y pierde sus datos ocultos, entre ellos la ubicación
   async function achicar(archivo) { const u = URL.createObjectURL(archivo); try { const i = new Image(); i.src = u; await i.decode(); const k = Math.min(1, 1400 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement("canvas"); c.width = Math.round(i.naturalWidth * k); c.height = Math.round(i.naturalHeight * k); c.getContext("2d").drawImage(i, 0, 0, c.width, c.height); return { jpg: c.toDataURL("image/jpeg", 0.8), w: c.width, h: c.height }; } finally { URL.revokeObjectURL(u); } }
@@ -109,5 +109,5 @@
   }
   $("bajar").addEventListener("click", informe);
 
-  armar(); calcular(); conBase("readonly", (s) => s.getAll()).then((l) => { if (l && l.length) { fotos = l; pintarFotos(); calcular(); } });
+  armar(); calcular(); conBase("readonly", (s) => s.getAll()).then((l) => { if (Array.isArray(l) && l.length) { fotos = l; pintarFotos(); calcular(); } });
 })();
