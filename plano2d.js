@@ -71,7 +71,7 @@ const Plano2D = (() => {
   const lugar = (t) => { const r = lienzo.getBoundingClientRect(); return [((t.clientX - r.left) * width) / r.width, ((t.clientY - r.top) * height) / r.height]; };
   const apuntar = (x, y) => { window.mouseX = x; window.mouseY = y; pointer = { x, y }; };
   const aparatoEn = (x, y) => componentAt(x, y) || null, borne = (x, y) => borneEn(x, y, escala, nodes, aparatoEn(x, y));
-  const momentaneo = (c) => (typeof Push !== "undefined" && c instanceof Push) || (typeof Pushbutton !== "undefined" && c instanceof Pushbutton && !c.isToggle);
+  const momentaneo = (c) => Boolean(c.momentaneo) || (typeof Push !== "undefined" && c instanceof Push) || (typeof Pushbutton !== "undefined" && c instanceof Pushbutton && !c.isToggle);
   function unir(a, b) { if (!a || !b || a === b || wires.some((w) => (w.from === a && w.to === b) || (w.from === b && w.to === a))) return; if (typeof rememberWires === "function") rememberWires(); wires.push(new Wire(a, b, selectedWireType)); analizarCircuito(); }
   function borrar(x, y) {
     const n = borne(x, y); if (n) { apuntar(n.x, n.y); mousePressed(); return; } if (typeof cableBajo === "function") { apuntar(x, y); mousePressed(); return; } if (!hogar) return;

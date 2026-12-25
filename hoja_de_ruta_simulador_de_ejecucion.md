@@ -20,7 +20,7 @@ Los prompts 1 a 5 van en ese orden. Después puedes elegir, respetando la column
 | [x] | 1. Motor de ejecución, con la cabaña | Montar una obra completa de 4 tramos, desde el empalme hasta encender. | Nada |
 | [x] | 2. Obras monofásicas y vivienda | Ordenar un tablero monofásico con varios circuitos y sus diferenciales. | 1 |
 | [x] | 3. Tableros trifásicos y equilibrio de fases | Trabajar con cuatro barras y repartir la carga entre fases. | 2 |
-| [ ] | 4. Motores y su mando | Armar los circuitos de fuerza y de mando de cada motor, y hacerlo girar. | 3 |
+| [x] | 4. Motores y su mando | Armar los circuitos de fuerza y de mando de cada motor, y hacerlo girar. | 3 |
 | [ ] | 5. Subtableros y selectividad | Alimentar varios tableros desde uno general y que dispare solo el que corresponde. | 4 |
 | [ ] | 6. Conductores en paralelo y grandes corrientes | Montar alimentadores de hasta cuatro cables por fase y 1000 A. | 5 |
 | [ ] | 7. Emergencia y transferencia | Instalar la luz de emergencia y pasar la carga al generador sin poner en paralelo las fuentes. | 5 |
@@ -437,4 +437,5 @@ Qué se terminó, cuándo y qué quedó pendiente.
 | 1 | 25-12-2026 | Confirmar en terreno la disposición del tablero. Probar en un teléfono real. El ducto se informa, pero todavía no se elige. |
 | 2 | 25-12-2026 | Elegir entre peine y barra. Mando de la bomba con presostato. Interruptor propio de la bomba de calor (RIC N°07, 7.2.8). |
 | 3 | 25-12-2026 | Confirmar el límite de 10 % de desequilibrio, porque el RIC no da un número. Las cargas trifásicas se suponen parejas. |
+| 4 | 25-12-2026 | Confirmar el criterio de partida: directa hasta 3 kW, estrella-triángulo hasta 22 kW y variador sobre eso. El partidor va aparte del tablero y su mando es de 220 V. |
 |  |  |  |

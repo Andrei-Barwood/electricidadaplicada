@@ -1,0 +1,17 @@
+// Recorre las obras completas, hoja por hoja: bien hecha no deja observaciones y la guía llega sola al final. Uso: node test_montaje.js [parte/partes]
+const assert = require("assert"), P = require("./plantillas.js"), S = require("./plantillas-salud.js"), J = require("./calculo-ejecucion.js"), M = require("./calculo-montaje.js"), q = (n) => require(`./calculo-${n}.js`), K = { C: q("cargas"), A: q("alimentadores"), K: q("cortocircuito"), T: q("tierra"), I: q("iluminacion"), E: q("emergencia"), R: q("recintos"), S: q("ascensores"), W: q("piscinas") };
+const [n0, de] = (process.argv[2] || "1/1").split("/").map(Number), TODAS = [...P.LISTA, ...S.LISTA], LISTA = TODAS.filter((t, i) => i % de === n0 - 1); let hojas = 0, pasos = 0, cables = 0; assert(J.OBRAS.every((id) => TODAS.some((t) => t.id === id)));
+LISTA.forEach((t) => {
+  const p = P.armar(t, K), l = M.plan(p, t, {}), ids = l.map((h) => h.id); assert.strictEqual(new Set(ids).size, ids.length, t.id); assert.strictEqual(ids[0], "general");
+  // Cada circuito del proyecto está en un tablero, y solo en uno
+  const c = l.filter((h) => h.clase === "tablero").flatMap((h) => h.abre().circuitos.map((x) => x.t.id)), unidades = J.obra(p, t).p; assert.strictEqual(new Set(c).size, c.length, t.id); const pide = K.A.arbol(K.A.desdeCargas(unidades.cargas, K.C.evaluar(unidades.cargas)), { ...K.A.NUEVO, ...unidades.alimentadores }, unidades.cargas).slice(1).map((x) => x.t.id); assert.deepStrictEqual([...c].sort(), [...pide].sort(), t.id);
+  l.forEach((h) => {
+    const o = h.abre(), X = M.motor(o), e = X.correcto(o), r = X.revisar(o, e), donde = `${t.id} ${h.id}`; hojas += 1; cables += o.sol.length; assert.deepStrictEqual(r.obs.map((x) => x.t), [], donde); assert(X.avance(o, e, r).completa, donde); assert(o.sol.every((s) => o.bornes.has(s.a) && o.bornes.has(s.b)), donde);
+    o.comps.forEach((a, i) => { assert(a.x - a.w / 2 >= 8 && a.x + a.w / 2 <= o.ancho - 8 && a.y - a.h / 2 > 20 && a.y + a.h / 2 <= o.alto - 15, `${donde} ${a.id} fuera del plano`); o.comps.slice(i + 1).forEach((b) => assert(Math.abs(a.x - b.x) >= (a.w + b.w) / 2 + 8 || Math.abs(a.y - b.y) >= (a.h + b.h) / 2 + 20, `${donde}: ${a.id} toca ${b.id}`)); });
+    // La guía, desde cero. En las hojas repetidas basta la primera
+    if (h.firma && l.find((x) => x.firma === h.firma) !== h) return; const n = X.nuevo(); let i = 0; for (; i < 700; i++) { const s = X.siguiente(o, n); if (s.tipo === "listo") break; assert.notStrictEqual(s.tipo, "corregir", `${donde}: ${JSON.stringify(s)}`);
+      if (s.tipo === "cable") { n.cables.push({ a: s.s.a, b: s.s.b, ...s.m }); while (n.cables.length % 6 && n.cables.length < o.sol.length) { const z = X.siguiente(o, n); if (z.tipo !== "cable") break; n.cables.push({ a: z.s.a, b: z.s.b, ...z.m }); } } if (s.tipo === "proteccion") n.prot[s.x.id] = { ...s.bien }; if (s.tipo === "ajuste") n.ajustes[s.x.id] = { ...s.bien }; if (s.tipo === "reparto") n.fases = { ...s.bien }; if (s.tipo === "gabinete") n.gabinete = { ...s.bien }; if (s.tipo === "rotulo") n.rotulos[s.id] = s.bien; if (s.tipo === "revisar") n.revisada = true; if (s.tipo === "subir") n.cerrados[s.id] = true; if (s.tipo === "probar") n.hechos[s.p.id] = true; }
+    pasos += i; assert(X.avance(o, n).completa, `${donde} no termina`);
+  });
+});
+console.log(`Montaje ${n0} de ${de}: ${LISTA.length} obras, ${hojas} hojas, ${cables} conexiones y ${pasos} pasos de la guía, sin observaciones.`);
