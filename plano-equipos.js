@@ -7,7 +7,7 @@ function simbolo(c, L) {
   const { x, y, w, h, tipo } = c, igual = (px, py) => { L.linea(px - 9, py - 3, px + 9, py - 3); L.linea(px - 9, py + 3, px + 9, py + 3); }, onda = (px, py) => L.curva([px - 10, py], [px - 4, py - 13], [px + 4, py + 13], [px + 10, py]);
   if (tipo.startsWith("panel")) { L.caja(x, y + 6, w - 44, h - 62); for (let i = 1; i < 6; i++) L.linea(x - (w - 44) / 2 + (i * (w - 44)) / 6, y + 6 - (h - 62) / 2, x - (w - 44) / 2 + (i * (w - 44)) / 6, y + 6 + (h - 62) / 2); L.linea(x - (w - 44) / 2, y + 6, x + (w - 44) / 2, y + 6); return; }
   if (tipo === "electrodo") { L.linea(x, y - 14, x, y + 2); [[26, 2], [17, 9], [8, 16]].forEach(([m, d]) => L.linea(x - m, y + d, x + m, y + d, 2)); return; }
-  if (["seccionador", "fusibles", "tm2", "tm3", "tm4", "id2", "id4", "freno", "tm1", "sec4"].includes(tipo)) {
+  if (["seccionador", "llave1", "fusibles", "tm2", "tm3", "tm4", "id2", "id4", "freno", "tm1", "sec4"].includes(tipo)) {
     const xs = c.nodes.filter((n) => n.dy < 0).map((n) => n.x);
     xs.forEach((px) => { L.linea(px, y - h / 2 + 34, px, y - 22); L.linea(px, y + 22, px, y + h / 2 - 52); L.linea(c.closed ? px : px - 13, y - 20, px, y + 22); if (tipo.startsWith("tm")) { L.linea(px - 4, y - 26, px + 4, y - 18); L.linea(px + 4, y - 26, px - 4, y - 18); } if (tipo === "fusibles") L.caja(px, y, 11, 26); });
     if (tipo === "freno") L.linea(xs[0], y - 30, xs[2], y - 30);
@@ -25,7 +25,10 @@ function simbolo(c, L) {
   if (tipo === "bateria") { [-24, 0].forEach((d) => { L.linea(x + d, y - 8, x + d, y + 28); L.linea(x + d + 12, y + 2, x + d + 12, y + 18, 4); }); return; }
   if (["luz", "luzcc"].includes(tipo)) { L.elipse(x, y + 6, 34, 34, c.on); L.linea(x - 12, y - 6, x + 12, y + 18); L.linea(x + 12, y - 6, x - 12, y + 18); return; }
   if (["origen", "destino"].includes(tipo)) { const s = tipo === "origen" ? 1 : -1; ["L1", "L2", "L3", "N", "PE"].forEach((k) => { const l = c.nodes.filter((n) => n.papel === k).map((n) => n.x); L.linea(Math.min(...l) - 14, y + s * 14, Math.max(...l) + 14, y + s * 14, 4); l.forEach((px) => L.linea(px, y + s * 14, px, y + s * 28)); }); return; }
-  if (tipo === "contactor") {
+  if (tipo === "generador") { L.elipse(x, y - 14, 52, 52, c.marcha); L.texto("G", x, y - 14, 17); return; }
+  if (["ups", "control", "grupo2"].includes(tipo)) { L.caja(x, y, 84, 34); L.texto(tipo === "control" ? "Red / Grupo" : c.potencia || "", x, y, 13); return; }
+  if (tipo === "barraE") { [-14, 0, 14].forEach((d) => L.linea(x - w / 2 + 16, y + d - 4, x + w / 2 - 16, y + d - 4, 4)); return; }
+  if (["contactor", "contactor4"].includes(tipo)) {
     const v = c.active, polo = (px, cerrado) => { L.linea(px, y - 66, px, y - 26); L.linea(px, y + 10, px, y + 48); L.linea(cerrado ? px : px - 12, y - 26, px, y + 10); }; ["l1", "l2", "l3", "no13"].forEach((k) => polo(c[k].x, v)); polo(c.nc21.x, !v); L.linea(c.nc21.x - 6, y - 28, c.nc21.x + 6, y - 28);
     const bx = c.a1.x; L.linea(bx, y - 66, bx, y - 22); L.linea(bx, y + 6, bx, y + 48); L.caja(bx, y - 8, 30, 28); if (v) L.elipse(bx, y - 8, 9, 9, true); L.linea(bx + 15, y - 8, c.no13.x - 6, y - 8, 1); return;
   }
@@ -61,7 +64,7 @@ function enRuta(l, d) { for (let i = 1; i < l.length; i++) { const [a, b] = [l[i
 function dibujarPlano(L) {
   components.forEach((c) => {
     L.cuerpo(c.x, c.y, c.w, c.h, c.on ? "vivo" : c.interactive && !c.closed ? "abierto" : ""); simbolo(c, L);
-    const lados = c.tipo === "tierra" || c.tipo.startsWith("red") ? 0 : 1; L.texto(c.label, c.x, c.tipo.startsWith("panel") || !c.nodes.some((n) => n.dy > 0) ? c.y + c.h / 2 - 11 : c.tipo.startsWith("red") ? c.y - c.h / 2 + 11 : ["pulsador", "piloto", "origen"].includes(c.tipo) ? c.y - c.h / 2 + 12 : c.tipo === "motor" ? c.y + c.h / 2 - 40 : ["contactor", "rele", "temporizador", "variador"].includes(c.tipo) ? c.y + c.h / 2 - 36 : ["repartidor", "tablero"].includes(c.tipo) ? c.y : c.tipo === "barras" ? c.y + 20 : c.y + c.h / 2 - (lados ? 40 : 24), 11, c.w - 8);
+    const lados = c.tipo === "tierra" || c.tipo.startsWith("red") ? 0 : 1; L.texto(c.label, c.x, c.tipo.startsWith("panel") || !c.nodes.some((n) => n.dy > 0) ? c.y + c.h / 2 - 11 : c.tipo.startsWith("red") ? c.y - c.h / 2 + 11 : ["pulsador", "piloto", "origen", "generador"].includes(c.tipo) ? c.y - c.h / 2 + 12 : c.tipo === "motor" ? c.y + c.h / 2 - 40 : ["contactor", "contactor4", "rele", "temporizador", "variador", "control", "ups", "barraE"].includes(c.tipo) ? c.y + c.h / 2 - 36 : ["repartidor", "tablero"].includes(c.tipo) ? c.y : c.tipo === "barras" ? c.y + 20 : c.y + c.h / 2 - (lados ? 40 : 24), 11, c.w - 8);
   });
   const r = rutas(); wires.forEach((w) => L.cable(w, r.get(w)));
   nodes.forEach((n) => { L.borne(n); if (n.q.letrero) L.texto(n.label, n.x, n.y + (n.dy < 0 ? 20 : -20), 10); });

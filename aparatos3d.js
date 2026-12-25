@@ -216,7 +216,7 @@ const Aparatos3D = (() => {
 
   function contactor(c, T) {
     const { K, fundir, letrero } = T, { M, grupo, bloque, tornillo } = K;
-    const m = ModeloContactor.crear(K, { nombre: apodo(c, "K1") });
+    const m = ModeloContactor.crear(K, { nombre: apodo(c, "K1"), cuatro: c.tipo === "contactor4" });
     const y21 = 3.05, xAux = 2.95;
     m.base.remove(m.bornesBobina); // de frente no se ven: la bobina se lleva a un bloque lateral
     const mandoBobina = grupo(bloque(M.claro, [-3.6, -2.3], [-3.7, 3.7], [0.4, 6.2]), bloque(M.base, [-3.6, -2.3], [-2.2, 2.2], [6.2, 7.2]),
@@ -623,7 +623,7 @@ const Aparatos3D = (() => {
     return { grupo: fundir(g), medidas: [11.3, 4.6], bornes: bornes(...lista) };
   }
   function empalme(c, T) {
-    const { K, X, fundir, letrero, borne, eje } = T, { grupo, placa, mat } = K, W = c.initialW / PX - 0.3, g = grupo(placa(K.M.base, W, 4.8, 0.25, 0, 1.4), letrero(c.label, W - 0.8, 0.75, 0, 1.6, 1.41, { color: CLARA }), letrero(c.tipo === "red3" ? "380/220 V" : "220 V", 3, 0.6, 0, 0.75, 1.41, { color: CLARA })), piloto = mat("#1c1c28", 0, 0.4, { emissive: "#92C21D", emissiveIntensity: 0 });
+    const { K, X, fundir, letrero, borne, eje } = T, { grupo, placa, mat } = K, W = c.initialW / PX - 0.3, g = grupo(placa(K.M.base, W, 4.8, 0.25, 0, 1.4), letrero(c.label, W - 0.8, 0.75, 0, 1.6, 1.41, { color: CLARA }), letrero(c.tipo.startsWith("red3") ? "380/220 V" : "220 V", 3, 0.6, 0, 0.75, 1.41, { color: CLARA })), piloto = mat("#1c1c28", 0, 0.4, { emissive: "#92C21D", emissiveIntensity: 0 });
     const lista = c.nodes.map((n) => { const x = n.initialDx / PX; g.add(...borne(x, -1.6, 2), letrero(n.label, 0.9, 0.5, x, -0.75, 1.41, { color: CLARA })); return [n, [x, -1.6, 2.2], ABAJO]; }); void X;
     return { grupo: grupo(fundir(g), eje(piloto, 0.24, 1.3, 1.6, W / 2 - 0.6, 0.75)), medidas: [W + 0.1, 5], bornes: bornes(...lista), animar() { piloto.emissiveIntensity = c.closed ? 1.8 : 0; }, estado: () => (c.closed ? "" : "Red cortada") };
   }
@@ -700,7 +700,7 @@ const Aparatos3D = (() => {
   }
   const relojObra = (c, T) => { const r = temporizador(c, T); return { ...r, estado: () => c.dicho || r.estado() }; };
   const caja3 = (c, T) => { const { extra, final } = equipo(c, T); if (c.potencia) extra.add(T.letrero(c.potencia, 3, 0.8, 0, -0.5, 2.62, { color: CLARA })); return final; };
-  const OBRA = { ...SOLAR, origen: caja3, destino: caja3, tm1: modular, sec4: modular, electrodo, equipo: carga, clima: carga, equipo3: carga, barras: barrasObra, red3s: SOLAR.red3, contactor, rele: releTermico, temporizador: relojObra, pulsador: mando22, piloto: mando22, motor: motorObra, variador };
+  const OBRA = { ...SOLAR, origen: caja3, destino: caja3, contactor4: contactor, generador: caja3, control: caja3, barraE: caja3, ups: caja3, grupo2: caja3, llave1: modular, tm1: modular, sec4: modular, electrodo, equipo: carga, clima: carga, equipo3: carga, barras: barrasObra, red3s: SOLAR.red3, contactor, rele: releTermico, temporizador: relojObra, pulsador: mando22, piloto: mando22, motor: motorObra, variador };
 
   const FABRICA = {
     EquipoObra: (c, T) => { const q = (OBRA[c.tipo] || carga)(c, T), dicho = q.estado; return { ...q, estado: () => c.aviso || (dicho && c.dinamico ? dicho() : "") }; },
