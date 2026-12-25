@@ -156,6 +156,7 @@ memoria-capitulos.js        desarrollo de cada capítulo, con su normativa
 formulas.js                 composición de fórmulas en el PDF
 proyecto.js · .css          menú, datos guardados y estilos comunes a los diagnósticos
 tablero3d.js · .css         tablero 3D de los simuladores: cámara, cables y manos
+plano2d.js                  plano 2D con el dedo en ambos simuladores: tamaño legible, tocar dos bornes y deslizar
 aparatos3d.js               aparatos del tablero, uno por componente del simulador
 modelo-*.js                 piezas 3D compartidas por las páginas y el tablero
 electricidad-aplicada.html  copia en sincronía

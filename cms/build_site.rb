@@ -115,6 +115,7 @@ module SubestacionesCMS
       visor3d.js
       aparatos3d.js
       tablero3d.js
+      plano2d.js
       tablero3d.css
       caja-riel.js
       modelo-contactor.js
