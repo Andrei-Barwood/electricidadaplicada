@@ -1,0 +1,138 @@
+/* Página del simulador de ejecución. La obra y su revisión están en calculo-ejecucion.js; el plano 2D, en plano-equipos.js, y el tablero 3D,
+   en tablero3d.js y aparatos3d.js, que leen nodes, wires, components y activeLevel. La práctica se guarda aparte del proyecto. */
+const J = CalculoEjecucion, COLORS = {}, TINTES = Object.fromEntries(Object.entries(J.COLORES).map(([k, [, c]]) => [k, c])), CABLES = { L: TINTES.azul, N: TINTES.blanco, PE: TINTES.verde, ...TINTES };
+let nodes = [], wires = [], components = [], activeLevel = null, circuitAnalysis = { culpable: null, culpables: new Set(), vivos: new Set(), cargas: new Map() };
+let selectedWireType = "azul", draggingFrom = null, draggingComponent = null, dragOffset = { x: 0, y: 0 }, movido = false, historia = [], pointer = { x: 0, y: 0 };
+let ob = null, est = J.nuevo(), modo = "guiado", mano = { c: "THHN", s: 3.31, k: "azul" }, revision = null, paso = null, vista = null, disparados = new Set(), evento = null;
+
+class Borne {
+  constructor(q, dueno) { Object.assign(this, { q, id: q.id, label: q.letrero, papel: q.papel, dueno, radius: 9, dx: q.dx, dy: q.dy, initialDx: q.dx, initialDy: q.dy, x: dueno.x + q.dx, y: dueno.y + q.dy }); }
+  isHovered(mx, my) { return dist(mx, my, this.x, this.y) <= 17; }
+}
+// El cable toma el tipo, la sección y el color que se tienen en la mano
+class Wire { constructor(from, to, type = mano.k, m = mano) { this.from = from; this.to = to; this.type = type; this.c = m.c; this.s = m.s; } }
+class EquipoObra {
+  constructor(q) { Object.assign(this, { q, id: q.id, tipo: q.tipo, o: {}, label: q.nombre, x: q.x, y: q.y, w: q.w, h: q.h, initialW: q.w, initialH: q.h, est: {}, dice: { tm1: "1 polo", tm2: "2 polos", id2: "Diferencial" }[q.tipo] || "" }); this.nodes = q.bornes.map((n) => new Borne(n, this)); this.n = Object.fromEntries(this.nodes.map((n) => [n.q.clave, n])); this.interactive = Boolean(q.corta) || q.tipo === "red"; }
+  get closed() { return Boolean(est.cerrados[this.id]); }
+  get on() { const c = circuitAnalysis.cargas.get(this.id); return Boolean(c && c.on); }
+  get aviso() { if (disparados.has(this.id)) return "Disparó"; if (this.tipo === "red") return this.closed ? "Con tensión" : ""; const x = ob.prots.find((p) => p.id === this.id), v = x && est.prot[x.id]; return !x ? "" : v && v.in ? (x.clase === "tm" ? `${v.curva || "?"} ${v.in} A` : `${v.in} A, ${v.sens ? J.sens(v.sens) : "?"}`) : "Por elegir"; }
+  onPress() { if (this.interactive) maniobrar(this.id); }
+  move(x, y) { this.x = x; this.y = y; this.nodes.forEach((n) => { n.x = x + n.dx; n.y = y + n.dy; }); }
+  contains(mx, my) { return Math.abs(mx - this.x) <= this.w / 2 && Math.abs(my - this.y) <= this.h / 2; }
+}
+const Component = EquipoObra; // nombre que espera plano2d.js
+
+/* ---------- Estado ---------- */
+
+const $ = (id) => document.getElementById(id), CLAVE = "ea-ejecucion", A = CalculoAlimentadores, escapar = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const leer = () => { try { return JSON.parse(localStorage.getItem(CLAVE)) || {}; } catch (e) { return {}; } };
+function guardar() { try { localStorage.setItem(CLAVE, JSON.stringify({ ...leer(), modo, obras: { ...leer().obras, [ob.id]: est } })); } catch (e) { /* sin almacenamiento */ } }
+const cablesDe = () => wires.map((w) => ({ a: w.from.id, b: w.to.id, c: w.c, s: w.s, k: w.type })), tenderDe = (l) => l.flatMap((w) => { const [a, b] = [w.a, w.b].map((id) => nodes.find((n) => n.id === id)); return a && b && A.CABLES[w.c] && J.COLORES[w.k] ? [new Wire(a, b, w.k, w)] : []; });
+
+// Antes de cualquier cambio en el montaje. Si había tensión, se corta y queda como falta grave
+function tocar() { est.revisada = false; if (!est.cerrados.emp) { evento = null; return; } est.cerrados.emp = false; est.graves += 1; evento = ["grave", "Tocaste la obra con tensión. Corté el empalme: en terreno esa descarga es tuya."]; }
+function recordar() { historia.push(cablesDe()); if (historia.length > 200) historia.shift(); tocar(); }
+const repetido = (a, b) => wires.some((w) => (w.from === a && w.to === b) || (w.from === b && w.to === a));
+
+function maniobrar(id) {
+  const sube = !est.cerrados[id]; est.cerrados[id] = sube; disparados.delete(id); evento = null; if (id === "emp" && sube && !est.revisada) est.sinRevisar = true;
+  est.cables = cablesDe(); if (!sube) return;
+  // Lo que dispara queda abajo. Se repite por si al abrir uno aparece otra falla
+  for (let i = 0; i < 6; i++) { const s = J.energizar(ob, est); if (!s.abre.length) break; s.abre.forEach((d) => { est.cerrados[d] = false; disparados.add(d); }); const l = s.abre.map((d) => (d === "emp" ? "la protección del empalme" : J.quien(ob, d))), q = l.length > 1 ? `${l.slice(0, -1).join(", ")} y ${l[l.length - 1]}` : l[0]; evento = evento || ["falla", s.corto ? `${s.corto.tierra ? "Fase a tierra" : "Cortocircuito"}: abrió ${q}.` : `Abrió ${q}: lo que sale por el diferencial no vuelve por él.`]; }
+}
+
+function analizarCircuito() {
+  if (!ob) return; est.cables = cablesDe(); revision = J.revisar(ob, est); const a = J.avance(ob, est, revision), malos = new Set([...(modo === "guiado" || vista ? revision.culpables : [])].map((i) => wires[i])), calor = est.cerrados.emp ? revision.calor.map((i) => wires[i]) : [];
+  paso = J.siguiente(ob, est, revision); circuitAnalysis = { culpable: null, culpables: new Set([...malos, ...calor]), vivos: new Set([...a.sim.vivos].map((i) => wires[i])), cargas: a.sim.cargas, avance: a, calor }; circuitAnalysis.culpable = [...circuitAnalysis.culpables][0] || null; guardar(); escribir(); mostrarGuia();
+}
+// En el plano deslizable, el borne donde parte el cable queda a la vista
+let guiado = "";
+function mostrarGuia() { const g = bornesGuia(), k = g.map((n) => n.id).join(); if (k === guiado) return; guiado = k; if (!g.length || typeof Plano2D === "undefined" || !Plano2D.activo) return; const c = $("simulator-canvas"), [a, b] = g.map((n) => n.x * Plano2D.escala), medio = Math.abs(a - b) < c.clientWidth - 90 ? (a + b) / 2 : a; c.scrollTo({ left: medio - c.clientWidth / 2, behavior: quieto.matches ? "auto" : "smooth" }); }
+const bornesGuia = () => (modo === "guiado" && paso && paso.tipo === "cable" && selectedWireType !== "eraser" ? [paso.s.a, paso.s.b].map((id) => nodes.find((n) => n.id === id)) : []);
+
+/* ---------- Textos ---------- */
+
+const frase = (id) => J.delBorne(ob, id);
+function escribirPaso() {
+  const caja = $("paso"), { etapas, completa } = circuitAnalysis.avance, [n, m] = Object.values(etapas).reduce((s, [a, b]) => [s[0] + a, s[1] + b], [0, 0]); caja.dataset.tipo = completa ? "listo" : paso.tipo; $("cuenta").textContent = `${n} de ${m}`; let t = "", d = "", b = "";
+  if (completa) { t = "Obra terminada"; d = "Todo tiene tensión, tierra y protección, y nada quedó por corregir."; }
+  else if (modo === "libre") { t = "Monta la obra a tu manera"; d = "Cuando quieras saber cómo va, toca Revisar."; }
+  else if (paso.tipo === "corregir") { t = paso.obs.t; d = `${paso.obs.pasa} ${paso.obs.punto}.`; b = paso.obs.clave === "con-tension" ? '<button type="button" class="button" data-hacer="entendido">Entendido</button>' : paso.obs.clave === "sin-revisar" ? '<button type="button" class="button" data-hacer="revisar">Revisar</button>' : paso.obs.refs.length ? '<button type="button" class="button" data-hacer="quitar">Quitar ese cable</button>' : '<button type="button" class="button" data-hacer="proteccion">Ir a las protecciones</button>'; }
+  else if (paso.tipo === "proteccion") { t = `${paso.x.nombre}: elige ${J.textoProt(paso.x, paso.bien)}`; d = paso.x.clase === "tm" ? "La corriente cuida al cable. La curva deja pasar la partida de la carga y abre ante una falla." : "Compara lo que sale con lo que vuelve. Si falta corriente, se está yendo por tierra o por alguien."; b = '<button type="button" class="button" data-hacer="proteccion">Ir a esa protección</button>'; }
+  else if (paso.tipo === "cable") { t = `Une ${frase(paso.s.a)} con ${frase(paso.s.b)}`; d = `Cable ${J.textoMaterial(paso.m)}${paso.m.ducto ? `, en ducto de ${paso.m.ducto} mm` : ""}.`; b = mano.c === paso.m.c && mano.s === paso.m.s && mano.k === paso.m.k && selectedWireType !== "eraser" ? "" : '<button type="button" class="button" data-hacer="tomar">Tomar ese cable</button>'; }
+  else if (paso.tipo === "revisar") { t = "Revisa antes de dar tensión"; d = "Mira colores, bornes y protecciones, y compáralos con la obra. RIC N°19, 6.1."; b = '<button type="button" class="button" data-hacer="revisar">Revisar</button>'; }
+  else if (paso.tipo === "subir") { t = `Sube ${J.quien(ob, paso.id)}`; d = paso.id === "emp" ? "Con todo lo demás abajo, la tensión llega solo hasta la general." : "De la llegada hacia las cargas, uno a la vez: si algo dispara, sabes cuál fue."; b = '<button type="button" class="button" data-hacer="subir">Subir</button>'; }
+  $("paso-titulo").textContent = t; $("paso-detalle").textContent = d; $("paso-boton").innerHTML = b;
+}
+const GRUPOS = [["grave", "Falta grave"], ["mal", "Está mal"], ["norma", "Funciona, pero no cumple"], ["falta", "Falta"]];
+function escribirRevision() {
+  const l = vista, c = $("resultado"); if (!l) { c.innerHTML = `<p class="suave">${historia.length && modo === "libre" ? "Cambiaste el montaje. Revisa otra vez para ver cómo va." : "Aún no revisas la obra."}</p>`; return; }
+  c.innerHTML = l.length ? GRUPOS.map(([k, n]) => { const q = l.filter((o) => o.tipo === k); return q.length ? `<h3 class="g-${k}">${n}: ${q.length}</h3><ul>${q.map((o) => `<li><strong>${escapar(o.t)}</strong> ${escapar(o.pasa)} <small>${o.punto}</small></li>`).join("")}</ul>` : ""; }).join("") : '<p class="bien">Sin observaciones. El montaje cumple y puedes dar tensión.</p>';
+}
+function escribir() {
+  const { etapas } = circuitAnalysis.avance, conT = Boolean(est.cerrados.emp); $("etapas").innerHTML = J.ETAPAS.map(([k, n]) => { const [a, b] = etapas[k]; return `<li class="${a === b ? "ok" : paso.etapa === k ? "ahora" : ""}"><span>${n}</span> <b>${a} de ${b}</b></li>`; }).join("");
+  escribirPaso(); escribirRevision(); $("evento").textContent = evento ? evento[1] : circuitAnalysis.calor.length ? "Hay conductores calentándose: van marcados en el tablero." : ""; $("evento").dataset.tipo = evento ? evento[0] : ""; $("tension").textContent = conT ? "Cortar tensión" : "Dar tensión"; $("tension").setAttribute("aria-pressed", String(conT));
+  ob.prots.forEach((x) => { const b = document.querySelector(`[data-sube="${x.id}"]`), si = Boolean(est.cerrados[x.id]); b.textContent = disparados.has(x.id) ? "Rearmar" : si ? "Bajar" : "Subir"; b.setAttribute("aria-label", `${b.textContent} ${x.nombre}`); });
+  const cargas = [...circuitAnalysis.cargas]; $("cargas").innerHTML = cargas.map(([id, c]) => `<li class="${c.on ? "on" : ""}"><span>${escapar(J.nombre(ob, id))}</span> <b>${c.carcasa && conT ? "Carcasa con tensión" : c.on ? (c.tierra ? "Con tensión" : "Con tensión, sin tierra") : "Sin tensión"}</b></li>`).join("");
+}
+
+/* ---------- Cable en la mano y protecciones ---------- */
+
+const opcion = (v, t, x) => `<option value="${v}"${String(v) === String(x) ? " selected" : ""}>${t}</option>`;
+function escribirMano() {
+  const S = A.serie(mano.c).S.filter((s) => s <= 17); if (!S.includes(mano.s)) mano.s = S.reduce((m, s) => (Math.abs(s - mano.s) < Math.abs(m - mano.s) ? s : m));
+  $("cable").innerHTML = Object.entries(A.CABLES).map(([k, c]) => opcion(k, c.nombre, mano.c)).join(""); $("seccion").innerHTML = S.map((s) => opcion(s, A.nombreSeccion(mano.c, s, true), mano.s)).join("");
+  document.querySelectorAll("[data-color]").forEach((b) => b.setAttribute("aria-pressed", String(selectedWireType !== "eraser" && b.dataset.color === mano.k))); $("borrador").setAttribute("aria-pressed", String(selectedWireType === "eraser"));
+}
+function tomar(m) { mano = { ...mano, ...m }; selectedWireType = mano.k; escribirMano(); escribirPaso(); if (Tablero3D.vista) Tablero3D.vista.actualizar(); }
+function escribirProtecciones() {
+  $("protecciones").innerHTML = ob.prots.map((x) => { const v = est.prot[x.id] || {}, tm = x.clase === "tm", el = (k, t, l) => `<label>${t}<select data-prot="${x.id}|${k}"><option value="">Elige</option>${l.map(([a, b]) => opcion(a, b, v[k])).join("")}</select></label>`;
+    return `<li id="prot-${x.id}"><strong>${escapar(x.nombre)}</strong>${el("in", "Corriente", (tm ? J.CORRIENTES : J.NOMINALES).map((a) => [a, `${a} A`]))}${tm ? el("curva", "Curva", J.CURVAS.map((c) => [c, c])) : el("sens", "Sensibilidad", J.SENSIBLES[x.id === "idg" ? "general" : "circuito"].map((s) => [s, J.sens(s)]))}<button type="button" class="button secondary" data-sube="${x.id}"></button></li>`; }).join("");
+}
+
+/* ---------- Carga y mandos ---------- */
+
+function loadLevel(id) {
+  const t = Plantillas.LISTA.find((x) => x.id === id && J.OBRAS.includes(id)) || Plantillas.LISTA.find((x) => x.id === J.OBRAS[0]), K = { C: CalculoCargas, A: CalculoAlimentadores, K: CalculoCortocircuito, T: CalculoTierra, I: CalculoIluminacion, E: CalculoEmergencia, R: CalculoRecintos, S: CalculoAscensores, W: CalculoPiscinas };
+  ob = J.obra(Plantillas.armar(t, K), t); components = ob.comps.map((q) => new EquipoObra(q)); nodes = components.flatMap((c) => c.nodes); activeLevel = { id: t.id, headline: ob.nombre }; draggingFrom = draggingComponent = null; historia = []; vista = null; evento = null; disparados = new Set();
+  const g = (leer().obras || {})[t.id]; est = { ...J.nuevo(), ...(g || {}) }; est.cerrados = { ...est.cerrados, emp: false }; wires = tenderDe(est.cables || []); // al volver, la obra está siempre sin tensión
+  resizeCanvas(J.ANCHO, ob.alto); document.getElementById("defaultCanvas0").style.setProperty("aspect-ratio", `${width} / ${height}`); $("obra").textContent = ob.nombre; $("obra-texto").textContent = `${t.texto} ${ob.kw.toLocaleString("es-CL", { maximumFractionDigits: 1 })} kW, ${ob.circuitos.length} circuitos.`; escribirProtecciones(); analizarCircuito();
+}
+function hacer(que) {
+  if (que === "tomar") return tomar(paso.m); if (que === "revisar") { est.revisada = true; est.sinRevisar = false; est.cables = cablesDe(); vista = J.revisar(ob, est).obs.filter((o) => o.tipo !== "falta" || o.etapa !== "energia"); analizarCircuito(); if (vista.length || modo === "libre") $("t-revision").scrollIntoView({ block: "center" }); return; }
+  if (que === "subir") { maniobrar(paso.id); return analizarCircuito(); } if (que === "entendido") { est.graves = 0; evento = null; return analizarCircuito(); }
+  if (que === "quitar") { const l = new Set(paso.obs.refs.map((i) => wires[i])); recordar(); wires = wires.filter((w) => !l.has(w)); vista = null; return analizarCircuito(); }
+  if (que === "proteccion") { const id = paso.x ? paso.x.id : (ob.prots.find((x) => paso.obs.t.startsWith(x.nombre)) || ob.prots[0]).id, n = $(`prot-${id}`); n.scrollIntoView({ block: "center" }); n.querySelector("select").focus({ preventScroll: true }); }
+}
+function syncColors() { const r = getComputedStyle(document.documentElement); Object.entries({ bg: "--bg", panel: "--panel", line: "--line", text: "--text", muted: "--muted", cyan: "--cyan", amber: "--amber", red: "--red", green: "--green" }).forEach(([k, v]) => { COLORS[k] = r.getPropertyValue(v).trim(); }); }
+function setup() {
+  syncColors(); pixelDensity(Math.min(window.devicePixelRatio || 1, 2)); createCanvas(J.ANCHO, 900).parent("simulator-canvas"); textFont("IBM Plex Sans"); modo = leer().modo === "libre" ? "libre" : "guiado";
+  $("colores").innerHTML = Object.entries(J.COLORES).map(([k, [n, c]]) => `<button type="button" class="wire-tool" data-color="${k}"><i class="swatch" style="background:${c}"></i> ${n}</button>`).join(""); escribirMano(); const marcarModo = () => document.querySelectorAll("[data-modo-obra]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.modoObra === modo))); marcarModo();
+  $("cable").addEventListener("change", (e) => tomar({ c: e.target.value })); $("seccion").addEventListener("change", (e) => tomar({ s: +e.target.value }));
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return; const d = b.dataset; if (d.color) tomar({ k: d.color }); if (d.hacer) hacer(d.hacer); if (d.sube) { maniobrar(d.sube); analizarCircuito(); } if (d.modoObra) { modo = d.modoObra; vista = null; marcarModo(); analizarCircuito(); }
+  });
+  document.addEventListener("change", (e) => { const d = e.target.dataset.prot; if (!d) return; const [id, k] = d.split("|"); tocar(); est.prot[id] = { ...est.prot[id], [k]: k === "in" ? +e.target.value || "" : e.target.value }; vista = null; analizarCircuito(); });
+  $("borrador").addEventListener("click", () => { selectedWireType = selectedWireType === "eraser" ? mano.k : "eraser"; escribirMano(); escribirPaso(); }); $("undo-wire").addEventListener("click", () => { if (!historia.length) return; const l = historia.pop(); tocar(); wires = tenderDe(l); vista = null; analizarCircuito(); });
+  $("revisar").addEventListener("click", () => hacer("revisar")); $("tension").addEventListener("click", () => { maniobrar("emp"); analizarCircuito(); });
+  $("nuevo").addEventListener("click", () => { if (wires.length && !confirm("¿Empezar de nuevo? Se borra el montaje de esta obra.")) return; est = J.nuevo(); wires = []; historia = []; disparados = new Set(); vista = null; evento = null; escribirProtecciones(); analizarCircuito(); });
+  $("theme-toggle").addEventListener("click", () => { const d = document.documentElement; d.setAttribute("data-theme", d.getAttribute("data-theme") === "day" ? "night" : "day"); syncColors(); }); loadLevel(location.hash.slice(1));
+}
+
+/* ---------- Mouse en el plano 2D. El dedo lo maneja plano2d.js ---------- */
+
+function draw() {
+  background(COLORS.bg); dibujarPlano(LAPIZ); components.forEach((c) => { const t = c.aviso; if (!t) return; textSize(12); const w = textWidth(t) + 14, y = c.y + c.h / 2 + 24; noStroke(); fill(COLORS.line); rectMode(CENTER); rect(c.x, y, w, 19, 5); LAPIZ.texto(t, c.x, y, 12); });
+  bornesGuia().forEach((n) => { noFill(); stroke(COLORS.green); strokeWeight(3); circle(n.x, n.y, 30 + (quieto.matches ? 0 : Math.sin(frameCount * 0.1) * 4)); }); if (draggingFrom) { stroke(COLORS.cyan); strokeWeight(3); line(draggingFrom.x, draggingFrom.y, mouseX, mouseY); }
+}
+const componentAt = (x, y) => components.find((c) => c.contains(x, y)), fuera = () => (typeof Tablero3D !== "undefined" && Tablero3D.estado.activo) || mouseX < 0 || mouseX > width || mouseY < 0 || mouseY > height;
+const rememberWires = () => recordar(), quitarCables = (quedan) => { if (quedan.length === wires.length) return; recordar(); wires = quedan; vista = null; analizarCircuito(); };
+function tender(n) { if (!repetido(draggingFrom, n)) { recordar(); wires.push(new Wire(draggingFrom, n)); vista = null; analizarCircuito(); } draggingFrom = null; }
+function mousePressed(e) {
+  if (fuera() || (e && e.target.tagName !== "CANVAS")) return; const n = nodes.find((q) => q.isHovered(mouseX, mouseY));
+  if (selectedWireType === "eraser") { const w = n ? null : cableBajo(mouseX, mouseY); quitarCables(wires.filter((q) => (n ? q.from !== n && q.to !== n : q !== w))); return false; }
+  if (n) { if (draggingFrom && draggingFrom !== n) tender(n); else draggingFrom = n; return false; }
+  draggingFrom = null; draggingComponent = componentAt(mouseX, mouseY) || null; movido = false; if (draggingComponent) dragOffset = { x: mouseX - draggingComponent.x, y: mouseY - draggingComponent.y }; return false;
+}
+function mouseDragged() { if (!draggingComponent || fuera()) return; if (!movido && dist(mouseX - dragOffset.x, mouseY - dragOffset.y, draggingComponent.x, draggingComponent.y) < 5) return; movido = true; draggingComponent.move(mouseX - dragOffset.x, mouseY - dragOffset.y); return false; }
+function mouseReleased() { if (draggingComponent) { if (!movido && draggingComponent.interactive) { draggingComponent.onPress(); analizarCircuito(); } draggingComponent = null; } else if (draggingFrom && !fuera()) { const n = nodes.find((q) => q.isHovered(mouseX, mouseY)); if (n && n !== draggingFrom) tender(n); } }
