@@ -128,6 +128,7 @@ module SubestacionesCMS
       calculo-seguridad.js
       calculo-salas.js
       calculo-especiales.js
+      calculo-pruebas.js
       calculo-montaje.js
       tablero3d.css
       caja-riel.js

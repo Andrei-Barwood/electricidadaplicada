@@ -72,7 +72,7 @@ const Plano2D = (() => {
   const apuntar = (x, y) => { window.mouseX = x; window.mouseY = y; pointer = { x, y }; };
   const aparatoEn = (x, y) => componentAt(x, y) || null, borne = (x, y) => borneEn(x, y, escala, nodes, aparatoEn(x, y));
   const momentaneo = (c) => Boolean(c.momentaneo) || (typeof Push !== "undefined" && c instanceof Push) || (typeof Pushbutton !== "undefined" && c instanceof Pushbutton && !c.isToggle);
-  function unir(a, b) { if (!a || !b || a === b || wires.some((w) => (w.from === a && w.to === b) || (w.from === b && w.to === a))) return; if (typeof rememberWires === "function") rememberWires(); wires.push(new Wire(a, b, selectedWireType)); analizarCircuito(); }
+  function unir(a, b) { if (typeof midiendo === "function" && midiendo()) { medirEntre(a, b); return; } if (!a || !b || a === b || wires.some((w) => (w.from === a && w.to === b) || (w.from === b && w.to === a))) return; if (typeof rememberWires === "function") rememberWires(); wires.push(new Wire(a, b, selectedWireType)); analizarCircuito(); }
   function borrar(x, y) {
     const n = borne(x, y); if (n) { apuntar(n.x, n.y); mousePressed(); return; } if (typeof cableBajo === "function") { apuntar(x, y); mousePressed(); return; } if (!hogar) return;
     const w = wires.map((q) => [q.distanceTo(x, y), q]).sort((a, b) => a[0] - b[0])[0]; if (w && w[0] <= Math.max(14, 16 / escala)) { rememberWires(); wires = wires.filter((q) => q !== w[1]); analizarCircuito(); }

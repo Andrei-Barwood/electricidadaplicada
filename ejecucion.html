@@ -29,14 +29,19 @@
     <ol id="etapas" aria-label="Avance por etapa"></ol>
 
     <section class="board-card" aria-label="La obra">
-      <div id="paso" aria-live="polite"><div><strong id="paso-titulo"></strong><p id="paso-detalle"></p></div><span id="cuenta"></span><div id="paso-boton"></div></div>
+      <div id="paso" aria-live="polite"><div><strong id="paso-titulo"></strong><p id="paso-detalle"></p><p id="paso-lee" aria-hidden="true"></p></div><span id="cuenta"></span><div id="paso-boton"></div></div>
       <div id="simulator-canvas"></div>
+      <div id="lcd" role="status" hidden><p id="lcd-que"></p><strong id="lcd-lee"></strong><p id="lcd-entre"></p><p id="lcd-nota"></p></div>
       <p id="evento" role="status"></p>
       <div class="mano" role="group" aria-label="Cable en la mano">
         <label>Cable<select id="cable"></select></label>
         <label>Sección<select id="seccion"></select></label>
         <label hidden>Cables por fase<select id="juego"></select></label>
         <div id="colores" role="group" aria-label="Color"></div>
+      </div>
+      <div class="medir" role="group" aria-label="Instrumentos">
+        <span>Medir con</span><div id="aparatos"></div>
+        <label class="casilla"><input type="checkbox" id="sueltos" /><span>Aparatos desconectados</span></label><label class="casilla"><input type="checkbox" id="electrodo" /><span>Electrodo suelto</span></label>
       </div>
       <div class="toolbar">
         <div class="toolbar-actions">
@@ -51,6 +56,11 @@
       </div>
     </section>
 
+    <section class="status-card ancha" id="pruebas"><h2>Pruebas</h2>
+      <p class="suave">En el orden del RIC N°19, 7.1.3. Si cambias algo del montaje, se borran solo las que dependen de eso y hay que repetirlas (7.1.6).</p>
+      <ul id="pruebas-lista"></ul>
+      <div class="envia" hidden><button type="button" class="button secondary" id="enviar">Llevar las lecturas a Verificación</button><p id="enviado" class="suave" role="status"></p></div>
+    </section>
     <section class="status-card ancha" id="fases" hidden><h2>Las tres fases</h2>
       <div class="dos"><div><ul id="reparto"></ul><button type="button" class="button secondary" data-hacer="plantilla">Usar el reparto de la plantilla</button></div>
       <div><dl id="medidores"></dl><p id="desvio" class="suave" aria-live="polite"></p>
@@ -98,6 +108,8 @@
 <script src="calculo-seguridad.js"></script>
 <script src="calculo-salas.js"></script>
 <script src="calculo-especiales.js"></script>
+<script src="calculo-verificacion.js"></script>
+<script src="calculo-pruebas.js"></script>
 <script src="calculo-montaje.js"></script>
 <script src="plano-equipos.js"></script>
 <script src="ejecucion.js"></script>
