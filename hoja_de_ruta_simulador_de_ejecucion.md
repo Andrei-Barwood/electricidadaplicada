@@ -18,7 +18,7 @@ Los prompts 1 a 5 van en ese orden. Después puedes elegir, respetando la column
 | Listo | Prompt | Qué practicas | Necesita |
 |---|---|---|---|
 | [x] | 1. Motor de ejecución, con la cabaña | Montar una obra completa de 4 tramos, desde el empalme hasta encender. | Nada |
-| [ ] | 2. Obras monofásicas y vivienda | Ordenar un tablero monofásico con varios circuitos y sus diferenciales. | 1 |
+| [x] | 2. Obras monofásicas y vivienda | Ordenar un tablero monofásico con varios circuitos y sus diferenciales. | 1 |
 | [ ] | 3. Tableros trifásicos y equilibrio de fases | Trabajar con cuatro barras y repartir la carga entre fases. | 2 |
 | [ ] | 4. Motores y su mando | Armar los circuitos de fuerza y de mando de cada motor, y hacerlo girar. | 3 |
 | [ ] | 5. Subtableros y selectividad | Alimentar varios tableros desde uno general y que dispare solo el que corresponde. | 4 |
@@ -435,4 +435,5 @@ Qué se terminó, cuándo y qué quedó pendiente.
 | Prompt | Fecha | Pendiente |
 |---|---|---|
 | 1 | 25-12-2026 | Confirmar en terreno la disposición del tablero. Probar en un teléfono real. El ducto se informa, pero todavía no se elige. |
+| 2 | 25-12-2026 | Elegir entre peine y barra. Mando de la bomba con presostato. Interruptor propio de la bomba de calor (RIC N°07, 7.2.8). |
 |  |  |  |

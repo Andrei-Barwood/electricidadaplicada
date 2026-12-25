@@ -12,7 +12,8 @@ const CalculoCortocircuito = (() => {
   const CURVAS = { B: ["Curva B", 5], C: ["Curva C", 10], D: ["Curva D", 20], M: ["Guardamotor", 13], R: ["Regulable, a 10 In", 10] };
   const HABITUAL = { alimentador: "D", sub: "D", iluminacion: "B", enchufes: "C", motor: "M", clima: "C" }; // RIC N°10, 5.1.4.2
 
-  const habitual = (t) => (t.ascensor ? "C" : HABITUAL[t.tipo]); // el ascensor parte con variador, sin golpe de corriente
+  // El ascensor parte con variador, sin golpe de corriente. Un equipo con termomagnético propio no lleva guardamotor
+  const habitual = (t) => (t.ascensor || (t.tipo === "motor" && t.in) ? "C" : HABITUAL[t.tipo]);
   const mas = (a, b) => ({ r: a.r + b.r, x: a.x + b.x }), modulo = (z) => Math.hypot(z.r, z.x);
 
   /* Red hasta el empalme. f = { tipo: "trafo", kva, ucc, largo, seccion, material } o { tipo: "dato", ka }.

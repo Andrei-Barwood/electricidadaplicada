@@ -15,6 +15,7 @@ class EquipoObra {
   constructor(q) { Object.assign(this, { q, id: q.id, tipo: q.tipo, o: {}, label: q.nombre, x: q.x, y: q.y, w: q.w, h: q.h, initialW: q.w, initialH: q.h, est: {}, dice: { tm1: "1 polo", tm2: "2 polos", id2: "Diferencial" }[q.tipo] || "" }); this.nodes = q.bornes.map((n) => new Borne(n, this)); this.n = Object.fromEntries(this.nodes.map((n) => [n.q.clave, n])); this.interactive = Boolean(q.corta) || q.tipo === "red"; }
   get closed() { return Boolean(est.cerrados[this.id]); }
   get on() { const c = circuitAnalysis.cargas.get(this.id); return Boolean(c && c.on); }
+  get potencia() { return this.q.potencia; }
   get aviso() { if (disparados.has(this.id)) return "Disparó"; if (this.tipo === "red") return this.closed ? "Con tensión" : ""; const x = ob.prots.find((p) => p.id === this.id), v = x && est.prot[x.id]; return !x ? "" : v && v.in ? (x.clase === "tm" ? `${v.curva || "?"} ${v.in} A` : `${v.in} A, ${v.sens ? J.sens(v.sens) : "?"}`) : "Por elegir"; }
   onPress() { if (this.interactive) maniobrar(this.id); }
   move(x, y) { this.x = x; this.y = y; this.nodes.forEach((n) => { n.x = x + n.dx; n.y = y + n.dy; }); }
@@ -43,7 +44,7 @@ function maniobrar(id) {
 
 function analizarCircuito() {
   if (!ob) return; est.cables = cablesDe(); revision = J.revisar(ob, est); const a = J.avance(ob, est, revision), malos = new Set([...(modo === "guiado" || vista ? revision.culpables : [])].map((i) => wires[i])), calor = est.cerrados.emp ? revision.calor.map((i) => wires[i]) : [];
-  paso = J.siguiente(ob, est, revision); circuitAnalysis = { culpable: null, culpables: new Set([...malos, ...calor]), vivos: new Set([...a.sim.vivos].map((i) => wires[i])), cargas: a.sim.cargas, avance: a, calor }; circuitAnalysis.culpable = [...circuitAnalysis.culpables][0] || null; guardar(); escribir(); mostrarGuia();
+  paso = J.siguiente(ob, est, revision); circuitAnalysis = { culpable: null, culpables: new Set([...malos, ...calor]), vivos: new Set([...a.sim.vivos].map((i) => wires[i])), cargas: a.sim.cargas, avance: a, calor }; circuitAnalysis.culpable = [...circuitAnalysis.culpables][0] || null; if (a.completa && !est.hecha) { est.hecha = true; guardar(); rotularObras(); } guardar(); escribir(); mostrarGuia();
 }
 // En el plano deslizable, el borne donde parte el cable queda a la vista
 let guiado = "";
@@ -57,9 +58,11 @@ function escribirPaso() {
   const caja = $("paso"), { etapas, completa } = circuitAnalysis.avance, [n, m] = Object.values(etapas).reduce((s, [a, b]) => [s[0] + a, s[1] + b], [0, 0]); caja.dataset.tipo = completa ? "listo" : paso.tipo; $("cuenta").textContent = `${n} de ${m}`; let t = "", d = "", b = "";
   if (completa) { t = "Obra terminada"; d = "Todo tiene tensión, tierra y protección, y nada quedó por corregir."; }
   else if (modo === "libre") { t = "Monta la obra a tu manera"; d = "Cuando quieras saber cómo va, toca Revisar."; }
-  else if (paso.tipo === "corregir") { t = paso.obs.t; d = `${paso.obs.pasa} ${paso.obs.punto}.`; b = paso.obs.clave === "con-tension" ? '<button type="button" class="button" data-hacer="entendido">Entendido</button>' : paso.obs.clave === "sin-revisar" ? '<button type="button" class="button" data-hacer="revisar">Revisar</button>' : paso.obs.refs.length ? '<button type="button" class="button" data-hacer="quitar">Quitar ese cable</button>' : '<button type="button" class="button" data-hacer="proteccion">Ir a las protecciones</button>'; }
+  else if (paso.tipo === "corregir") { t = paso.obs.t; d = `${paso.obs.pasa} ${paso.obs.punto}.`; b = paso.obs.clave === "con-tension" ? '<button type="button" class="button" data-hacer="entendido">Entendido</button>' : paso.obs.clave === "sin-revisar" ? '<button type="button" class="button" data-hacer="revisar">Revisar</button>' : paso.obs.refs.length ? '<button type="button" class="button" data-hacer="quitar">Quitar ese cable</button>' : /gabinete|bandeja/.test(paso.obs.clave) ? '<button type="button" class="button" data-hacer="gabinete">Ir al gabinete</button>' : '<button type="button" class="button" data-hacer="proteccion">Ir a las protecciones</button>'; }
+  else if (paso.tipo === "gabinete") { t = `Elige un gabinete de ${paso.bien.modulos} módulos${paso.bien.bandeja ? ", con bandejas" : ""}`; d = `Los aparatos ocupan ${ob.modulos}, y se deja un 25 % libre para ampliar: ${J.reserva(ob)} o más. RIC N°02, 6.1.16.`; b = '<button type="button" class="button" data-hacer="gabinete">Ir al gabinete</button>'; }
+  else if (paso.tipo === "rotulo") { t = `Rotula ${J.quien(ob, paso.id)}`; d = "Cada automático lleva su número y lo que alimenta. RIC N°02, 5.3.7."; b = '<button type="button" class="button" data-hacer="proteccion">Ir al rótulo</button>'; }
   else if (paso.tipo === "proteccion") { t = `${paso.x.nombre}: elige ${J.textoProt(paso.x, paso.bien)}`; d = paso.x.clase === "tm" ? "La corriente cuida al cable. La curva deja pasar la partida de la carga y abre ante una falla." : "Compara lo que sale con lo que vuelve. Si falta corriente, se está yendo por tierra o por alguien."; b = '<button type="button" class="button" data-hacer="proteccion">Ir a esa protección</button>'; }
-  else if (paso.tipo === "cable") { t = `Une ${frase(paso.s.a)} con ${frase(paso.s.b)}`; d = `Cable ${J.textoMaterial(paso.m)}${paso.m.ducto ? `, en ducto de ${paso.m.ducto} mm` : ""}.`; b = mano.c === paso.m.c && mano.s === paso.m.s && mano.k === paso.m.k && selectedWireType !== "eraser" ? "" : '<button type="button" class="button" data-hacer="tomar">Tomar ese cable</button>'; }
+  else if (paso.tipo === "cable") { t = `Une ${frase(paso.s.a)} con ${frase(paso.s.b)}`; d = `Cable ${J.textoMaterial(paso.m)}${paso.m.ducto ? `, en ducto de ${paso.m.ducto} mm` : ""}.`; b = mano.c === paso.m.c && mano.s === paso.m.s && mano.k === paso.m.k && selectedWireType !== "eraser" ? "" : '<button type="button" class="button" data-hacer="tomar">Tomar ese cable</button>'; if (paso.replica) { d += ` Es igual a ${J.nombre(ob, paso.replica)}, que ya está listo.`; b += ` <button type="button" class="button" data-replica="${paso.replica}|${paso.s.tramo}">Replicar</button>`; } }
   else if (paso.tipo === "revisar") { t = "Revisa antes de dar tensión"; d = "Mira colores, bornes y protecciones, y compáralos con la obra. RIC N°19, 6.1."; b = '<button type="button" class="button" data-hacer="revisar">Revisar</button>'; }
   else if (paso.tipo === "subir") { t = `Sube ${J.quien(ob, paso.id)}`; d = paso.id === "emp" ? "Con todo lo demás abajo, la tensión llega solo hasta la general." : "De la llegada hacia las cargas, uno a la vez: si algo dispara, sabes cuál fue."; b = '<button type="button" class="button" data-hacer="subir">Subir</button>'; }
   $("paso-titulo").textContent = t; $("paso-detalle").textContent = d; $("paso-boton").innerHTML = b;
@@ -73,46 +76,55 @@ function escribir() {
   const { etapas } = circuitAnalysis.avance, conT = Boolean(est.cerrados.emp); $("etapas").innerHTML = J.ETAPAS.map(([k, n]) => { const [a, b] = etapas[k]; return `<li class="${a === b ? "ok" : paso.etapa === k ? "ahora" : ""}"><span>${n}</span> <b>${a} de ${b}</b></li>`; }).join("");
   escribirPaso(); escribirRevision(); $("evento").textContent = evento ? evento[1] : circuitAnalysis.calor.length ? "Hay conductores calentándose: van marcados en el tablero." : ""; $("evento").dataset.tipo = evento ? evento[0] : ""; $("tension").textContent = conT ? "Cortar tensión" : "Dar tensión"; $("tension").setAttribute("aria-pressed", String(conT));
   ob.prots.forEach((x) => { const b = document.querySelector(`[data-sube="${x.id}"]`), si = Boolean(est.cerrados[x.id]); b.textContent = disparados.has(x.id) ? "Rearmar" : si ? "Bajar" : "Subir"; b.setAttribute("aria-label", `${b.textContent} ${x.nombre}`); });
-  const cargas = [...circuitAnalysis.cargas]; $("cargas").innerHTML = cargas.map(([id, c]) => `<li class="${c.on ? "on" : ""}"><span>${escapar(J.nombre(ob, id))}</span> <b>${c.carcasa && conT ? "Carcasa con tensión" : c.on ? (c.tierra ? "Con tensión" : "Con tensión, sin tierra") : "Sin tensión"}</b></li>`).join("");
+  const cargas = [...circuitAnalysis.cargas]; $("cargas").innerHTML = cargas.map(([id, c]) => {
+    const l = J.iguales(ob, id).filter((o) => ob.sol.some((s) => (s.tramo === o || s.b === `tm-${o}.iL`) && revision.pend.includes(s))), si = l.length && J.listo(ob, est, id, revision); return `<li class="${c.on ? "on" : ""}"><span>${escapar(J.nombre(ob, id))}</span> <b>${c.carcasa && conT ? "Carcasa con tensión" : c.on ? (c.tierra ? "Con tensión" : "Con tensión, sin tierra") : "Sin tensión"}</b>${si ? `<button type="button" class="button secondary" data-replica="${id}|${l.join(",")}">Replicar en ${l.length === 1 ? escapar(J.nombre(ob, l[0])) : `${l.length} iguales`}</button>` : ""}</li>`; }).join("");
+  $("modulos").value = String((est.gabinete || {}).modulos || ""); $("bandeja").checked = Boolean((est.gabinete || {}).bandeja);
 }
 
 /* ---------- Cable en la mano y protecciones ---------- */
 
 const opcion = (v, t, x) => `<option value="${v}"${String(v) === String(x) ? " selected" : ""}>${t}</option>`;
 function escribirMano() {
-  const S = A.serie(mano.c).S.filter((s) => s <= 17); if (!S.includes(mano.s)) mano.s = S.reduce((m, s) => (Math.abs(s - mano.s) < Math.abs(m - mano.s) ? s : m));
+  const S = A.serie(mano.c).S.filter((s) => s <= 26); if (!S.includes(mano.s)) mano.s = S.reduce((m, s) => (Math.abs(s - mano.s) < Math.abs(m - mano.s) ? s : m));
   $("cable").innerHTML = Object.entries(A.CABLES).map(([k, c]) => opcion(k, c.nombre, mano.c)).join(""); $("seccion").innerHTML = S.map((s) => opcion(s, A.nombreSeccion(mano.c, s, true), mano.s)).join("");
   document.querySelectorAll("[data-color]").forEach((b) => b.setAttribute("aria-pressed", String(selectedWireType !== "eraser" && b.dataset.color === mano.k))); $("borrador").setAttribute("aria-pressed", String(selectedWireType === "eraser"));
 }
 function tomar(m) { mano = { ...mano, ...m }; selectedWireType = mano.k; escribirMano(); escribirPaso(); if (Tablero3D.vista) Tablero3D.vista.actualizar(); }
 function escribirProtecciones() {
+  $("modulos").innerHTML = opcion("", "Elige", "") + J.GABINETES.map((m) => opcion(m, `${m} módulos`, "")).join("");
   $("protecciones").innerHTML = ob.prots.map((x) => { const v = est.prot[x.id] || {}, tm = x.clase === "tm", el = (k, t, l) => `<label>${t}<select data-prot="${x.id}|${k}"><option value="">Elige</option>${l.map(([a, b]) => opcion(a, b, v[k])).join("")}</select></label>`;
-    return `<li id="prot-${x.id}"><strong>${escapar(x.nombre)}</strong>${el("in", "Corriente", (tm ? J.CORRIENTES : J.NOMINALES).map((a) => [a, `${a} A`]))}${tm ? el("curva", "Curva", J.CURVAS.map((c) => [c, c])) : el("sens", "Sensibilidad", J.SENSIBLES[x.id === "idg" ? "general" : "circuito"].map((s) => [s, J.sens(s)]))}<button type="button" class="button secondary" data-sube="${x.id}"></button></li>`; }).join("");
+    return `<li id="prot-${x.id}"><strong>${escapar(x.nombre)}</strong>${el("in", "Corriente", (tm ? J.CORRIENTES : J.NOMINALES).map((a) => [a, `${a} A`]))}${tm ? el("curva", "Curva", J.CURVAS.map((c) => [c, c])) : el("sens", "Sensibilidad", J.SENSIBLES[x.id === "idg" ? "general" : "circuito"].map((s) => [s, J.sens(s)]))}${x.tramo && x.id !== "tmg" && tm ? `<label>Rótulo<select data-rotulo="${x.id}"><option value="">Elige</option>${ob.circuitos.map((c, i) => opcion(c.t.id, `C${i + 1} ${escapar(c.t.nombre)}`, (est.rotulos || {})[x.id])).join("")}</select></label>` : "<span></span>"}<button type="button" class="button secondary" data-sube="${x.id}"></button></li>`; }).join("");
 }
 
 /* ---------- Carga y mandos ---------- */
 
+// Repite un circuito terminado en los que piden lo mismo
+function replicar(de, destinos) { if (!J.listo(ob, est, de, revision)) return; recordar(); destinos.forEach((a) => { const q = J.replicar(ob, est, de, a); wires.push(...tenderDe(q.cables)); est.prot[`tm-${a}`] = q.prot; est.cables = cablesDe(); }); vista = null; escribirProtecciones(); analizarCircuito(); }
+function rotularObras() { const h = leer().obras || {}; $("obra").innerHTML = J.OBRAS.map((id) => { const t = Plantillas.LISTA.find((x) => x.id === id); return opcion(id, `${t.nombre}${(h[id] || {}).hecha ? " ✓" : ""}`, ob.id); }).join(""); }
 function loadLevel(id) {
   const t = Plantillas.LISTA.find((x) => x.id === id && J.OBRAS.includes(id)) || Plantillas.LISTA.find((x) => x.id === J.OBRAS[0]), K = { C: CalculoCargas, A: CalculoAlimentadores, K: CalculoCortocircuito, T: CalculoTierra, I: CalculoIluminacion, E: CalculoEmergencia, R: CalculoRecintos, S: CalculoAscensores, W: CalculoPiscinas };
-  ob = J.obra(Plantillas.armar(t, K), t); components = ob.comps.map((q) => new EquipoObra(q)); nodes = components.flatMap((c) => c.nodes); activeLevel = { id: t.id, headline: ob.nombre }; draggingFrom = draggingComponent = null; historia = []; vista = null; evento = null; disparados = new Set();
+  ob = J.obra(Plantillas.armar(t, K), t); components = ob.comps.map((q) => new EquipoObra(q)); nodes = components.flatMap((c) => c.nodes); activeLevel = { id: t.id, headline: ob.nombre, marco: ob.marco }; draggingFrom = draggingComponent = null; historia = []; vista = null; evento = null; disparados = new Set();
   const g = (leer().obras || {})[t.id]; est = { ...J.nuevo(), ...(g || {}) }; est.cerrados = { ...est.cerrados, emp: false }; wires = tenderDe(est.cables || []); // al volver, la obra está siempre sin tensión
-  resizeCanvas(J.ANCHO, ob.alto); document.getElementById("defaultCanvas0").style.setProperty("aspect-ratio", `${width} / ${height}`); $("obra").textContent = ob.nombre; $("obra-texto").textContent = `${t.texto} ${ob.kw.toLocaleString("es-CL", { maximumFractionDigits: 1 })} kW, ${ob.circuitos.length} circuitos.`; escribirProtecciones(); analizarCircuito();
+  resizeCanvas(ob.ancho, ob.alto); document.getElementById("defaultCanvas0").style.setProperty("aspect-ratio", `${width} / ${height}`); rotularObras(); history.replaceState(null, "", `#${ob.id}`); $("obra-texto").textContent = `${t.texto} ${ob.kw.toLocaleString("es-CL", { maximumFractionDigits: 1 })} kW, ${ob.circuitos.length} circuitos.`; escribirProtecciones(); analizarCircuito();
 }
 function hacer(que) {
   if (que === "tomar") return tomar(paso.m); if (que === "revisar") { est.revisada = true; est.sinRevisar = false; est.cables = cablesDe(); vista = J.revisar(ob, est).obs.filter((o) => o.tipo !== "falta" || o.etapa !== "energia"); analizarCircuito(); if (vista.length || modo === "libre") $("t-revision").scrollIntoView({ block: "center" }); return; }
   if (que === "subir") { maniobrar(paso.id); return analizarCircuito(); } if (que === "entendido") { est.graves = 0; evento = null; return analizarCircuito(); }
   if (que === "quitar") { const l = new Set(paso.obs.refs.map((i) => wires[i])); recordar(); wires = wires.filter((w) => !l.has(w)); vista = null; return analizarCircuito(); }
-  if (que === "proteccion") { const id = paso.x ? paso.x.id : (ob.prots.find((x) => paso.obs.t.startsWith(x.nombre)) || ob.prots[0]).id, n = $(`prot-${id}`); n.scrollIntoView({ block: "center" }); n.querySelector("select").focus({ preventScroll: true }); }
+  if (que === "gabinete") { $("gabinete").scrollIntoView({ block: "center" }); return $("modulos").focus({ preventScroll: true }); }
+  if (que === "proteccion") { const id = paso.tipo === "rotulo" ? paso.id : paso.x ? paso.x.id : (ob.prots.find((x) => paso.obs.t.startsWith(x.nombre)) || ob.prots[0]).id, n = $(`prot-${id}`); n.scrollIntoView({ block: "center" }); n.querySelector(paso.tipo === "rotulo" ? "[data-rotulo]" : "select").focus({ preventScroll: true }); }
 }
 function syncColors() { const r = getComputedStyle(document.documentElement); Object.entries({ bg: "--bg", panel: "--panel", line: "--line", text: "--text", muted: "--muted", cyan: "--cyan", amber: "--amber", red: "--red", green: "--green" }).forEach(([k, v]) => { COLORS[k] = r.getPropertyValue(v).trim(); }); }
 function setup() {
-  syncColors(); pixelDensity(Math.min(window.devicePixelRatio || 1, 2)); createCanvas(J.ANCHO, 900).parent("simulator-canvas"); textFont("IBM Plex Sans"); modo = leer().modo === "libre" ? "libre" : "guiado";
+  syncColors(); pixelDensity(Math.min(window.devicePixelRatio || 1, 2)); createCanvas(1300, 900).parent("simulator-canvas"); textFont("IBM Plex Sans"); modo = leer().modo === "libre" ? "libre" : "guiado";
   $("colores").innerHTML = Object.entries(J.COLORES).map(([k, [n, c]]) => `<button type="button" class="wire-tool" data-color="${k}"><i class="swatch" style="background:${c}"></i> ${n}</button>`).join(""); escribirMano(); const marcarModo = () => document.querySelectorAll("[data-modo-obra]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.modoObra === modo))); marcarModo();
   $("cable").addEventListener("change", (e) => tomar({ c: e.target.value })); $("seccion").addEventListener("change", (e) => tomar({ s: +e.target.value }));
   document.addEventListener("click", (e) => {
-    const b = e.target.closest("button"); if (!b) return; const d = b.dataset; if (d.color) tomar({ k: d.color }); if (d.hacer) hacer(d.hacer); if (d.sube) { maniobrar(d.sube); analizarCircuito(); } if (d.modoObra) { modo = d.modoObra; vista = null; marcarModo(); analizarCircuito(); }
+    const b = e.target.closest("button"); if (!b) return; const d = b.dataset; if (d.color) tomar({ k: d.color }); if (d.hacer) hacer(d.hacer); if (d.replica) { const [de, a] = d.replica.split("|"); replicar(de, a.split(",")); } if (d.sube) { maniobrar(d.sube); analizarCircuito(); } if (d.modoObra) { modo = d.modoObra; vista = null; marcarModo(); analizarCircuito(); }
   });
-  document.addEventListener("change", (e) => { const d = e.target.dataset.prot; if (!d) return; const [id, k] = d.split("|"); tocar(); est.prot[id] = { ...est.prot[id], [k]: k === "in" ? +e.target.value || "" : e.target.value }; vista = null; analizarCircuito(); });
+  $("obra").addEventListener("change", (e) => loadLevel(e.target.value)); addEventListener("hashchange", () => { const id = location.hash.slice(1); if (id !== ob.id && J.OBRAS.includes(id)) loadLevel(id); });
+  $("modulos").addEventListener("change", (e) => { tocar(); est.gabinete = { ...est.gabinete, modulos: +e.target.value || "" }; vista = null; analizarCircuito(); }); $("bandeja").addEventListener("change", (e) => { tocar(); est.gabinete = { ...est.gabinete, bandeja: e.target.checked }; vista = null; analizarCircuito(); });
+  document.addEventListener("change", (e) => { const rot = e.target.dataset.rotulo; if (rot) { est.revisada = false; est.rotulos = { ...est.rotulos, [rot]: e.target.value }; vista = null; analizarCircuito(); return; } const d = e.target.dataset.prot; if (!d) return; const [id, k] = d.split("|"); tocar(); est.prot[id] = { ...est.prot[id], [k]: k === "in" ? +e.target.value || "" : e.target.value }; vista = null; analizarCircuito(); });
   $("borrador").addEventListener("click", () => { selectedWireType = selectedWireType === "eraser" ? mano.k : "eraser"; escribirMano(); escribirPaso(); }); $("undo-wire").addEventListener("click", () => { if (!historia.length) return; const l = historia.pop(); tocar(); wires = tenderDe(l); vista = null; analizarCircuito(); });
   $("revisar").addEventListener("click", () => hacer("revisar")); $("tension").addEventListener("click", () => { maniobrar("emp"); analizarCircuito(); });
   $("nuevo").addEventListener("click", () => { if (wires.length && !confirm("¿Empezar de nuevo? Se borra el montaje de esta obra.")) return; est = J.nuevo(); wires = []; historia = []; disparados = new Set(); vista = null; evento = null; escribirProtecciones(); analizarCircuito(); });
@@ -122,7 +134,7 @@ function setup() {
 /* ---------- Mouse en el plano 2D. El dedo lo maneja plano2d.js ---------- */
 
 function draw() {
-  background(COLORS.bg); dibujarPlano(LAPIZ); components.forEach((c) => { const t = c.aviso; if (!t) return; textSize(12); const w = textWidth(t) + 14, y = c.y + c.h / 2 + 24; noStroke(); fill(COLORS.line); rectMode(CENTER); rect(c.x, y, w, 19, 5); LAPIZ.texto(t, c.x, y, 12); });
+  background(COLORS.bg); const m = ob.marco; stroke(COLORS.muted); strokeWeight(2); noFill(); rectMode(CENTER); rect(m.x, m.y, m.w, m.h, 12); dibujarPlano(LAPIZ); components.forEach((c) => { const t = c.aviso; if (!t) return; textSize(12); const w = textWidth(t) + 14, y = c.y + c.h / 2 + 24; noStroke(); fill(COLORS.line); rectMode(CENTER); rect(c.x, y, w, 19, 5); LAPIZ.texto(t, c.x, y, 12); });
   bornesGuia().forEach((n) => { noFill(); stroke(COLORS.green); strokeWeight(3); circle(n.x, n.y, 30 + (quieto.matches ? 0 : Math.sin(frameCount * 0.1) * 4)); }); if (draggingFrom) { stroke(COLORS.cyan); strokeWeight(3); line(draggingFrom.x, draggingFrom.y, mouseX, mouseY); }
 }
 const componentAt = (x, y) => components.find((c) => c.contains(x, y)), fuera = () => (typeof Tablero3D !== "undefined" && Tablero3D.estado.activo) || mouseX < 0 || mouseX > width || mouseY < 0 || mouseY > height;

@@ -645,6 +645,9 @@ const Aparatos3D = (() => {
         g.add(...[bloque(M.base, [-2.6, 2.6], [-1.9, -1.5], [0, 2.6]), eje(X.indigo, 1.5, 0, 2.4, -0.6, 0, 40), eje(X.estano, 1.5, 2.4, 2.6, -0.6, 0, 40), bloque(X.indigo, [0.6, 2.6], [-0.5, 0.5], [0.8, 1.8]), eje(M.hueco, 0.42, 1.8, 1.85, 2, 0)].map((o) => { o.position.y -= 0.6; return o; }));
         const aspas = grupo(...[0, 60, 120].map((a) => { const b = bloque(X.laton, [-1.15, 1.15], [-0.14, 0.14], [2.6, 2.75]); b.rotation.z = (a * Math.PI) / 180; return b; })), giro = { v: 0 }; aspas.position.set(-0.6, -0.6, 0); extra.add(aspas);
         animar = (seguir, dt) => { seguir(giro, "v", c.on ? 9 : 0, 3); aspas.rotation.z -= giro.v * dt; return giro.v > 0.01; };
+      } else if (c.tipo === "equipo" || c.tipo === "clima") {
+        g.add(...[placa(M.claro, 5.4, 3.4, 0.4, 0, 1.8), letrero(c.potencia, 2.4, 0.7, c.tipo === "clima" ? 1.2 : 0, -0.9, 1.81)].map((o) => { o.position.y -= 0.5; return o; })); extra.add(eje(testigo, 0.14, 1.8, 2, 2.2, 0.6));
+        if (c.tipo === "clima") { g.add(eje(M.hueco, 1.2, 1.8, 1.84, -1.2, -0.5, 40)); const aspas = grupo(...[0, 60, 120].map((v) => { const b = bloque(X.estano, [-1.05, 1.05], [-0.16, 0.16], [1.86, 1.96]); b.rotation.z = (v * Math.PI) / 180; return b; })), giro = { v: 0 }; aspas.position.set(-1.2, -0.5, 0); extra.add(aspas); animar = (seguir, dt) => { testigo.emissiveIntensity = c.on ? 1.8 : 0; seguir(giro, "v", c.on ? 9 : 0, 3); aspas.rotation.z -= giro.v * dt; return giro.v > 0.01; }; }
       } else { g.add(...[placa(M.claro, 5.4, 3.7, 0.7, 0, 2.2), bloque(M.base, [-1.5, 1.5], [-0.9, 0.1], [2.2, 2.3]), letrero("7,4 kW", 2.6, 0.7, 0, -0.4, 2.31, { color: CLARA }), eje(X.negro, 0.55, 2.2, 3, 0, -1.25)].map((o) => { o.position.y -= 0.6; return o; })); extra.add(eje(testigo, 0.2, 2.1, 2.35, 0, 0.6)); }
     }
     return { grupo: grupo(fundir(g), extra), medidas: [Math.max(5.6, c.initialW / PX), c.initialH / PX - 0.1], bornes: bornes(...lista), animar };
@@ -683,7 +686,7 @@ const Aparatos3D = (() => {
     return { grupo: fundir(g), medidas: [6.8, c.initialH / PX - 0.1], bornes: bornes(...lista) };
   }
   // Obra en ejecución: los mismos cuerpos, con lo elegido o lo ocurrido bajo cada aparato
-  const OBRA = { ...SOLAR, tm1: modular, electrodo };
+  const OBRA = { ...SOLAR, tm1: modular, electrodo, equipo: carga, clima: carga };
 
   const FABRICA = {
     EquipoObra: (c, T) => ({ ...OBRA[c.tipo](c, T), estado: () => c.aviso }),

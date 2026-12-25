@@ -23,6 +23,7 @@ function simbolo(c, L) {
   if (tipo === "bomba") { L.elipse(x, y + 12, 42, 42, c.on); L.texto("M", x, y + 12, 16); return; }
   if (tipo === "bateria") { [-24, 0].forEach((d) => { L.linea(x + d, y - 8, x + d, y + 28); L.linea(x + d + 12, y + 2, x + d + 12, y + 18, 4); }); return; }
   if (["luz", "luzcc"].includes(tipo)) { L.elipse(x, y + 6, 34, 34, c.on); L.linea(x - 12, y - 6, x + 12, y + 18); L.linea(x + 12, y - 6, x - 12, y + 18); return; }
+  if (tipo === "equipo" || tipo === "clima") { L.caja(x, y + 6, 74, 34); L.texto(c.potencia, x, y + 6, 14); return; }
   if (tipo === "enchufe") { L.elipse(x, y + 6, 38, 38, c.on); [-9, 0, 9].forEach((d) => L.elipse(x + d, y + 6, 4, 4)); return; }
   if (tipo === "auto") { L.caja(x, y + 14, 60, 18); L.caja(x - 2, y - 1, 32, 14); [-17, 17].forEach((d) => L.elipse(x + d, y + 25, 12, 12, c.on)); return; }
   if (tipo === "medidor") { L.elipse(x, y - 4, 44, 44); L.texto("kWh", x, y - 4, 12); return; }
@@ -61,7 +62,10 @@ const LAPIZ = {
   caja(x, y, w, h) { this.trazo(); rectMode(CENTER); rect(x, y, w, h, 2); },
   elipse(x, y, w, h, lleno) { this.trazo(); if (lleno) fill(COLORS.amber); ellipse(x, y, w, h); },
   curva(a, b, c, d) { this.trazo(); bezier(...a, ...b, ...c, ...d); },
-  texto(t, x, y, s, ancho) { noStroke(); fill(COLORS.text); textAlign(CENTER, CENTER); textSize(s); if (ancho && textWidth(t) > ancho) textSize((s * ancho) / textWidth(t)); text(t, x, y); },
+  texto(t, x, y, s, ancho) { noStroke(); fill(COLORS.text); textAlign(CENTER, CENTER); textSize(s); if (ancho && textWidth(t) > ancho) {
+    // En una obra los nombres son largos y los automáticos angostos: se parten en líneas, hacia arriba
+    if (typeof CalculoEjecucion !== "undefined" && t.includes(" ")) { const l = []; t.split(" ").forEach((p) => { const u = l[l.length - 1]; if (u && textWidth(`${u} ${p}`) <= ancho) l[l.length - 1] = `${u} ${p}`; else l.push(p); }); const alto = textSize() * 1.05; l.forEach((q, i) => text(q, x, y + 5 - (l.length - 1 - i) * alto)); return; }
+    textSize((s * ancho) / textWidth(t)); } text(t, x, y); },
   cuerpo(x, y, w, h, modo) { stroke(modo === "vivo" ? COLORS.green : modo === "abierto" ? COLORS.red : COLORS.line); strokeWeight(modo ? 2.5 : 1.5); fill(COLORS.panel); rectMode(CENTER); rect(x, y, w, h, 8); },
   cable(w, l) {
     const pasa = (c, g) => { noFill(); stroke(c); strokeWeight(g); strokeJoin(ROUND); beginShape(); l.forEach((q) => vertex(...q)); endShape(); };
