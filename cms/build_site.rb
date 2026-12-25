@@ -123,6 +123,7 @@ module SubestacionesCMS
       calculo-ejecucion.js
       calculo-hojas.js
       calculo-partidores.js
+      calculo-paralelo.js
       calculo-montaje.js
       tablero3d.css
       caja-riel.js

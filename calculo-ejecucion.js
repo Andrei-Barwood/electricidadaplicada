@@ -5,7 +5,7 @@ const CalculoEjecucion = (() => {
   "use strict";
 
   const nodo = typeof module !== "undefined", q = (n, g) => (nodo ? require(n) : g()), A = q("./calculo-alimentadores.js", () => CalculoAlimentadores), C = q("./calculo-cargas.js", () => CalculoCargas), CC = q("./calculo-cortocircuito.js", () => CalculoCortocircuito), PR = q("./calculo-protecciones.js", () => CalculoProtecciones);
-  const OBRAS = ["cabana", "casa-rural", "sede", "casa-calor", "almacen", "apr", "taller", "panaderia", "cerveceria", "riego", "lecheria", "lena", "packing"], ETAPAS = [["tierra", "Puesta a tierra"], ["tablero", "Tablero"], ["alimentador", "Alimentador"], ["circuitos", "Circuitos"], ["revision", "Revisión"], ["energia", "Energización"]];
+  const OBRAS = ["cabana", "casa-rural", "sede", "casa-calor", "almacen", "apr", "taller", "panaderia", "cerveceria", "riego", "lecheria", "lena", "packing", "piscicultura", "aserradero", "molduras", "lacteos"], ETAPAS = [["tierra", "Puesta a tierra"], ["tablero", "Tablero"], ["alimentador", "Alimentador"], ["circuitos", "Circuitos"], ["revision", "Revisión"], ["energia", "Energización"]];
   const COLORES = { azul: ["Azul", "#6D78DB"], negro: ["Negro", "#15151d"], rojo: ["Rojo", "#ED4329"], blanco: ["Blanco", "#F4F6FA"], verde: ["Verde", "#3E9B4F"] }, FASES = ["azul", "negro", "rojo"]; // RIC N°04, 5.32
   const CORRIENTES = [...new Set([...A.PROTECCIONES, 63])].sort((x, y) => x - y), CURVAS = ["B", "C", "D"], MAGNETICO = { B: 3, C: 5, D: 10, R: 8 }, NOMINALES = [25, 40, 63, 80, 100, 125, 160, 200, 250, 400, 630, 1000], GABINETES = [8, 12, 18, 24, 36, 48, 54, 72, 96, 120, 144, 168, 192, 240], SENSIBLES = { circuito: ["10", "30", "300"], general: ["30", "300", "300S"] };
   // Todo lo que la revisión sabe detectar. test_calculo_ejecucion.js provoca cada uno
@@ -354,6 +354,6 @@ const CalculoEjecucion = (() => {
     } return { tipo: "listo" };
   }
   const textoProt = (x, v) => (x.clase === "gm" ? `${coma(v.in)} A, la corriente del motor` : x.clase === "sec" ? `${v.in} A` : x.clase === "tm" ? `${v.in} A curva ${v.curva}` : `${v.in} A, ${sens(v.sens)}`), textoMaterial = (m) => `${tipoDe(m.c).nombre} de ${m.n > 1 ? `${m.n} x ` : ""}${rotuloSeccion(m.c, m.s)}, ${COLORES[m.k][0].toLowerCase()}`;
-  return { tableros, LUGARES, DIAMETROS, enDucto, provoca, estudio, caidaHasta, pideCuadro, tipoDe, seccionesDe, rotuloSeccion, pideMedida, cabecera, OBRAS, CLAVES, ETAPAS, COLORES, CORRIENTES, CURVAS, NOMINALES, SENSIBLES, GABINETES, iguales, listo, replicar, propios, reserva, reparto, fasesDe, tensiones, secuencia, HOLGURA, VF, obra, material, nuevo, correcto, simular, energizar, revisar, avance, siguiente, delBorne, nombre, quien, mayus, sens, textoProt, textoMaterial };
+  return { PLETINAS, tableros, LUGARES, DIAMETROS, enDucto, provoca, estudio, caidaHasta, pideCuadro, tipoDe, seccionesDe, rotuloSeccion, pideMedida, cabecera, OBRAS, CLAVES, ETAPAS, COLORES, CORRIENTES, CURVAS, NOMINALES, SENSIBLES, GABINETES, iguales, listo, replicar, propios, reserva, reparto, fasesDe, tensiones, secuencia, HOLGURA, VF, obra, material, nuevo, correcto, simular, energizar, revisar, avance, siguiente, delBorne, nombre, quien, mayus, sens, textoProt, textoMaterial };
 })();
 if (typeof module !== "undefined") module.exports = CalculoEjecucion;
