@@ -95,16 +95,17 @@ const CalculoCargas = (() => {
     const fs = simultaneidad(viviendas);
     const instalada = (kwA + kwF + kwC) * viviendas;
     const demA = demandaAlumbrado(kwA, p.consumidor) * viviendas * fs;
-    const demanda = demA + (kwF + kwC) * viviendas; // fuerza y climatización: factor 1 mientras no haya un estudio que lo justifique
+    // Fuerza y climatización: factor 1, o uno menor si un estudio lo justifica (RIC N°03, 6.3, y RIC N°18, 5.4). Solo para el alimentador general
+    const fd = n(p.fd) ? Math.min(1, Math.max(0.1, n(p.fd))) : 1, demanda = demA + (kwF + kwC) * viviendas * fd;
 
     // Corriente: a los motores se les suma lo que pierden (rendimiento) y su reactiva
-    const pw = demA * 1000 + (equipos + kwC * 1000 + motorP) * viviendas;
-    const q = (demA * 1000 + (equipos + kwC * 1000) * viviendas) * Math.tan(Math.acos(fp)) + motorQ * viviendas;
+    const pw = demA * 1000 + (equipos + kwC * 1000 + motorP) * viviendas * fd;
+    const q = (demA * 1000 + (equipos + kwC * 1000) * viviendas * fd) * Math.tan(Math.acos(fp)) + motorQ * viviendas * fd;
     const s = Math.hypot(pw, q), medio = (fases[0] + fases[1] + fases[2]) / 3;
     const desvio = tri && medio > 0 ? Math.max(...fases) / medio : 1;
     const iMedia = tri ? s / (RAIZ3 * VL) : s / VF, iMax = iMedia * desvio;
 
-    return { alumbrado, fuerza, clima, kwA, kwF, kwC, viviendas, fs, instalada, demA, demanda, factor: instalada ? demanda / instalada : 0, fases, desequilibrio: desvio - 1, iMedia, iMax, kva: s / 1000, activa: pw, reactiva: q, motorP, motorQ, equipos, empalme: elegirEmpalme({ tri, casa, instalada, demanda, iMax }), avisos: avisos(p, alumbrado, casa) };
+    return { alumbrado, fuerza, clima, kwA, kwF, kwC, viviendas, fs, fd, instalada, demA, demanda, factor: instalada ? demanda / instalada : 0, fases, desequilibrio: desvio - 1, iMedia, iMax, kva: s / 1000, activa: pw, reactiva: q, motorP, motorQ, equipos, empalme: elegirEmpalme({ tri, casa, instalada, demanda, iMax }), avisos: avisos(p, alumbrado, casa, fd < 1 && kwF + kwC > 0) };
   }
 
   // RIC N°01, 5.3: normalizado, y nunca mayor que lo declarado, salvo el mínimo de 25 A de las viviendas (RIC N°10, 5.2.1)
@@ -117,8 +118,9 @@ const CalculoCargas = (() => {
     return { estado: "supera", fila, tope: [...lista].reverse().find(([, kw]) => kw <= instalada + cerca) || null };
   }
 
-  function avisos(p, alumbrado, casa) {
+  function avisos(p, alumbrado, casa, rebaja) {
     const l = [];
+    if (rebaja && !String(p.estudio || "").trim()) l.push(["Escribe en qué se funda el factor de demanda de fuerza y climatización: exige antecedentes demostrables.", "RIC N°03, 6.3"]);
     if (casa) {
       const m2 = n(p.superficie), con = alumbrado.filter((c) => c.w > 0).length, minimo = m2 >= 30 ? 3 : 2;
       if (m2 && con < minimo) l.push([`Una vivienda de ${m2 >= 30 ? "30 m² o más" : "menos de 30 m²"} lleva al menos ${minimo} circuitos, y hay ${con}.`, "RIC N°10, 5.2"]);

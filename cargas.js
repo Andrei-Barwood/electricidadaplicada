@@ -81,7 +81,7 @@
 
   function pintarOpciones() {
     $("sistema").querySelectorAll("input").forEach((q) => { q.checked = q.value === e.sistema; });
-    $("consumidor").value = e.consumidor; $("fp").value = String(e.fp).replace(".", ","); $("superficie").value = e.superficie || ""; $("viviendas").value = e.viviendas;
+    $("consumidor").value = e.consumidor; $("fp").value = String(e.fp).replace(".", ","); $("fd").value = String(e.fd || 1).replace(".", ","); $("estudio").value = e.estudio || ""; $("superficie").value = e.superficie || ""; $("viviendas").value = e.viviendas;
     document.querySelectorAll("[data-casa]").forEach((q) => { q.hidden = e.consumidor !== "casa"; });
   }
 
@@ -126,7 +126,8 @@
     $("empalme-caja").classList.toggle("ojo", Boolean(r.empalme && r.empalme.estado !== "bien"));
     const partes = [];
     if (r.kwA) partes.push(`Alumbrado: ${kw(r.kwA)} kW${r.viviendas > 1 ? ` por vivienda, ${r.viviendas} viviendas con simultaneidad ${numero(r.fs, 2)}` : ""}, con demanda de ${kw(r.demA)} kW según la tabla 3.1 del RIC N°03 para ${C.CONSUMIDORES[e.consumidor].nombre.toLowerCase()}.`);
-    if (r.kwF + r.kwC) partes.push("Fuerza y climatización van completas: un factor menor exige un estudio que lo justifique.");
+    if (r.kwF + r.kwC) partes.push(r.fd < 1 ? `Fuerza y climatización: ${kw(r.kwF + r.kwC)} kW con factor ${numero(r.fd, 2)}, según tu estudio de operación (RIC N°03, 6.3). Los subalimentadores se calculan con la carga completa.` : "Fuerza y climatización van completas: un factor menor exige un estudio que lo justifique.");
+    document.querySelectorAll("[data-fuerza]").forEach((x) => { x.hidden = !(r.kwF + r.kwC); }); $("c-estudio").hidden = !(r.kwF + r.kwC) || r.fd >= 1;
     $("detalle").replaceChildren(...partes.map((t) => Object.assign(document.createElement("p"), { textContent: t })));
     const tri = e.sistema === "tri";
     $("fases").hidden = !tri || !r.instalada;
@@ -150,7 +151,8 @@
       if (k === "clase") { pintarTabla(t); document.querySelector(`[data-t="${t}"][data-i="${i}"][data-k="${k}"]`).focus(); }
     } else if (q.name === "sistema") { e.sistema = q.value; pintarTablas(); }
     else if (q.id === "consumidor") { e.consumidor = q.value; pintarOpciones(); pintarTablas(); }
-    else if (["fp", "superficie", "viviendas"].includes(q.id)) e[q.id] = limpio(q.value);
+    else if (["fp", "fd", "superficie", "viviendas"].includes(q.id)) e[q.id] = limpio(q.value);
+    else if (q.id === "estudio") e.estudio = q.value;
     else return;
     calcular();
   });

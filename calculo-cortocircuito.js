@@ -30,7 +30,7 @@ const CalculoCortocircuito = (() => {
   }
 
   function cable(q, seccion, caliente) {
-    const c = AL.CABLES[q.f.cable], km = (+q.f.largo || 0) / 1000, r = AL.resistencia(q.f.cable, seccion);
+    const c = AL.CABLES[q.f.cable], km = (+q.f.largo || 0) / 1000 / (q.r.par || 1), r = AL.resistencia(q.f.cable, seccion);
     return { r: r * (caliente ? 1 + 0.00393 * (c.temp - 20) : 1) * km, x: X * km };
   }
 
@@ -53,7 +53,7 @@ const CalculoCortocircuito = (() => {
       if (!poder) avisos.push(`Pide un poder de corte de ${pide.toFixed(0)} kA, sobre lo habitual.`);
       // Esfuerzo térmico: energía que soporta el conductor y tiempo que aguanta la falla mayor
       const k = AL.CABLES[q.f.cable].k, iTierra = (CMAX * VF) / modulo(ini.lazo);
-      const energia = (k * r.s) ** 2, tFase = energia / iMax ** 2, tPe = (k * r.pe) ** 2 / iTierra ** 2, aguanta = Math.min(tFase, tPe), limite = tPe < tFase ? (k * r.pe) ** 2 : energia;
+      const nk = k * (r.par || 1), energia = (nk * r.s) ** 2, tFase = energia / iMax ** 2, tPe = (nk * r.pe) ** 2 / iTierra ** 2, aguanta = Math.min(tFase, tPe), limite = tPe < tFase ? (nk * r.pe) ** 2 : energia;
       const termico = aguanta >= 0.1 ? "bien" : "ficha"; // bajo 0,1 s manda la energía que deja pasar la protección
       // Disparo con la falla más débil: fase a tierra o a neutro, al final, con el conductor caliente
       const curva = CURVAS[curvas[t.id]] ? curvas[t.id] : HABITUAL[t.tipo], nominal = t.tipo === "motor" && !t.in ? t.i : t.in, umbral = CURVAS[curva][1] * nominal;

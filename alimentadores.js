@@ -33,6 +33,7 @@
         ${campo("metodo", "Instalación", `<select @>${lista(A.CABLES[f.cable].metodos.map((m) => [m, `${m}. ${A.METODOS[m]}`]), f.metodo)}</select>`)}
         ${campo("circuitos", "Circuitos en el ducto", `<input type="text" inputmode="numeric" @value="${escapar(f.circuitos)}" autocomplete="off" />`)}
         ${campo("seccion", "Sección", `<select @>${lista(secciones, f.seccion)}</select>`)}
+        ${t.tipo === "alimentador" || t.tipo === "sub" ? campo("par", "Conductores por fase", `<select @>${lista([["", "Auto"], ...Array.from({ length: A.MAX_PAR }, (_, i) => [i + 1, i + 1])], f.par || "")}</select>`) : ""}
         ${t.tipo !== "alimentador" && t.tipo !== "sub" && e.subs.length ? campo("desde", "Sale de", `<select @>${lista([["general", "Tablero general"], ...e.subs.map((s) => [s.id, escapar(s.nombre)])], f.desde)}</select>`) : ""}
       </div>
       <div class="salida" id="sal-${id}"></div>
@@ -42,8 +43,8 @@
   function salida({ t, f, r }) {
     if (r.error) return `<p class="mal">${r.error}</p>`;
     const porque = { minima: "Es la sección mínima permitida.", caida: "La sección la fija la caída de tensión.", capacidad: "La sección la fija la corriente." }[r.porque];
-    const c = [["Fase", A.nombreSeccion(f.cable, r.s)], ["Neutro", r.neutro ? A.nombreSeccion(f.cable, r.neutro) : "No lleva"], ["Tierra", A.nombreSeccion(f.cable, r.pe)], ["Ducto", ductoTexto(f, r)], ["Admite", `${numero(r.capacidad)} A`], ["Caída", r.pct ? `${numero(r.pct, 2)} %` : "Falta el largo"], ...(t.tipo === "alimentador" || !r.pct ? [] : [["Acumulada", `${numero(r.total, 2)} %`]])];
-    return `<dl>${c.map(([n, v]) => `<div><dt>${n}</dt><dd>${v}</dd></div>`).join("")}</dl>${!f.seccion ? `<p class="porque">${porque}</p>` : ""}${r.avisos.map(([m, p]) => `<p class="mal">${m} <small>${p}</small></p>`).join("")}`;
+    const c = [["Fase", A.nombreJuego(f.cable, r.s, r.par)], ["Neutro", r.neutro ? A.nombreJuego(f.cable, r.neutro, r.par) : "No lleva"], ["Tierra", A.nombreJuego(f.cable, r.pe, r.par)], ["Ducto", `${r.par > 1 && r.ducto ? `${r.par} × ` : ""}${ductoTexto(f, r)}`], ["Admite", `${numero(r.capacidad)} A`], ["Caída", r.pct ? `${numero(r.pct, 2)} %` : "Falta el largo"], ...(t.tipo === "alimentador" || !r.pct ? [] : [["Acumulada", `${numero(r.total, 2)} %`]])];
+    return `<dl>${c.map(([n, v]) => `<div><dt>${n}</dt><dd>${v}</dd></div>`).join("")}</dl>${!f.seccion ? `<p class="porque">${porque}</p>` : ""}${r.par > 1 ? `<p class="porque">Son ${r.par} conductores por fase, iguales y del mismo largo, unidos en ambos extremos. <small>RIC N°04, 5.28</small></p>` : ""}${r.avisos.map(([m, p]) => `<p class="mal">${m} <small>${p}</small></p>`).join("")}`;
   }
   const pintarFichas = () => { $("tramos").innerHTML = tramos.map(ficha).join(""); };
 
