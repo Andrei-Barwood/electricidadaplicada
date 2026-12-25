@@ -18,7 +18,8 @@ const CalculoProtecciones = (() => {
   // Tiempo mínimo y máximo con que puede abrir una protección para la corriente I
   function banda(tipo, In, I) {
     const x = I / In, p = puntos(tipo, In), [a, b] = MAGNETICO[tipo];
-    return { min: x < p.min[0][0] ? INF : x >= a ? 0 : entre(p.min, x), max: x < p.max[0][0] ? INF : x >= b ? 0.1 : entre(p.max, x) };
+    const min = x < p.min[0][0] ? INF : x >= a ? 0 : entre(p.min, x), max = x < p.max[0][0] ? INF : x >= b ? 0.1 : entre(p.max, x);
+    return { min: Math.min(min, max), max }; // entre dos puntos de ensayo la recta de lo más rápido puede pasar a la de lo más lento
   }
 
   /* U aguas arriba y D aguas abajo: { tipo, In }. ik: mayor cortocircuito donde está D */

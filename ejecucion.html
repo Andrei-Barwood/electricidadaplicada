@@ -56,15 +56,24 @@
       <div><dl id="medidores"></dl><p id="desvio" class="suave" aria-live="polite"></p>
       <h3>Secuencímetro</h3><div class="mide"><label>Punto<select id="punto"></select></label><button type="button" class="button" id="medir">Medir</button></div><p id="lectura" role="status"></p></div></div>
     </section>
+    <section class="status-card ancha" id="canal" hidden><h2>Subalimentador</h2>
+      <div class="mide"><label>Por dónde va<select id="metodo"></select></label><label>Ducto<select id="ducto"></select></label></div><p id="caida" class="suave" aria-live="polite"></p>
+    </section>
+    <section class="status-card ancha" id="falla" hidden><h2>Provoca una falla</h2>
+      <p class="suave">Con el tablero energizado, elige dónde falla y mira qué protección abre. Cada banda va de lo más rápido a lo más lento que permite la norma.</p>
+      <div class="mide"><label>Circuito<select id="falla-en"></select></label><label>Falla<select id="falla-tipo"></select></label><button type="button" class="button" id="provocar">Provocar</button></div>
+      <div class="dos"><div id="falla-dibujo"></div><div><ul id="falla-clave"></ul><div id="falla-lee" role="status"></div></div></div>
+    </section>
     <section class="status-card ancha"><h2 id="t-tablero">El tablero</h2>
       <label class="partida" hidden>Tipo de partida<select id="partida"></select></label>
       <ul id="ajustes"></ul>
-      <div id="gabinete"><label>Gabinete<select id="modulos"></select></label><label class="casilla"><input type="checkbox" id="bandeja" /><span>Con bandejas portaconductores</span></label><label class="casilla" hidden><input type="checkbox" id="medida" /><span>Con instrumentos de tensión y corriente por fase</span></label></div>
+      <div id="gabinete"><label>Gabinete<select id="modulos"></select></label><label class="casilla"><input type="checkbox" id="bandeja" /><span>Con bandejas portaconductores</span></label><label class="casilla" hidden><input type="checkbox" id="medida" /><span>Con instrumentos de tensión y corriente por fase</span></label><label class="casilla" hidden><input type="checkbox" id="cuadro" /><span>Con cuadro indicador y diagrama unilineal en la puerta</span></label></div>
       <ul id="protecciones"></ul></section>
     <section class="status-grid">
       <article class="status-card"><h2 id="t-revision">Revisión</h2><div id="resultado"></div></article>
       <article class="status-card"><h2 id="t-cargas">Las cargas</h2><ul id="cargas"></ul></article>
     </section>
+    <details class="status-card ancha" id="mapa" hidden><summary>La obra completa <span id="mapa-cuenta"></span></summary><ul id="mapa-lista"></ul></details>
     <p class="disclaimer">Los circuitos, las secciones y las protecciones salen de la plantilla. La disposición del tablero es una propuesta. Es práctica académica: enseña orden y criterio, y no reemplaza el trabajo en terreno ni la licencia SEC.</p>
   </main>
 
