@@ -4,7 +4,7 @@
 const CalculoMontaje = (() => {
   "use strict";
 
-  const nodo = typeof module !== "undefined", q = (n, g) => (nodo ? require(n) : g()), A = q("./calculo-alimentadores.js", () => CalculoAlimentadores), J = q("./calculo-ejecucion.js", () => CalculoEjecucion), H = q("./calculo-hojas.js", () => CalculoHojas), PT = q("./calculo-partidores.js", () => CalculoPartidores), PL = q("./calculo-paralelo.js", () => CalculoParalelo), EM = q("./calculo-emergencia.js", () => CalculoEmergencia), TR = q("./calculo-transferencia.js", () => CalculoTransferencia), SG = q("./calculo-seguridad.js", () => CalculoSeguridad);
+  const nodo = typeof module !== "undefined", q = (n, g) => (nodo ? require(n) : g()), A = q("./calculo-alimentadores.js", () => CalculoAlimentadores), J = q("./calculo-ejecucion.js", () => CalculoEjecucion), H = q("./calculo-hojas.js", () => CalculoHojas), PT = q("./calculo-partidores.js", () => CalculoPartidores), PL = q("./calculo-paralelo.js", () => CalculoParalelo), EM = q("./calculo-emergencia.js", () => CalculoEmergencia), TR = q("./calculo-transferencia.js", () => CalculoTransferencia), SG = q("./calculo-seguridad.js", () => CalculoSeguridad), RE = q("./calculo-recintos.js", () => CalculoRecintos), SA = q("./calculo-salas.js", () => CalculoSalas);
   const motorDe = (o, x) => ({ id: x.t.id, nombre: x.t.nombre, kw: x.t.kw, i: x.t.i, cable: x.f.cable, metodo: x.f.metodo, s: x.r.s, pe: x.r.pe, habitual: o.p.alimentadores.reunion ? "H07Z1" : o.p.alimentadores.habitual === "THHN" ? "THHN" : "H07V", mojado: o.mojados.includes(x.t.id), reunion: o.reunion });
   const esMotor = (x) => x.t.tipo === "motor" && !x.t.in;
 
@@ -19,13 +19,16 @@ const CalculoMontaje = (() => {
     return l;
   }
 
+  // Cada recinto de los grupos 1 y 2 se monta una vez, como sala tipo. Los que piden lo mismo se repiten
+  function salas(p) { if (!p.medicos) return []; return RE.evaluar(p.medicos).recintos.filter((r) => r.g > 0).map((r) => ({ id: `sala-${r.id}`, nombre: `${r.nombre}${r.cantidad > 1 ? `, sala tipo de ${r.cantidad}` : ""}`, grupo: r.g === 2 ? "Salas con sistema aislado" : "Salas del grupo 1", clase: "sala", firma: `sala|${r.g === 2 ? [r.tipo, r.it.kva, r.enchufes] : [r.tipo === "dental", r.enchufes, r.camas]}`, abre: () => SA.hoja(r) })); }
+
   // Hojas de la obra, en el orden en que se construyen
   function plan(p0, t, raiz = {}) {
     const l = []; J.tableros(p0, raiz.fases || null).forEach((h) => {
       l.push({ id: h.id, nombre: h.nombre, grupo: "Tableros", clase: "tablero", abre: () => J.obra(p0, t, raiz.fases || null, h.id) }); let o = null; if (h.id === "general") { const g = J.obra(p0, t, raiz.fases || null); if (g.general.r.par > 1) l.push({ id: "paralelo", nombre: `Alimentador, ${g.general.r.par} cables por fase`, grupo: "Tableros", clase: "paralelo", abre: () => paralelo(J.obra(p0, t, raiz.fases || null)) }); } const ob = () => (o = o || J.obra(p0, t, raiz.fases || null, h.id));
       h.circuitos.forEach((id) => { const x = ob().circuitos.find((c) => c.t.id === id); if (!x || !esMotor(x)) return; const base = PT.habitual(x.t.kw), tipo = (raiz.partida || {})[id] || base; l.push({ id: `p-${id}`, nombre: `Partidor de ${x.t.nombre}`, grupo: `Partidores del ${h.nombre[0].toLowerCase()}${h.nombre.slice(1)}`, clase: "partidor", circuito: id, tipo, firma: [tipo, x.t.kw, x.f.cable, x.f.metodo, x.r.s, ob().mojados.includes(id)].join("|"), abre: () => PT.hoja(motorDe(ob(), x), tipo) }); });
     });
-    l.push(...emergencia(p0, J.obra(p0, t, raiz.fases || null))); return l;
+    l.push(...salas(p0), ...emergencia(p0, J.obra(p0, t, raiz.fases || null))); return l;
   }
   const motor = (o) => (o.H ? H : J), estadoDe = (raiz, id) => (id === "general" ? raiz : (raiz.hojas || {})[id]), lista = (raiz, id) => Boolean((estadoDe(raiz, id) || {}).hecha);
   // Hojas que piden lo mismo que otra: su montaje se puede repetir

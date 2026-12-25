@@ -1,6 +1,6 @@
 // Prueba el simulador de ejecución: cada obra bien hecha, y cada error posible. Uso: node test_calculo_ejecucion.js
-const assert = require("assert"), P = require("./plantillas.js"), J = require("./calculo-ejecucion.js"), q = (n) => require(`./calculo-${n}.js`), K = { C: q("cargas"), A: q("alimentadores"), K: q("cortocircuito"), T: q("tierra"), I: q("iluminacion"), E: q("emergencia"), R: q("recintos"), S: q("ascensores"), W: q("piscinas") };
-const OB = Object.fromEntries(J.OBRAS.map((id) => { const t = P.LISTA.find((x) => x.id === id); return [id, J.obra(P.armar(t, K), t)]; })), igual = assert.strictEqual; let ob = OB.cabana;
+const assert = require("assert"), P = require("./plantillas.js"), PS = require("./plantillas-salud.js"), J = require("./calculo-ejecucion.js"), q = (n) => require(`./calculo-${n}.js`), K = { C: q("cargas"), A: q("alimentadores"), K: q("cortocircuito"), T: q("tierra"), I: q("iluminacion"), E: q("emergencia"), R: q("recintos"), S: q("ascensores"), W: q("piscinas") };
+const OB = Object.fromEntries(J.OBRAS.map((id) => { const t = [...P.LISTA, ...PS.LISTA].find((x) => x.id === id); return [id, J.obra(P.armar(t, K), t)]; })), igual = assert.strictEqual; let ob = OB.cabana;
 // La obra sale de la plantilla: 3 circuitos, 7 protecciones y 27 conductores
 igual(ob.circuitos.length, 3); igual(ob.prots.length, 7); igual(ob.sol.length, 27); assert(ob.sol.every((s) => ob.bornes.has(s.a) && ob.bornes.has(s.b))); igual(new Set(ob.sol.flatMap((s) => (s.papel === "UN" ? [s.a] : [s.a, s.b]))).size, 53);
 // Los aparatos no se tocan entre sí y caben en el plano. Dentro del gabinete va lo del tablero, y nada más
@@ -47,6 +47,7 @@ const OTROS = [
   ["halogenos", (e) => tramo(e, "a3", (w) => { w.c = "H07V"; }), [], "sede"], ["halogenos", (e) => { cable(e, "bg.L2", "id1.iL").c = "RVK"; }, [], "sede"], ["halogenos", (e) => tramo(e, "general", (w) => { w.c = "RVK"; }), [], "sede"],
   ["bandeja", (e) => { e.gabinete.bandeja = false; }, [], "casa-calor"], ["interno", (e) => { cable(e, "bg.L3", "id2.iL").s = 8.37; }, [], "casa-calor"], ["capacidad", (e) => { e.prot["tm-a6"].in = 32; }, ["interno", "nominal-id", "selectividad"], "casa-calor"],
   // Trifásicos
+  ["tipo-ac", (e) => { e.prot.id1.tipo = "AC"; }, [], "posta"], ["proteccion", (e) => { delete e.prot.id1.tipo; }, [], "posta"],
   ["guardamotor", (e) => { e.prot["tm-f2"].in = 8.8; }, [], "apr"], ["guardamotor", (e) => { e.prot["tm-f2"].in = 4.4; }, [], "apr"], ["medida", (e) => { e.gabinete.medida = false; }, [], "riego"],
   // Un subtablero: su interruptor y su neutro, que ya no se vuelve a unir con la tierra
   ["canal", (e) => { delete e.canal; }, [], "sub"], ["ducto", (e) => { e.canal.ducto = 20; }, [], "sub"], ["cuadro", (e) => { e.gabinete.cuadro = false; }, [], "sub"], ["cable-lugar", (e) => { e.canal = { metodo: "D1", ducto: 63 }; tramo(e, OB.sub.alim, (w) => { w.c = "THHN"; w.s = 21.1; }); }, ["halogenos", "tierra-menor"], "sub"],

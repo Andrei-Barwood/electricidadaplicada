@@ -24,7 +24,7 @@ Los prompts 1 a 5 van en ese orden. Después puedes elegir, respetando la column
 | [x] | 5. Subtableros y selectividad | Alimentar varios tableros desde uno general y que dispare solo el que corresponde. | 4 |
 | [x] | 6. Conductores en paralelo y grandes corrientes | Montar alimentadores de hasta cuatro cables por fase y 1000 A. | 5 |
 | [x] | 7. Emergencia y transferencia | Instalar la luz de emergencia y pasar la carga al generador sin poner en paralelo las fuentes. | 5 |
-| [ ] | 8. Recintos médicos y sistema IT | Montar tableros de aislación y la equipotencialidad de una sala. | 7 |
+| [x] | 8. Recintos médicos y sistema IT | Montar tableros de aislación y la equipotencialidad de una sala. | 7 |
 | [ ] | 9. Ascensores y piscinas | Montar las instalaciones especiales del RIC N°11. | 8 |
 | [ ] | 10. Pruebas y energización | Medir en el orden de la norma antes de dar tensión. | 1, y conviene después del 9 |
 | [ ] | 11. Fallas ocultas para diagnosticar | Llegar a una obra que no funciona y encontrar la causa midiendo. | 10 |
@@ -441,4 +441,5 @@ Qué se terminó, cuándo y qué quedó pendiente.
 | 5 | 25-12-2026 | En 250 de 933 circuitos la falla al final entra en la zona instantánea de la cabecera: ahí la selectividad la decide la tabla del fabricante, y el simulador lo dice. Pletinas de cobre sobre 100 A, propuesta por confirmar. |
 | 6 | 25-12-2026 | El RIC no trae tabla de torque: se anota el de la ficha. El esfuerzo en barras usa IEC 60865-1 de memoria, con 10 cm entre ejes y cobre de 120 N/mm²: confirmar con el fabricante del tablero. |
 | 7 | 25-12-2026 | Las plantillas de restaurante, hostal, escuela y supermercado respaldan con baterías, no con generador: la transferencia se practica en las obras de salud. Tiempos de retorno y enfriamiento propuestos como buena práctica. |
+| 8 | 25-12-2026 | Cada recinto se practica como sala tipo. El vigilante, el panel y el transformador siguen lo que pide el RIC N°11: falta contrastar los bornes con un equipo real. Salida de los conductores aislados en azul y negro, propuesta por confirmar. |
 |  |  |  |
