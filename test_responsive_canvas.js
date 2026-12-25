@@ -166,15 +166,16 @@ resolutions.forEach(res => {
   console.log(`✓ ${res.name} (${res.containerW}px -> render ${renderedW.toFixed(1)}x${renderedH.toFixed(1)}px): coordenadas 100% exactas.`);
 });
 
-// 5. Verificar index.html y electricidad-aplicada.html
+// 5. La portada abre el simulador en su propia página, que se adapta sola al ancho
 const indexHtml = fs.readFileSync('index.html', 'utf8');
 const eaHtml = fs.readFileSync('electricidad-aplicada.html', 'utf8');
+const simHtml = fs.readFileSync('simulador.html', 'utf8');
 
-assert(indexHtml.includes('#panel-simulador .simulador-frame-card'), "index.html debe tener la regla responsive simulador-frame-card");
-assert(indexHtml.includes('class="card simulador-frame-card"'), "index.html debe usar la clase simulador-frame-card");
-assert(eaHtml.includes('#panel-simulador .simulador-frame-card'), "electricidad-aplicada.html debe tener la regla responsive simulador-frame-card");
-assert(eaHtml.includes('class="card simulador-frame-card"'), "electricidad-aplicada.html debe usar la clase simulador-frame-card");
+assert(indexHtml.includes('href="simulador.html"'), "index.html debe enlazar simulador.html");
+assert(eaHtml.includes('href="simulador.html"'), "electricidad-aplicada.html debe enlazar simulador.html");
+assert(/<meta name="viewport" content="[^"]*width=device-width/.test(simHtml), "simulador.html debe usar el ancho del dispositivo");
+assert(simHtml.includes('id="simulator-canvas"'), "simulador.html debe contener el lienzo");
 
-console.log("✓ index.html y electricidad-aplicada.html configurados con clase responsive simulador-frame-card.");
+console.log("✓ La portada enlaza el simulador y su página se adapta al dispositivo.");
 
 console.log("\n>>> ¡TODAS LAS PRUEBAS DE RESPONSIVIDAD DEL LIENZO PASARON SATISFACTORIAMENTE (0 ERRORES)! <<<");
