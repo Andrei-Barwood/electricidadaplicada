@@ -470,7 +470,7 @@ const Tablero3D = (() => {
     }
     function cancelar() { desde = sobre = punta = null; decir(""); pedirCuadro(); }
     let pista = tactil.matches ? "Toca un borne y luego otro para unirlos." : "Arrastra de un borne a otro para tender un cable.";
-    function decir(s) { aviso.textContent = s || pista; aviso.hidden = !aviso.textContent; }
+    function decir(s) { aviso.textContent = s || (pista && typeof dx !== "undefined" && dx ? "Elige con qué medir y toca dos bornes." : pista); aviso.hidden = !aviso.textContent; }
 
     /* ---------- Puntería ---------- */
 
@@ -512,6 +512,7 @@ const Tablero3D = (() => {
 
     function conectar(a, b) {
       if (typeof midiendo === "function" && midiendo()) { pista = ""; medirEntre(a.nodo, b.nodo); return; }
+      if (typeof dx !== "undefined" && dx) { pista = ""; draggingFrom = a.nodo; tender(b.nodo); return; }
       if (motor.repetido(a.nodo, b.nodo)) { decir("Esos bornes ya están unidos."); return; }
       motor.guardar();
       pista = "";
