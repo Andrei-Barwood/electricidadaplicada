@@ -29,6 +29,9 @@ const CalculoCargas = (() => {
   const SIMULTANEIDAD = [1, 1, 1, 0.95, 0.92, 0.9, 0.89, 0.88, 0.87, 0.85, 0.84, 0.83, 0.82, 0.81, 0.79, 0.78, 0.77, 0.76, 0.75, 0.74, 0.73];
   const simultaneidad = (n) => (n <= 21 ? SIMULTANEIDAD[Math.max(1, n) - 1] : (15.3 + (n - 21) * 0.5) / n);
 
+  // RIC N°11, tabla 11.1: factor de demanda según los ascensores de un mismo alimentador. El RIC N°03, 6.3, la aplica también al general
+  const ASCENSORES = [1, 0.95, 0.9, 0.85, 0.82, 0.79, 0.77, 0.75, 0.73, 0.72], factorAscensores = (n) => ASCENSORES[Math.min(10, Math.max(1, Math.round(n))) - 1];
+
   // RIC N°01, anexo 1.3: [interruptor A, potencia a contratar kW]
   const EMPALMES = {
     mono: [[6, 1], [10, 2], [16, 3], [20, 4], [25, 5], [30, 6], [32, 6.5], [35, 7], [40, 8], [50, 10], [63, 13]],
@@ -74,16 +77,16 @@ const CalculoCargas = (() => {
       repartir(w, c);
       return { centros: n(c.cantidad), w, i, disyuntor: i > 0 ? NORMALES.find((q) => q >= Math.max(16, i * 1.25) - 1e-9) || null : null }; // RIC N°07, 7.3.1 y 7.3.4
     });
-    let motorP = 0, motorQ = 0, equipos = 0;
+    let motorP = 0, motorQ = 0, equipos = 0, nAsc = 0, wAsc = 0, ascP = 0, ascQ = 0;
     const fuerza = p.fuerza.map((c) => {
       const cant = n(c.cantidad);
       if (tri && c.clase !== "equipo") {
         const m = MOTORES.get(+c.kw);
         if (!m) return { w: 0, i: 0 };
         const [rend, In] = m[+c.rpm] || m[1500], pe = (+c.kw * 1000) / (rend / 100), s = RAIZ3 * VL * In;
-        motorP += pe * cant; motorQ += Math.sqrt(Math.max(0, s * s - pe * pe)) * cant;
+        const reactiva = Math.sqrt(Math.max(0, s * s - pe * pe)) * cant, sube = c.clase === "ascensor"; if (sube) { nAsc += cant; wAsc += +c.kw * 1000 * cant; ascP += pe * cant; ascQ += reactiva; } else { motorP += pe * cant; motorQ += reactiva; }
         repartir(pe * cant, { fase: "3F" });
-        return { w: +c.kw * 1000 * cant, i: In, motor: true, fp: pe / s, rend, pe, s };
+        return { w: +c.kw * 1000 * cant, i: In, motor: true, ascensor: sube, fp: pe / s, rend, pe, s };
       }
       const w = n(c.w) * cant;
       equipos += w; repartir(w, c);
@@ -96,16 +99,16 @@ const CalculoCargas = (() => {
     const instalada = (kwA + kwF + kwC) * viviendas;
     const demA = demandaAlumbrado(kwA, p.consumidor) * viviendas * fs;
     // Fuerza y climatización: factor 1, o uno menor si un estudio lo justifica (RIC N°03, 6.3, y RIC N°18, 5.4). Solo para el alimentador general
-    const fd = n(p.fd) ? Math.min(1, Math.max(0.1, n(p.fd))) : 1, demanda = demA + (kwF + kwC) * viviendas * fd;
+    const fd = n(p.fd) ? Math.min(1, Math.max(0.1, n(p.fd))) : 1, fa = factorAscensores(nAsc), kwAsc = wAsc / 1000, demanda = demA + ((kwF - kwAsc + kwC) * fd + kwAsc * fa) * viviendas;
 
     // Corriente: a los motores se les suma lo que pierden (rendimiento) y su reactiva
-    const pw = demA * 1000 + (equipos + kwC * 1000 + motorP) * viviendas * fd;
-    const q = (demA * 1000 + (equipos + kwC * 1000) * viviendas * fd) * Math.tan(Math.acos(fp)) + motorQ * viviendas * fd;
+    const pw = demA * 1000 + ((equipos + kwC * 1000 + motorP) * fd + ascP * fa) * viviendas;
+    const q = (demA * 1000 + (equipos + kwC * 1000) * viviendas * fd) * Math.tan(Math.acos(fp)) + (motorQ * fd + ascQ * fa) * viviendas;
     const s = Math.hypot(pw, q), medio = (fases[0] + fases[1] + fases[2]) / 3;
     const desvio = tri && medio > 0 ? Math.max(...fases) / medio : 1;
     const iMedia = tri ? s / (RAIZ3 * VL) : s / VF, iMax = iMedia * desvio;
 
-    return { alumbrado, fuerza, clima, kwA, kwF, kwC, viviendas, fs, fd, instalada, demA, demanda, factor: instalada ? demanda / instalada : 0, fases, desequilibrio: desvio - 1, iMedia, iMax, kva: s / 1000, activa: pw, reactiva: q, motorP, motorQ, equipos, empalme: elegirEmpalme({ tri, casa, instalada, demanda, iMax }), avisos: avisos(p, alumbrado, casa, fd < 1 && kwF + kwC > 0) };
+    return { alumbrado, fuerza, clima, kwA, kwF, kwC, viviendas, fs, fd, fa, nAsc, kwAsc, instalada, demA, demanda, factor: instalada ? demanda / instalada : 0, fases, desequilibrio: desvio - 1, iMedia, iMax, kva: s / 1000, activa: pw, reactiva: q, motorP: motorP + ascP, motorQ: motorQ + ascQ, equipos, empalme: elegirEmpalme({ tri, casa, instalada, demanda, iMax }), avisos: avisos(p, alumbrado, casa, fd < 1 && kwF - kwAsc + kwC > 0) };
   }
 
   // RIC N°01, 5.3: normalizado, y nunca mayor que lo declarado, salvo el mínimo de 25 A de las viviendas (RIC N°10, 5.2.1)
@@ -138,6 +141,6 @@ const CalculoCargas = (() => {
     sueltos.sort((a, b) => b[1] - a[1]).forEach(([o, w]) => { const f = fijo.indexOf(Math.min(...fijo)); o.fase = `L${f + 1}`; fijo[f] += w; });
   }
 
-  return { CONSUMIDORES, EMPALMES, MOTORES, RPM, enCV, demandaAlumbrado, simultaneidad, proteccion, evaluar, equilibrar };
+  return { CONSUMIDORES, EMPALMES, MOTORES, RPM, ASCENSORES, factorAscensores, enCV, demandaAlumbrado, simultaneidad, proteccion, evaluar, equilibrar };
 })();
 if (typeof module !== "undefined") module.exports = CalculoCargas;

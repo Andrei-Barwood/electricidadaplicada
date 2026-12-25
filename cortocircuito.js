@@ -22,7 +22,7 @@
   function pintar() {
     $("tramos").innerHTML = tramos.map(({ t }) => `<article class="tramo ${t.tipo}">
       <header><h3>${escapar(t.nombre)}</h3><p id="res-${t.id}"></p>
-        <label class="curva"><span>Protección</span><select data-id="${t.id}">${Object.entries(K.CURVAS).map(([k, [n]]) => `<option value="${k}"${(e.curvas[t.id] || K.HABITUAL[t.tipo]) === k ? " selected" : ""}>${n}</option>`).join("")}</select></label></header>
+        <label class="curva"><span>Protección</span><select data-id="${t.id}">${Object.entries(K.CURVAS).map(([k, [n]]) => `<option value="${k}"${(e.curvas[t.id] || K.habitual(t)) === k ? " selected" : ""}>${n}</option>`).join("")}</select></label></header>
       <div class="salida" id="sal-${t.id}"></div></article>`).join("");
   }
   const termico = (f) => (f.termico === "bien" ? ["Cumple", `Aguanta la falla mayor ${f.aguanta >= 5 ? "5 s o más" : `${numero(f.aguanta, 2)} s`}.`, "si"] : ["Ver ficha", `La protección debe dejar pasar menos de ${energia(f.energia)}.`, "ojo"]);

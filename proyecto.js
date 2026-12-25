@@ -32,8 +32,9 @@ const Proyecto = (() => {
   // Etapas del proyecto y sus pasos, en orden. El menú de cada página sale de aquí.
   const ETAPAS = [
     ["Proyecto", [["documentos", "Documentos"], ["cargas", "Cargas"], ["alimentadores", "Alimentadores"], ["iluminacion", "Iluminación"]]],
-    ["Seguridad", [["cortocircuito", "Cortocircuito"], ["tierra", "Tierra"], ["protecciones", "Protecciones"], ["emergencia", "Emergencia"], ["recintos", "Médicos"]]],
+    ["Seguridad", [["cortocircuito", "Cortocircuito"], ["tierra", "Tierra"], ["protecciones", "Protecciones"], ["emergencia", "Emergencia"]]],
     ["Energía", [["solar", "Solar"], ["eolica", "Eólica"], ["eficiencia", "Eficiencia"]]],
+    ["Especial", [["recintos", "Médicos"], ["ascensores", "Ascensores"]]],
     ["Entrega", [["verificacion", "Verificación"], ["explicativa", "Memoria"], ["mantenimiento", "Mantenimiento"]]],
   ];
   const menu = document.getElementById("pasos"), actual = location.pathname.split("/").pop().replace(".html", ""), mia = Math.max(0, ETAPAS.findIndex(([, l]) => l.some(([f]) => f === actual)));

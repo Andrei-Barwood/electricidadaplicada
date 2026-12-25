@@ -21,7 +21,7 @@
     fuerza: {
       nuevo: (e) => ({ lugar: "", clase: e.sistema === "tri" ? "motor" : "equipo", kw: "3", rpm: "1500", w: "", cantidad: 1, fase: siguiente(e) }),
       cols: [
-        ["lugar", "Equipo y ubicación", "texto"], ["clase", "Tipo", "opciones", { ver: (e) => e.sistema === "tri", lista: () => [["motor", "Motor"], ["equipo", "Equipo"]] }],
+        ["lugar", "Equipo y ubicación", "texto"], ["clase", "Tipo", "opciones", { ver: (e) => e.sistema === "tri", lista: () => [["motor", "Motor"], ["ascensor", "Ascensor"], ["equipo", "Equipo"]] }],
         ["kw", "Motor", "opciones", { ver: (e, f) => esMotor(e, f), lista: () => [...C.MOTORES.keys()].map((k) => [String(k), `${numero(k, 2)} kW`]) }],
         ["rpm", "Velocidad", "opciones", { ver: (e, f) => esMotor(e, f), lista: () => C.RPM.map((v) => [String(v), `${w(v)} rpm`]) }],
         ["w", "W por equipo", "numero", { ver: (e, f) => !esMotor(e, f) }], ["cantidad", "Cantidad", "numero"], ["fase", "Fase", "opciones", { ver: (e, f) => e.sistema === "tri" && !esMotor(e, f), lista: () => FASES }],
@@ -127,6 +127,7 @@
     const partes = [];
     if (r.kwA) partes.push(`Alumbrado: ${kw(r.kwA)} kW${r.viviendas > 1 ? ` por vivienda, ${r.viviendas} viviendas con simultaneidad ${numero(r.fs, 2)}` : ""}, con demanda de ${kw(r.demA)} kW según la tabla 3.1 del RIC N°03 para ${C.CONSUMIDORES[e.consumidor].nombre.toLowerCase()}.`);
     if (r.kwF + r.kwC) partes.push(r.fd < 1 ? `Fuerza y climatización: ${kw(r.kwF + r.kwC)} kW con factor ${numero(r.fd, 2)}, según tu estudio de operación (RIC N°03, 6.3). Los subalimentadores se calculan con la carga completa.` : "Fuerza y climatización van completas: un factor menor exige un estudio que lo justifique.");
+    if (r.nAsc) partes.push(`${r.nAsc === 1 ? "El ascensor va" : `Los ${r.nAsc} ascensores van`} con factor ${numero(r.fa, 2)}, según la tabla 11.1 del RIC N°11.`);
     document.querySelectorAll("[data-fuerza]").forEach((x) => { x.hidden = !(r.kwF + r.kwC); }); $("c-estudio").hidden = !(r.kwF + r.kwC) || r.fd >= 1;
     $("detalle").replaceChildren(...partes.map((t) => Object.assign(document.createElement("p"), { textContent: t })));
     const tri = e.sistema === "tri";

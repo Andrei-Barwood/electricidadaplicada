@@ -128,12 +128,12 @@ const CalculoAlimentadores = (() => {
   function desdeCargas(e, r) {
     const tri = e.sistema === "tri", fp = +e.fp || 0.93, l = [];
     if (!r.instalada) return l;
-    const mayor = Math.max(0, ...r.fuerza.filter((c) => c.motor && c.w).map((c) => c.i)); // RIC N°07, 5.5.5: 1,25 veces el motor mayor
+    const mayor = Math.max(0, ...r.fuerza.filter((c) => c.motor && c.w && !c.ascensor).map((c) => c.i)); // RIC N°07, 5.5.5: 1,25 veces el motor mayor
     const iClima = r.clima.reduce((s, c, n) => s + (tri && e.clima[n].fase !== "3F" ? c.i / 3 : c.i), 0);
     const idis = r.iMax + 0.25 * mayor + 0.25 * iClima, fila = r.empalme && r.empalme.fila;
     l.push({ id: "general", nombre: "Alimentador general", fase: "3F", desde: "Empalme", hasta: "Tablero general", tipo: "alimentador", kw: r.demanda, i: r.iMax, idis, in: Math.max(fila ? fila[0] : 0, elegirProteccion(idis) || 0), tres: tri, fp });
     e.alumbrado.forEach((c, n) => { const q = r.alumbrado[n]; if (q.w) l.push({ id: c.id || `L${n + 1}`, fase: c.fase, nombre: c.lugar || `Alumbrado ${n + 1}`, desde: "Tablero general", hasta: c.lugar || "Circuito", tipo: +c.enchufes || +c.otros ? "enchufes" : "iluminacion", kw: q.w / 1000, i: q.i, idis: q.i, in: q.disyuntor || 0, tres: tri && c.fase === "3F", fp }); });
-    e.fuerza.forEach((c, n) => { const q = r.fuerza[n]; if (q.w) l.push({ id: c.id || `F${n + 1}`, nombre: (c.lugar || `Fuerza ${n + 1}`) + (+c.cantidad > 1 ? ` (${c.cantidad}, uno por circuito)` : ""), desde: "Tablero general", hasta: c.lugar || "Equipo", tipo: "motor", kw: q.w / 1000 / (+c.cantidad || 1), cuantos: +c.cantidad || 1, i: q.i, idis: q.i * (q.motor ? 1.25 : 1), in: q.motor ? 0 : elegirProteccion(q.i / 0.9) || 0, tres: Boolean(q.motor) || (tri && c.fase === "3F"), conNeutro: !q.motor, fp: q.motor ? q.fp : fp, fase: q.motor ? "3F" : c.fase }); });
+    e.fuerza.forEach((c, n) => { const q = r.fuerza[n]; if (q.w) l.push({ id: c.id || `F${n + 1}`, nombre: (c.lugar || `Fuerza ${n + 1}`) + (+c.cantidad > 1 ? ` (${c.cantidad}, uno por circuito)` : ""), desde: "Tablero general", hasta: c.lugar || "Equipo", tipo: "motor", kw: q.w / 1000 / (+c.cantidad || 1), cuantos: +c.cantidad || 1, i: q.i, idis: q.i * (q.motor && !q.ascensor ? 1.25 : 1), in: q.ascensor ? elegirProteccion(q.i) || 0 : q.motor ? 0 : elegirProteccion(q.i / 0.9) || 0, ascensor: Boolean(q.ascensor), tres: Boolean(q.motor) || (tri && c.fase === "3F"), conNeutro: !q.motor, fp: q.motor ? q.fp : fp, fase: q.motor ? "3F" : c.fase }); });
     e.clima.forEach((c, n) => { const q = r.clima[n]; if (q.w) l.push({ id: c.id || `C${n + 1}`, fase: c.fase, nombre: c.lugar || `Climatización ${n + 1}`, desde: "Tablero general", hasta: c.lugar || "Equipo", tipo: "clima", kw: q.w / 1000, i: q.i, idis: q.i * 1.25, in: q.disyuntor || 0, tres: tri && c.fase === "3F", fp }); });
     return l;
   }
