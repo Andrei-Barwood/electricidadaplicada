@@ -13,7 +13,7 @@ class Borne {
 // El cable toma el tipo, la sección y el color que se tienen en la mano
 class Wire { constructor(from, to, type = mano.k, m = mano) { this.from = from; this.to = to; this.type = type; this.c = m.c; this.s = m.s; if (m.n > 1) this.n = m.n; } }
 class EquipoObra {
-  constructor(q) { Object.assign(this, { q, id: q.id, tipo: q.tipo, o: {}, label: q.nombre, x: q.x, y: q.y, w: q.w, h: q.h, initialW: q.w, initialH: q.h, est: {}, dice: { tm1: "1 polo", tm2: "2 polos", tm3: "3 polos", tm4: "4 polos", id2: "Diferencial", id4: "Diferencial" }[q.tipo] || "" }); this.nodes = q.bornes.map((n) => new Borne(n, this)); this.n = Object.fromEntries(this.nodes.map((n) => [n.q.clave, n])); this.interactive = Boolean(q.corta) || q.tipo.startsWith("red"); if (q.dice) this.dice = q.dice; if (ob.H) { this.momentaneo = Boolean(q.momentaneo); this.btnType = q.nc ? "NC" : "NO"; this.nodes.forEach((n) => { this[n.q.clave] = n; Object.defineProperty(n, "potentials", { value: { get size() { return circuitAnalysis.tiene && circuitAnalysis.tiene(n.id) ? 1 : 0; } } }); }); if (["pulsador"].includes(q.tipo)) this.pressed = false; if (["contactor", "rele", "temporizador", "piloto", "motor", "variador"].includes(q.tipo)) Object.assign(this, { dinamico: true, active: false, tripped: false, coilEnergized: false, contactsActive: false, lit: false, running: false, powered: false, direction: 0, frequency: 0, targetFreq: 0 }); if (q.tipo === "temporizador") this.delayMs = 1000 * ((est.ajustes.kt || {}).t || 0); Object.assign(this, q.inicial || {}); } }
+  constructor(q) { Object.assign(this, { q, id: q.id, tipo: q.tipo, o: {}, label: q.nombre, x: q.x, y: q.y, w: q.w, h: q.h, initialW: q.w, initialH: q.h, est: {}, dice: { tm1: "1 polo", tm2: "2 polos", tm3: "3 polos", tm4: "4 polos", id2: "Diferencial", id4: "Diferencial" }[q.tipo] || "" }); this.nodes = q.bornes.map((n) => new Borne(n, this)); this.n = Object.fromEntries(this.nodes.map((n) => [n.q.clave, n])); this.interactive = Boolean(q.corta) || q.tipo.startsWith("red"); if (q.dice) this.dice = q.dice; if (ob.H) { this.momentaneo = Boolean(q.momentaneo); this.btnType = q.nc ? "NC" : "NO"; this.nodes.forEach((n) => { this[n.q.clave] = n; Object.defineProperty(n, "potentials", { value: { get size() { return circuitAnalysis.tiene && circuitAnalysis.tiene(n.id) ? 1 : 0; } } }); }); if (["pulsador"].includes(q.tipo)) this.pressed = false; if (["contactor", "contactor4", "rele", "temporizador", "piloto", "motor", "variador"].includes(q.tipo)) Object.assign(this, { dinamico: true, active: false, tripped: false, coilEnergized: false, contactsActive: false, lit: false, running: false, powered: false, direction: 0, frequency: 0, targetFreq: 0 }); if (q.tipo === "temporizador") this.delayMs = 1000 * ((est.ajustes.kt || {}).t || 0); Object.assign(this, q.inicial || {}); } }
   get closed() { return Boolean(est.cerrados[this.id]); }
   get on() { const c = circuitAnalysis.cargas.get(this.id); return Boolean(c && c.on); }
   get potencia() { return this.q.potencia; }
@@ -160,13 +160,13 @@ function mover(dt = 0) {
   const V = ob.vivo && ob.vivo(); if (!V) return; est.cables = cablesDe(); din = din || V.nuevo(ob, est); leido = dt ? V.tiempo(ob, est.cables, est, din, dt) : V.asienta(ob, est.cables, est, din); const f = V.falla(ob, leido, din);
   if (f) { evento = ["falla", f]; est.cerrados.emp = false; din = V.nuevo(ob, est); leido = V.asienta(ob, est.cables, est, din); } V.hitos(ob, est, din, leido).forEach((k) => { est.hechos = { ...est.hechos, [k]: true }; });
 }
-function simHoja() { if (!leido) mover(); const V = ob.vivo && ob.vivo(), viva = (id) => Boolean(V && leido && V.viva(ob, leido, id, din)); return { vivos: new Set(wires.flatMap((w, i) => (viva(w.from.id) ? [i] : []))), cargas: new Map(), tiene: viva }; }
+function simHoja() { if (!leido) mover(); const V = ob.vivo && ob.vivo(), viva = (id) => Boolean(V && leido && V.viva(ob, leido, id, din)); return { vivos: new Set(wires.flatMap((w, i) => (viva(w.from.id) ? [i] : []))), cargas: V && V.cargas && leido ? V.cargas(ob, est, din, leido) : new Map(), tiene: viva }; }
 function pulsar(id, v) { if (!ob.H || !din) return; ob.vivo().pulsa(din, id, v); mover(); analizarCircuito(); }
 const soltarTodo = () => components.forEach((c) => { if (c.momentaneo && c.pressed) pulsar(c.id, false); });
 function latir() { if (!ob || !ob.H || !din || !est.cerrados.emp) return; const antes = JSON.stringify([est.hechos, est.cerrados.emp]); mover(0.25); if (JSON.stringify([est.hechos, est.cerrados.emp]) !== antes) analizarCircuito(); else escribirVivo(); }
 let vivoAntes = "";
 function escribirVivo() {
-  const V = ob.vivo && ob.vivo(); if (!V || !leido) return; const a = V.aparatos(ob, est, din, leido); components.forEach((c) => { if (a[c.id]) Object.assign(c, a[c.id]); });
+  const V = ob.vivo && ob.vivo(); if (!V || !leido) return; const a = V.aparatos(ob, est, din, leido); if (V.cargas) circuitAnalysis.cargas = V.cargas(ob, est, din, leido); components.forEach((c) => { if (a[c.id]) Object.assign(c, a[c.id]); });
   const l = V.lineas(ob, est, din, leido), m = V.mandos(ob, din, est), t = JSON.stringify([l, m, hoja]); if (t === vivoAntes) return; vivoAntes = t;
   $("cargas").innerHTML = l.map(([n, x, k]) => `<li class="${k || ""}"><span>${escapar(n)}</span> <b>${escapar(x)}</b></li>`).join("") + (m.length ? `<li class="mandos">${m.map((q) => `<button type="button" class="button secondary" data-manda="${q.id}">${escapar(q.t)}</button>`).join("")}</li>` : "");
 }
@@ -181,6 +181,7 @@ function abrirHoja(id) { if (ob) est.cables = cablesDe(); est.cerrados.emp = fal
 // Repite el montaje de esta hoja en las que piden lo mismo. La prueba se hace en cada una
 function repetirIguales() { MO.iguales(plan, hoja).filter((h) => !MO.lista(raiz, h.id)).forEach((h) => { raiz.hojas[h.id] = JSON.parse(JSON.stringify({ ...est, cerrados: {}, hechos: {}, hecha: false })); }); const s = plan.find((h) => h.id !== hoja && !MO.lista(raiz, h.id) && MO.iguales(plan, hoja).includes(h)); if (s) abrirHoja(s.id); }
 function probar(id) {
+  const p = ob.pasos.find((x) => x.id === id); if (p && p.maniobra) { maniobrar(p.maniobra); return analizarCircuito(); }
   if (["emp", "qs"].includes(id) || ob.dispositivos.includes(id)) { if (!est.cerrados[id]) maniobrar(id); return analizarCircuito(); } const g = { marcha: "s1", parada: "s0" }[id]; if (g) { pulsar(g, true); return setTimeout(() => pulsar(g, false), 350); }
   if (id === "termico" && !din.anduvo) { pulsar("s1", true); setTimeout(() => pulsar("s1", false), 350); let n = 0; const aqui = hoja, espera = setInterval(() => { n += 1; if (aqui !== hoja || n > 240 || !est.cerrados.emp) return clearInterval(espera); if (din.anduvo) { clearInterval(espera); mandar("trip"); } }, 250); return; } mandar({ termico: "trip" }[id] || id);
 }
@@ -188,7 +189,7 @@ function mandar(id) { ob.vivo().manda(din, id, ob, est); mover(); analizarCircui
 
 // Repite un circuito terminado en los que piden lo mismo
 function replicar(de, destinos) { if (!J.listo(ob, est, de, revision)) return; recordar(); destinos.forEach((a) => { const q = J.replicar(ob, est, de, a); wires.push(...tenderDe(q.cables)); est.prot[`tm-${a}`] = q.prot; est.cables = cablesDe(); }); vista = null; escribirProtecciones(); analizarCircuito(); }
-function rotularObras() { const h = leer().obras || {}; if (plan.length && raiz.toda !== plan.every((x) => MO.lista(raiz, x.id))) { raiz.toda = !raiz.toda; h[plantilla.id] = raiz; guardar(); } $("obra").innerHTML = J.OBRAS.map((id) => { const t = Plantillas.LISTA.find((x) => x.id === id); return opcion(id, `${t.nombre}${(h[id] || {}).toda ? " ✓" : ""}`, plantilla.id); }).join(""); }
+function rotularObras() { const h = leer().obras || {}; if (plan.length && raiz.toda !== plan.every((x) => MO.lista(raiz, x.id))) { raiz.toda = !raiz.toda; h[plantilla.id] = raiz; guardar(); } const op = (t) => opcion(t.id, `${t.nombre}${(h[t.id] || {}).toda ? " ✓" : ""}`, plantilla.id); $("obra").innerHTML = [["Obras comunes", Plantillas.LISTA], ["Salud", PlantillasSalud.LISTA]].map(([n, l]) => { const q = l.filter((t) => J.OBRAS.includes(t.id)); return q.length ? `<optgroup label="${n}">${q.map(op).join("")}</optgroup>` : ""; }).join(""); }
 let plantilla = null;
 // Arma la obra con el reparto de fases elegido y vuelve a poner los cables guardados
 function armarObra() {
@@ -199,7 +200,7 @@ function armarObra() {
 }
 function loadLevel(todo) {
   const [id, parte] = String(todo || "").split("/"); if (ob && raiz) est.cables = cablesDe(); clearInterval(reloj); reloj = setInterval(latir, 250);
-  plantilla = Plantillas.LISTA.find((x) => x.id === id && J.OBRAS.includes(id)) || Plantillas.LISTA.find((x) => x.id === J.OBRAS[0]); const g = (leer().obras || {})[plantilla.id]; raiz = est = { ...J.nuevo(), ...(g || {}) }; hoja = parte || "general"; historia = []; evento = null; // al volver, la obra está siempre sin tensión
+  plantilla = [...Plantillas.LISTA, ...PlantillasSalud.LISTA].find((x) => x.id === id && J.OBRAS.includes(id)) || Plantillas.LISTA.find((x) => x.id === J.OBRAS[0]); const g = (leer().obras || {})[plantilla.id]; raiz = est = { ...J.nuevo(), ...(g || {}) }; hoja = parte || "general"; historia = []; evento = null; // al volver, la obra está siempre sin tensión
   armarObra(); rotularObras(); escribirMano(); history.replaceState(null, "", `#${plantilla.id}${hoja === "general" ? "" : `/${hoja}`}`); const nc = raiz.p0.p.cargas, total = J.tableros(raiz.p0.p, null).flatMap((h) => h.circuitos).length, kw = CalculoCargas.evaluar(nc).instalada; $("obra-texto").textContent = `${plantilla.texto} ${kw.toLocaleString("es-CL", { maximumFractionDigits: 1 })} kW, ${total} circuitos${nc.sistema === "tri" ? ", trifásica" : ""}.${plan.length > 1 ? ` Se monta en ${plan.length} partes.` : ""}`; $("lectura").textContent = ""; analizarCircuito();
 }
 function hacer(que) {

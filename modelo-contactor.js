@@ -3,7 +3,7 @@
 const ModeloContactor = (() => {
   "use strict";
 
-  function crear(visor, { nombre = "K1" } = {}) {
+  function crear(visor, { nombre = "K1", cuatro = false } = {}) {
     const { M, V, grupo, bloque, placa, perfil, tubo, resorte, tornillo, rotulo, conductor } = visor;
 
     const polo = [0, 1, 2, 3].map(conductor);
@@ -128,11 +128,11 @@ const ModeloContactor = (() => {
     // Rotulado impreso
     const frente = rotulo(4.3, 4.5, (t, g) => {
       g.fillStyle = "#EAEEF4";
-      ["1/L1", "3/L2", "5/L3", "13"].forEach((s, i) => t(s, POLOS[i] + 2.15, 0.32, 0.3));
-      ["2/T1", "4/T2", "6/T3", "14"].forEach((s, i) => t(s, POLOS[i] + 2.15, 4.18, 0.3));
+      ["1/L1", "3/L2", "5/L3", cuatro ? "7/N" : "13"].forEach((s, i) => t(s, POLOS[i] + 2.15, 0.32, 0.3));
+      ["2/T1", "4/T2", "6/T3", cuatro ? "8/N" : "14"].forEach((s, i) => t(s, POLOS[i] + 2.15, 4.18, 0.3));
       t(nombre, 0.85, 2.25, 0.8);
       t("Bobina", 3.42, 1.85, 0.24, 500); t("220 V 50 Hz", 3.42, 2.17, 0.24, 500);
-      t("3 polos + 1 NA", 3.42, 2.6, 0.2, 500);
+      t(cuatro ? "4 polos" : "3 polos + 1 NA", 3.42, 2.6, 0.2, 500);
     });
     frente.position.z = 8.305;
     tapa.add(frente);

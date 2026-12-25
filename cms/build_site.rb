@@ -124,6 +124,8 @@ module SubestacionesCMS
       calculo-hojas.js
       calculo-partidores.js
       calculo-paralelo.js
+      calculo-transferencia.js
+      calculo-seguridad.js
       calculo-montaje.js
       tablero3d.css
       caja-riel.js
