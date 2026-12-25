@@ -345,6 +345,9 @@ const Tablero3D = (() => {
         const piso = K.bloque(K.M.base, [cx - t.w / PX / 2, cx + t.w / PX / 2], [cy - t.h / PX / 2, cy + t.h / PX / 2], [-0.02, 0.03]);
         fondo.add(caja, piso);
       }
+      if (OBRA && activeLevel.marco) { // gabinete de la obra
+        const m = activeLevel.marco, x = (m.x - width / 2) / PX, y = (height / 2 - m.y) / PX, w = m.w / PX, h = m.h / PX, borde = K.placa(K.M.claro, w + 0.6, h + 0.6, 0.5, 0, 0.3, [{ w, h }]); borde.position.x = x; borde.position.y = y; fondo.add(borde);
+      }
       const r = Math.hypot(ancho, alto) / 2 + 3;
       Object.assign(sol.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: r * 4 });
       sol.shadow.camera.updateProjectionMatrix();

@@ -17,7 +17,8 @@
     <header class="topbar">
       <p class="eyebrow"><a href="index.html" style="color:inherit; display:inline-block; padding:10px 0;">← Electricidad Aplicada</a></p>
       <h1>Ejecución de obras</h1>
-      <p class="intro"><strong id="obra"></strong>. <span id="obra-texto"></span></p>
+      <label class="level-picker">Obra<select id="obra"></select></label>
+      <p class="intro" id="obra-texto"></p>
       <a class="salto" href="plantillas.html">Ver las plantillas</a>
     </header>
 
@@ -49,7 +50,9 @@
       </div>
     </section>
 
-    <section class="status-card ancha"><h2>Protecciones</h2><ul id="protecciones"></ul></section>
+    <section class="status-card ancha"><h2>El tablero</h2>
+      <div id="gabinete"><label>Gabinete<select id="modulos"></select></label><label class="casilla"><input type="checkbox" id="bandeja" /><span>Con bandejas portaconductores</span></label></div>
+      <ul id="protecciones"></ul></section>
     <section class="status-grid">
       <article class="status-card"><h2 id="t-revision">Revisión</h2><div id="resultado"></div></article>
       <article class="status-card"><h2>Las cargas</h2><ul id="cargas"></ul></article>
