@@ -88,9 +88,9 @@
       <div class="toolbar">
         <div class="wire-tools" role="group" aria-label="Selector de cables">
           <span class="toolbar-label">Cable</span>
-          <button class="wire-tool active" data-wire-type="L1" type="button"><i class="swatch fase"></i> L1 (R)</button>
-          <button class="wire-tool" data-wire-type="L2" type="button"><i class="swatch" style="background:#000;"></i> L2 (S)</button>
-          <button class="wire-tool" data-wire-type="L3" type="button"><i class="swatch" style="background:#555;"></i> L3 (T)</button>
+          <button class="wire-tool active" data-wire-type="L1" type="button"><i class="swatch" style="background:#6D78DB;"></i> L1 (R)</button>
+          <button class="wire-tool" data-wire-type="L2" type="button"><i class="swatch" style="background:#15151d;"></i> L2 (S)</button>
+          <button class="wire-tool" data-wire-type="L3" type="button"><i class="swatch" style="background:#ED4329;"></i> L3 (T)</button>
           <button class="wire-tool" data-wire-type="N" type="button"><i class="swatch neutro"></i> Neutro</button>
           <button class="wire-tool" data-wire-type="eraser" type="button"><span style="margin-right: 4px;">✂</span> Borrador</button>
         </div>
@@ -124,7 +124,7 @@
         </details>
     
         <p id="level-parts" class="legend">Fuerza trifásica 380 V y mando a 220 V.</p>
-        <p class="legend"><span class="dot fase"></span> Fase <span class="dot neutro"></span> Neutro <span class="dot carga"></span> Carga <span class="dot mando"></span> Mando</p>
+        <p class="legend"><span class="dot" style="background:#6D78DB;"></span> Fase 1 <span class="dot negro"></span> Fase 2 <span class="dot" style="background:#ED4329;"></span> Fase 3 <span class="dot neutro"></span> Neutro <span class="dot carga"></span> Carga <span class="dot mando"></span> Mando</p>
       </article>
     </section>
     <p class="disclaimer">Simulación lógica de continuidad para el taller. No representa una instalación energizada, no cablea la tierra de protección y no reemplaza una memoria de cálculo.</p>
@@ -168,7 +168,7 @@
   .plc-toolbar button.active { background: white !important; color: black !important; }
 </style>
 
-<script src="industrial.js?v=3.0_tablero3d"></script>
+<script src="industrial.js?v=3.1_fases"></script>
 <script src="vendor/three.min.js"></script>
 <script src="visor3d.js"></script>
 <script src="caja-riel.js"></script>

@@ -155,7 +155,7 @@ Lee primero hoja_de_ruta_simulador_de_ejecucion.md, en la raíz del repositorio,
 
 Amplía el simulador de ejecución a tableros trifásicos, partiendo por: almacen.
 
-1. Barras de fase 1, 2 y 3, neutro y tierra, en la secuencia del RIC N°02, 6.2.9. Colores del RIC N°04, 5.32: fase 1 azul, fase 2 negro, fase 3 rojo, neutro blanco, protección verde o verde con amarillo. El simulador industrial actual usa rojo, negro y gris para L1, L2 y L3: no copies esos colores.
+1. Barras de fase 1, 2 y 3, neutro y tierra, en la secuencia del RIC N°02, 6.2.9. Colores del RIC N°04, 5.32: fase 1 azul, fase 2 negro, fase 3 rojo, neutro blanco, protección verde o verde con amarillo. Son los mismos tonos que ya usa el simulador industrial.
 2. Yo reparto los circuitos monofásicos entre las fases y veo la corriente de cada una y del neutro mientras lo hago. Compara mi reparto con el de la plantilla, y acepta cualquiera que cumpla.
 3. Protecciones de tres y cuatro polos, y diferencial de cuatro polos.
 4. Secuencia de fases comprobable con un secuencímetro.
