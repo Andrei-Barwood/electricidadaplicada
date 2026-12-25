@@ -1,0 +1,53 @@
+/* Biblioteca de electricidad hospitalaria: las 26 referencias de CYBERIA-MED, con lo que aportan aquí y su relación con los pliegos chilenos.
+   Cada una: { n, grupo, cita, autor, aporta, chile, acceso, url }. Los resúmenes son propios; las normas pagadas se citan, no se copian. */
+const BibliotecaHospital = (() => {
+  "use strict";
+
+  const GRUPOS = ["Electricidad hospitalaria", "Redes clínicas y ciberseguridad", "Matemática y cibernética", "Ética y filosofía de la medicina"], L = "Lectura libre", P = "Norma pagada", B = "Libro, en bibliotecas";
+  const R = (n, grupo, cita, autor, aporta, chile, acceso, url) => ({ n, grupo, cita, autor, aporta, chile, acceso, url });
+  const REFS = [
+    R(1, 0, "IEC 60364-7-710:2021, Locales de uso médico", "Comisión Electrotécnica Internacional", "Es la base de los grupos 0, 1 y 2, del sistema IT médico con vigilante de aislamiento y de la conexión equipotencial suplementaria.", "El RIC N°11, 3.4.1.1, la acepta como alternativa, siempre que toda la instalación la cumpla y no se mezcle con otra norma.", P, "https://webstore.iec.ch/publication/63474"),
+    R(2, 0, "NFPA 99, edición 2024, Health Care Facilities Code", "National Fire Protection Association", "Ordena por riesgo para el paciente, de la categoría 1 a la 4. Trata los sistemas eléctricos esenciales y su partida automática en 10 segundos.", "El RIC N°11 también la acepta. En Chile el plazo del grupo 1 es de 15 segundos, y el grupo 2 no admite interrupción (RIC N°08, 7.1).", P, "https://www.nfpa.org/codes-and-standards/nfpa-99-standard-development/99"),
+    R(3, 0, "IEC 60601-1, edición 3.2, Equipos electromédicos", "Comisión Electrotécnica Internacional", "Fija la fuga que puede llegar al paciente. En partes en contacto con el corazón (tipo CF) son 10 µA en uso normal y 50 µA con una falla; en las tipo BF, 100 y 500 µA.", "El RIC N°11, 3.9.2.2, la cita para equipos en ambientes con gases inflamables.", P, "https://www.iec.ch/standards-development/iec-60601"),
+    R(4, 0, "IEC 80001-1:2021, Riesgos de redes con dispositivos médicos", "IEC e ISO", "Reparte responsabilidades entre el fabricante, la ingeniería clínica y quien administra la red.", "No tiene equivalente en los pliegos RIC.", P, "https://www.iso.org/standard/72026.html"),
+    R(5, 0, "ISO 14971:2019, Gestión de riesgos en dispositivos médicos", "Organización Internacional de Normalización", "Enseña a identificar un peligro, estimarlo, controlarlo y volver a mirarlo. Es la misma lógica de la matriz de riesgos de mantenimiento.", "Se corresponde con el RIC N°17, 6.2, sobre identificación de peligros.", P, "https://www.iso.org/standard/72704.html"),
+    R(6, 0, "Cybersecurity in Medical Devices, guía de 2023", "Food and Drug Administration, Estados Unidos", "Pide diseño seguro, lista de componentes de software y un plan para corregir fallas. Es una guía de recomendaciones, no una ley.", "No rige en Chile. Sirve para pedir antecedentes al comprar un equipo.", L, "https://www.fda.gov/media/119933/download"),
+    R(7, 0, "ITC-BT-38, Quirófanos y salas de intervención", "Real Decreto 842/2002, España", "Detalla el transformador de aislamiento, el embarrado equipotencial y las alarmas del quirófano. Está en español y se lee completa.", "Coincide en gran parte con el RIC N°11, 3.8 y 3.9, y es una buena lectura de apoyo.", L, "https://www.boe.es/buscar/act.php?id=BOE-A-2002-18099"),
+    R(8, 1, "NIST SP 800-53, revisión 5", "National Institute of Standards and Technology", "Catálogo de controles de seguridad. Aquí importan los de integridad y energía: no creer un dato sin comprobarlo por otra vía.", "Complementa la supervisión continua del RIC N°11, 3.4.2.3.", L, "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-53r5.pdf"),
+    R(9, 1, "NIST SP 800-66, revisión 2", "National Institute of Standards and Technology", "Explica cómo proteger la información de salud, también cuando se corta la energía.", "En Chile, la ficha clínica se rige por la Ley 20.584.", L, "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-66r2.pdf"),
+    R(10, 1, "ISO 27799, Seguridad de la información en salud", "Organización Internacional de Normalización", "Adapta los controles de seguridad a fichas clínicas, bancos de muestras y telemedicina.", "No tiene equivalente en los pliegos RIC.", P, "https://www.iso.org/standard/62777.html"),
+    R(11, 1, "HL7 FHIR, versión 5, sección de seguridad", "Health Level Seven International", "Define cómo conversan los equipos y las fichas, y cómo se autoriza a cada uno.", "No tiene equivalente en los pliegos RIC.", L, "https://hl7.org/fhir/R5/security.html"),
+    R(12, 1, "DICOM PS3.15, Perfiles de seguridad", "NEMA", "Protege las imágenes médicas en tránsito y guardadas, para que nadie las altere.", "No tiene equivalente en los pliegos RIC.", L, "https://www.dicomstandard.org/current"),
+    R(13, 1, "MITRE ATT&CK", "The MITRE Corporation", "Ordena las técnicas de ataque conocidas. En la versión original, cada episodio lleva la suya.", "No tiene equivalente en los pliegos RIC.", L, "https://attack.mitre.org/"),
+    R(14, 1, "RFC 8446, TLS 1.3", "Internet Engineering Task Force", "Cifra la comunicación entre equipos. La autenticación de ambos lados es opcional, así que hay que pedirla.", "No tiene equivalente en los pliegos RIC.", L, "https://www.rfc-editor.org/rfc/rfc8446.pdf"),
+    R(15, 2, "FIPS 180-4, Secure Hash Standard", "National Institute of Standards and Technology", "Define SHA-256, que sirve para sellar un registro: si alguien cambia una letra, se nota.", "Ayuda a dar fe del registro escrito que piden el RIC N°08, 6.10, y el RIC N°17.", L, "https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.180-4.pdf"),
+    R(16, 2, "NIST SP 800-56A, revisión 3", "National Institute of Standards and Technology", "Explica cómo dos equipos acuerdan una clave sin decirla en voz alta.", "No tiene equivalente en los pliegos RIC.", L, "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-56Ar3.pdf"),
+    R(17, 2, "A Mathematical Theory of Communication, 1948", "Claude Shannon", "Mide la información y dice cuánto ruido soporta un canal. Un electrocardiograma con interferencia es exactamente ese problema.", "Se conecta con los casos de interferencia magnética.", L, "https://math.harvard.edu/~ctm/home/text/others/shannon/entropy/entropy.pdf"),
+    R(18, 2, "On Computable Numbers, 1936", "Alan Turing", "Define qué puede calcular una máquina. Los enclavamientos de los casos son máquinas muy pequeñas que sí se pueden revisar por completo.", "Se conecta con los casos de enclavamiento.", L, "https://www.cs.virginia.edu/~robins/Turing_Paper_1936.pdf"),
+    R(19, 2, "Cybernetics, 1948", "Norbert Wiener", "Estudia la retroalimentación en seres vivos y máquinas. Un ventilador que se ajusta al paciente es un lazo de control.", "Ayuda a entender por qué un equipo del grupo 2 no puede detenerse.", B, ""),
+    R(20, 2, "The Computer and the Brain, 1958", "John von Neumann", "Compara el cerebro con el computador, y muestra que lo vivo tolera errores que una máquina no.", "Acompaña los casos de neurocirugía y laboratorio.", B, ""),
+    R(21, 3, "Principles of Biomedical Ethics", "Tom Beauchamp y James Childress", "Propone cuatro principios: autonomía, no dañar, hacer el bien y justicia. «Primero no dañar» es también la primera regla de quien toca un tablero.", "Se refleja en el RIC N°11, 3.4.2: la falla no debe interrumpir el soporte de vida.", B, ""),
+    R(22, 3, "El principio de responsabilidad, 1979", "Hans Jonas", "Pide actuar pensando en quienes recibirán las consecuencias. Quien firma una instalación responde por personas que nunca va a conocer.", "Es el sentido de la declaración ante la SEC.", B, "https://www.herdereditorial.com/el-principio-de-responsabilidad"),
+    R(23, 3, "Manifiesto cíborg, 1985", "Donna Haraway", "Cuestiona la frontera entre cuerpo y máquina. En una UCI esa frontera es un electrodo.", "Acompaña los casos de implantes y equipotencialidad.", B, ""),
+    R(24, 3, "El modo de existencia de los objetos técnicos, 1958", "Gilbert Simondon", "Explica cómo una máquina mejora cuando cada pieza cumple varias funciones con las demás. Un pabellón bien diseñado funciona así.", "Acompaña los casos de transformador de aislación.", B, ""),
+    R(25, 3, "Declaración de Helsinki", "Asociación Médica Mundial", "Pone el bienestar de la persona por encima de la ciencia y de la empresa. La versión vigente es de octubre de 2024.", "Recuerda para quién es toda esta electricidad.", L, "https://www.wma.net/es/policies-post/declaracion-de-helsinki-de-la-amm-principios-eticos-para-las-investigaciones-medicas-en-seres-humanos/"),
+    R(26, 3, "Lo normal y lo patológico", "Georges Canguilhem", "La salud no es un promedio, sino la capacidad de adaptarse. Por eso una alarma no reemplaza a quien mira al paciente.", "Acompaña los casos de falsas alarmas.", B, ""),
+  ];
+  // Referencias que acompañan a toda una mecánica, además de las de cada caso
+  const POR_MECANICA = { logica: [18], campo: [17], falla: [1], trafo: [1], equipotencial: [3] };
+  // [electricidad, medicina, redes, qué tienen en común]
+  const GLOSARIO = [
+    ["Sistema IT con transformador de aislación", "Barrera hematoencefálica", "Red separada, sin salida a internet", "Lo de afuera no llega directo a lo más delicado."],
+    ["Vigilante de aislamiento", "Monitor de signos vitales", "Detección de intrusos", "Avisa antes de que el problema haga daño, y no actúa solo."],
+    ["Protector diferencial", "Reflejo de retirada", "Regla que corta una conexión", "Actúa en milisegundos, sin esperar una decisión."],
+    ["Selectividad", "Torniquete en un solo miembro", "Segmentar la red en VLAN", "Se aísla la parte con problemas y el resto sigue."],
+    ["Conexión equipotencial", "Equilibrio de electrolitos", "Misma hora en todos los equipos", "Sin diferencias, no hay corriente donde no debe."],
+    ["Grupo electrógeno y UPS", "Glucosa en reserva", "Enlace de respaldo", "Sostienen lo vital mientras vuelve la fuente principal."],
+    ["Unilineal al día", "Ficha clínica", "Inventario de equipos", "Quien llega después entiende qué se hizo y por qué."],
+    ["Bloqueo y etiquetado", "Pausa de seguridad quirúrgica", "Control de cambios", "Nadie empieza hasta que todos confirman."],
+    ["Puesta a tierra", "Vía de drenaje", "Destino seguro para el tráfico no deseado", "Le da a lo peligroso un camino que no pasa por la persona."],
+  ];
+  const deCaso = (c) => [...new Set([...c.refs, ...(POR_MECANICA[c.m] || [])])].sort((a, b) => a - b).map((n) => REFS[n - 1]);
+  return { GRUPOS, REFS, GLOSARIO, deCaso };
+})();
+if (typeof module !== "undefined") module.exports = BibliotecaHospital;
