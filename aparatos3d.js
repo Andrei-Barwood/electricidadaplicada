@@ -628,7 +628,7 @@ const Aparatos3D = (() => {
     return { grupo: grupo(fundir(g), eje(piloto, 0.24, 1.3, 1.6, W / 2 - 0.6, 0.75)), medidas: [W + 0.1, 5], bornes: bornes(...lista), animar() { piloto.emissiveIntensity = c.closed ? 1.8 : 0; }, estado: () => (c.closed ? "" : "Red cortada") };
   }
   function barraTierra(c, T) {
-    const { K, X, fundir, letrero } = T, { grupo, bloque, tornillo } = K, m = c.initialW / PX / 2 - 0.1, g = grupo(bloque(X.indigo, [-m, -m + 0.5], [-0.5, 0.5], [0, 0.6]), bloque(X.indigo, [m - 0.5, m], [-0.5, 0.5], [0, 0.6]), bloque(X.cobre, [-m, m], [-0.4, 0.4], [0.6, 0.9]), letrero("Barra de tierra", Math.min(4, m * 2), 0.5, 0, -0.85, 0.06, { fondo: CLARA }));
+    const { K, X, fundir, letrero } = T, { grupo, bloque, tornillo } = K, m = c.initialW / PX / 2 - 0.1, g = grupo(bloque(X.indigo, [-m, -m + 0.5], [-0.5, 0.5], [0, 0.6]), bloque(X.indigo, [m - 0.5, m], [-0.5, 0.5], [0, 0.6]), bloque(X.cobre, [-m, m], [-0.4, 0.4], [0.6, 0.9]), letrero(c.label, Math.min(4, m * 2), 0.5, 0, -0.85, 0.06, { fondo: CLARA }));
     const lista = c.nodes.map((n) => { const x = n.initialDx / PX; g.add(tornillo(x, 0, 1, 0.28)); return [n, [x, 0, 1.2], ARRIBA]; });
     return { grupo: fundir(g), medidas: [m * 2 + 0.1, 2.3], bornes: bornes(...lista) };
   }
@@ -699,8 +699,11 @@ const Aparatos3D = (() => {
     return { ...r, medidas: [7.7, 9.1], bornes: [...r.bornes, ...bornes([c.pe, [x, y, 1.15], ARRIBA])] };
   }
   const relojObra = (c, T) => { const r = temporizador(c, T); return { ...r, estado: () => c.dicho || r.estado() }; };
+  // Panel del vigilante de aislamiento: verde sano, amarilla con falla
+  function panelIT(c, T) { const { eje } = T, { mat } = T.K, { extra, final } = equipo(c, T), luz = (color) => mat("#1c1c28", 0, 0.4, { emissive: color, emissiveIntensity: 0 }), v = luz("#92C21D"), a = luz("#E3CA75"); extra.add(eje(v, 0.42, 2.6, 2.9, -0.9, 0.1), eje(a, 0.42, 2.6, 2.9, 0.9, 0.1)); return { ...final, animar() { v.emissiveIntensity = c.verde ? 1.8 : 0; a.emissiveIntensity = c.amarilla ? 1.8 : 0; } }; }
+  const enchufeObra = (c, T) => { const r = c.tipo; c.tipo = "enchufe"; const q = carga(c, T); c.tipo = r; return q; };
   const caja3 = (c, T) => { const { extra, final } = equipo(c, T); if (c.potencia) extra.add(T.letrero(c.potencia, 3, 0.8, 0, -0.5, 2.62, { color: CLARA })); return final; };
-  const OBRA = { ...SOLAR, origen: caja3, destino: caja3, contactor4: contactor, generador: caja3, control: caja3, barraE: caja3, ups: caja3, grupo2: caja3, llave1: modular, tm1: modular, sec4: modular, electrodo, equipo: carga, clima: carga, equipo3: carga, barras: barrasObra, red3s: SOLAR.red3, contactor, rele: releTermico, temporizador: relojObra, pulsador: mando22, piloto: mando22, motor: motorObra, variador };
+  const OBRA = { ...SOLAR, origen: caja3, destino: caja3, contactor4: contactor, generador: caja3, control: caja3, barraE: caja3, ups: caja3, grupo2: caja3, trafo: caja3, vigilante: caja3, alarma: panelIT, toma: enchufeObra, tomaIT: enchufeObra, masa: caja3, equi: barraTierra, corteIT: modular, llave1: modular, tm1: modular, sec4: modular, electrodo, equipo: carga, clima: carga, equipo3: carga, barras: barrasObra, red3s: SOLAR.red3, contactor, rele: releTermico, temporizador: relojObra, pulsador: mando22, piloto: mando22, motor: motorObra, variador };
 
   const FABRICA = {
     EquipoObra: (c, T) => { const q = (OBRA[c.tipo] || carga)(c, T), dicho = q.estado; return { ...q, estado: () => c.aviso || (dicho && c.dinamico ? dicho() : "") }; },
