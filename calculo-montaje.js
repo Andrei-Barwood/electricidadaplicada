@@ -4,14 +4,17 @@
 const CalculoMontaje = (() => {
   "use strict";
 
-  const nodo = typeof module !== "undefined", q = (n, g) => (nodo ? require(n) : g()), A = q("./calculo-alimentadores.js", () => CalculoAlimentadores), J = q("./calculo-ejecucion.js", () => CalculoEjecucion), H = q("./calculo-hojas.js", () => CalculoHojas), PT = q("./calculo-partidores.js", () => CalculoPartidores);
+  const nodo = typeof module !== "undefined", q = (n, g) => (nodo ? require(n) : g()), A = q("./calculo-alimentadores.js", () => CalculoAlimentadores), J = q("./calculo-ejecucion.js", () => CalculoEjecucion), H = q("./calculo-hojas.js", () => CalculoHojas), PT = q("./calculo-partidores.js", () => CalculoPartidores), PL = q("./calculo-paralelo.js", () => CalculoParalelo);
   const motorDe = (o, x) => ({ id: x.t.id, nombre: x.t.nombre, kw: x.t.kw, i: x.t.i, cable: x.f.cable, metodo: x.f.metodo, s: x.r.s, pe: x.r.pe, habitual: o.p.alimentadores.reunion ? "H07Z1" : o.p.alimentadores.habitual === "THHN" ? "THHN" : "H07V", mojado: o.mojados.includes(x.t.id), reunion: o.reunion });
   const esMotor = (x) => x.t.tipo === "motor" && !x.t.in;
+
+  // Alimentador con varios cables por fase. La barra general sale del mismo cálculo del tablero
+  function paralelo(o) { const x = o.general, f = J.estudio(o, J.correcto(o), { filas: {}, curvas: {} }).f.filas[0], b = J.material(o, o.sol.find((s) => s.tramo === "interno" && s.b.startsWith("bg.") && s.papel === "L1")); return PL.hoja({ nombre: "Alimentador", par: x.r.par, cable: x.f.cable, s: x.r.s, neutro: x.r.neutro, pe: x.r.pe, metodo: x.f.metodo, largo: +x.f.largo, I: x.t.i, In: x.t.in, capacidad: x.r.capacidad, Ik: f && f.iFin, RX: f ? f.z.fase.r / f.z.fase.x : 0.2, barra: b.c === "CU" ? J.PLETINAS[b.s][0].split("x").map(Number) : [40, 5], reunion: o.reunion }); }
 
   // Hojas de la obra, en el orden en que se construyen
   function plan(p0, t, raiz = {}) {
     const l = []; J.tableros(p0, raiz.fases || null).forEach((h) => {
-      l.push({ id: h.id, nombre: h.nombre, grupo: "Tableros", clase: "tablero", abre: () => J.obra(p0, t, raiz.fases || null, h.id) }); let o = null; const ob = () => (o = o || J.obra(p0, t, raiz.fases || null, h.id));
+      l.push({ id: h.id, nombre: h.nombre, grupo: "Tableros", clase: "tablero", abre: () => J.obra(p0, t, raiz.fases || null, h.id) }); let o = null; if (h.id === "general") { const g = J.obra(p0, t, raiz.fases || null); if (g.general.r.par > 1) l.push({ id: "paralelo", nombre: `Alimentador, ${g.general.r.par} cables por fase`, grupo: "Tableros", clase: "paralelo", abre: () => paralelo(J.obra(p0, t, raiz.fases || null)) }); } const ob = () => (o = o || J.obra(p0, t, raiz.fases || null, h.id));
       h.circuitos.forEach((id) => { const x = ob().circuitos.find((c) => c.t.id === id); if (!x || !esMotor(x)) return; const base = PT.habitual(x.t.kw), tipo = (raiz.partida || {})[id] || base; l.push({ id: `p-${id}`, nombre: `Partidor de ${x.t.nombre}`, grupo: `Partidores del ${h.nombre[0].toLowerCase()}${h.nombre.slice(1)}`, clase: "partidor", circuito: id, tipo, firma: [tipo, x.t.kw, x.f.cable, x.f.metodo, x.r.s, ob().mojados.includes(id)].join("|"), abre: () => PT.hoja(motorDe(ob(), x), tipo) }); });
     });
     return l;

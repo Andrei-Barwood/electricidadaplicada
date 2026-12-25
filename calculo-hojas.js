@@ -50,7 +50,7 @@ const CalculoHojas = (() => {
 
   const nuevo = () => ({ cables: [], ajustes: {}, cerrados: {}, revisada: false, sinRevisar: false, graves: 0, hechos: {} });
   function material(o, s) { const t = o.tramos[s.tramo], k = s.k || (s.papel === "PE" ? "verde" : s.papel === "N" ? "blanco" : esFase(s.papel) ? FASES[FA.indexOf(s.papel)] : "azul"); return { c: t.c, s: s.papel === "PE" ? Math.max(t.pe || 0, t.s) : t.s, k }; }
-  function correcto(o) { const e = nuevo(); e.cables = o.sol.map((s) => ({ a: s.a, b: s.b, ...material(o, s) })); o.ajustes.forEach((x) => { e.ajustes[x.id] = Object.fromEntries(x.campos.map((c) => [c.k, c.bien])); }); e.revisada = true; ["emp", ...o.dispositivos].forEach((d) => { e.cerrados[d] = true; }); o.pasos.forEach((x) => { e.hechos[x.id] = true; }); return e; }
+  function correcto(o) { const e = nuevo(); e.cables = o.sol.map((s) => ({ a: s.a, b: s.b, ...material(o, s) })); o.ajustes.forEach((x) => { e.ajustes[x.id] = Object.fromEntries(x.campos.map((c) => [c.k, c.numero ? 40 : c.bien])); }); e.revisada = true; ["emp", ...o.dispositivos].forEach((d) => { e.cerrados[d] = true; }); o.pasos.forEach((x) => { e.hechos[x.id] = true; }); return e; }
 
   /* ---------- Revisión ---------- */
 
@@ -91,7 +91,7 @@ const CalculoHojas = (() => {
     const orden = ["grave", "mal", "norma", "falta"]; l.sort((x, y) => orden.indexOf(x.tipo) - orden.indexOf(y.tipo)); return { obs: l, pend: faltan, sinElegir: [], errores: l.filter((q) => q.tipo !== "falta"), calor: [...new Set(l.filter((q) => q.clave === "capacidad").flatMap((q) => q.refs))], culpables: [...new Set(l.filter((q) => q.tipo === "mal").flatMap((q) => q.refs))] };
   }
   const ajustesDe = (o, e) => Object.fromEntries(o.ajustes.map((x) => [x.id, { ...Object.fromEntries(x.campos.map((c) => [c.k, c.bien])), ...Object.fromEntries(Object.entries(e.ajustes[x.id] || {}).filter(([, v]) => v !== "")) }]));
-  const puesto = (c, v) => (c.si ? v !== undefined || !c.bien : v !== undefined && v !== "");
+  const puesto = (c, v) => (c.numero ? +v > 0 : c.si ? v !== undefined || !c.bien : v !== undefined && v !== "");
 
   /* ---------- Avance ---------- */
 

@@ -699,7 +699,8 @@ const Aparatos3D = (() => {
     return { ...r, medidas: [7.7, 9.1], bornes: [...r.bornes, ...bornes([c.pe, [x, y, 1.15], ARRIBA])] };
   }
   const relojObra = (c, T) => { const r = temporizador(c, T); return { ...r, estado: () => c.dicho || r.estado() }; };
-  const OBRA = { ...SOLAR, tm1: modular, sec4: modular, electrodo, equipo: carga, clima: carga, equipo3: carga, barras: barrasObra, red3s: SOLAR.red3, contactor, rele: releTermico, temporizador: relojObra, pulsador: mando22, piloto: mando22, motor: motorObra, variador };
+  const caja3 = (c, T) => { const { extra, final } = equipo(c, T); if (c.potencia) extra.add(T.letrero(c.potencia, 3, 0.8, 0, -0.5, 2.62, { color: CLARA })); return final; };
+  const OBRA = { ...SOLAR, origen: caja3, destino: caja3, tm1: modular, sec4: modular, electrodo, equipo: carga, clima: carga, equipo3: carga, barras: barrasObra, red3s: SOLAR.red3, contactor, rele: releTermico, temporizador: relojObra, pulsador: mando22, piloto: mando22, motor: motorObra, variador };
 
   const FABRICA = {
     EquipoObra: (c, T) => { const q = (OBRA[c.tipo] || carga)(c, T), dicho = q.estado; return { ...q, estado: () => c.aviso || (dicho && c.dinamico ? dicho() : "") }; },
