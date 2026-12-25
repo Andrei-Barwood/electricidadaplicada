@@ -29,13 +29,18 @@ const Proyecto = (() => {
   }
   const archivo = (nombre) => (nombre || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "proyecto";
 
-  // Pasos del proyecto, en orden. El menú de cada página sale de aquí.
-  const PASOS = [["documentos", "Documentos"], ["cargas", "Cargas"], ["alimentadores", "Alimentadores"], ["cortocircuito", "Cortocircuito"], ["tierra", "Tierra"], ["iluminacion", "Iluminación"], ["protecciones", "Protecciones"], ["emergencia", "Emergencia"], ["solar", "Solar"], ["eolica", "Eólica"], ["eficiencia", "Eficiencia"], ["verificacion", "Verificación"], ["explicativa", "Memoria"], ["mantenimiento", "Mantenimiento"]];
-  const menu = document.getElementById("pasos"), actual = location.pathname.split("/").pop().replace(".html", "");
-  menu.innerHTML = PASOS.map(([f, n]) => `<a href="${f}.html"${f === actual ? ' aria-current="page"' : ""}>${n}</a>`).join("");
-  const aqui = menu.querySelector("[aria-current]");
-  const centrar = () => { if (aqui) menu.scrollLeft = aqui.offsetLeft - menu.clientWidth / 2 + aqui.offsetWidth / 2; }; // en teléfono el menú se desliza
-  centrar(); document.fonts.ready.then(centrar); addEventListener("load", centrar); addEventListener("resize", centrar);
+  // Etapas del proyecto y sus pasos, en orden. El menú de cada página sale de aquí.
+  const ETAPAS = [
+    ["Proyecto", [["documentos", "Documentos"], ["cargas", "Cargas"], ["alimentadores", "Alimentadores"], ["iluminacion", "Iluminación"]]],
+    ["Seguridad", [["cortocircuito", "Cortocircuito"], ["tierra", "Tierra"], ["protecciones", "Protecciones"], ["emergencia", "Emergencia"]]],
+    ["Energía", [["solar", "Solar"], ["eolica", "Eólica"], ["eficiencia", "Eficiencia"]]],
+    ["Entrega", [["verificacion", "Verificación"], ["explicativa", "Memoria"], ["mantenimiento", "Mantenimiento"]]],
+  ];
+  const menu = document.getElementById("pasos"), actual = location.pathname.split("/").pop().replace(".html", ""), mia = Math.max(0, ETAPAS.findIndex(([, l]) => l.some(([f]) => f === actual)));
+  menu.innerHTML = `<div class="etapas">${ETAPAS.map(([n], i) => `<button type="button" aria-controls="etapa-${i}">${n}</button>`).join("")}</div>${ETAPAS.map(([, l], i) => `<div class="pasos" id="etapa-${i}">${l.map(([f, n]) => `<a href="${f}.html"${f === actual ? ' aria-current="page"' : ""}>${n}</a>`).join("")}</div>`).join("")}`;
+  const botones = [...menu.querySelectorAll("button")], filas = [...menu.querySelectorAll(".pasos")];
+  const abrirEtapa = (k) => { botones.forEach((b, i) => b.setAttribute("aria-expanded", String(i === k))); filas.forEach((f, i) => { f.hidden = i !== k; }); };
+  botones.forEach((b, i) => b.addEventListener("click", () => abrirEtapa(i))); abrirEtapa(mia);
 
   // Número como se escribe en Chile: 12,5
   const numero = (v, dec = 1) => Number(v).toLocaleString("es-CL", { maximumFractionDigits: dec });
