@@ -28,7 +28,7 @@ Los prompts 1 a 5 van en ese orden. Después puedes elegir, respetando la column
 | [x] | 9. Ascensores y piscinas | Montar las instalaciones especiales del RIC N°11. | 8 |
 | [x] | 10. Pruebas y energización | Medir en el orden de la norma antes de dar tensión. | 1, y conviene después del 9 |
 | [x] | 11. Fallas ocultas para diagnosticar | Llegar a una obra que no funciona y encontrar la causa midiendo. | 10 |
-| [ ] | 12. Avance, evaluación y constancia | Ver el progreso de la cabaña a los 500 kW y medir lo aprendido. | 10, y mejor al final |
+| [x] | 12. Avance, evaluación y constancia | Ver el progreso de la cabaña a los 500 kW y medir lo aprendido. | 10, y mejor al final |
 
 ## Reglas comunes
 
@@ -445,4 +445,5 @@ Qué se terminó, cuándo y qué quedó pendiente.
 | 9 | 25-12-2026 | Rendimiento medido en un navegador con procesador 4 veces más lento, no en un teléfono real. En la piscina se ubican la fuente y el enchufe; los demás equipos van por su tablero. |
 | 10 | 25-12-2026 | Los valores de aislación y la variación de las lecturas son inventados dentro de lo creíble; lo demás sale del montaje. Continuidad de los activos y corte de cada protección van como buena práctica: la norma no los pide. La iluminancia no se mide aquí, porque no depende del cableado. |
 | 11 | 25-12-2026 | 17 tipos de falla en 217 partes distintas de las 48 obras, 14.974 fallas posibles; ninguna se mide igual que otra que se queja igual. El plano dibuja la obra buena y las lecturas salen de la real: aquí se mide, no se recablea. Dos fallas a la vez solo en tableros. El puntaje, la resistencia de un borne flojo y la de una fuga son propuestos. Bloqueo y ausencia de tensión según RIC N°17, 6.3.2; la puesta a tierra temporal y la delimitación no se simulan. De paso: una obra recién abierta ya no aparece marcada como hecha. |
+| 12 | 25-12-2026 | Ruta en 5 niveles según cuántas partes distintas tiene la obra, y por potencia dentro de cada uno. El examen es por parte, no por obra entera. Mínimos de 70 en seguridad, 80 en norma y 70 en orden, el tiempo sugerido y el peso de cada falta son propuestos. Trabajar con tensión, o darla con un cortocircuito, sin tierra o sin diferencial, es falta grave. Los errores se cuentan desde ahora: lo practicado antes no los tiene. La constancia no la verifica nadie, y lo dice. Falta probar en un teléfono real y en Safari. |
 |  |  |  |

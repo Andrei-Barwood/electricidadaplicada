@@ -159,6 +159,7 @@ tablero3d.js · .css         tablero 3D de los simuladores: cámara, cables y ma
 plano2d.js                  plano 2D con el dedo en ambos simuladores: tamaño legible, tocar dos bornes y deslizar
 plano-equipos.js            dibujo 2D compartido por los simuladores solar, eólico y de ejecución
 ejecucion.html · .js · .css simulador de ejecución de obras desde su plantilla; cálculo en calculo-ejecucion.js y fallas ocultas en calculo-diagnostico.js
+avance.html · .js · .css    avance de la práctica: ruta, errores, constancia y respaldo; cálculo en calculo-avance.js, con el examen
 aparatos3d.js               aparatos del tablero, uno por componente del simulador
 modelo-*.js                 piezas 3D compartidas por las páginas y el tablero
 electricidad-aplicada.html  copia en sincronía
