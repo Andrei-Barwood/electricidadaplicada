@@ -3,7 +3,7 @@ const ArchivoProyecto = (() => {
   "use strict";
 
   const FORMATO = "electricidad-aplicada", VERSION = 1, MAX_FOTOS = 200;
-  const PASOS = ["cargas", "alimentadores", "cortocircuito", "tierra", "iluminacion", "protecciones", "emergencia", "medicos", "ascensores", "solar", "eolica", "eficiencia", "verificacion", "explicativa", "mantenimiento"];
+  const PASOS = ["cargas", "alimentadores", "cortocircuito", "tierra", "iluminacion", "protecciones", "emergencia", "medicos", "ascensores", "piscinas", "solar", "eolica", "eficiencia", "verificacion", "explicativa", "mantenimiento"];
   const esObjeto = (x) => Boolean(x) && typeof x === "object" && !Array.isArray(x);
 
   /* Un archivo puede venir de otra persona, así que sus textos no deben poder convertirse en código de la página:
@@ -59,7 +59,7 @@ else (() => {
   // Pregunta antes de reemplazar. Responde "guardar", "seguir" o "cancelar"
   const preguntar = (titulo, cuerpo, si, no) => new Promise((listo) => { $("dialog h2").textContent = titulo; $("dialog p").textContent = cuerpo; $("[data-d=guardar]").textContent = si; $("[data-d=seguir]").textContent = no; dlg.returnValue = "cancelar"; dlg.onclose = () => listo(dlg.returnValue || "cancelar"); dlg.showModal(); });
   dlg.addEventListener("click", (ev) => { const d = ev.target.dataset.d; if (d) dlg.close(d); });
-  const vacio = async () => { const p = Proyecto.leer(); return !p.nombre && !(p.cargas && ["alumbrado", "fuerza", "clima"].some((k) => (p.cargas[k] || []).some((c) => ["luces", "enchufes", "otros", "kw", "w"].some((v) => +c[v] > 0)))) && !(p.mantenimiento && (p.mantenimiento.registro || []).length) && !(p.emergencia && (p.emergencia.cargas || []).length) && !(p.ascensores && (p.ascensores.equipos || []).length) && !(p.medicos && (p.medicos.recintos || []).length) && !(p.eficiencia && (p.eficiencia.zonas || []).length) && !(p.verificacion && Object.keys(p.verificacion.circ || {}).length) && !(await fotos()).length; };
+  const vacio = async () => { const p = Proyecto.leer(); return !p.nombre && !(p.cargas && ["alumbrado", "fuerza", "clima"].some((k) => (p.cargas[k] || []).some((c) => ["luces", "enchufes", "otros", "kw", "w"].some((v) => +c[v] > 0)))) && !(p.mantenimiento && (p.mantenimiento.registro || []).length) && !(p.emergencia && (p.emergencia.cargas || []).length) && !(p.piscinas && (p.piscinas.equipos || []).length) && !(p.ascensores && (p.ascensores.equipos || []).length) && !(p.medicos && (p.medicos.recintos || []).length) && !(p.eficiencia && (p.eficiencia.zonas || []).length) && !(p.verificacion && Object.keys(p.verificacion.circ || {}).length) && !(await fotos()).length; };
   const actual = () => { const n = Proyecto.leer().nombre; return n ? `«${n}»` : "el proyecto actual"; };
 
   // Abre un proyecto armado en la página, como una plantilla. armar recibe los datos de la persona que se conservan
