@@ -68,6 +68,10 @@ module SubestacionesCMS
       mantenimiento.css
       mantenimiento.js
       calculo-mantenimiento.js
+      eficiencia.html
+      eficiencia.css
+      eficiencia.js
+      calculo-eficiencia.js
       formulas.js
       memoria.js
       memoria-capitulos.js

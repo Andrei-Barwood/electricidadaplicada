@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Eficiencia energética en edificios, RIC N°14</title>
+  <meta name="description" content="Revisa si tu edificio debe cumplir el RIC N°14 y con qué: caída de tensión de 2 y 3 %, medidores por consumo, sensores de iluminación, ahorro anual y memoria en PDF." />
+  <link rel="icon" href="favicon.jpeg?v=1" type="image/jpeg" />
+  <link rel="apple-touch-icon" href="favicon.jpeg?v=1" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://electricidadaplicada.app/eficiencia.html" />
+  <meta property="og:title" content="Eficiencia energética en edificios, RIC N°14" />
+  <meta property="og:description" content="Revisa si tu edificio debe cumplir el RIC N°14 y con qué: caída de tensión de 2 y 3 %, medidores por consumo, sensores de iluminación, ahorro anual y memoria en PDF." />
+  <meta property="og:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta property="og:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Eficiencia energética en edificios, RIC N°14" />
+  <meta name="twitter:description" content="Revisa si tu edificio debe cumplir el RIC N°14 y con qué: caída de tensión de 2 y 3 %, medidores por consumo, sensores de iluminación, ahorro anual y memoria en PDF." />
+  <meta name="twitter:image" content="https://electricidadaplicada.app/favicon.jpeg?v=1" />
+  <meta name="twitter:image:alt" content="Esfera geométrica iluminada frente a una ciudad al atardecer" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,650&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    (function () {
+      var t;
+      try { t = localStorage.getItem("ea-theme"); } catch (e) { t = null; }
+      if (t !== "day" && t !== "night") {
+        t = window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
+      }
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="portada.css" />
+  <link rel="stylesheet" href="proyecto.css" />
+  <link rel="stylesheet" href="eficiencia.css" />
+</head>
+<body class="pagina">
+  <div class="lamina" aria-hidden="true"></div>
+
+  <header class="barra">
+    <a class="marca" href="index.html">Electricidad Aplicada</a>
+    <nav class="capitulos" aria-label="Diagnósticos del proyecto" id="pasos"></nav>
+    <div class="tema" role="group" aria-label="Tema de color">
+      <button type="button" id="theme-day">Día</button>
+      <button type="button" id="theme-night">Noche</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="entrada">
+      <h1>Eficiencia energética</h1>
+      <p class="bajada">Lo que no se mide no se puede cuidar. El pliego pide un medidor para el total y uno para cada consumo: siete círculos que forman una Semilla de la Vida.</p>
+    </div>
+
+    <section class="vista" aria-labelledby="veredicto">
+      <svg viewBox="-190 -158 380 316" role="img" aria-label="Los consumos del edificio: los círculos llenos ya tienen medidor"><g id="semilla"></g></svg>
+      <div aria-live="polite">
+        <h2 id="veredicto"></h2>
+        <p class="alcance" id="alcance"></p>
+        <ul class="lista mal" id="avisos"></ul>
+        <ul class="lista" id="falta"></ul>
+      </div>
+    </section>
+
+    <div class="acciones">
+      <button type="button" class="boton" id="bajar">Descargar memoria</button>
+    </div>
+
+    <section class="bloque" aria-labelledby="t-edif">
+      <h2 id="t-edif">El edificio</h2>
+      <div class="ajustes">
+        <div class="campo"><label for="destino">Destino</label><select id="destino" data-k="destino"></select></div>
+        <div class="campo"><label for="nuevo">Obra</label><select id="nuevo" data-k="nuevo"><option value="si">Edificio nuevo</option><option value="no">Equipos nuevos en uno existente</option></select></div>
+        <div class="campo corto"><label for="area">Superficie construida, m²</label><input type="text" inputmode="decimal" id="area" data-k="area" autocomplete="off" /></div>
+      </div>
+      <div class="ajustes" id="b-residencial" hidden>
+        <div class="campo corto"><label for="pisos">Pisos</label><input type="text" inputmode="decimal" id="pisos" data-k="pisos" autocomplete="off" /></div>
+        <div class="campo corto"><label for="comunes">Áreas comunes, m²</label><input type="text" inputmode="decimal" id="comunes" data-k="comunes" autocomplete="off" /></div>
+        <div class="campo corto"><label for="deptos">Departamento más grande, m²</label><input type="text" inputmode="decimal" id="deptos" data-k="deptos" autocomplete="off" placeholder="Opcional" /></div>
+      </div>
+      <ul class="lista" id="partes"></ul>
+      <div class="casillas">
+        <label class="casilla"><input type="checkbox" id="motores" /><span>Tiene motores</span></label>
+        <label class="casilla"><input type="checkbox" id="electro" /><span>Se clasifica como preparado para electromovilidad</span></label>
+      </div>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-medir">
+      <h2 id="t-medir">Medidores</h2>
+      <p class="suave">Marca los consumos que tiene el edificio y cuáles llevarán su propio medidor.</p>
+      <ul id="usos"></ul>
+      <div class="ajustes">
+        <div class="campo corto"><label for="minutos">Registro cada, minutos</label><input type="text" inputmode="decimal" id="minutos" data-k="minutos" autocomplete="off" /></div>
+        <div class="campo corto"><label for="meses">Se guarda por, meses</label><input type="text" inputmode="decimal" id="meses" data-k="meses" autocomplete="off" /></div>
+        <p class="dato" id="lecturas"></p>
+      </div>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-caida">
+      <h2 id="t-caida">Caída de tensión</h2>
+      <p class="suave">Aquí el límite de los alimentadores baja de 3 a 2 %. Las derivaciones siguen en 3 %. Se revisan los tramos de tu proyecto.</p>
+      <ul id="caidas"></ul>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-luz">
+      <h2 id="t-luz">Iluminación</h2>
+      <p class="suave">Las horas y el porcentaje de tiempo en que actúa el control son un punto de partida, no los fija la norma. Cámbialos por los de tu edificio.</p>
+      <ul id="zonas"></ul>
+      <div class="acciones chica"><button type="button" class="boton segundo" id="agregar">Agregar una zona</button><button type="button" class="boton segundo" id="traer" hidden>Traer los recintos de Iluminación</button></div>
+      <div class="ajustes">
+        <div class="campo corto"><label for="tarifa">Precio de la energía, $/kWh</label><input type="text" inputmode="decimal" id="tarifa" data-k="tarifa" autocomplete="off" placeholder="Opcional" /></div>
+        <p class="dato" id="ahorro" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-items">
+      <h2 id="t-items">Entrega y requisitos</h2>
+      <ul id="items"></ul>
+      <p class="suave" id="prueba"></p>
+    </section>
+
+    <p class="suave norma">Según el RIC N°14. La potencia de cada luminaria es la de la ficha, con su equipo auxiliar incluido, y los rieles se cuentan con 100 W por metro como mínimo (5.3.1). El punto 5.6 remite al 13.2.1 del RIC N°15, pero en la versión vigente los edificios preparados están en el 14.2.1. Es una guía académica: antes de aplicarla, revisa los textos vigentes en <a href="https://www.sec.cl/" target="_blank" rel="noopener">sec.cl</a>.</p>
+  </main>
+
+  <footer class="pie">
+      <p>Andres Barbudo Rodriguez, CFT de Paillaco</p>
+      <p>Contacto personal: <a href="https://wa.me/56975622259" target="_blank" rel="noopener">WhatsApp +56 9 7562 2259</a></p>
+      <p>Material de apoyo académico.</p>
+  </footer>
+
+  <script src="vendor/jspdf.umd.min.js" defer></script>
+  <script src="vendor/fuente-formulas.js" defer></script>
+  <script src="proyecto.js" defer></script>
+  <script src="archivo-proyecto.js" defer></script>
+  <script src="calculo-cargas.js" defer></script>
+  <script src="calculo-alimentadores.js" defer></script>
+  <script src="calculo-cortocircuito.js" defer></script>
+  <script src="calculo-tierra.js" defer></script>
+  <script src="calculo-iluminacion.js" defer></script>
+  <script src="calculo-protecciones.js" defer></script>
+  <script src="calculo-solar.js" defer></script>
+  <script src="calculo-eolica.js" defer></script>
+  <script src="calculo-emergencia.js" defer></script>
+  <script src="formulas.js" defer></script>
+  <script src="memoria.js" defer></script>
+  <script src="memoria-capitulos.js" defer></script>
+  <script src="calculo-eficiencia.js" defer></script>
+  <script src="eficiencia.js" defer></script>
+</body>
+</html>
