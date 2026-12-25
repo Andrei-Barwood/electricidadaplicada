@@ -76,6 +76,10 @@ module SubestacionesCMS
       plantillas.css
       plantillas.js
       selector-plantillas.js
+      recintos.html
+      recintos.css
+      recintos.js
+      calculo-recintos.js
       hospital.html
       hospital.css
       hospital.js

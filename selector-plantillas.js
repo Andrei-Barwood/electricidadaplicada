@@ -2,7 +2,7 @@
 (() => {
   "use strict";
 
-  const P = Plantillas, A = CalculoAlimentadores, { numero } = Proyecto, $ = (id) => document.getElementById(id), K = { C: CalculoCargas, A, K: CalculoCortocircuito, T: CalculoTierra, I: CalculoIluminacion, E: CalculoEmergencia };
+  const P = Plantillas, A = CalculoAlimentadores, { numero } = Proyecto, $ = (id) => document.getElementById(id), K = { C: CalculoCargas, A, K: CalculoCortocircuito, T: CalculoTierra, I: CalculoIluminacion, E: CalculoEmergencia, R: CalculoRecintos };
   const obras = P.LISTA.map((t) => { const p = P.armar(t, K), r = K.C.evaluar(p.cargas), tramos = A.arbol(A.desdeCargas(p.cargas, r), p.alimentadores, p.cargas); return { t, r, tramos, p, kw: r.instalada }; }).sort((a, b) => a.kw - b.kw);
   const kW = (v) => `${numero(v, v < 20 ? 1 : 0)} kW`, radio = (kw) => 26 + (138 * Math.log(kw / 2.5)) / Math.log(500 / 2.5); let sel = obras.find((q) => q.t.id === location.hash.slice(1)) || obras[1];
 

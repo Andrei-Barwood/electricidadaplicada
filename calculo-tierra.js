@@ -153,9 +153,11 @@ const CalculoTierra = (() => {
 
   const LIMITES = { 20: [20, "6.1"], "80a": [80, "6.2.1"], "80b": [80, "6.2.2"], 5: [5, "6.7.3"] };
   const num = (v, dec = 1) => Number(v).toLocaleString("es-CL", { maximumFractionDigits: dec });
-  const entradaMalla = (e) => ({ ...Object.fromEntries(Object.entries(e.malla).map(([k, x]) => [k, +x || 0])), nx: Math.max(1, Math.round(+e.malla.nx || 1)), ny: Math.max(1, Math.round(+e.malla.ny || 1)), d: Math.sqrt((4 * +e.malla.sec) / PI) / 1000 });
-  const conFalla = (e) => e.electrodo === "malla" && e.mt && +e.falla.Ig > 0 && +e.falla.t > 0;
-  const falla = (e) => Object.fromEntries(Object.entries(e.falla).map(([k, x]) => [k, +x || 0]));
+  // Un proyecto puede traer solo las barras, por ejemplo desde una plantilla: lo que falte toma estos valores
+  const MALLA = { a: 6, b: 4, nx: 3, ny: 2, h: 0.6, sec: 25, nb: 0, Lb: 1.5 }, FALLA = { Ig: "", t: 0.5, rhoS: 3000, hs: 0.1, peso: 50 };
+  const entradaMalla = (e) => { const g = { ...MALLA, ...e.malla }; return { ...Object.fromEntries(Object.entries(g).map(([k, x]) => [k, +x || 0])), nx: Math.max(1, Math.round(+g.nx || 1)), ny: Math.max(1, Math.round(+g.ny || 1)), d: Math.sqrt((4 * +g.sec) / PI) / 1000 }; };
+  const conFalla = (e) => e.electrodo === "malla" && e.mt && +(e.falla || {}).Ig > 0 && +{ ...FALLA, ...e.falla }.t > 0;
+  const falla = (e) => Object.fromEntries(Object.entries({ ...FALLA, ...e.falla }).map(([k, x]) => [k, +x || 0]));
   function electrodo(e, suelo) {
     if (e.electrodo === "barras") { const b = e.barras; return +b.n > 0 && +b.L > 0 && +b.d > 0 && (+b.n < 2 || +b.s > 0) ? barras(suelo, { n: Math.round(+b.n), L: +b.L, d: +b.d / 1000, s: +b.s || 1 }) : null; }
     const m = entradaMalla(e); return m.a > 0 && m.b > 0 && m.h > 0 ? malla(suelo, m) : null;
@@ -168,7 +170,7 @@ const CalculoTierra = (() => {
   // filas: resultado de CalculoCortocircuito.evaluar
   function contactos(fallas, e, q) {
     return fallas ? fallas.filas.map((f) => {
-      const { t } = f.q, troncal = t.tipo === "alimentador" || t.tipo === "sub", d = e.dif[t.id] || (troncal ? "300" : "30"), UL = e.humedo ? 24 : 50; if (f.error) return { t, d, falta: f.error };
+      const { t } = f.q, troncal = t.tipo === "alimentador" || t.tipo === "sub", d = (e.dif || {})[t.id] || (troncal ? "300" : "30"), UL = e.humedo ? 24 : 50; if (f.error) return { t, d, falta: f.error };
       const Z = e.esquema === "TT" ? q && q.R : f.iMin === null ? null : Math.hypot(f.z.lazoMin.r, f.z.lazoMin.x), Ia = d === "no" ? f.umbral : +d / 1000;
       if (!Z) return { t, d, falta: e.esquema === "TT" ? "Falta el electrodo." : "Falta el largo." };
       const c = contacto(Z, Ia, UL), otro = d === "300" && !troncal ? "En circuitos se pide 30 mA o menos." : "";
@@ -204,6 +206,6 @@ const CalculoTierra = (() => {
     const f = fondos(suelo || []), bandas = (suelo || []).map((c, i) => [Math.min(alto, (i ? f[i - 1] : 0) * k), Math.min(alto, f[i] * k), c.rho]).filter(([a, z]) => z > a).map(([a, z, r]) => [-W, y0 + a, 2 * W, z - a, r]);
     return { l, p: [], bandas, y: alto / 2 + 24, pie: `Corte: ${n === 1 ? "una barra" : `${n} barras`} de ${num(b.L, 2)} m${n > 1 ? `, cada ${num(b.s, 2)} m` : ""}` };
   }
-  return { LIMITES, burgsdorf, entradaMalla, conFalla, falla, electrodo, resolver, contactos, tono, escala, trazos, aparente, curva, interpretar, equivalenteMalla, equivalenteBarra, barras, malla, tensiones, seccion, contacto, fondos, SUELOS };
+  return { LIMITES, MALLA, FALLA, burgsdorf, entradaMalla, conFalla, falla, electrodo, resolver, contactos, tono, escala, trazos, aparente, curva, interpretar, equivalenteMalla, equivalenteBarra, barras, malla, tensiones, seccion, contacto, fondos, SUELOS };
 })();
 if (typeof module !== "undefined") module.exports = CalculoTierra;
