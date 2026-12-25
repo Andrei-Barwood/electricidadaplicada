@@ -14,6 +14,7 @@ function simbolo(c, L) {
     if (tipo.startsWith("id")) L.elipse((xs[0] + xs[xs.length - 1]) / 2, y + 25, xs[xs.length - 1] - xs[0] + 18, 9); return;
   }
   if (tipo === "dpscc") { L.linea(c.n.p.x, y - h / 2 + 34, x, y - 8); L.linea(c.n.n.x, y - h / 2 + 34, x, y - 8); L.caja(x, y + 6, 18, 28); L.linea(x - 13, y + 18, x + 13, y - 6); L.linea(x, y + 20, x, y + h / 2 - 52); return; }
+  if (tipo === "barras") { [-32, -18, -4, 40].forEach((d) => L.linea(x - w / 2 + 16, y + d, x + w / 2 - 16, y + d, 4)); return; }
   if (["repartidor", "tablero"].includes(tipo)) { [-9, 9].forEach((d) => L.linea(x - w / 2 + 16, y + d, x + w / 2 - 16, y + d, 4)); return; }
   if (["inversor", "inversor3", "micro", "aislado", "hibrido", "regulador"].includes(tipo)) { const a = tipo === "micro" ? 34 : 46; L.caja(x, y, a, a); L.linea(x - a / 2, y + a / 2, x + a / 2, y - a / 2); igual(x - a / 5, y - a / 4); if (tipo === "regulador") igual(x + a / 5, y + a / 4); else onda(x + a / 5, y + a / 4); return; }
   if (tipo.startsWith("aero")) { const cy = y - 24, R = 56; L.elipse(x, cy, R * 2, R * 2); [0, 120, 240].forEach((a) => { const q = ((a - 90) * Math.PI) / 180; L.linea(x, cy, x + R * Math.cos(q), cy + R * Math.sin(q), 5); }); L.linea(x, cy, x, y + 46, 3); return; }
@@ -23,7 +24,7 @@ function simbolo(c, L) {
   if (tipo === "bomba") { L.elipse(x, y + 12, 42, 42, c.on); L.texto("M", x, y + 12, 16); return; }
   if (tipo === "bateria") { [-24, 0].forEach((d) => { L.linea(x + d, y - 8, x + d, y + 28); L.linea(x + d + 12, y + 2, x + d + 12, y + 18, 4); }); return; }
   if (["luz", "luzcc"].includes(tipo)) { L.elipse(x, y + 6, 34, 34, c.on); L.linea(x - 12, y - 6, x + 12, y + 18); L.linea(x + 12, y - 6, x - 12, y + 18); return; }
-  if (tipo === "equipo" || tipo === "clima") { L.caja(x, y + 6, 74, 34); L.texto(c.potencia, x, y + 6, 14); return; }
+  if (["equipo", "clima", "equipo3"].includes(tipo)) { L.caja(x, y + 6, 74, 34); L.texto(c.potencia, x, y + 6, 14); return; }
   if (tipo === "enchufe") { L.elipse(x, y + 6, 38, 38, c.on); [-9, 0, 9].forEach((d) => L.elipse(x + d, y + 6, 4, 4)); return; }
   if (tipo === "auto") { L.caja(x, y + 14, 60, 18); L.caja(x - 2, y - 1, 32, 14); [-17, 17].forEach((d) => L.elipse(x + d, y + 25, 12, 12, c.on)); return; }
   if (tipo === "medidor") { L.elipse(x, y - 4, 44, 44); L.texto("kWh", x, y - 4, 12); return; }
@@ -49,7 +50,7 @@ function enRuta(l, d) { for (let i = 1; i < l.length; i++) { const [a, b] = [l[i
 function dibujarPlano(L) {
   components.forEach((c) => {
     L.cuerpo(c.x, c.y, c.w, c.h, c.on ? "vivo" : c.interactive && !c.closed ? "abierto" : ""); simbolo(c, L);
-    const lados = c.tipo === "tierra" || c.tipo.startsWith("red") ? 0 : 1; L.texto(c.label, c.x, c.tipo.startsWith("panel") || !c.nodes.some((n) => n.dy > 0) ? c.y + c.h / 2 - 11 : c.tipo.startsWith("red") ? c.y - c.h / 2 + 11 : ["repartidor", "tablero"].includes(c.tipo) ? c.y : c.y + c.h / 2 - (lados ? 40 : 24), 11, c.w - 8);
+    const lados = c.tipo === "tierra" || c.tipo.startsWith("red") ? 0 : 1; L.texto(c.label, c.x, c.tipo.startsWith("panel") || !c.nodes.some((n) => n.dy > 0) ? c.y + c.h / 2 - 11 : c.tipo.startsWith("red") ? c.y - c.h / 2 + 11 : ["repartidor", "tablero"].includes(c.tipo) ? c.y : c.tipo === "barras" ? c.y + 20 : c.y + c.h / 2 - (lados ? 40 : 24), 11, c.w - 8);
   });
   const r = rutas(); wires.forEach((w) => L.cable(w, r.get(w)));
   nodes.forEach((n) => { L.borne(n); if (n.q.letrero) L.texto(n.label, n.x, n.y + (n.dy < 0 ? 20 : -20), 10); });

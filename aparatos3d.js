@@ -645,7 +645,7 @@ const Aparatos3D = (() => {
         g.add(...[bloque(M.base, [-2.6, 2.6], [-1.9, -1.5], [0, 2.6]), eje(X.indigo, 1.5, 0, 2.4, -0.6, 0, 40), eje(X.estano, 1.5, 2.4, 2.6, -0.6, 0, 40), bloque(X.indigo, [0.6, 2.6], [-0.5, 0.5], [0.8, 1.8]), eje(M.hueco, 0.42, 1.8, 1.85, 2, 0)].map((o) => { o.position.y -= 0.6; return o; }));
         const aspas = grupo(...[0, 60, 120].map((a) => { const b = bloque(X.laton, [-1.15, 1.15], [-0.14, 0.14], [2.6, 2.75]); b.rotation.z = (a * Math.PI) / 180; return b; })), giro = { v: 0 }; aspas.position.set(-0.6, -0.6, 0); extra.add(aspas);
         animar = (seguir, dt) => { seguir(giro, "v", c.on ? 9 : 0, 3); aspas.rotation.z -= giro.v * dt; return giro.v > 0.01; };
-      } else if (c.tipo === "equipo" || c.tipo === "clima") {
+      } else if (["equipo", "clima", "equipo3"].includes(c.tipo)) {
         g.add(...[placa(M.claro, 5.4, 3.4, 0.4, 0, 1.8), letrero(c.potencia, 2.4, 0.7, c.tipo === "clima" ? 1.2 : 0, -0.9, 1.81)].map((o) => { o.position.y -= 0.5; return o; })); extra.add(eje(testigo, 0.14, 1.8, 2, 2.2, 0.6));
         if (c.tipo === "clima") { g.add(eje(M.hueco, 1.2, 1.8, 1.84, -1.2, -0.5, 40)); const aspas = grupo(...[0, 60, 120].map((v) => { const b = bloque(X.estano, [-1.05, 1.05], [-0.16, 0.16], [1.86, 1.96]); b.rotation.z = (v * Math.PI) / 180; return b; })), giro = { v: 0 }; aspas.position.set(-1.2, -0.5, 0); extra.add(aspas); animar = (seguir, dt) => { testigo.emissiveIntensity = c.on ? 1.8 : 0; seguir(giro, "v", c.on ? 9 : 0, 3); aspas.rotation.z -= giro.v * dt; return giro.v > 0.01; }; }
       } else { g.add(...[placa(M.claro, 5.4, 3.7, 0.7, 0, 2.2), bloque(M.base, [-1.5, 1.5], [-0.9, 0.1], [2.2, 2.3]), letrero("7,4 kW", 2.6, 0.7, 0, -0.4, 2.31, { color: CLARA }), eje(X.negro, 0.55, 2.2, 3, 0, -1.25)].map((o) => { o.position.y -= 0.6; return o; })); extra.add(eje(testigo, 0.2, 2.1, 2.35, 0, 0.6)); }
@@ -685,8 +685,15 @@ const Aparatos3D = (() => {
     const lista = c.nodes.map((n) => { const x = n.initialDx / PX; g.add(...borne(x, y, 1, n.papel === "PE" ? X.tierra : X.laton), letrero(n.label, 1, 0.45, x, y - 0.78, 0.06, { fondo: CLARA })); return [n, [x, y, 1.15], ARRIBA]; });
     return { grupo: fundir(g), medidas: [6.8, c.initialH / PX - 0.1], bornes: bornes(...lista) };
   }
+  // Barras de fase 1, 2 y 3 y neutro, de arriba abajo, con su marca de color (RIC N°02, 6.2.9)
+  function barrasObra(c, T) {
+    const { K, X, fundir, letrero } = T, { grupo, placa, bloque, tornillo } = K, m = c.initialW / PX / 2 - 0.35, g = grupo(placa(X.negro, m * 2 + 0.6, 6.4, 0.2, 0, 0.3), letrero(c.label, 5, 0.5, 0, -1.02, 0.31, { color: CLARA })), alto = { L1: 2.35, L2: 1.25, L3: 0.15, N: -2.35 }, fondo = { L1: 0.9, L2: 1.3, L3: 1.7, N: 0.9 }, tono = { L1: "azul", L2: "negro", L3: "rojo", N: "blanco" };
+    Object.keys(alto).forEach((k) => { const y = alto[k], z = fondo[k]; g.add(bloque(k === "N" ? X.estano : X.cobre, [-m, m], [y - 0.36, y + 0.36], [z - 0.25, z]), ...[-1, 1].flatMap((s) => [bloque(X.indigo, [s * (m - 0.15) - 0.15, s * (m - 0.15) + 0.15], [y - 0.4, y + 0.4], [0.25, z - 0.2]), bloque(X[tono[k]], [s * (m - 0.17) - 0.18, s * (m - 0.17) + 0.18], [y - 0.38, y + 0.38], [z - 0.27, z + 0.03])])); });
+    const lista = c.nodes.map((n) => { const k = n.papel, x = n.initialDx / PX, y = alto[k], z = fondo[k]; g.add(tornillo(x, y, z + 0.1, 0.28)); return [n, [x, y, z + 0.3], k === "N" ? ABAJO : ARRIBA]; });
+    return { grupo: fundir(g), medidas: [m * 2 + 0.7, 6.5], bornes: bornes(...lista) };
+  }
   // Obra en ejecución: los mismos cuerpos, con lo elegido o lo ocurrido bajo cada aparato
-  const OBRA = { ...SOLAR, tm1: modular, electrodo, equipo: carga, clima: carga };
+  const OBRA = { ...SOLAR, tm1: modular, electrodo, equipo: carga, clima: carga, equipo3: carga, barras: barrasObra };
 
   const FABRICA = {
     EquipoObra: (c, T) => ({ ...OBRA[c.tipo](c, T), estado: () => c.aviso }),
