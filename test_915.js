@@ -1,4 +1,6 @@
 const fs = require('fs');
+const vm = require('vm');
+const assert = require('assert');
 
 global.dist = (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1);
 global.random = () => 0.5;
@@ -34,47 +36,57 @@ global.arc = () => {};
 global.CORNER = 'corner';
 global.background = () => {};
 
-global.window = {};
+global.window = { addEventListener: () => {} };
+global.getComputedStyle = () => ({ getPropertyValue: () => '#000' });
+const dummyElem = {
+  textContent: '',
+  style: {},
+  classList: { toggle: () => {}, add: () => {}, remove: () => {} },
+  dataset: { tier: 'medio', tierLabel: 'Medio', index: '17', blurb: '' },
+  setAttribute: () => {},
+  addEventListener: () => {},
+  closest: () => dummyElem,
+  appendChild: () => {},
+  selectedOptions: [{ dataset: { tier: 'medio', tierLabel: 'Medio', index: '17' } }],
+  options: []
+};
 global.document = {
-  querySelector: () => ({
-    textContent: '',
-    style: {},
-    classList: { toggle: () => {} },
-    dataset: {},
-    setAttribute: () => {},
-    disabled: false,
-    selectedOptions: [{ dataset: { tier: 'medio' } }]
-  }),
-  querySelectorAll: () => []
+  querySelector: () => dummyElem,
+  querySelectorAll: () => [dummyElem],
+  getElementById: () => dummyElem,
+  documentElement: { getAttribute: () => 'night', setAttribute: () => {} },
+  createElement: () => dummyElem,
+  createTextNode: (t) => ({ textContent: t }),
+  addEventListener: () => {}
 };
 
 const sketchCode = fs.readFileSync('sketch.js', 'utf8');
-eval(sketchCode);
+vm.runInThisContext(sketchCode);
 
 const sim = window.__sim;
 
-try {
-  sim.loadLevel("dormitorio-915");
-  
-  sim.connect("phase", "dbl-c");
-  sim.connect("dbl-1", "l1-in");
-  sim.connect("l1-out", "neutral");
-  sim.connect("dbl-2", "l2-in");
-  sim.connect("l2-out", "neutral");
+sim.loadLevel("dormitorio-915");
 
-  let res = sim.analizarCircuito();
-  console.log("Before click, complete?", res.complete);
+sim.connect("phase", "dbl-c");
+sim.connect("dbl-1", "l1-in");
+sim.connect("l1-out", "neutral");
+sim.connect("dbl-2", "l2-in");
+sim.connect("l2-out", "neutral");
 
-  components.find(c => c.id === "dbl").onPress(320, 314);
-  res = sim.analizarCircuito();
-  console.log("After key 1, complete?", res.complete);
-  console.log("Loads ok:", res.loads.map(l => l.ok));
+// Se presiona cada tecla a la altura de su propio borne, como con el mouse
+const dbl = components.find(c => c.id === "dbl");
+const presionar = (tecla) => dbl.onPress(dbl.x, dbl.keys[tecla].node.y);
+const estado = () => `${Number(dbl.keys["1"].closed)}${Number(dbl.keys["2"].closed)}`;
 
-  components.find(c => c.id === "dbl").onPress(320, 366);
-  res = sim.analizarCircuito();
-  console.log("After key 2, complete?", res.complete);
-  console.log("Loads ok:", res.loads.map(l => l.ok));
+assert.strictEqual(estado(), "00", "El 9/15 parte con las dos teclas abiertas");
+assert.strictEqual(Boolean(sim.analizarCircuito().complete), false, "Sin presionar teclas la obra no está completa");
 
-} catch (e) {
-  console.log("ERROR", e);
-}
+presionar("1");
+assert.strictEqual(estado(), "10", "La tecla 1 no debe mover la tecla 2");
+assert.strictEqual(Boolean(sim.analizarCircuito().complete), false, "Con una sola tecla la obra no está completa");
+
+presionar("2");
+assert.strictEqual(estado(), "11", "La tecla 2 no debe mover la tecla 1");
+assert.strictEqual(Boolean(sim.analizarCircuito().complete), true, "Con las dos teclas cerradas la obra queda completa");
+
+console.log("✓ Dormitorio 9/15: cada tecla actúa por separado y la obra se completa.");

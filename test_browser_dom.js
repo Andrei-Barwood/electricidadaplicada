@@ -2,7 +2,8 @@ const fs = require('fs');
 const { JSDOM } = require('jsdom');
 
 const html = fs.readFileSync('simulador.html', 'utf8');
-const dom = new JSDOM(html, { runScripts: "dangerously", resources: "usable" });
+// Sin ejecutar scripts: con ellos, jsdom detiene la lectura del HTML en el primero y los botones aún no existen
+const dom = new JSDOM(html);
 const { window } = dom;
 
 // Check that buttons exist
