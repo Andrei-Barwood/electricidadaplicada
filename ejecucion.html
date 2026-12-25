@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ejecución de obras | Electricidad Aplicada</title>
+  <meta name="description" content="Practica el montaje completo de una obra desde su plantilla: tierra, tablero, alimentador, circuitos, revisión y energización, con cada error explicado según el RIC.">
+  <link rel="stylesheet" href="simulador.css">
+  <link rel="stylesheet" href="tablero3d.css">
+  <link rel="stylesheet" href="ejecucion.css">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <script src="https://cdn.jsdelivr.net/npm/p5@1.11.1/lib/p5.min.js"></script>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <p class="eyebrow"><a href="index.html" style="color:inherit; display:inline-block; padding:10px 0;">← Electricidad Aplicada</a></p>
+      <h1>Ejecución de obras</h1>
+      <p class="intro"><strong id="obra"></strong>. <span id="obra-texto"></span></p>
+      <a class="salto" href="plantillas.html">Ver las plantillas</a>
+    </header>
+
+    <div class="tier-tabs" role="group" aria-label="Cómo quieres practicar">
+      <button type="button" data-modo-obra="guiado">Guiado<small>Te digo el paso que sigue</small></button>
+      <button type="button" data-modo-obra="libre">Libre<small>Reviso cuando me lo pides</small></button>
+    </div>
+    <ol id="etapas" aria-label="Avance por etapa"></ol>
+
+    <section class="board-card" aria-label="La obra">
+      <div id="paso" aria-live="polite"><div><strong id="paso-titulo"></strong><p id="paso-detalle"></p></div><span id="cuenta"></span><div id="paso-boton"></div></div>
+      <div id="simulator-canvas"></div>
+      <p id="evento" role="status"></p>
+      <div class="mano" role="group" aria-label="Cable en la mano">
+        <label>Cable<select id="cable"></select></label>
+        <label>Sección<select id="seccion"></select></label>
+        <div id="colores" role="group" aria-label="Color"></div>
+      </div>
+      <div class="toolbar">
+        <div class="toolbar-actions">
+          <button id="revisar" class="button" type="button">Revisar</button>
+          <button id="tension" class="button ready" type="button">Dar tensión</button>
+          <button id="borrador" class="button secondary" type="button">Borrar cable</button>
+          <button id="undo-wire" class="button secondary" type="button">Deshacer</button>
+          <button id="ver-3d" class="button secondary" type="button">Ver en 3D</button>
+          <button id="theme-toggle" class="button secondary" type="button">Tema</button>
+          <button id="nuevo" class="button secondary" type="button">Empezar de nuevo</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="status-card ancha"><h2>Protecciones</h2><ul id="protecciones"></ul></section>
+    <section class="status-grid">
+      <article class="status-card"><h2 id="t-revision">Revisión</h2><div id="resultado"></div></article>
+      <article class="status-card"><h2>Las cargas</h2><ul id="cargas"></ul></article>
+    </section>
+    <p class="disclaimer">Los circuitos, las secciones y las protecciones salen de la plantilla. La disposición del tablero es una propuesta. Es práctica académica: enseña orden y criterio, y no reemplaza el trabajo en terreno ni la licencia SEC.</p>
+  </main>
+
+<script src="calculo-cargas.js"></script>
+<script src="calculo-alimentadores.js"></script>
+<script src="calculo-cortocircuito.js"></script>
+<script src="calculo-tierra.js"></script>
+<script src="calculo-iluminacion.js"></script>
+<script src="calculo-protecciones.js"></script>
+<script src="calculo-emergencia.js"></script>
+<script src="calculo-recintos.js"></script>
+<script src="calculo-ascensores.js"></script>
+<script src="calculo-piscinas.js"></script>
+<script src="plantillas.js"></script>
+<script src="calculo-ejecucion.js"></script>
+<script src="plano-equipos.js"></script>
+<script src="ejecucion.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="visor3d.js"></script>
+<script src="caja-riel.js"></script>
+<script src="modulo-tecla.js"></script>
+<script src="modelo-contactor.js"></script>
+<script src="modelo-rele-termico.js"></script>
+<script src="modelo-automatico.js"></script>
+<script src="modelo-diferencial.js"></script>
+<script src="modelo-motor.js"></script>
+<script src="aparatos3d.js"></script>
+<script src="tablero3d.js"></script>
+<script src="plano2d.js"></script>
+</body>
+</html>

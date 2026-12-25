@@ -569,9 +569,9 @@ const Aparatos3D = (() => {
 
   // Protección modular de dos o cuatro polos: termomagnético, diferencial, seccionador o portafusibles
   function modular(c, T) {
-    const { K, X, fundir, letrero } = T, { M, grupo, bloque, tornillo, mat } = K, tipo = c.tipo, cuatro = /4$/.test(tipo), xs = cuatro ? POLO4 : /3$|freno/.test(tipo) ? [-1.8, 0, 1.8] : [-0.9, 0.9], ancho = xs.length * 1.8;
+    const { K, X, fundir, letrero } = T, { M, grupo, bloque, tornillo, mat } = K, tipo = c.tipo, cuatro = /4$/.test(tipo), xs = cuatro ? POLO4 : /3$|freno/.test(tipo) ? [-1.8, 0, 1.8] : /1$/.test(tipo) ? [0] : [-0.9, 0.9], ancho = xs.length * 1.8;
     const sube = c.nodes.filter((n) => n.initialDy < 0), baja = c.nodes.filter((n) => n.initialDy > 0), dif = tipo.startsWith("id");
-    const dice = { tm2: `C${c.o.a} 2P`, tm3: `C${c.o.a} 3P`, freno: "Freno", tm4: `C${c.o.a} 4P`, id2: `${c.o.ma} mA tipo A`, id4: `${c.o.ma} mA tipo A`, seccionador: "600 V CC", fusibles: "gPV" }[tipo];
+    const dice = { tm2: `C${c.o.a} 2P`, tm3: `C${c.o.a} 3P`, freno: "Freno", tm4: `C${c.o.a} 4P`, id2: `${c.o.ma} mA tipo A`, id4: `${c.o.ma} mA tipo A`, seccionador: "600 V CC", fusibles: "gPV" }[c.dice ? "" : tipo] || c.dice;
     const q = CajaRiel.crear(K, { ancho, polos: xs, largoRiel: ancho + 1 }), fijo = grupo(q.riel, q.costado, q.cuerpo, letrero(tipo === "fusibles" && !/gPV/.test(c.label) ? "Fusible CC" : dice, ancho - 0.4, 0.6, 0, -1.55, 6.01));
     xs.forEach((x, i) => fijo.add(tornillo(x, 3.35, 4.42, 0.3), tornillo(x, -3.35, 4.42, 0.3), letrero(sube[i].label, 0.9, 0.5, x, 2.62, 4.42), letrero(baja[i].label, 0.9, 0.5, x, -2.62, 4.42)));
     fijo.add(bloque(M.hueco, [0.4 - ancho / 2, ancho / 2 - 0.4], [-0.8, 1.6], [4.5, 4.55]));
@@ -675,7 +675,18 @@ const Aparatos3D = (() => {
     bateria: bateriaCC, red: empalme, red3: empalme, tierra: barraTierra, luz: carga, luzcc: carga, enchufe: carga, auto: carga,
   };
 
+  // Electrodo de la obra: tres barras en el terreno y su camarilla
+  function electrodo(c, T) {
+    const { K, X, eje, fundir, letrero, borne } = T, { M, grupo, placa, bloque, mat } = K, y = c.initialH / PX / 2 - 0.6, g = grupo(bloque(mat("#6b5344", 0, 0.9), [-3.3, 3.3], [-2.3, 0.7], [0, 0.5]), bloque(X.cobre, [-2.4, 2.4], [0.2, 0.4], [0.6, 0.8]), letrero(c.label, 4.8, 0.62, 0, -c.initialH / PX / 2 + 0.35, 0.06, { fondo: CLARA }));
+    [-2.2, 0, 2.2].forEach((x) => g.add(bloque(X.cobre, [x - 0.14, x + 0.14], [-2, 0.45], [0.5, 0.85]))); void M; void placa; void eje;
+    const lista = c.nodes.map((n) => { const x = n.initialDx / PX; g.add(...borne(x, y, 1, n.papel === "PE" ? X.tierra : X.laton), letrero(n.label, 1, 0.45, x, y - 0.78, 0.06, { fondo: CLARA })); return [n, [x, y, 1.15], ARRIBA]; });
+    return { grupo: fundir(g), medidas: [6.8, c.initialH / PX - 0.1], bornes: bornes(...lista) };
+  }
+  // Obra en ejecución: los mismos cuerpos, con lo elegido o lo ocurrido bajo cada aparato
+  const OBRA = { ...SOLAR, tm1: modular, electrodo };
+
   const FABRICA = {
+    EquipoObra: (c, T) => ({ ...OBRA[c.tipo](c, T), estado: () => c.aviso }),
     EquipoSolar: (c, T) => SOLAR[c.tipo](c, T),
     Contactor: contactor, ReleTermico: releTermico, Motor3Phase: motor, Pushbutton: mando22, LamparaPiloto: mando22,
     Source3Phase: alimentacion, BarraTetrapolar: barras, BarraBipolar: barras, VFD: variador, PLCLogo: plc, Timer: temporizador, PanelSolar: panelSolar,

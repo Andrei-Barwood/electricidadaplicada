@@ -8,21 +8,21 @@ const Tablero3D = (() => {
   const { PX } = Aparatos3D;
   const quieto = matchMedia("(prefers-reduced-motion: reduce)");
   const tactil = matchMedia("(pointer: coarse)");
-  const INDUSTRIAL = typeof Motor3Phase !== "undefined", SOLAR = typeof CasosSolares !== "undefined";
+  const INDUSTRIAL = typeof Motor3Phase !== "undefined", SOLAR = typeof CasosSolares !== "undefined", OBRA = typeof CalculoEjecucion !== "undefined"; // OBRA: simulador de ejecución
   const GRADO = Math.PI / 180;
 
   const estado = { activo: false };
 
   /* ---------- Lo que cambia entre simuladores ---------- */
 
-  const COLOR = SOLAR ? { pos: ["#ED4329", "#ED4329"], neg: ["#15151d", "#15151d"], L1: ["#6D78DB", "#5A64BF"], L2: ["#15151d", "#15151d"], L3: ["#ED4329", "#ED4329"], N: ["#F4F6FA", "#FFFFFF"], PE: ["#3E9B4F", "#3E9B4F"], dato: ["#CEB143", "#CEB143"] } : INDUSTRIAL
+  const COLOR = OBRA ? Object.fromEntries(Object.entries(CalculoEjecucion.COLORES).map(([k, [, c]]) => [k, [c, c]])) : SOLAR ? { pos: ["#ED4329", "#ED4329"], neg: ["#15151d", "#15151d"], L1: ["#6D78DB", "#5A64BF"], L2: ["#15151d", "#15151d"], L3: ["#ED4329", "#ED4329"], N: ["#F4F6FA", "#FFFFFF"], PE: ["#3E9B4F", "#3E9B4F"], dato: ["#CEB143", "#CEB143"] } : INDUSTRIAL
     ? { L1: ["#6D78DB", "#5A64BF"], L2: ["#15151d", "#15151d"], L3: ["#ED4329", "#ED4329"], N: ["#F4F6FA", "#FFFFFF"], ccL1: ["#ED4329", "#ED4329"], ccL3: ["#8E9BB5", "#7c86a3"] }
     : { fase: ["#ED4329", "#ED4329"], neutro: ["#F4F6FA", "#FFFFFF"], tierra: ["#3E9B4F", "#3E9B4F"] };
 
-  const motor = SOLAR ? {
+  const motor = SOLAR || OBRA ? {
     sueltos: () => [],
     energizado: (w) => circuitAnalysis.vivos.has(w),
-    enFalla: () => new Set(circuitAnalysis.culpable ? [circuitAnalysis.culpable] : []),
+    enFalla: () => circuitAnalysis.culpables || new Set(circuitAnalysis.culpable ? [circuitAnalysis.culpable] : []),
     guardar: () => recordar(),
     repetido: (a, b) => repetido(a, b),
     apretar() {}, soltar() {},
@@ -338,7 +338,7 @@ const Tablero3D = (() => {
       fondo.children.slice().forEach((o) => { fondo.remove(o); o.geometry.dispose(); });
       const m = 1.6;
       fondo.add(K.placa(plancha, ancho + m * 2, alto + m * 2, 0.8, -0.9, 0), K.placa(canto, ancho + m * 2 + 0.7, alto + m * 2 + 0.7, 1, -1.5, -0.35));
-      if (!INDUSTRIAL && !SOLAR) { // recuadro del tablero de la casa
+      if (!INDUSTRIAL && !SOLAR && !OBRA) { // recuadro del tablero de la casa
         const t = tableroBox, cx = (t.x + t.w / 2 - width / 2) / PX, cy = (height / 2 - t.y - t.h / 2) / PX;
         const caja = K.placa(K.M.claro, t.w / PX + 0.5, t.h / PX + 0.5, 0.4, 0, 0.95, [{ w: t.w / PX, h: t.h / PX }]);
         caja.position.x = cx; caja.position.y = cy;
@@ -450,12 +450,13 @@ const Tablero3D = (() => {
         new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, toneMapped: false }));
       o.renderOrder = 9; o.visible = false; scene.add(o); return o;
     };
-    const anilloDesde = anillo("#E3CA75"), anilloHasta = anillo("#0ED1FF");
+    const anilloDesde = anillo("#E3CA75"), anilloHasta = anillo("#0ED1FF"), anillosGuia = OBRA ? [anillo("#92C21D"), anillo("#92C21D")] : [];
     const enMano = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ roughness: 0.4 }));
     enMano.visible = false; enMano.frustumCulled = false; scene.add(enMano);
     let desde = null, sobre = null, punta = null;
     function marcarBornes() {
       [[anilloDesde, desde], [anilloHasta, sobre]].forEach(([o, b]) => { o.visible = Boolean(b); if (b) { o.position.set(...b.mundo); o.scale.setScalar(clamp(cam.d / 45, 0.8, 1.6)); } });
+      if (OBRA) { const g = bornesGuia(); anillosGuia.forEach((o, i) => { const b = g[i] && porNodo.get(g[i]); o.visible = Boolean(b); if (b) { o.position.set(...b.mundo); o.scale.setScalar(clamp(cam.d / 45, 0.8, 1.6) * 1.35); } }); }
       enMano.visible = Boolean(desde && punta);
       if (!enMano.visible) return;
       const a = V(...desde.mundo), b = sobre && sobre !== desde ? V(...sobre.mundo) : punta.clone(), c = a.clone().add(b).multiplyScalar(0.5);

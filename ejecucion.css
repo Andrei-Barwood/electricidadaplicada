@@ -1,0 +1,20 @@
+/* Simulador de ejecución: solo lo que agrega a simulador.css */
+.tier-tabs button[aria-pressed="true"] { border-color: var(--amber); color: var(--text); box-shadow: inset 0 -3px 0 var(--amber); }
+.salto { display: inline-block; padding: 10px 0; color: var(--cyan); }
+h2 { margin: 0 0 10px; font-size: 1.15rem; } .suave { color: var(--muted); }
+#etapas { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 14px 0; padding: 0; list-style: none; }
+#etapas li { padding: 8px 2px 0; border-top: 3px solid var(--line); font-size: .92rem; } #etapas b { display: block; color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; } #etapas .ahora { border-color: var(--amber); } #etapas .ok { border-color: var(--green); }
+#paso { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 18px; align-items: start; min-height: 84px; padding: 4px 6px 14px; } #paso strong { font-size: 1.12rem; line-height: 1.35; } #paso p { margin: 4px 0 0; color: var(--muted); line-height: 1.45; } #cuenta { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; } #paso-boton:empty { display: none; }
+#paso[data-tipo="corregir"] strong { color: var(--amber); } #paso[data-tipo="listo"] strong { color: var(--green); }
+#evento { margin: 10px 4px 0; font-weight: 600; } #evento:empty { display: none; } #evento[data-tipo="falla"], #evento[data-tipo="grave"] { padding: 10px 14px; border: 1px solid var(--red); border-radius: 10px; background: var(--hot-bg); }
+.mano { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: end; padding: 14px 4px 0; } .mano label, #protecciones label { display: grid; gap: 4px; color: var(--muted); font-size: .9rem; } #colores { display: flex; flex-wrap: wrap; gap: 6px; } #colores [aria-pressed="true"], #borrador[aria-pressed="true"] { border-color: var(--cyan); box-shadow: 0 0 0 1px var(--cyan); }
+.mano select, #protecciones select { min-height: 42px; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel-2); color: var(--text); font: inherit; }
+.ancha { margin-top: 14px; } #protecciones, #cargas, #resultado ul { margin: 0; padding: 0; list-style: none; }
+#protecciones li { display: grid; grid-template-columns: minmax(0, 1fr) 120px 160px 104px; gap: 12px; align-items: end; padding: 10px 0; border-top: 1px solid var(--line); } #protecciones strong { align-self: center; }
+#cargas li { display: flex; justify-content: space-between; gap: 14px; padding: 9px 0; border-top: 1px solid var(--line); } #cargas b { color: var(--muted); font-weight: 500; text-align: right; } #cargas .on b { color: var(--green); }
+#resultado h3 { margin: 14px 0 4px; font-size: 1rem; } #resultado li { padding: 9px 0; border-top: 1px solid var(--line); line-height: 1.5; } #resultado small { display: block; color: var(--muted); } .g-grave, .g-mal { color: var(--red); } .g-norma { color: var(--amber); } .bien { color: var(--green); font-weight: 600; }
+@media (pointer: coarse) { .wire-tool, .button { min-height: 44px; } }
+@media (max-width: 680px) {
+  #etapas { grid-template-columns: repeat(3, minmax(0, 1fr)); } #paso { position: sticky; top: 0; z-index: 4; grid-template-columns: minmax(0, 1fr) auto; min-height: 0; margin: 0 -6px 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); border-radius: 14px 14px 0 0; background: var(--panel-2); } #paso strong { font-size: 1.02rem; } #paso p { font-size: .92rem; }
+  #protecciones li { grid-template-columns: 1fr 1fr; } #protecciones strong { grid-column: 1 / -1; } #protecciones .button { grid-column: 1 / -1; }
+}
