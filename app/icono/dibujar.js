@@ -34,14 +34,14 @@ const srgb = (hex) => `srgb:${[1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2)
 const degrade = (a, b) => ({ "linear-gradient": [srgb(a), srgb(b)], orientation: { start: { x: 0.5, y: 0 }, stop: { x: 0.5, y: 1 } } });
 const svg = (forma) => `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">${forma}</svg>\n`;
 
-// De adelante hacia atrás. El color va en icon.json, con el claro y el oscuro
+// De adelante hacia atrás. El color va en icon.json. "gris" es para las versiones teñida y transparente, que solo miran la luminosidad
 const CAPAS = [
-  { nombre: "onda", forma: `<path d="${onda(168, 88, 54)}"/>`, claro: ["#FFFFFF", "#FFFFFF"], translucido: 0 },
-  { nombre: "hexagono", forma: `<path d="${hexagono(300, 60)}"/>`, claro: ["#5FE0FF", "#0A7CF0"], oscuro: ["#4FD6FF", "#0966D0"], translucido: 0.3 },
-  { nombre: "disco", forma: `<circle cx="${C}" cy="${C}" r="372"/>`, claro: ["#FFF1C4", "#FFB93E"], oscuro: ["#FFE39A", "#E89A1E"], translucido: 0.2 },
+  { nombre: "onda", forma: `<path d="${onda(168, 88, 54)}"/>`, claro: ["#FFFFFF", "#FFFFFF"], gris: ["#FFFFFF", "#FFFFFF"], translucido: 0 },
+  { nombre: "hexagono", forma: `<path d="${hexagono(300, 60)}"/>`, claro: ["#5FE0FF", "#0A7CF0"], oscuro: ["#4FD6FF", "#0966D0"], gris: ["#6E6E6E", "#3C3C3C"], translucido: 0.3 },
+  { nombre: "disco", forma: `<circle cx="${C}" cy="${C}" r="372"/>`, claro: ["#FFF1C4", "#FFB93E"], oscuro: ["#FFE39A", "#E89A1E"], gris: ["#D6D6D6", "#A0A0A0"], translucido: 0.2 },
 ];
 const FONDO = { claro: ["#7463FA", "#2A1788"], oscuro: ["#2B2170", "#0B0726"] };
-const segun = ({ claro, oscuro }) => [{ value: degrade(...claro) }, ...(oscuro ? [{ appearance: "dark", value: degrade(...oscuro) }] : [])];
+const segun = ({ claro, oscuro, gris }) => [["", claro], ["dark", oscuro], ["tinted", gris]].filter(([, c]) => c).map(([a, c]) => ({ ...(a && { appearance: a }), value: degrade(...c) }));
 
 const destino = path.join(__dirname, "icono.icon");
 fs.rmSync(destino, { recursive: true, force: true });

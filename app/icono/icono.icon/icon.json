@@ -61,6 +61,25 @@
                   }
                 }
               }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "linear-gradient": [
+                  "srgb:1.00000,1.00000,1.00000,1.00000",
+                  "srgb:1.00000,1.00000,1.00000,1.00000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.5,
+                    "y": 0
+                  },
+                  "stop": {
+                    "x": 0.5,
+                    "y": 1
+                  }
+                }
+              }
             }
           ],
           "glass": true,
@@ -119,6 +138,25 @@
                   }
                 }
               }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "linear-gradient": [
+                  "srgb:0.43137,0.43137,0.43137,1.00000",
+                  "srgb:0.23529,0.23529,0.23529,1.00000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.5,
+                    "y": 0
+                  },
+                  "stop": {
+                    "x": 0.5,
+                    "y": 1
+                  }
+                }
+              }
             }
           ],
           "glass": true,
@@ -165,6 +203,25 @@
                 "linear-gradient": [
                   "srgb:1.00000,0.89020,0.60392,1.00000",
                   "srgb:0.90980,0.60392,0.11765,1.00000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.5,
+                    "y": 0
+                  },
+                  "stop": {
+                    "x": 0.5,
+                    "y": 1
+                  }
+                }
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "linear-gradient": [
+                  "srgb:0.83922,0.83922,0.83922,1.00000",
+                  "srgb:0.62745,0.62745,0.62745,1.00000"
                 ],
                 "orientation": {
                   "start": {

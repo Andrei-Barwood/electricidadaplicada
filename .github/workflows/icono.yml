@@ -24,7 +24,7 @@ jobs:
         run: |
           X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
           export DEVELOPER_DIR="$X/Contents/Developer"
-          mkdir -p "$RUNNER_TEMP/car" && rm -rf app/icono/compilado && mkdir -p app/icono/compilado
+          mkdir -p "$RUNNER_TEMP/car" && rm -rf app/icono/compilado && mkdir -p app/icono/compilado/vista
           xcrun actool app/icono/icono.icon --compile "$RUNNER_TEMP/car" --app-icon icono --platform macosx \
             --minimum-deployment-target 12.0 --output-partial-info-plist "$RUNNER_TEMP/parcial.plist" \
             --output-format human-readable-text --errors --warnings --notices 2>&1 | tee "$RUNNER_TEMP/actool.log"
@@ -37,8 +37,8 @@ jobs:
           X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
           I=$(find "$X/Contents/Applications" -name ictool -type f | head -1)
           for v in Default Dark TintedLight TintedDark ClearLight ClearDark; do
-            "$I" app/icono/icono.icon --export-image --output-file "$PWD/app/icono/compilado/$v.png" --platform macOS \
-              --rendition $v --width 512 --height 512 --scale 1 > "$RUNNER_TEMP/ictool.log" 2>&1 || {
+            "$I" app/icono/icono.icon --export-image --output-file "$PWD/app/icono/compilado/vista/$v.png" --platform macOS \
+              --rendition $v --width 256 --height 256 --scale 1 > "$RUNNER_TEMP/ictool.log" 2>&1 || {
               echo "::warning::ictool $v: $(head -c 1500 "$RUNNER_TEMP/ictool.log" | tr '\n' ' ')"; "$I" --help 2>&1 | head -c 1500 | tr '\n' ' ' | sed 's/^/::warning::/'; break; }
           done
           sips -s format png app/icono/compilado/icono.icns --out app/icono/compilado/icono.png
