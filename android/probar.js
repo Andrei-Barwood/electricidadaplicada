@@ -6,7 +6,7 @@ const { execFileSync } = require("child_process"), fs = require("fs"), path = re
 const APP = "app.electricidadaplicada", CASA = "https://appassets.androidplatform.net/", [sitio, captura] = process.argv.slice(2);
 const adb = (...a) => execFileSync("adb", a, { maxBuffer: 1 << 26, timeout: 60000, stdio: ["ignore", "pipe", "pipe"] }), sh = (c) => adb("shell", c).toString();
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
-let fallas = 0, termino = false;
+let fallas = 0, termino = false, aProposito = false;
 // Si la app se cierra a mitad de camino, las respuestas pendientes no llegan nunca y Node terminaría como si todo estuviera bien
 function cortar(porque, codigo = 1) {
   if (termino) return;
@@ -26,6 +26,7 @@ async function conectar() {
   const p = (await (await fetch("http://127.0.0.1:9333/json")).json()).find((x) => x.type === "page"), ws = new WebSocket(p.webSocketDebuggerUrl);
   await new Promise((si, no) => { ws.onopen = si; ws.onerror = no; });
   ws.onclose = () => {
+    if (aProposito) return;
     let ahora; try { ahora = sh(`pidof ${APP} || true`).trim() || "ninguno"; } catch (e) { return cortar(`se perdió la conexión con el teléfono: ${String(e.stderr).trim()}`, 3); }
     cortar(`la app o su vista web se cerró (pid antes ${pid}, ahora ${ahora})`);
   };
@@ -109,7 +110,7 @@ const ve = () => pantalla().map((n) => n.texto).filter(Boolean).slice(0, 14).joi
   if (captura) { sh("input keyevent HOME"); await espera(1200); sh("input swipe 540 1900 540 500 300"); await espera(2500); fs.writeFileSync(captura.replace(".png", "-apps.png"), adb("exec-out", "screencap", "-p")); }
   // Android puede cerrar la app por memoria mientras se elige la carpeta: el archivo tiene que llegar igual
   sh(`am start -n ${APP}/.Principal`); await espera(1000); await ir("cargas.html"); await js("new jspdf.jsPDF().text('tres', 20, 20).save('tres.pdf')");
-  if (await hasta(20, panel)) { termino = true; sh(`am kill ${APP}`); await espera(1500); }
+  if (await hasta(20, panel)) { aProposito = true; sh(`am kill ${APP}; sleep 1; p=$(pidof ${APP}) && su 0 kill -9 $p; true`); await espera(1500); }
   const murio = !sh(`pidof ${APP} || true`).trim(), tres = (await aceptar()) && (await llego("tres.pdf"));
   const entero = murio && tres && sh("cat /sdcard/Download/tres.pdf").includes("(tres) Tj"); anotar(entero, "Guarda aunque Android haya cerrado la app", entero ? "" : `${murio ? "" : "no se cerró; "}${tres ? "" : sh("ls -l /sdcard/Download")}`);
   const caidas = adb("logcat", "-d", "-s", "AndroidRuntime:E").toString(); anotar(!caidas.includes(APP), "Sin caídas", caidas.includes(APP) ? caidas.slice(-1500) : "");
