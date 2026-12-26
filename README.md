@@ -93,7 +93,31 @@ curl -L https://github.com/Andrei-Barwood/electricidadaplicada/releases/latest/d
 | `electricidad-aplicada --probar` | abre todas las páginas y comprueba que funcionen |
 | `electricidad-aplicada --ayuda` | las demás opciones |
 
-No está notarizada por Apple. Si se baja con el navegador, macOS la bloquea la primera vez y se permite en Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente. Con `curl` no pasa.
+### Autorizarla desde la terminal
+
+La app no está notarizada por Apple. Si se baja con el navegador, macOS la marca en cuarentena y no la deja abrir. Con `curl` no pasa.
+
+Para autorizar la `.app`, primero se arrastra a Aplicaciones y luego:
+
+```sh
+xattr -dr com.apple.quarantine "/Applications/Electricidad Aplicada.app"
+```
+
+```sh
+open "/Applications/Electricidad Aplicada.app"
+```
+
+Para autorizar el binario suelto, desde la carpeta donde quedó:
+
+```sh
+xattr -d com.apple.quarantine electricidad-aplicada
+```
+
+Si responde `No such xattr`, no estaba en cuarentena y ya se puede abrir. No hace falta `sudo` ni desactivar Gatekeeper: la orden autoriza solo ese archivo. Conviene usarla únicamente con lo bajado de [Releases](https://github.com/Andrei-Barwood/electricidadaplicada/releases), porque se salta la revisión de macOS.
+
+Sin terminal, se intenta abrir la app y después se permite en Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente.
+
+### Datos
 
 La app guarda sus datos aparte del navegador. Un proyecto se lleva de uno a otro con «Guardar proyecto» y «Abrir».
 
