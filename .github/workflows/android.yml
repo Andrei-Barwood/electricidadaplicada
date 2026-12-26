@@ -1,0 +1,27 @@
+name: Android
+on:
+  push:
+    branches-ignore: [main]
+    paths: ["android/**", ".github/workflows/android.yml"]
+permissions:
+  contents: read
+jobs:
+  explorar:
+    name: Explorar Termux
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - run: |
+          cat > t.sh <<'E'
+          pkg update -y >/dev/null 2>&1
+          echo "== entorno $(uname -m) TERMUX_VERSION=$TERMUX_VERSION PREFIX=$PREFIX HOME=$HOME id=$(id -u)"
+          for p in aapt aapt2 d8 r8 apksigner ecj dx zipalign ruby openjdk-17 openjdk-21 openjdk-25 android-tools git curl; do apt show $p 2>/dev/null | awk -v p=$p '/^Version|^Installed-Size|^Download-Size|^Depends/{printf "%s | ", $0} END{print p}'; done
+          S=$(date +%s); pkg install -y aapt aapt2 d8 apksigner ruby > i.log 2>&1 || tail -5 i.log; echo "== instalados en $(( $(date +%s)-S )) s"; tail -3 i.log
+          for p in aapt aapt2 d8 apksigner ecj; do echo "== $p"; dpkg -L $p 2>/dev/null | grep -vE '/doc/|/man/|LICENSE' | grep -E 'bin/|jar|share/' | head -12; done
+          find $PREFIX -name 'android*.jar' | xargs -r ls -l
+          for c in java javac aapt2 zipalign d8 apksigner ruby bundle gem git curl unzip zip termux-open; do echo "$c $(command -v $c)"; done
+          aapt2 version; java -version 2>&1 | head -1; ruby --version; bundle --version
+          E
+          sed -i 's/^ *//' t.sh; chmod 644 t.sh
+          docker run --rm --privileged -v "$PWD/t.sh:/data/data/com.termux/files/home/t.sh:ro" termux/termux-docker:aarch64 bash /data/data/com.termux/files/home/t.sh > salida.txt 2>&1 || true
+          ruby -e 't=File.read("salida.txt").scrub; t.scan(/.{1,3500}/m).first(9).each{|x| puts "::notice::" + x.gsub("%","%25").gsub("\r","").gsub("\n","%0A")}'
