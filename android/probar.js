@@ -1,0 +1,81 @@
+/* Prueba la app instalada en un teléfono o emulador conectado por adb: abre todas las páginas y usa los paneles de Android.
+   Uso: node android/probar.js <sitio> [captura.png]     (Node 22 o superior; cierra y borra los datos de la app) */
+"use strict";
+const { execFileSync } = require("child_process"), fs = require("fs"), path = require("path");
+const APP = "app.electricidadaplicada", CASA = "https://appassets.androidplatform.net/", [sitio, captura] = process.argv.slice(2);
+const adb = (...a) => execFileSync("adb", a, { maxBuffer: 1 << 26, stdio: ["ignore", "pipe", "pipe"] }), sh = (c) => adb("shell", c).toString();
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+let fallas = 0;
+const anotar = (bien, que, detalle = "") => { console.log(`${bien ? "✓" : "✗"} ${que}${detalle ? `: ${detalle}` : ""}`); if (!bien) fallas++; };
+async function hasta(segundos, f) { const tope = Date.now() + segundos * 1000; for (;;) { try { const r = await f(); if (r) return r; } catch (e) { /* todavía no */ } if (Date.now() > tope) return null; await espera(300); } }
+
+/* ---------- La página, por el protocolo de DevTools ---------- */
+async function conectar() {
+  const pid = sh(`pidof ${APP}`).trim(); adb("forward", "tcp:9333", `localabstract:webview_devtools_remote_${pid}`);
+  const p = (await (await fetch("http://127.0.0.1:9333/json")).json()).find((x) => x.type === "page"), ws = new WebSocket(p.webSocketDebuggerUrl);
+  await new Promise((si, no) => { ws.onopen = si; ws.onerror = no; });
+  let n = 0; const pend = new Map(), eventos = [];
+  ws.onmessage = ({ data }) => { const m = JSON.parse(data); if (m.id) { pend.get(m.id)(m); pend.delete(m.id); } else eventos.push(m); };
+  const pedir = (method, params = {}) => new Promise((si) => { pend.set(++n, (m) => si(m.result || { error: m.error })); ws.send(JSON.stringify({ id: n, method, params })); });
+  await pedir("Page.enable"); await pedir("Runtime.enable"); await pedir("Network.enable");
+  const js = async (codigo) => { const r = await pedir("Runtime.evaluate", { expression: `(async () => { ${codigo} })()`, awaitPromise: true, returnByValue: true, userGesture: true }); return r.exceptionDetails ? `ERROR ${r.exceptionDetails.exception?.description || r.exceptionDetails.text}` : r.result?.value; };
+  const ir = async (pagina) => { eventos.length = 0; await pedir("Page.navigate", { url: CASA + pagina }); return hasta(30, async () => eventos.some((e) => e.method === "Page.loadEventFired") && (await js("return document.readyState")) === "complete"); };
+  return { js, ir, eventos };
+}
+
+/* ---------- La pantalla, como la usa una persona ---------- */
+function pantalla() { sh("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1"); return [...sh("cat /sdcard/ui.xml").matchAll(/<node [^>]*>/g)].map(([t]) => ({ texto: /text="([^"]*)"/.exec(t)[1], id: /resource-id="([^"]*)"/.exec(t)[1], caja: /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(t).slice(1).map(Number) })); }
+async function tocar(q, segundos = 20) { const n = await hasta(segundos, () => pantalla().find(q)); if (!n) return false; const [a, b, c, d] = n.caja; sh(`input tap ${(a + c) >> 1} ${(b + d) >> 1}`); await espera(1200); return true; }
+const ve = () => pantalla().map((n) => n.texto).filter(Boolean).slice(0, 14).join(" · "), arriba = () => (/topResumedActivity=.*? (\S+\/\S+)/.exec(sh("dumpsys activity activities")) || [])[1] || "";
+
+(async () => {
+  sh(`am force-stop ${APP}; pm clear ${APP}`); sh("rm -rf /sdcard/Download/*");
+  console.log(`Android ${sh("getprop ro.build.version.release").trim()}, WebView ${(/versionName=(\S+)/.exec(sh("dumpsys package com.google.android.webview")) || [])[1]}`);
+  sh(`am start -W -n ${APP}/.Principal --ez depurar true`);
+  const w = await hasta(40, conectar); if (!w) { anotar(false, "La app abre", arriba()); console.log(adb("logcat", "-d", "-s", "AndroidRuntime:E").toString().slice(-2500)); process.exit(1); }
+  const { js, ir, eventos } = w; anotar(await hasta(20, async () => (await js("return document.readyState")) === "complete"), "La app abre");
+  await espera(2500); if (captura) fs.writeFileSync(captura, adb("exec-out", "screencap", "-p"));
+
+  const paginas = fs.readdirSync(sitio, { recursive: true }).filter((f) => f.endsWith(".html") && f !== "electricidad-aplicada.html").sort();
+  for (const p of paginas) {
+    if (!(await ir(p))) { anotar(false, p, "no terminó de cargar"); continue; }
+    await espera(500);
+    const malos = eventos.flatMap(({ method: m, params: x }) => m === "Runtime.exceptionThrown" ? [x.exceptionDetails.exception?.description || x.exceptionDetails.text] : m === "Network.responseReceived" && x.response.status >= 400 ? [`${x.response.status} ${x.response.url}`] : m === "Network.requestWillBeSent" && /^https?:/.test(x.request.url) && !x.request.url.startsWith(CASA) ? [`pide ${x.request.url}`] : m === "Network.loadingFailed" && !x.canceled ? [`falla ${x.errorText}`] : []);
+    if (!(await js("return document.body.innerText.trim().length"))) malos.push("página vacía");
+    anotar(!malos.length, p, malos.slice(0, 3).join(" | "));
+  }
+
+  await ir("cargas.html"); await js("localStorage.setItem('ea-prueba', 'sí')"); await ir("tierra.html");
+  anotar((await js("return localStorage.getItem('ea-prueba')")) === "sí", "Los datos pasan de una página a otra");
+  anotar(await js("return (await Proyecto.fotos('readwrite', (s) => s.put({ id: 1 }))) !== null"), "Guarda fotos");
+  anotar(await js("await document.fonts.load('600 16px \"IBM Plex Sans\"'); return document.fonts.check('600 16px \"IBM Plex Sans\"')"), "Tipografías locales");
+  sh("input keyevent BACK"); anotar(await hasta(8, async () => (await js("return location.pathname")) === "/cargas.html"), "El botón Atrás vuelve a la página anterior");
+
+  js("window.__c = confirm('¿Seguir?')"); const toco = await tocar((n) => n.id === "android:id/button1", 10);
+  anotar(toco && (await js("return window.__c")) === true, "Diálogos", toco ? "" : ve());
+
+  const guardar = async (accion, nombre) => { await js(accion); const t = await tocar((n) => /^(save|guardar)$/i.test(n.texto) || n.id === "android:id/button1"), f = `/sdcard/Download/${nombre}`; const hay = t && (await hasta(10, () => Number(sh(`stat -c %s ${f} 2>/dev/null`)) > 0)); anotar(hay, `Guarda ${nombre}`, hay ? "" : `${arriba()} ${ve()}`); return hay ? sh(`head -c 60 ${f}`) : ""; };
+  anotar((await guardar("new jspdf.jsPDF().text('Prueba', 20, 20).save('memoria.pdf')", "memoria.pdf")).startsWith("%PDF"), "El PDF llega entero");
+  await js("Proyecto.guardar({ nombre: 'Casa de prueba' })");
+  const json = `casa-de-prueba-${await js("const d = new Date(), dos = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`")}.json`;
+  anotar((await guardar("document.querySelector('[data-a=guardar]').click()", json)).includes("electricidad-aplicada"), "El proyecto llega entero");
+
+  // Abrir lo guardado: se borra el proyecto y vuelve desde el archivo
+  await js("localStorage.clear()"); await ir("cargas.html"); await js("document.querySelector('.archivo input[type=file]').click()");
+  const eligio = await tocar((n) => n.texto === json, 15), detalle = eligio ? "" : `${arriba()} ${ve()}`;
+  anotar(await hasta(10, async () => (await js("return Proyecto.leer().nombre")) === "Casa de prueba"), "Abre un proyecto guardado", detalle);
+
+  await ir("verificacion.html"); await js("document.getElementById('archivo').click()");
+  const menu = await hasta(10, () => !arriba().startsWith(APP) && arriba()); if (captura) fs.writeFileSync(captura.replace(".png", "-fotos.png"), adb("exec-out", "screencap", "-p"));
+  anotar(menu, "Agregar fotos muestra la cámara y la galería", menu || arriba()); sh("input keyevent BACK"); await espera(1000);
+  anotar(await hasta(8, () => arriba().startsWith(APP)), "Cancelar vuelve a la app", arriba());
+
+  await ir("industrial.html"); await espera(800); await js("document.getElementById('btn-export-pdf').click()");
+  const imp = await hasta(20, () => /printspooler/.test(arriba())); anotar(imp, "Imprime el diagrama industrial", imp ? "" : `${arriba()} ${ve()}`); sh("input keyevent BACK"); await espera(1500);
+
+  await ir("index.html"); await js("const a = document.querySelector('a[href*=\"wa.me\"]'); a.scrollIntoView(); a.click()"); await espera(2500);
+  sh(`am start -n ${APP}/.Principal`); await espera(800); anotar((await js("return location.pathname")) === "/index.html", "Los enlaces a internet no se abren dentro de la app");
+
+  const caidas = adb("logcat", "-d", "-s", "AndroidRuntime:E").toString(); anotar(!caidas.includes(APP), "Sin caídas", caidas.includes(APP) ? caidas.slice(-1500) : "");
+  console.log(fallas ? `${fallas} fallas.` : "Todo bien."); process.exit(fallas ? 1 : 0);
+})();

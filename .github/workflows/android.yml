@@ -1,27 +1,135 @@
+# Compila la parte Android, arma la app dentro de Termux igual que en el teléfono y la prueba en emuladores.
+# No publica nada: la app se arma y se firma en cada teléfono con android/instalar.sh.
 name: Android
+
 on:
   push:
     branches-ignore: [main]
-    paths: ["android/**", ".github/workflows/android.yml"]
+    paths: ["android/**", "app/sitio.sh", "app/empaquetar.rb", "app/Gemfile*", ".github/workflows/android.yml"]
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
+
 jobs:
-  explorar:
-    name: Explorar Termux
-    runs-on: ubuntu-24.04-arm
+  compilar:
+    name: Compilar con el SDK
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # guarda android/compilado en la misma rama
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar
+        run: |
+          set -o pipefail
+          # Versiones fijas: el mismo código da siempre los mismos archivos
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" "build-tools;36.0.0" > /dev/null
+          export ANDROID_JAR="$ANDROID_HOME/platforms/android-36/android.jar" PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
+          bash android/compilar.sh 2>&1 | tee "$RUNNER_TEMP/c.log" || { grep -iE "error" -A2 "$RUNNER_TEMP/c.log" | head -12 | sed 's/^/::error::/'; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: compilado
+          path: android/compilado
+      - name: Guardar
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android/compilado
+          git diff --cached --quiet && exit 0
+          git commit -m "Compila la parte Android de la app"
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
+
+  armar:
+    name: Armar en Termux
+    needs: compilar
+    runs-on: ubuntu-24.04-arm # el mismo procesador de los teléfonos
     timeout-minutes: 15
     steps:
-      - run: |
-          cat > t.sh <<'E'
-          pkg update -y >/dev/null 2>&1
-          echo "== entorno $(uname -m) TERMUX_VERSION=$TERMUX_VERSION PREFIX=$PREFIX HOME=$HOME id=$(id -u)"
-          for p in aapt aapt2 d8 r8 apksigner ecj dx zipalign ruby openjdk-17 openjdk-21 openjdk-25 android-tools git curl; do apt show $p 2>/dev/null | awk -v p=$p '/^Version|^Installed-Size|^Download-Size|^Depends/{printf "%s | ", $0} END{print p}'; done
-          S=$(date +%s); pkg install -y aapt aapt2 d8 apksigner ruby > i.log 2>&1 || tail -5 i.log; echo "== instalados en $(( $(date +%s)-S )) s"; tail -3 i.log
-          for p in aapt aapt2 d8 apksigner ecj; do echo "== $p"; dpkg -L $p 2>/dev/null | grep -vE '/doc/|/man/|LICENSE' | grep -E 'bin/|jar|share/' | head -12; done
-          find $PREFIX -name 'android*.jar' | xargs -r ls -l
-          for c in java javac aapt2 zipalign d8 apksigner ruby bundle gem git curl unzip zip termux-open; do echo "$c $(command -v $c)"; done
-          aapt2 version; java -version 2>&1 | head -1; ruby --version; bundle --version
+      - uses: actions/checkout@v4
+      - run: rm -rf android/compilado
+      - uses: actions/download-artifact@v4
+        with:
+          name: compilado
+          path: android/compilado
+      - name: Armar
+        run: |
+          set -o pipefail
+          mkdir salida && chmod 777 salida
+          cat > "$RUNNER_TEMP/termux.sh" <<'E'
+          set -e
+          cp -r /repo ~/electricidadaplicada && cd ~/electricidadaplicada
+          bash android/instalar.sh --solo-armar
+          H=$(sha256sum < ~/.config/electricidad-aplicada/llave-android.pem)
+          S=$(date +%s); bash android/instalar.sh --solo-armar > /dev/null 2>&1; echo "segunda vez: $(( $(date +%s) - S )) s"
+          [ "$H" = "$(sha256sum < ~/.config/electricidad-aplicada/llave-android.pem)" ] || { echo "✗ cambió la llave"; exit 1; }
+          du -sh android/.cache | cut -f1
+          cp android/salida/*.apk /salida/
           E
-          sed -i 's/^ *//' t.sh; chmod 644 t.sh
-          docker run --rm --privileged -v "$PWD/t.sh:/data/data/com.termux/files/home/t.sh:ro" termux/termux-docker:aarch64 bash /data/data/com.termux/files/home/t.sh > salida.txt 2>&1 || true
-          ruby -e 't=File.read("salida.txt").scrub; t.scan(/.{1,3500}/m).first(9).each{|x| puts "::notice::" + x.gsub("%","%25").gsub("\r","").gsub("\n","%0A")}'
+          sed -i 's/^ *//' "$RUNNER_TEMP/termux.sh"; chmod 644 "$RUNNER_TEMP/termux.sh"
+          S=$(date +%s)
+          docker run --rm --privileged -v "$PWD:/repo:ro" -v "$PWD/salida:/salida" -v "$RUNNER_TEMP/termux.sh:/termux.sh:ro" \
+            termux/termux-docker:aarch64 bash /termux.sh 2>&1 | tee "$RUNNER_TEMP/t.log" || {
+            tail -12 "$RUNNER_TEMP/t.log" | sed 's/^/::error::/'; exit 1; }
+          echo "::notice::Termux: $(( $(date +%s) - S )) s en total · $(grep -E 'segunda vez|MB$|^Sitio|M$' "$RUNNER_TEMP/t.log" | tail -5 | tr '\n' ' ')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: salida/*.apk
+
+  probar:
+    name: Probar en Android ${{ matrix.android }}
+    needs: armar
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { android: 14, api: 34 }
+          - { android: 16, api: 36 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+      - name: Firma
+        run: |
+          B=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$B/apksigner" verify --verbose --min-sdk-version 26 Electricidad-Aplicada.apk 2>&1 | tee f.log || { head -5 f.log | sed 's/^/::error::/'; exit 1; }
+          "$B/zipalign" -c 4 Electricidad-Aplicada.apk
+          if "$B/aapt2" dump permissions Electricidad-Aplicada.apk | grep uses-permission; then echo "::error::La app pide permisos"; exit 1; fi
+      - name: Emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          I="system-images;android-${{ matrix.api }};google_apis;x86_64"
+          yes | sdkmanager --install platform-tools emulator "$I" > /dev/null
+          echo no | avdmanager create avd -n t -k "$I" -d pixel_6 > /dev/null
+          nohup emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emu.log 2>&1 &
+          timeout 300 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done' || { tail -5 emu.log | sed 's/^/::error::/'; exit 1; }
+          adb shell settings put global window_animation_scale 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: App
+        run: |
+          set -o pipefail
+          adb install -r Electricidad-Aplicada.apk
+          mkdir s && unzip -q Electricidad-Aplicada.apk 'assets/sitio/*' -d s
+          node android/probar.js s/assets/sitio cap.png 2>&1 | tee p.log && R=0 || R=1
+          adb install -r Electricidad-Aplicada.apk > /dev/null && echo "✓ Se instala sobre la anterior" | tee -a p.log
+          grep -v "^✓.*html$" p.log | head -c 3500 | ruby -e 't=STDIN.read; puts "::notice::"+t.gsub("%","%25").gsub("\n","%0A")'
+          pip install --quiet pillow
+          for f in cap.png cap-fotos.png; do [ -f $f ] && python3 -c "
+          import base64,io,sys
+          from PIL import Image
+          i=Image.open('$f').convert('RGB'); i.thumbnail((330,740)); b=io.BytesIO(); i.save(b,'JPEG',quality=62)
+          print('::notice title=$f::'+base64.b64encode(b.getvalue()).decode())"; done
+          exit $R

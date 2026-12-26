@@ -1,0 +1,6 @@
+source "https://rubygems.org"
+
+# Lo que usa cms/build_site.rb para compilar el sitio: las versiones de cms/Gemfile.lock, sin el servidor del CMS.
+gem "kramdown", "2.5.2"
+gem "kramdown-parser-gfm", "1.1.0"
+gem "rexml", "3.4.4"
