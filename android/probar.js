@@ -5,7 +5,17 @@ const { execFileSync } = require("child_process"), fs = require("fs"), path = re
 const APP = "app.electricidadaplicada", CASA = "https://appassets.androidplatform.net/", [sitio, captura] = process.argv.slice(2);
 const adb = (...a) => execFileSync("adb", a, { maxBuffer: 1 << 26, stdio: ["ignore", "pipe", "pipe"] }), sh = (c) => adb("shell", c).toString();
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
-let fallas = 0;
+let fallas = 0, termino = false;
+// Si la app se cierra a mitad de camino, las respuestas pendientes no llegan nunca y Node terminaría como si todo estuviera bien
+function cortar(porque) {
+  if (termino) return;
+  termino = true; console.log(`✗ La prueba se cortó: ${porque}`);
+  try { console.log(adb("logcat", "-d", "-t", "4000").toString().split("\n").filter((l) => /AndroidRuntime|am_kill|lowmemorykiller|lmkd|ActivityManager.*(Kill|died|Force)|WebViewLoader|chromium|FATAL|DEBUG +:/.test(l)).slice(-25).join("\n")); } catch (e) { /* sin teléfono */ }
+  process.exit(1);
+}
+process.on("exit", (n) => { if (!termino) { console.log("✗ La prueba no llegó al final"); process.exitCode = n || 1; } });
+process.on("unhandledRejection", (e) => cortar(e.stack || e));
+const fin = () => { termino = true; process.exit(fallas ? 1 : 0); };
 const anotar = (bien, que, detalle = "") => { console.log(`${bien ? "✓" : "✗"} ${que}${detalle ? `: ${detalle}` : ""}`); if (!bien) fallas++; };
 async function hasta(segundos, f) { const tope = Date.now() + segundos * 1000; for (;;) { try { const r = await f(); if (r) return r; } catch (e) { /* todavía no */ } if (Date.now() > tope) return null; await espera(300); } }
 
@@ -14,6 +24,7 @@ async function conectar() {
   const pid = sh(`pidof ${APP}`).trim(); adb("forward", "tcp:9333", `localabstract:webview_devtools_remote_${pid}`);
   const p = (await (await fetch("http://127.0.0.1:9333/json")).json()).find((x) => x.type === "page"), ws = new WebSocket(p.webSocketDebuggerUrl);
   await new Promise((si, no) => { ws.onopen = si; ws.onerror = no; });
+  ws.onclose = () => cortar(`la app o su vista web se cerró (pid antes ${pid}, ahora ${sh(`pidof ${APP} || true`).trim() || "ninguno"})`);
   let n = 0; const pend = new Map(), eventos = [];
   ws.onmessage = ({ data }) => { const m = JSON.parse(data); if (m.id) { pend.get(m.id)(m); pend.delete(m.id); } else eventos.push(m); };
   const pedir = (method, params = {}) => new Promise((si) => { pend.set(++n, (m) => si(m.result || { error: m.error })); ws.send(JSON.stringify({ id: n, method, params })); });
@@ -32,7 +43,7 @@ const ve = () => pantalla().map((n) => n.texto).filter(Boolean).slice(0, 14).joi
   sh(`am force-stop ${APP}; pm clear ${APP}`); sh("rm -rf /sdcard/Download/*");
   console.log(`Android ${sh("getprop ro.build.version.release").trim()}, WebView ${(/versionName=(\S+)/.exec(sh("dumpsys package com.google.android.webview")) || [])[1]}`);
   sh(`am start -W -n ${APP}/.Principal --ez depurar true`);
-  const w = await hasta(40, conectar); if (!w) { anotar(false, "La app abre", arriba()); console.log(adb("logcat", "-d", "-s", "AndroidRuntime:E").toString().slice(-2500)); process.exit(1); }
+  const w = await hasta(40, conectar); if (!w) { anotar(false, "La app abre", arriba()); console.log(adb("logcat", "-d", "-s", "AndroidRuntime:E").toString().slice(-2500)); fin(); }
   const { js, ir, eventos } = w; anotar(await hasta(20, async () => (await js("return document.readyState")) === "complete"), "La app abre");
   await espera(2500); if (captura) fs.writeFileSync(captura, adb("exec-out", "screencap", "-p"));
 
@@ -68,7 +79,7 @@ const ve = () => pantalla().map((n) => n.texto).filter(Boolean).slice(0, 14).joi
   anotar(await hasta(10, async () => (await js("return Proyecto.leer().nombre")) === "Casa de prueba"), "Abre un proyecto guardado", detalle);
 
   await ir("verificacion.html"); await js("document.getElementById('archivo').click()");
-  const menu = await hasta(10, () => !arriba().startsWith(APP) && arriba()); if (captura) fs.writeFileSync(captura.replace(".png", "-fotos.png"), adb("exec-out", "screencap", "-p"));
+  const menu = await hasta(10, () => !arriba().startsWith(APP) && arriba()); await espera(2000); if (captura) fs.writeFileSync(captura.replace(".png", "-fotos.png"), adb("exec-out", "screencap", "-p"));
   anotar(menu, "Agregar fotos muestra la cámara y la galería", menu || arriba()); sh("input keyevent BACK"); await espera(1000);
   anotar(await hasta(8, () => arriba().startsWith(APP)), "Cancelar vuelve a la app", arriba());
 
@@ -80,5 +91,5 @@ const ve = () => pantalla().map((n) => n.texto).filter(Boolean).slice(0, 14).joi
 
   if (captura) { sh("input keyevent HOME"); await espera(1200); sh("input swipe 540 1900 540 500 300"); await espera(2500); fs.writeFileSync(captura.replace(".png", "-apps.png"), adb("exec-out", "screencap", "-p")); }
   const caidas = adb("logcat", "-d", "-s", "AndroidRuntime:E").toString(); anotar(!caidas.includes(APP), "Sin caídas", caidas.includes(APP) ? caidas.slice(-1500) : "");
-  console.log(fallas ? `${fallas} fallas.` : "Todo bien."); process.exit(fallas ? 1 : 0);
+  console.log(fallas ? `${fallas} fallas.` : "Todo bien."); fin();
 })();
