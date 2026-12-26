@@ -35,10 +35,10 @@ final class Prueba {
     }
 
     private func cargar(_ pagina: String) async -> Bool {
-        v.abrir(pagina)
         let url = Esquema.url(pagina)
+        v.abrir(pagina)
         return await esperar(30) {
-            guard !v.web.isLoading, v.web.url == url else { return false }
+            guard !v.web.isLoading, v.web.url?.path == url.path else { return false }
             return await js("return document.readyState") as? String == "complete"
         }
     }
@@ -54,7 +54,7 @@ final class Prueba {
         v = Ventana(conf)
 
         for p in Sitio.comun.paginas {
-            guard await cargar(p) else { anotar(false, p, "no terminó de cargar"); continue }
+            guard await cargar(p) else { anotar(false, p, "no terminó de cargar, quedó en \(v.web.url?.absoluteString ?? "nada")"); continue }
             try? await Task.sleep(nanoseconds: 400_000_000) // un respiro para los lienzos
             let r = await js("""
             const afuera = performance.getEntriesByType("resource").map((x) => x.name).filter((n) => /^https?:/.test(n));

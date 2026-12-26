@@ -14,6 +14,7 @@ final class Esquema: NSObject, WKURLSchemeHandler {
         let datos = a.map(Sitio.comun.datos) ?? Data("No existe \(url.path)".utf8)
         tarea.didReceive(HTTPURLResponse(url: url, statusCode: a == nil ? 404 : 200, httpVersion: "HTTP/1.1", headerFields: [
             "Content-Type": a?.t ?? "text/plain; charset=utf-8", "Content-Length": String(datos.count),
+            "Access-Control-Allow-Origin": "*", // WebKit lo exige para los módulos ES de un esquema propio
         ])!)
         tarea.didReceive(datos)
         tarea.didFinish()
@@ -87,7 +88,8 @@ final class Ventana: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
 
     func windowWillClose(_ n: Notification) {
         titulo = nil
-        Self.abiertas.removeAll { $0 === self }
+        // Quien cierra puede ser WebKit o la impresión, y todavía usan la ventana: se suelta en la vuelta siguiente
+        DispatchQueue.main.async { Self.abiertas.removeAll { $0 === self } }
     }
 
     // MARK: Menú
@@ -111,7 +113,7 @@ final class Ventana: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
 
     @objc private func impreso(_ op: NSPrintOperation, bien: Bool, contexto: UnsafeMutableRawPointer?) {
         imprimiendo = false
-        if cerrarAlTerminar { ventana.close() }
+        if cerrarAlTerminar { DispatchQueue.main.async { self.ventana.close() } }
     }
 
     @objc func recargar(_ s: Any?) { web.reload() }
