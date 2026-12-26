@@ -107,11 +107,7 @@ El script instala lo que falte (herramientas de Xcode, Homebrew y Ruby), compila
 
 En Linux exige Swift y Ruby ya instalados, y el binario funciona solo como servidor.
 
-Para publicar una versión se cambia el número en `app/Info.plist`, se ajusta `app/NOTAS.md` y se sube una etiqueta con ese número. GitHub Actions compila, prueba y crea la release:
-
-```sh
-git tag app-v1.0.1 && git push origin app-v1.0.1
-```
+Para publicar una versión se sube el número en `app/Info.plist`, se ajusta `app/NOTAS.md` y se lleva a `main`. GitHub Actions compila, prueba en Intel y Apple Silicon, y crea la release.
 
 ---
 

@@ -1,11 +1,15 @@
-# Compila la app de macOS y la prueba. Con una etiqueta app-vX.Y.Z, además la publica en Releases.
+# Compila la app de macOS y la prueba. En main, además publica en Releases la versión de app/Info.plist si todavía no está.
 name: App
 
 on:
   push:
     branches: ["**"]
     paths: ["app/**", ".github/workflows/app.yml"]
-    tags: ["app-v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -17,12 +21,6 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Versión
-        run: |
-          V=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" app/Info.plist)
-          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "app-v$V" ]; then
-            echo "::error::La etiqueta $GITHUB_REF_NAME no coincide con la versión $V de app/Info.plist"; exit 1
-          fi
       - name: Compilar
         run: |
           set -o pipefail
@@ -88,7 +86,7 @@ jobs:
 
   publicar:
     name: Publicar
-    if: github.ref_type == 'tag'
+    if: github.ref == 'refs/heads/main'
     needs: probar
     runs-on: ubuntu-latest
     permissions:
@@ -100,7 +98,10 @@ jobs:
           name: app-macos
           path: salida
       - run: |
-          gh release create "$GITHUB_REF_NAME" salida/* --verify-tag \
-            --title "Electricidad Aplicada ${GITHUB_REF_NAME#app-v}" --notes-file app/NOTAS.md
+          V=$(sed -n 's|.*CFBundleShortVersionString</key><string>\([^<]*\)<.*|\1|p' app/Info.plist)
+          if gh release view "app-v$V" >/dev/null 2>&1; then
+            echo "::notice::La versión $V ya está publicada. Para sacar otra, sube el número en app/Info.plist"; exit 0
+          fi
+          gh release create "app-v$V" salida/* --target "$GITHUB_SHA" --title "Electricidad Aplicada $V" --notes-file app/NOTAS.md
         env:
           GH_TOKEN: ${{ github.token }}
