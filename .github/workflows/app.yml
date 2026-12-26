@@ -24,11 +24,14 @@ jobs:
       - name: Compilar
         run: |
           set -o pipefail
-          ./app/instalar.sh --universal 2>&1 | tee compilar.log || {
-            grep -E "error:|✗" compilar.log | sort -u | head -9 | sed 's/^/::error::/'
-            echo "::error::Última línea: $(tail -1 compilar.log)"; exit 1; }
-          grep -E "warning:" compilar.log | sort -u | head -9 | sed 's/^/::warning::/' || true
+          R="$RUNNER_TEMP/compilar.log" # fuera del repositorio: ahí se contaría como un cambio sin guardar
+          ./app/instalar.sh --universal 2>&1 | tee "$R" || {
+            grep -E "error:|✗" "$R" | sort -u | head -9 | sed 's/^/::error::/'
+            echo "::error::Última línea: $(tail -1 "$R")"; exit 1; }
+          grep -E "warning:" "$R" | sort -u | head -9 | sed 's/^/::warning::/' || true
           test -x "$HOME/.local/bin/electricidad-aplicada"
+          "$HOME/.local/bin/electricidad-aplicada" --version | grep -F "(${GITHUB_SHA:0:7}" | grep -vF "+cambios" || {
+            echo "::error::--version no muestra el commit limpio"; git status --short; exit 1; }
       - name: Empaquetar
         run: |
           cd app/salida
@@ -68,6 +71,17 @@ jobs:
           if otool -L electricidad-aplicada | grep '^[[:space:]]' | grep -vE "/System/Library/|/usr/lib/"; then
             echo "::error::Depende de algo que no trae macOS"; exit 1
           fi
+      - name: Autorizar desde la terminal
+        run: |
+          MARCA="0083;00000000;Safari;00000000-0000-0000-0000-000000000000"
+          xattr -w com.apple.quarantine "$MARCA" electricidad-aplicada
+          xattr -rw com.apple.quarantine "$MARCA" "Electricidad Aplicada.app"
+          xattr -d com.apple.quarantine electricidad-aplicada
+          xattr -dr com.apple.quarantine "Electricidad Aplicada.app"
+          if xattr -lr electricidad-aplicada "Electricidad Aplicada.app" | grep quarantine; then
+            echo "::error::Quedó en cuarentena"; exit 1
+          fi
+          codesign --verify --strict electricidad-aplicada "Electricidad Aplicada.app"
       - name: Ventana
         run: |
           set -o pipefail

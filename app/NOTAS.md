@@ -1,5 +1,7 @@
 Todo el sitio en un solo ejecutable de Swift, sin conexión y sin instalar nada más: simuladores, pasos de proyecto, plantillas y componentes en 3D. Para macOS 12 o superior, Apple Silicon e Intel.
 
+**Cambios en 1.0.1:** `--version` muestra el commit exacto con que se compiló, y se agregan las instrucciones para autorizar la app desde la terminal.
+
 ### Desde la terminal
 
 ```sh
@@ -16,7 +18,11 @@ Abre la app en su ventana. También se puede partir en una página, con `./elect
 
 Descarga `Electricidad-Aplicada-macos.zip`, descomprímelo y arrastra la app a Aplicaciones.
 
-La app no está notarizada por Apple, así que macOS la bloquea la primera vez si la bajaste con el navegador. Para permitirla, intenta abrirla y luego ve a Ajustes del Sistema → Privacidad y seguridad → **Abrir igualmente**.
+La app no está notarizada por Apple, así que macOS la bloquea la primera vez si la bajaste con el navegador. Para permitirla, intenta abrirla y luego ve a Ajustes del Sistema → Privacidad y seguridad → **Abrir igualmente**. O autorízala desde la terminal:
+
+```sh
+xattr -dr com.apple.quarantine "/Applications/Electricidad Aplicada.app"
+```
 
 ### Tus datos
 
