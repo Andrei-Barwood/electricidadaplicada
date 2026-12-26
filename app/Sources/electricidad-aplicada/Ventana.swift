@@ -14,7 +14,6 @@ final class Esquema: NSObject, WKURLSchemeHandler {
         let datos = a.map(Sitio.comun.datos) ?? Data("No existe \(url.path)".utf8)
         tarea.didReceive(HTTPURLResponse(url: url, statusCode: a == nil ? 404 : 200, httpVersion: "HTTP/1.1", headerFields: [
             "Content-Type": a?.t ?? "text/plain; charset=utf-8", "Content-Length": String(datos.count),
-            "Access-Control-Allow-Origin": "*", // WebKit lo exige para los módulos ES de un esquema propio
         ])!)
         tarea.didReceive(datos)
         tarea.didFinish()

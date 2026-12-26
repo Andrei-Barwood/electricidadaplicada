@@ -65,6 +65,15 @@ archivos.each do |r, datos|
   archivos[r] = t.b
 end
 
+faltan = archivos.flat_map do |r, datos|
+  next [] unless r.end_with?(".html") || (r.end_with?(".js") && !r.start_with?("vendor/"))
+
+  t = datos.dup.force_encoding("UTF-8")
+  pide = r.end_with?(".html") ? t.scan(/<(?:script|img|link)[^>]*\s(?:src|href)="([^"#:]+)"/) : t.scan(/^\s*(?:import|export|\})[^"'\n]*from\s+['"](\.[^'"]+)['"]/)
+  pide.flatten.map { |u| File.expand_path(u.sub(/\?.*/, ""), "/#{File.dirname(r)}").delete_prefix("/") }.reject { |u| archivos[u] }.map { |u| "#{u}, que pide #{r}" }
+end
+abort "Faltan en el paquete:\n#{faltan.uniq.join("\n")}" unless faltan.empty?
+
 version = File.read(File.join(APP, "Info.plist"))[%r{CFBundleShortVersionString</key><string>([^<]+)}, 1]
 inicio = 0
 lista = archivos.sort.map do |r, d|

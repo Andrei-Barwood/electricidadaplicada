@@ -63,20 +63,6 @@ final class Prueba {
             anotar(r == "", p, r ?? "sin respuesta")
         }
 
-        // DIAGNÓSTICO TEMPORAL
-        _ = await cargar("SubstationTopologySim/index.html")
-        try? await Task.sleep(nanoseconds: 800_000_000)
-        let dx = await js("""
-        const u = "/SubstationTopologySim/src/", o = [], mal = [];
-        for (const f of ["app/application.js", "app/event-bus.js", "app/state-store.js", "editor/component-renderer.js", "editor/connection-manager.js", "editor/selection-manager.js", "editor/svg-editor.js", "main.js", "model/components.js", "model/dxf-exporter.js", "model/economic-engine.js", "model/interlocking-engine.js", "model/network-model.js", "model/reliability-engine.js", "model/sequence-of-events.js", "model/topology-presets.js", "model/topology-validator.js", "ui/economics-panel.js", "ui/presets-panel.js", "ui/properties-panel.js", "ui/reliability-panel.js", "ui/soe-panel.js", "ui/toolbar.js"]) {
-          const r = await fetch(u + f), t = await r.text();
-          try { await import(u + f); } catch (e) { mal.push(f + " [" + r.status + " " + t.length + " " + e + "]"); }
-          const b = URL.createObjectURL(new Blob([t.replace(/from\\s+(['"])(\\.[^'"]+)\\1/g, (_, q, d) => "from '" + new URL(d, new URL(u + f, location.href)).href + "'")], { type: "text/javascript" }));
-          try { await import(b); } catch (e) { o.push(f + " " + e); }
-        }
-        return "import: " + mal.join(" ; ") + " // blob: " + o.join(" ; ");
-        """) as? String
-        anotar(false, "DX", dx ?? "nada")
         _ = await cargar("cargas.html")
         _ = await js("localStorage.setItem('ea-prueba', 'sí')")
         _ = await cargar("tierra.html")

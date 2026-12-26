@@ -83,7 +83,9 @@ paso "Sitio"
 # El build reescribe archivos del repositorio, así que corre sobre una copia
 COPIA="$(mktemp -d)"
 trap 'rm -rf "$COPIA"' EXIT
-tar cf - -C "$RAIZ" --exclude ./.git --exclude ./app --exclude ./dist --exclude ./node_modules --exclude ./planos . | tar xf - -C "$COPIA"
+for x in "$RAIZ"/*; do
+  case "$(basename "$x")" in app | dist | node_modules | planos) ;; *) cp -R "$x" "$COPIA/" ;; esac
+done
 export BUNDLE_GEMFILE="$COPIA/cms/Gemfile" BUNDLE_PATH="$CACHE/gemas" BUNDLE_APP_CONFIG="$CACHE/bundle"
 bundle install --quiet
 ruby "$COPIA/cms/build_site.rb"
