@@ -105,6 +105,7 @@ jobs:
           name: apk
       - name: Firma
         run: |
+          set -o pipefail
           B=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$B/apksigner" verify --verbose --min-sdk-version 26 Electricidad-Aplicada.apk 2>&1 | tee f.log || { head -5 f.log | sed 's/^/::error::/'; exit 1; }
           "$B/zipalign" -c 4 Electricidad-Aplicada.apk
@@ -171,9 +172,9 @@ jobs:
         env:
           LLAVE: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_LLAVE || '' }}
         run: |
-          export XDG_CONFIG_HOME="$RUNNER_TEMP/llave"
-          P="$XDG_CONFIG_HOME/electricidad-aplicada/llave-android.pem"
-          trap 'rm -rf "$XDG_CONFIG_HOME"' EXIT
+          set -o pipefail
+          P="$RUNNER_TEMP/llave/llave-android.pem"
+          trap 'rm -rf "$RUNNER_TEMP/llave"' EXIT
           if [ -n "$LLAVE" ]; then
             mkdir -p "$(dirname "$P")" && (umask 077; printf '%s\n' "$LLAVE" | tr -d '\r' > "$P")
             if [ "$(openssl pkey -in "$P" -pubout 2>/dev/null)" != "$(openssl x509 -in "$P" -noout -pubkey 2>/dev/null)" ] || ! openssl x509 -in "$P" -noout 2>/dev/null; then
@@ -182,14 +183,16 @@ jobs:
           elif [ "$GITHUB_REF_NAME" = main ]; then
             echo "::warning::Falta el secreto ANDROID_LLAVE: no se publica el APK. El README explica cómo agregarlo"; exit 0
           fi
-          command -v bundle > /dev/null || sudo gem install bundler --no-document
-          bash android/instalar.sh --solo-armar
-          # Cambia la firma, pero adentro tiene que ir lo mismo que se probó
-          unzip -q probado/Electricidad-Aplicada.apk -d "$RUNNER_TEMP/probado"
-          unzip -q android/salida/Electricidad-Aplicada.apk -d "$RUNNER_TEMP/firmado"
-          diff -r "$RUNNER_TEMP/probado" "$RUNNER_TEMP/firmado" || { echo "::error::El APK no trae lo mismo que se probó"; exit 1; }
+          # Se desarma el APK que pasó las pruebas y se firma otra vez, sin tocar lo de adentro
+          APK=android/salida/Electricidad-Aplicada.apk; T="$RUNNER_TEMP/partes"
+          mkdir -p "$T"
+          unzip -q probado/Electricidad-Aplicada.apk -d "$T/todo"
+          cp -r "$T/todo" "$T/compilado" && mv "$T/compilado/assets/sitio" "$T/sitio" && rmdir "$T/compilado/assets"
+          ruby android/armar.rb "$T/compilado" "$T/sitio" "$P" "$APK"
+          unzip -q "$APK" -d "$T/firmado"
+          diff -r "$T/todo" "$T/firmado" || { echo "::error::El APK no trae lo mismo que se probó"; exit 1; }
           B=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$B/apksigner" verify --print-certs --min-sdk-version 26 android/salida/Electricidad-Aplicada.apk | tee firma.txt
+          "$B/apksigner" verify --print-certs --min-sdk-version 26 "$APK" | tee firma.txt
           echo "::notice::$(grep -i 'SHA-256' firma.txt | head -1)"
           if [ -n "$LLAVE" ]; then echo "listo=si" >> "$GITHUB_OUTPUT"; fi
       - name: Publicar
