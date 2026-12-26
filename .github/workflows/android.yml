@@ -91,6 +91,7 @@ jobs:
       matrix:
         include:
           - { android: 13, api: 33 }
+          - { android: 15, api: 35 }
           - { android: 16, api: 36 }
     steps:
       - uses: actions/checkout@v4
@@ -135,6 +136,10 @@ jobs:
           adb install -r Electricidad-Aplicada.apk > /dev/null && echo "✓ Se instala sobre la anterior" | tee -a p.log
           grep -v "^✓.*html$" p.log | head -c 3500 | ruby -e 't=STDIN.read; puts "::notice::"+t.gsub("%","%25").gsub("\n","%0A")'
           exit $R
+      - if: failure()
+        run: |
+          D=$( { adb devices | tail -n +2; pgrep -fc qemu-system || true; free -m | sed -n 2p; sudo dmesg | grep -iE "oom|killed|segfault" | tail -3; grep -vE "^(INFO|USER_INFO)" emu.log | tail -12; tail -4 emu.log; } 2>&1 | head -c 3000)
+          ruby -e 'puts "::error::Emulador: " + ARGV[0].gsub("%","%25").gsub("\n","%0A")' "$D"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
