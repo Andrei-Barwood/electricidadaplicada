@@ -179,7 +179,7 @@ La primera vez se crea una llave de firma en `~/.config/electricidad-aplicada/ll
 GitHub lo firma con el secreto `ANDROID_LLAVE`, que es ese mismo archivo. Se guarda una sola vez, desde Termux:
 
 ```sh
-pkg install -y gh && gh auth login
+pkg install -y gh && gh auth login -h github.com -p https -w
 ```
 
 ```sh

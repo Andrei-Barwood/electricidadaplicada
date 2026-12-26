@@ -15,7 +15,7 @@ function cortar(porque, codigo = 1) {
   process.exit(codigo);
 }
 process.on("exit", (n) => { if (!termino) { console.log("✗ La prueba no llegó al final"); process.exitCode = n || 1; } });
-process.on("unhandledRejection", (e) => cortar(e.stack || e));
+process.on("unhandledRejection", (e) => cortar(e.stack || e, /no devices|offline|not found|ETIMEDOUT/.test(`${e.stderr || ""}${e.code || ""}`) ? 3 : 1));
 const fin = () => { termino = true; process.exit(fallas ? 1 : 0); };
 const anotar = (bien, que, detalle = "") => { console.log(`${bien ? "✓" : "✗"} ${que}${detalle ? `: ${detalle}` : ""}`); if (!bien) fallas++; };
 async function hasta(segundos, f) { const tope = Date.now() + segundos * 1000; for (;;) { try { const r = await f(); if (r) return r; } catch (e) { /* todavía no */ } if (Date.now() > tope) return null; await espera(300); } }
