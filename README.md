@@ -73,6 +73,48 @@ Se giran, se desarman y se ven actuar.
 
 ---
 
+## App para Mac
+
+Todo el sitio en un solo ejecutable de Swift, sin conexión. Está en [Releases](https://github.com/Andrei-Barwood/electricidadaplicada/releases), para macOS 12 o superior, Apple Silicon e Intel: como `.app` o como binario suelto.
+
+```sh
+curl -L https://github.com/Andrei-Barwood/electricidadaplicada/releases/latest/download/electricidad-aplicada-macos.tar.gz | tar xz
+```
+
+```sh
+./electricidad-aplicada
+```
+
+| Orden | Qué hace |
+|---|---|
+| `electricidad-aplicada` | abre la app en su ventana |
+| `electricidad-aplicada simulador` | parte en esa página |
+| `electricidad-aplicada --servidor` | la sirve en `127.0.0.1:8417` y abre el navegador |
+| `electricidad-aplicada --probar` | abre todas las páginas y comprueba que funcionen |
+| `electricidad-aplicada --ayuda` | las demás opciones |
+
+No está notarizada por Apple. Si se baja con el navegador, macOS la bloquea la primera vez y se permite en Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente. Con `curl` no pasa.
+
+La app guarda sus datos aparte del navegador. Un proyecto se lleva de uno a otro con «Guardar proyecto» y «Abrir».
+
+### Compilarla
+
+El script instala lo que falte (herramientas de Xcode, Homebrew y Ruby), compila en `app/salida/` y deja el comando en `~/.local/bin`:
+
+```sh
+./app/instalar.sh
+```
+
+En Linux exige Swift y Ruby ya instalados, y el binario funciona solo como servidor.
+
+Para publicar una versión se cambia el número en `app/Info.plist`, se ajusta `app/NOTAS.md` y se sube una etiqueta con ese número. GitHub Actions compila, prueba y crea la release:
+
+```sh
+git tag app-v1.0.1 && git push origin app-v1.0.1
+```
+
+---
+
 ## Uso local
 
 Desde la raíz del repositorio:
@@ -166,6 +208,7 @@ SubstationTopologySim/       simulador de subestaciones, con su propio README
 componentes/                 imágenes de los siete aparatos
 vendor/                      three.js · jsPDF · html2canvas · fuente de las fórmulas
 cms/                         build del sitio y CMS local en Ruby
+app/                         app de escritorio en Swift y su instalador
 subestaciones_posts/         artículos en Markdown y su compilado
 test_*.js                    pruebas
 ```
