@@ -49,3 +49,7 @@ app/.cache/
 app/salida/
 app/Sources/CSitio/sitio.bin
 app/Sources/CSitio/sitio_largo.h
+
+# App de Android (android/instalar.sh)
+android/.cache/
+android/salida/

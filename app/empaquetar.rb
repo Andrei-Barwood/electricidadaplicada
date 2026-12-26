@@ -1,16 +1,20 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Junta el sitio compilado en un solo archivo que va dentro del binario, y deja locales p5.js y las tipografías.
-# Uso: ruby app/empaquetar.rb <dist> <carpeta de paquetes npm> <commit>
+# Deja el sitio listo para una app: sin nada de internet, con p5.js y las tipografías adentro.
+# Uso: ruby app/empaquetar.rb <dist> <carpeta de paquetes npm> <commit> [carpeta [app.js]]
 #
-# Formato: "EASITIO1", largo del índice en 8 bytes little-endian, índice JSON y los archivos, uno tras otro.
+# Sin carpeta, lo junta en un solo archivo que va dentro del binario de Mac. Con carpeta, lo escribe ahí para Android, y
+# si se da un app.js, cada página lo carga primero.
+#
+# Formato del archivo único: "EASITIO1", largo del índice en 8 bytes little-endian, índice JSON y los archivos, uno tras otro.
 
 require "digest"
+require "fileutils"
 require "json"
 
-dist, npm, commit = ARGV
-abort "Uso: ruby app/empaquetar.rb <dist> <paquetes> <commit>" unless commit
+dist, npm, commit, carpeta, script = ARGV
+abort "Uso: ruby app/empaquetar.rb <dist> <paquetes> <commit> [carpeta [app.js]]" unless commit
 
 APP = __dir__
 CSITIO = File.join(APP, "Sources", "CSitio")
@@ -55,6 +59,7 @@ caras = RANGOS.flat_map do |zona, rango|
 end
 archivos["vendor/tipografias.css"] = "#{caras.join("\n")}\n"
 
+archivos["app.js"] = File.binread(script) if script
 archivos.each do |r, datos|
   next unless r.end_with?(".html")
 
@@ -65,6 +70,7 @@ archivos.each do |r, datos|
   # Si una página nueva carga algo de internet, el paquete deja de ser autocontenido: mejor detenerse aquí
   resto = t.scan(%r{<(?:script|img|iframe|source)[^>]*\ssrc="(?:https?:)?//[^"]*"|<link(?=[^>]*rel="(?:stylesheet|icon|preload|modulepreload)")[^>]*href="(?:https?:)?//[^"]*"})
   abort "#{r} todavía carga desde internet: #{resto.join(", ")}" unless resto.empty?
+  t.sub!(/<head>/, "<head>\n  <script src=\"/app.js\"></script>") or abort "#{r} no tiene <head>" if script
   archivos[r] = t.b
 end
 
@@ -76,6 +82,16 @@ faltan = archivos.flat_map do |r, datos|
   pide.flatten.map { |u| File.expand_path(u.sub(/\?.*/, ""), "/#{File.dirname(r)}").delete_prefix("/") }.reject { |u| archivos[u] }.map { |u| "#{u}, que pide #{r}" }
 end
 abort "Faltan en el paquete:\n#{faltan.uniq.join("\n")}" unless faltan.empty?
+
+if carpeta
+  FileUtils.rm_rf(carpeta)
+  archivos.each do |r, d|
+    FileUtils.mkdir_p(File.join(carpeta, File.dirname(r)))
+    File.binwrite(File.join(carpeta, r), d)
+  end
+  puts "Sitio (#{commit}): #{archivos.size} archivos, #{(archivos.sum { |_, d| d.bytesize } / 1e6).round(1)} MB"
+  exit
+end
 
 version = File.read(File.join(APP, "Info.plist"))[%r{CFBundleShortVersionString</key><string>([^<]+)}, 1]
 inicio = 0
