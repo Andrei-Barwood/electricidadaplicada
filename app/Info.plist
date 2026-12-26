@@ -6,6 +6,7 @@
 	<key>CFBundleDisplayName</key><string>Electricidad Aplicada</string>
 	<key>CFBundleExecutable</key><string>electricidad-aplicada</string>
 	<key>CFBundleIconFile</key><string>icono</string>
+	<key>CFBundleIconName</key><string>icono</string>
 	<key>CFBundleIdentifier</key><string>app.electricidadaplicada.escritorio</string>
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 	<key>CFBundleName</key><string>Electricidad Aplicada</string>

@@ -120,7 +120,8 @@ if [ "$SISTEMA" = Darwin ]; then
   mkdir -p "$C/MacOS" "$C/Resources"
   cp "$APP/Info.plist" "$C/"
   cp "$SALIDA/$NOMBRE" "$C/MacOS/"
-  iconutil -c icns "$APP/icono/icono.iconset" -o "$C/Resources/icono.icns"
+  # Ya vienen compilados: Assets.car trae el vidrio de macOS 26 e icono.icns es para los sistemas anteriores
+  cp "$APP/icono/compilado/Assets.car" "$APP/icono/compilado/icono.icns" "$C/Resources/"
   codesign --force --sign - "$SALIDA/Electricidad Aplicada.app"
 fi
 "$SALIDA/$NOMBRE" --version

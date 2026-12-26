@@ -1,6 +1,6 @@
 Todo el sitio en un solo ejecutable de Swift, sin conexión y sin instalar nada más: simuladores, pasos de proyecto, plantillas y componentes en 3D. Para macOS 12 o superior, Apple Silicon e Intel.
 
-**Cambios en 1.0.2:** ícono nuevo, también en el Dock cuando se usa el binario suelto.
+**Cambios en 1.0.2:** ícono nuevo de Liquid Glass para macOS Tahoe, con versiones clara, oscura, teñida y transparente. También aparece en el Dock al usar el binario suelto. En Tahoe, la ventana toma el estilo nuevo del sistema.
 
 ### Desde la terminal
 

@@ -24,6 +24,8 @@ jobs:
       - name: Compilar
         run: |
           set -o pipefail
+          # Con el SDK de macOS 26 la ventana toma el estilo de Tahoe; sigue abriendo desde macOS 12
+          export DEVELOPER_DIR="$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer"
           R="$RUNNER_TEMP/compilar.log" # fuera del repositorio: ahí se contaría como un cambio sin guardar
           ./app/instalar.sh --universal 2>&1 | tee "$R" || {
             grep -E "error:|✗" "$R" | sort -u | head -9 | sed 's/^/::error::/'
@@ -54,7 +56,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mac: [macos-15-intel, macos-15]
+        mac: [macos-15-intel, macos-26] # Intel en Sequoia y Apple Silicon en Tahoe
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 20
     steps:
@@ -68,6 +70,8 @@ jobs:
           ditto -x -k Electricidad-Aplicada-macos.zip .
           lipo electricidad-aplicada -verify_arch arm64 x86_64
           codesign --verify --strict electricidad-aplicada "Electricidad Aplicada.app"
+          test "$(vtool -show-build electricidad-aplicada | awk '/minos/{print $2}' | sort -u)" = 12.0
+          test -s "Electricidad Aplicada.app/Contents/Resources/Assets.car"
           if otool -L electricidad-aplicada | grep '^[[:space:]]' | grep -vE "/System/Library/|/usr/lib/"; then
             echo "::error::Depende de algo que no trae macOS"; exit 1
           fi
