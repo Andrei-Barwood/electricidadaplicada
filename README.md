@@ -75,6 +75,11 @@ Se giran, se desarman y se ven actuar.
 
 ## App para Mac
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="app/icono/compilado/vista/Dark.png" />
+  <img src="app/icono/compilado/vista/Default.png" alt="Ícono de la app: una onda blanca en un hexágono celeste, sobre un disco dorado y un fondo violeta" width="128" />
+</picture>
+
 Todo el sitio en un solo ejecutable de Swift, sin conexión. Está en [Releases](https://github.com/Andrei-Barwood/electricidadaplicada/releases), para macOS 12 o superior, Apple Silicon e Intel: como `.app` o como binario suelto.
 
 ```sh
@@ -128,6 +133,8 @@ El script instala lo que falte (herramientas de Xcode, Homebrew y Ruby), compila
 ```sh
 ./app/instalar.sh
 ```
+
+El ícono está en `app/icono/icono.icon`, el formato de Icon Composer, y lo dibuja `node app/icono/dibujar.js`. Al subir un cambio a una rama, GitHub lo compila con Xcode 26 y guarda el resultado en `app/icono/compilado/`; por eso el script no necesita Xcode completo.
 
 En Linux exige Swift y Ruby ya instalados, y el binario funciona solo como servidor.
 

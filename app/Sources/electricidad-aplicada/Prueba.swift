@@ -48,6 +48,7 @@ final class Prueba {
         try! FileManager.default.createDirectory(at: carpeta, withIntermediateDirectories: true)
         Ventana.carpetaPrueba = carpeta
         anotar(Bundle.main.bundleIdentifier == "app.electricidadaplicada.escritorio", "Identidad", Bundle.main.bundleIdentifier ?? "ninguna")
+        anotar(iconoPropio(), "Ícono")
         // Datos en memoria: la prueba no toca los proyectos guardados de quien la corre
         let conf = Ventana.configuracion()
         conf.websiteDataStore = .nonPersistent()
@@ -88,6 +89,20 @@ final class Prueba {
         try? FileManager.default.removeItem(at: carpeta)
         print(fallas == 0 ? "Todo bien." : "\(fallas) fallas.")
         exit(fallas == 0 ? 0 : 1)
+    }
+
+    /// Mira el ícono que muestra el Dock: sobre el centro de la onda está el celeste del hexágono. El genérico es gris.
+    private func iconoPropio() -> Bool {
+        guard let icono = NSApp.applicationIconImage,
+              let mapa = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 128, pixelsHigh: 128, bitsPerSample: 8, samplesPerPixel: 4,
+                                          hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+        else { return false }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: mapa)
+        icono.draw(in: NSRect(x: 0, y: 0, width: 128, height: 128))
+        NSGraphicsContext.restoreGraphicsState()
+        guard let c = mapa.colorAt(x: 64, y: 56) else { return false } // y se cuenta desde arriba
+        return c.blueComponent > 0.7 && c.redComponent < 0.55 && c.blueComponent - c.redComponent > 0.3
     }
 
     private func esPDF(_ u: URL) -> Bool {

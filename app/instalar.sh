@@ -117,15 +117,11 @@ if [ "$SISTEMA" = Darwin ]; then
 
   paso "Electricidad Aplicada.app"
   C="$SALIDA/Electricidad Aplicada.app/Contents"
-  I="$COPIA/icono.iconset"
-  mkdir -p "$C/MacOS" "$C/Resources" "$I"
+  mkdir -p "$C/MacOS" "$C/Resources"
   cp "$APP/Info.plist" "$C/"
   cp "$SALIDA/$NOMBRE" "$C/MacOS/"
-  for t in 16 32 128 256 512; do
-    sips -s format png -z $t $t "$RAIZ/favicon.jpeg" --out "$I/icon_${t}x$t.png" >/dev/null
-    sips -s format png -z $((t * 2)) $((t * 2)) "$RAIZ/favicon.jpeg" --out "$I/icon_${t}x$t@2x.png" >/dev/null
-  done
-  iconutil -c icns "$I" -o "$C/Resources/icono.icns"
+  # Ya vienen compilados: Assets.car trae el vidrio de macOS 26 e icono.icns es para los sistemas anteriores
+  cp "$APP/icono/compilado/Assets.car" "$APP/icono/compilado/icono.icns" "$C/Resources/"
   codesign --force --sign - "$SALIDA/Electricidad Aplicada.app"
 fi
 "$SALIDA/$NOMBRE" --version
