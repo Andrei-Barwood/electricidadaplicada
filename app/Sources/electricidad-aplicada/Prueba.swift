@@ -63,6 +63,19 @@ final class Prueba {
             anotar(r == "", p, r ?? "sin respuesta")
         }
 
+        // DIAGNÓSTICO TEMPORAL
+        _ = await cargar("SubstationTopologySim/index.html")
+        try? await Task.sleep(nanoseconds: 800_000_000)
+        let dx = await js("""
+        const o = ["origen " + location.origin + " " + self.origin, "seguro " + isSecureContext, "repetida " + __fallas.join(",") + " app=" + !!window.__substationApp], u = "/SubstationTopologySim/src/";
+        for (const f of ["main.js", "model/components.js"]) {
+          try { const r = await fetch(u + f); o.push("fetch " + f + " " + r.status + " " + r.type + " " + r.headers.get("content-type") + " " + (await r.text()).length); } catch (e) { o.push("fetch " + f + " " + e); }
+          try { await import(u + f); o.push("import " + f + " bien"); } catch (e) { o.push("import " + f + " " + e); }
+        }
+        for (const c of [null, "anonymous", "use-credentials"]) o.push(await new Promise((si) => { const s = document.createElement("script"); s.type = "module"; if (c) s.crossOrigin = c; s.src = u + "model/components.js?" + c; s.onload = () => si("script " + c + " bien"); s.onerror = () => si("script " + c + " mal"); document.head.append(s); }));
+        return o.join(" ; ");
+        """) as? String
+        anotar(false, "DX", dx ?? "nada")
         _ = await cargar("cargas.html")
         _ = await js("localStorage.setItem('ea-prueba', 'sí')")
         _ = await cargar("tierra.html")
