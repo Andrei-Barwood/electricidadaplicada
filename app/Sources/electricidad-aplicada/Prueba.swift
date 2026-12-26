@@ -67,13 +67,14 @@ final class Prueba {
         _ = await cargar("SubstationTopologySim/index.html")
         try? await Task.sleep(nanoseconds: 800_000_000)
         let dx = await js("""
-        const o = ["origen " + location.origin + " " + self.origin, "seguro " + isSecureContext, "repetida " + __fallas.join(",") + " app=" + !!window.__substationApp], u = "/SubstationTopologySim/src/";
-        for (const f of ["main.js", "model/components.js"]) {
-          try { const r = await fetch(u + f); o.push("fetch " + f + " " + r.status + " " + r.type + " " + r.headers.get("content-type") + " " + (await r.text()).length); } catch (e) { o.push("fetch " + f + " " + e); }
-          try { await import(u + f); o.push("import " + f + " bien"); } catch (e) { o.push("import " + f + " " + e); }
+        const u = "/SubstationTopologySim/src/", o = [], mal = [];
+        for (const f of ["app/application.js", "app/event-bus.js", "app/state-store.js", "editor/component-renderer.js", "editor/connection-manager.js", "editor/selection-manager.js", "editor/svg-editor.js", "main.js", "model/components.js", "model/dxf-exporter.js", "model/economic-engine.js", "model/interlocking-engine.js", "model/network-model.js", "model/reliability-engine.js", "model/sequence-of-events.js", "model/topology-presets.js", "model/topology-validator.js", "ui/economics-panel.js", "ui/presets-panel.js", "ui/properties-panel.js", "ui/reliability-panel.js", "ui/soe-panel.js", "ui/toolbar.js"]) {
+          const r = await fetch(u + f), t = await r.text();
+          try { await import(u + f); } catch (e) { mal.push(f + " [" + r.status + " " + t.length + " " + e + "]"); }
+          const b = URL.createObjectURL(new Blob([t.replace(/from\\s+(['"])(\\.[^'"]+)\\1/g, (_, q, d) => "from '" + new URL(d, new URL(u + f, location.href)).href + "'")], { type: "text/javascript" }));
+          try { await import(b); } catch (e) { o.push(f + " " + e); }
         }
-        for (const c of [null, "anonymous", "use-credentials"]) o.push(await new Promise((si) => { const s = document.createElement("script"); s.type = "module"; if (c) s.crossOrigin = c; s.src = u + "model/components.js?" + c; s.onload = () => si("script " + c + " bien"); s.onerror = () => si("script " + c + " mal"); document.head.append(s); }));
-        return o.join(" ; ");
+        return "import: " + mal.join(" ; ") + " // blob: " + o.join(" ; ");
         """) as? String
         anotar(false, "DX", dx ?? "nada")
         _ = await cargar("cargas.html")
