@@ -25,10 +25,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Compilar
         run: |
-          set -o pipefail
           # Versiones fijas: el mismo código da siempre los mismos archivos
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" "build-tools;36.0.0" > /dev/null
           export ANDROID_JAR="$ANDROID_HOME/platforms/android-36/android.jar" PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
+          set -o pipefail
           bash android/compilar.sh 2>&1 | tee "$RUNNER_TEMP/c.log" || { grep -iE "error" -A2 "$RUNNER_TEMP/c.log" | head -12 | sed 's/^/::error::/'; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
