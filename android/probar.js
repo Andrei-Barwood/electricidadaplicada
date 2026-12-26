@@ -4,7 +4,7 @@
 "use strict";
 const { execFileSync } = require("child_process"), fs = require("fs"), path = require("path");
 const APP = "app.electricidadaplicada", CASA = "https://appassets.androidplatform.net/", [sitio, captura] = process.argv.slice(2);
-const adb = (...a) => execFileSync("adb", a, { maxBuffer: 1 << 26, stdio: ["ignore", "pipe", "pipe"] }), sh = (c) => adb("shell", c).toString();
+const adb = (...a) => execFileSync("adb", a, { maxBuffer: 1 << 26, timeout: 60000, stdio: ["ignore", "pipe", "pipe"] }), sh = (c) => adb("shell", c).toString();
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 let fallas = 0, termino = false;
 // Si la app se cierra a mitad de camino, las respuestas pendientes no llegan nunca y Node terminaría como si todo estuviera bien
