@@ -170,7 +170,7 @@ cd ~/electricidadaplicada && git pull && bash android/instalar.sh
 
 - **La firma es de cada teléfono.** La llave se crea la primera vez y queda en `~/.config/electricidad-aplicada/`, dentro de Termux. Si se pierde, por ejemplo al desinstalar Termux, Android no deja actualizar la app: hay que desinstalarla, y eso borra sus datos.
 - **Los datos quedan solo en la app.** Un proyecto se lleva a otro equipo con «Guardar proyecto» y «Abrir», y la práctica, con el respaldo de «Mi avance».
-- **La parte Android** está en `android/src/`. Al subir un cambio a una rama, GitHub la compila con el SDK de Google, la guarda en `android/compilado/`, arma la app dentro de Termux y la prueba en Android 13 y 16.
+- **La parte Android** está en `android/src/`. Al subir un cambio a una rama, GitHub la compila con el SDK de Google, la guarda en `android/compilado/`, arma la app dentro de Termux y la prueba en Android 13, 15 y 16.
 
 ---
 

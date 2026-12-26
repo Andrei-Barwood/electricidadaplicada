@@ -112,7 +112,7 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           export ANDROID_AVD_HOME="$HOME/.android/avd" && mkdir -p "$ANDROID_AVD_HOME"
           I="system-images;android-${{ matrix.api }};google_apis;x86_64"
-          yes | sdkmanager --install platform-tools emulator "$I" > /dev/null
+          for i in 1 2 3; do yes | sdkmanager --install platform-tools emulator "$I" > sdk.log 2>&1 && break; echo "::warning::sdkmanager: $(tail -1 sdk.log)"; sleep 15; done
           echo no | avdmanager create avd -n t -k "$I" -d pixel_6 > /dev/null
           nohup emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emu.log 2>&1 &
           timeout 300 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done' || { tail -5 emu.log | sed 's/^/::error::/'; exit 1; }
