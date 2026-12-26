@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
-rm -rf compilado
+rm -rf compilado && mkdir compilado
 
 aapt2 compile --dir res -o "$T/res.zip"
 aapt2 link -I "$ANDROID_JAR" --manifest AndroidManifest.xml --java "$T/gen" --output-to-dir -o compilado "$T/res.zip"
