@@ -53,7 +53,7 @@ jobs:
     name: Armar en Termux
     needs: compilar
     runs-on: ubuntu-24.04-arm # el mismo procesador de los teléfonos
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - run: rm -rf android/compilado
@@ -76,10 +76,15 @@ jobs:
           cp android/salida/*.apk /salida/
           E
           sed -i 's/^ *//' "$RUNNER_TEMP/termux.sh"; chmod 644 "$RUNNER_TEMP/termux.sh"
-          S=$(date +%s)
-          docker run --rm --privileged -v "$PWD:/repo:ro" -v "$PWD/salida:/salida" -v "$RUNNER_TEMP/termux.sh:/termux.sh:ro" \
-            termux/termux-docker:aarch64 bash /termux.sh 2>&1 | tee "$RUNNER_TEMP/t.log" || {
-            tail -12 "$RUNNER_TEMP/t.log" | sed 's/^/::error::/'; exit 1; }
+          # Termux baja los paquetes de un servidor al azar, y a veces toca uno que no responde: se intenta con otro
+          for i in 1 2 3; do
+            S=$(date +%s)
+            timeout 270 docker run --rm --name termux --privileged -v "$PWD:/repo:ro" -v "$PWD/salida:/salida" -v "$RUNNER_TEMP/termux.sh:/termux.sh:ro" \
+              termux/termux-docker:aarch64 bash /termux.sh 2>&1 | tee "$RUNNER_TEMP/t.log" && R=0 || R=$?
+            [ $R = 124 ] || break
+            echo "::warning::Termux no terminó en el intento $i: $(tail -1 "$RUNNER_TEMP/t.log")"; docker rm -f termux > /dev/null 2>&1 || true
+          done
+          [ $R = 0 ] || { tail -12 "$RUNNER_TEMP/t.log" | sed 's/^/::error::/'; exit 1; }
           echo "::notice::Termux: $(( $(date +%s) - S )) s en total · $(grep -E 'segunda vez|MB$|^Sitio|M$' "$RUNNER_TEMP/t.log" | tail -5 | tr '\n' ' ')"
       - uses: actions/upload-artifact@v4
         with:
