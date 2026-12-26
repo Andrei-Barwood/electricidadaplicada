@@ -11,9 +11,9 @@ permissions:
   contents: read
 
 jobs:
-  macos:
-    name: macOS
-    runs-on: macos-15
+  compilar:
+    name: Compilar
+    runs-on: macos-15-intel # hay más disponibles que Apple Silicon, y compila para ambos
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -27,32 +27,10 @@ jobs:
         run: |
           set -o pipefail
           ./app/instalar.sh --universal 2>&1 | tee compilar.log || {
-            grep -E "error:|✗" compilar.log | sort -u | head -9 | sed 's/^/::error::/'; exit 1; }
+            grep -E "error:|✗" compilar.log | sort -u | head -9 | sed 's/^/::error::/'
+            echo "::error::Última línea: $(tail -1 compilar.log)"; exit 1; }
           grep -E "warning:" compilar.log | sort -u | head -9 | sed 's/^/::warning::/' || true
-      - name: Probar
-        run: |
-          set -o pipefail
-          mkdir "$RUNNER_TEMP/solo"
-          cp app/salida/electricidad-aplicada "$RUNNER_TEMP/solo/"
-          cp -R "app/salida/Electricidad Aplicada.app" "$RUNNER_TEMP/solo/"
-          mv app/salida app/.cache "$RUNNER_TEMP/" # lo que se prueba no puede depender del repositorio
-          cd "$RUNNER_TEMP/solo"
-          lipo -archs electricidad-aplicada | tee arquitecturas.txt
-          grep -q arm64 arquitecturas.txt && grep -q x86_64 arquitecturas.txt
-          codesign --verify --strict electricidad-aplicada "Electricidad Aplicada.app"
-          otool -L electricidad-aplicada | grep -vE "^electricidad|/System/Library|/usr/lib" && { echo "::error::Depende de algo que no trae macOS"; exit 1; }
-          probar() {
-            perl -e 'alarm 240; exec @ARGV' "$1" --probar 2>&1 | tee probar.log || {
-              echo "::error::$1 no pasó la prueba. Última línea: $(tail -1 probar.log)"
-              grep "✗" probar.log | head -8 | sed 's/^/::error::/'; exit 1; }
-          }
-          probar ./electricidad-aplicada
-          probar "./Electricidad Aplicada.app/Contents/MacOS/electricidad-aplicada"
-          "$HOME/.local/bin/electricidad-aplicada" --servidor --puerto 8533 --sin-abrir &
-          sleep 2
-          curl -fsS http://127.0.0.1:8533/simulador.html | grep -q "Simulador eléctrico"
-          kill %1
-          mv "$RUNNER_TEMP/salida" "$GITHUB_WORKSPACE/app/"
+          test -x "$HOME/.local/bin/electricidad-aplicada"
       - name: Empaquetar
         run: |
           cd app/salida
@@ -68,10 +46,50 @@ jobs:
             app/salida/Electricidad-Aplicada-macos.zip
             app/salida/SHA256SUMS.txt
 
+  # Prueba lo mismo que se publica, en una máquina sin el repositorio
+  probar:
+    name: Probar en ${{ matrix.mac }}
+    needs: compilar
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-15-intel, macos-15]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-macos
+      - name: Archivos
+        run: |
+          shasum -a 256 -c SHA256SUMS.txt
+          tar xzf electricidad-aplicada-macos.tar.gz
+          ditto -x -k Electricidad-Aplicada-macos.zip .
+          lipo electricidad-aplicada -verify_arch arm64 x86_64
+          codesign --verify --strict electricidad-aplicada "Electricidad Aplicada.app"
+          if otool -L electricidad-aplicada | grep '^[[:space:]]' | grep -vE "/System/Library/|/usr/lib/"; then
+            echo "::error::Depende de algo que no trae macOS"; exit 1
+          fi
+      - name: Ventana
+        run: |
+          set -o pipefail
+          for b in ./electricidad-aplicada "./Electricidad Aplicada.app/Contents/MacOS/electricidad-aplicada"; do
+            perl -e 'alarm 240; exec @ARGV' "$b" --probar 2>&1 | tee probar.log || {
+              echo "::error::$b no pasó la prueba. Última línea: $(tail -1 probar.log)"
+              grep "✗" probar.log | head -8 | sed 's/^/::error::/'; exit 1; }
+          done
+      - name: Servidor
+        run: |
+          ./electricidad-aplicada --servidor --puerto 8533 --sin-abrir &
+          sleep 2
+          curl -fsS http://127.0.0.1:8533/simulador.html -o simulador.html
+          kill %1
+          grep -q "Simulador eléctrico" simulador.html
+
   publicar:
     name: Publicar
     if: github.ref_type == 'tag'
-    needs: macos
+    needs: probar
     runs-on: ubuntu-latest
     permissions:
       contents: write
