@@ -37,7 +37,10 @@ final class Prueba {
     private func cargar(_ pagina: String) async -> Bool {
         v.abrir(pagina)
         let url = Esquema.url(pagina)
-        return await esperar(30) { !v.web.isLoading && v.web.url == url && (await js("return document.readyState")) as? String == "complete" }
+        return await esperar(30) {
+            guard !v.web.isLoading, v.web.url == url else { return false }
+            return await js("return document.readyState") as? String == "complete"
+        }
     }
 
     func correr() async {
