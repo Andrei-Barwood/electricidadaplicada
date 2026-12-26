@@ -127,10 +127,12 @@ jobs:
           node android/probar.js s/assets/sitio cap.png 2>&1 | tee p.log && R=0 || R=1
           adb install -r Electricidad-Aplicada.apk > /dev/null && echo "✓ Se instala sobre la anterior" | tee -a p.log
           grep -v "^✓.*html$" p.log | head -c 3500 | ruby -e 't=STDIN.read; puts "::notice::"+t.gsub("%","%25").gsub("\n","%0A")'
-          pip install --quiet pillow
-          for f in cap.png cap-fotos.png; do [ -f $f ] && python3 -c "
-          import base64,io,sys
-          from PIL import Image
-          i=Image.open('$f').convert('RGB'); i.thumbnail((330,740)); b=io.BytesIO(); i.save(b,'JPEG',quality=62)
-          print('::notice title=$f::'+base64.b64encode(b.getvalue()).decode())"; done
           exit $R
+      - if: always()
+        run: pip install --quiet pillow
+      - if: always()
+        run: python3 android/ver.py cap.png
+      - if: always()
+        run: python3 android/ver.py cap-fotos.png
+      - if: always()
+        run: python3 android/ver.py cap-apps.png

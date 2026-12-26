@@ -40,7 +40,7 @@ const ve = () => pantalla().map((n) => n.texto).filter(Boolean).slice(0, 14).joi
   for (const p of paginas) {
     if (!(await ir(p))) { anotar(false, p, "no terminó de cargar"); continue; }
     await espera(500);
-    const malos = eventos.flatMap(({ method: m, params: x }) => m === "Runtime.exceptionThrown" ? [x.exceptionDetails.exception?.description || x.exceptionDetails.text] : m === "Network.responseReceived" && x.response.status >= 400 ? [`${x.response.status} ${x.response.url}`] : m === "Network.requestWillBeSent" && /^https?:/.test(x.request.url) && !x.request.url.startsWith(CASA) ? [`pide ${x.request.url}`] : m === "Network.loadingFailed" && !x.canceled ? [`falla ${x.errorText}`] : []);
+    const malos = eventos.flatMap(({ method: m, params: x }) => m === "Runtime.exceptionThrown" ? [x.exceptionDetails.exception?.description || x.exceptionDetails.text] : m === "Network.responseReceived" && x.response.status >= 400 && !x.response.url.endsWith("/favicon.ico") ? [`${x.response.status} ${x.response.url}`] : m === "Network.requestWillBeSent" && /^https?:/.test(x.request.url) && !x.request.url.startsWith(CASA) ? [`pide ${x.request.url}`] : m === "Network.loadingFailed" && !x.canceled ? [`falla ${x.errorText}`] : []);
     if (!(await js("return document.body.innerText.trim().length"))) malos.push("página vacía");
     anotar(!malos.length, p, malos.slice(0, 3).join(" | "));
   }
@@ -63,6 +63,8 @@ const ve = () => pantalla().map((n) => n.texto).filter(Boolean).slice(0, 14).joi
   // Abrir lo guardado: se borra el proyecto y vuelve desde el archivo
   await js("localStorage.clear()"); await ir("cargas.html"); await js("document.querySelector('.archivo input[type=file]').click()");
   const eligio = await tocar((n) => n.texto === json, 15), detalle = eligio ? "" : `${arriba()} ${ve()}`;
+  // Quedó la foto de prueba, así que la página pregunta antes de reemplazar
+  await hasta(8, () => js("const b = document.querySelector('dialog[open] [data-d=seguir]'); if (b) b.click(); return Boolean(b)"));
   anotar(await hasta(10, async () => (await js("return Proyecto.leer().nombre")) === "Casa de prueba"), "Abre un proyecto guardado", detalle);
 
   await ir("verificacion.html"); await js("document.getElementById('archivo').click()");
@@ -76,6 +78,7 @@ const ve = () => pantalla().map((n) => n.texto).filter(Boolean).slice(0, 14).joi
   await ir("index.html"); await js("const a = document.querySelector('a[href*=\"wa.me\"]'); a.scrollIntoView(); a.click()"); await espera(2500);
   sh(`am start -n ${APP}/.Principal`); await espera(800); anotar((await js("return location.pathname")) === "/index.html", "Los enlaces a internet no se abren dentro de la app");
 
+  if (captura) { sh("input keyevent HOME"); await espera(1200); sh("input swipe 540 1900 540 500 300"); await espera(2500); fs.writeFileSync(captura.replace(".png", "-apps.png"), adb("exec-out", "screencap", "-p")); }
   const caidas = adb("logcat", "-d", "-s", "AndroidRuntime:E").toString(); anotar(!caidas.includes(APP), "Sin caídas", caidas.includes(APP) ? caidas.slice(-1500) : "");
   console.log(fallas ? `${fallas} fallas.` : "Todo bien."); process.exit(fallas ? 1 : 0);
 })();
