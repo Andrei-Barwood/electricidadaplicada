@@ -42,3 +42,10 @@ process_toys.py
 
 # Local Netlify folder
 .netlify
+
+# App de escritorio (app/instalar.sh)
+app/.build/
+app/.cache/
+app/salida/
+app/Sources/CSitio/sitio.bin
+app/Sources/CSitio/sitio_largo.h

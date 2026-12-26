@@ -1,0 +1,107 @@
+# Compila la app de macOS y la prueba. En main, además publica en Releases la versión de app/Info.plist si todavía no está.
+name: App
+
+on:
+  push:
+    branches: ["**"]
+    paths: ["app/**", ".github/workflows/app.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  compilar:
+    name: Compilar
+    runs-on: macos-15-intel # hay más disponibles que Apple Silicon, y compila para ambos
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar
+        run: |
+          set -o pipefail
+          ./app/instalar.sh --universal 2>&1 | tee compilar.log || {
+            grep -E "error:|✗" compilar.log | sort -u | head -9 | sed 's/^/::error::/'
+            echo "::error::Última línea: $(tail -1 compilar.log)"; exit 1; }
+          grep -E "warning:" compilar.log | sort -u | head -9 | sed 's/^/::warning::/' || true
+          test -x "$HOME/.local/bin/electricidad-aplicada"
+      - name: Empaquetar
+        run: |
+          cd app/salida
+          tar czf electricidad-aplicada-macos.tar.gz electricidad-aplicada
+          ditto -c -k --keepParent "Electricidad Aplicada.app" Electricidad-Aplicada-macos.zip
+          shasum -a 256 electricidad-aplicada-macos.tar.gz Electricidad-Aplicada-macos.zip | tee SHA256SUMS.txt
+          ls -lh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-macos
+          path: |
+            app/salida/electricidad-aplicada-macos.tar.gz
+            app/salida/Electricidad-Aplicada-macos.zip
+            app/salida/SHA256SUMS.txt
+
+  # Prueba lo mismo que se publica, en una máquina sin el repositorio
+  probar:
+    name: Probar en ${{ matrix.mac }}
+    needs: compilar
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-15-intel, macos-15]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-macos
+      - name: Archivos
+        run: |
+          shasum -a 256 -c SHA256SUMS.txt
+          tar xzf electricidad-aplicada-macos.tar.gz
+          ditto -x -k Electricidad-Aplicada-macos.zip .
+          lipo electricidad-aplicada -verify_arch arm64 x86_64
+          codesign --verify --strict electricidad-aplicada "Electricidad Aplicada.app"
+          if otool -L electricidad-aplicada | grep '^[[:space:]]' | grep -vE "/System/Library/|/usr/lib/"; then
+            echo "::error::Depende de algo que no trae macOS"; exit 1
+          fi
+      - name: Ventana
+        run: |
+          set -o pipefail
+          for b in ./electricidad-aplicada "./Electricidad Aplicada.app/Contents/MacOS/electricidad-aplicada"; do
+            perl -e 'alarm 240; exec @ARGV' "$b" --probar 2>&1 | tee probar.log || {
+              echo "::error::$b no pasó la prueba. Última línea: $(tail -1 probar.log)"
+              grep "✗" probar.log | head -8 | sed 's/^/::error::/'; exit 1; }
+          done
+      - name: Servidor
+        run: |
+          ./electricidad-aplicada --servidor --puerto 8533 --sin-abrir &
+          sleep 2
+          curl -fsS http://127.0.0.1:8533/simulador.html -o simulador.html
+          kill %1
+          grep -q "Simulador eléctrico" simulador.html
+
+  publicar:
+    name: Publicar
+    if: github.ref == 'refs/heads/main'
+    needs: probar
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-macos
+          path: salida
+      - run: |
+          V=$(sed -n 's|.*CFBundleShortVersionString</key><string>\([^<]*\)<.*|\1|p' app/Info.plist)
+          if gh release view "app-v$V" >/dev/null 2>&1; then
+            echo "::notice::La versión $V ya está publicada. Para sacar otra, sube el número en app/Info.plist"; exit 0
+          fi
+          gh release create "app-v$V" salida/* --target "$GITHUB_SHA" --title "Electricidad Aplicada $V" --notes-file app/NOTAS.md
+        env:
+          GH_TOKEN: ${{ github.token }}

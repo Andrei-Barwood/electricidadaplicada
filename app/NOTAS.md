@@ -1,0 +1,25 @@
+Todo el sitio en un solo ejecutable de Swift, sin conexión y sin instalar nada más: simuladores, pasos de proyecto, plantillas y componentes en 3D. Para macOS 12 o superior, Apple Silicon e Intel.
+
+### Desde la terminal
+
+```sh
+curl -L https://github.com/Andrei-Barwood/electricidadaplicada/releases/latest/download/electricidad-aplicada-macos.tar.gz | tar xz
+```
+
+```sh
+./electricidad-aplicada
+```
+
+Abre la app en su ventana. También se puede partir en una página, con `./electricidad-aplicada simulador`, o usarla en el navegador con `./electricidad-aplicada --servidor`. Las demás opciones están en `--ayuda`.
+
+### Como app
+
+Descarga `Electricidad-Aplicada-macos.zip`, descomprímelo y arrastra la app a Aplicaciones.
+
+La app no está notarizada por Apple, así que macOS la bloquea la primera vez si la bajaste con el navegador. Para permitirla, intenta abrirla y luego ve a Ajustes del Sistema → Privacidad y seguridad → **Abrir igualmente**.
+
+### Tus datos
+
+La ventana y el navegador guardan por separado, y ninguno ve lo que tienes en electricidadaplicada.app. Para pasar un proyecto de uno a otro, usa «Guardar proyecto» y «Abrir»; para la práctica, el respaldo de «Mi avance».
+
+Material de apoyo académico. Autor: Andres Barbudo Rodriguez - Snocomm

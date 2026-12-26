@@ -1,185 +1,241 @@
 # Electricidad Aplicada
 
-Un archivo. Doce calculadoras. Un taller para las manos. Un plano.
+Siete simuladores. Diecisiete pasos de proyecto. Siete aparatos en 3D.
 
 [electricidadaplicada.app](https://electricidadaplicada.app)
 
-Snocomm. Geometría de la corriente. Cálculo en el navegador, sin servidor, sin nube. El hexágono del tablero, la malla del suelo, el vector del color, la normalización por unidad: cada panel es una figura, no un formulario.
+Snocomm. Geometría de la corriente. Todo se calcula en el navegador: sin cuenta y sin servidor propio. El proyecto acompaña una instalación eléctrica chilena desde el cuadro de cargas hasta el mantenimiento, según los pliegos RIC de la SEC, y los simuladores enseñan a montarla con las manos.
+
+Material de apoyo académico. No sustituye los pliegos vigentes, los catálogos, los ensayos en terreno ni la licencia SEC.
 
 ---
 
-## Forma
+## Simuladores
 
-`index.html` es la suite. Nada más hace falta.
+| Simulador | Qué se practica |
+|---|---|
+| [Hogar](simulador.html) | 72 conexiones domiciliarias en cuatro dificultades: 16 básicas, 22 medias, 20 avanzadas y 14 de taller. 9/12, 9/15, 9/32, 9/24, cruzamientos, timbres, enchufes y diagnóstico. |
+| [Ejecución](ejecucion.html) | El montaje completo de las 48 plantillas, de la tierra a la energización. |
+| [Industrial](industrial.html) | 38 prácticas de fuerza y mando: 24 de control y 14 de PLC, con inversión de giro, estrella-triángulo, relé térmico y variador. |
+| [Solar](simulador-solar.html) | 24 instalaciones: strings, microinversores, inyección cero, baterías, aisladas y trifásicas. |
+| [Eólico](simulador-eolico.html) | 24 instalaciones: turbina, freno, rectificador, bombeo, viento con sol y trifásicas. |
+| [Hospital](hospital.html) | 89 casos en dos aventuras, Cyberia (48) y Hob Mills × Celeste Mirage (41), con una [biblioteca](biblioteca-hospital.html) de 26 referencias. |
+| [Subestaciones](SubstationTopologySim/README.md) | 18 topologías, con enclavamientos, contingencia N-1, costos de ciclo de vida y planos en DXF. |
 
+Hogar, Industrial, Solar, Eólico y Ejecución se cablean en plano 2D o en tablero 3D. En Hogar, Industrial y Ejecución, el plano 2D está adaptado para usarlo con el dedo, en el teléfono.
+
+### Ejecución de obras
+
+Cada obra sale de su plantilla: si cambia la plantilla, cambia la práctica. Va de la cabaña de 2,9 kW a la planta de quesos de 491,1 kW, e incluye tableros trifásicos, motores, subtableros, conductores en paralelo, transferencia, sistema IT, ascensores y piscinas. Tiene cuatro modos:
+
+- **Guiado:** indica el paso que sigue.
+- **Libre:** se monta sin guía y se revisa cuando se quiera.
+- **Diagnóstico:** la obra trae una o dos fallas ocultas, de 17 tipos, que se encuentran midiendo. Cada falla tiene un código para repetirla o compartirla.
+- **Examen:** se monta una parte desde cero y las observaciones llegan al entregar. Una falta grave de seguridad impide aprobar.
+
+Las pruebas siguen el orden del RIC N°19. En [Mi avance](avance.html) están la ruta de las 48 obras, los errores que más se repiten, los exámenes, una constancia en PDF y el respaldo de la práctica.
+
+---
+
+## Proyecto eléctrico
+
+Cada paso retoma lo que se ingresó en el anterior.
+
+| Etapa | Pasos |
+|---|---|
+| **Proyecto** | [Documentos](documentos.html) que exige el RIC N°18 según la potencia · [Cargas](cargas.html), demanda y empalme · [Alimentadores](alimentadores.html), ducto y caída de tensión · [Iluminación](iluminacion.html) (RIC N°10) |
+| **Seguridad** | [Cortocircuito](cortocircuito.html) y poder de corte · Puesta a [tierra](tierra.html): sondeo, electrodo y contactos indirectos · [Protecciones](protecciones.html), coordinación y selectividad · [Emergencia](emergencia.html) (RIC N°08) |
+| **Energía** | [Solar](solar.html) (RGR N°02/2024) · [Eólica](eolica.html) (RGR N°03/2020) · [Eficiencia](eficiencia.html) en edificios (RIC N°14) |
+| **Especial** | Recintos [médicos](recintos.html), [ascensores](ascensores.html) y [piscinas](piscinas.html) (RIC N°11) |
+| **Entrega** | [Verificación](verificacion.html) inicial con fotos (RIC N°19) · [Memoria](explicativa.html) explicativa y cubicación (RIC N°18) · [Mantenimiento](mantenimiento.html), con calendario para el teléfono (RIC N°17) |
+
+Para no partir de cero hay [48 plantillas](plantillas.html) de la Región de Los Ríos, de 3 a 500 kW en baja tensión: 24 obras comunes y 24 establecimientos de salud. Sus valores son típicos y se cambian por los de cada obra.
+
+Las memorias salen en PDF, con criterio normativo, fórmula, sustitución numérica y verificación. Solar y Eólica traen datos de 16 ciudades, de Arica a Paillaco.
+
+---
+
+## Componentes en 3D
+
+Se giran, se desarman y se ven actuar.
+
+- **En la casa:** [interruptor 9/12](interruptor-912.html), [conmutador 9/24](conmutador-924.html), [automático 10 A](automatico.html) y [diferencial 30 mA](diferencial.html).
+- **En el tablero industrial:** [contactor K1](contactor.html), [relé térmico F2](rele-termico.html) y [motor trifásico M1](motor.html).
+
+---
+
+## Datos y documentos
+
+- El proyecto, la práctica y las fotos quedan solo en el navegador. Si se borran los datos del sitio, se pierden: conviene guardar una copia.
+- El proyecto se guarda y se abre como archivo JSON, con sus fotos. La práctica tiene su propio respaldo en «Mi avance» y nunca modifica el proyecto.
+- El tema día o noche sigue al sistema, o se elige a mano.
+- Las memorias en PDF, el diagrama industrial y los DXF de subestaciones llevan el crédito «Autor: Andres Barbudo Rodriguez - Snocomm».
+
+---
+
+## App para Mac
+
+Todo el sitio en un solo ejecutable de Swift, sin conexión. Está en [Releases](https://github.com/Andrei-Barwood/electricidadaplicada/releases), para macOS 12 o superior, Apple Silicon e Intel: como `.app` o como binario suelto.
+
+```sh
+curl -L https://github.com/Andrei-Barwood/electricidadaplicada/releases/latest/download/electricidad-aplicada-macos.tar.gz | tar xz
 ```
-⌂  Inicio
-✦  Magia
-∿  SEV
-▦  Malla de tierra
-☀  Iluminación
-♨  BTU
-💧 Hidráulica
-☀  Solar térmica
-⌁  Consumo
-▣  TAN / AHF
-⚡ Por Unidad (PU)
-∠  Fasores
-◐  Color HEX → HSB
+
+```sh
+./electricidad-aplicada
 ```
 
-Plantillas de 10 a 500 kW para instalaciones típicas de la Región de Los Ríos. Una plantilla llena todos los paneles a la vez. El informe PDF sale de cada servicio: A4, crédito **Autor: Andres Barbudo Rodriguez - Snocomm**.
+| Orden | Qué hace |
+|---|---|
+| `electricidad-aplicada` | abre la app en su ventana |
+| `electricidad-aplicada simulador` | parte en esa página |
+| `electricidad-aplicada --servidor` | la sirve en `127.0.0.1:8417` y abre el navegador |
+| `electricidad-aplicada --probar` | abre todas las páginas y comprueba que funcionen |
+| `electricidad-aplicada --ayuda` | las demás opciones |
 
-Material de apoyo académico. No sustituye catálogo, ensayo de tipo ni memoria de cálculo.
+No está notarizada por Apple. Si se baja con el navegador, macOS la bloquea la primera vez y se permite en Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente. Con `curl` no pasa.
 
----
+La app guarda sus datos aparte del navegador. Un proyecto se lleva de uno a otro con «Guardar proyecto» y «Abrir».
 
-## Instrumentos
+### Compilarla
 
-Cada servicio es una figura. El cálculo es la arista.
+El script instala lo que falte (herramientas de Xcode, Homebrew y Ruby), compila en `app/salida/` y deja el comando en `~/.local/bin`:
 
-### ∿ SEV — círculos concéntricos
+```sh
+./app/instalar.sh
+```
 
-El sondeo es un mandala de radio. AB/2 abre anillos en el suelo; cada L es un círculo, cada ρa un tono. Las capas H, K, A, Q son estratos de un mismo centro: resistividad que se pliega hacia adentro.
+En Linux exige Swift y Ruby ya instalados, y el binario funciona solo como servidor.
 
-Hace el arreglo Schlumberger, ρa por Pekeris y filtro de Ghosh (1971), y ajusta el modelo de capas en el cliente. Curva log-log y sección geoeléctrica.
-
-### ▦ Malla — retícula sagrada
-
-La tierra no es un punto: es una grilla. IEEE 80 dibuja el cuadrado que devuelve la falta. Paso y contacto son dos distancias en la misma tela. Rg es el silencio del nudo.
-
-Calcula ρeq, Ig, Cs, tensiones tolerables y de malla, Rg (Sverak) y sección de conductor. Vista de la grilla.
-
-### ☀ Iluminación — flor de lúmenes
-
-El recinto es un rectángulo; las luminarias, nodos de una flor. κ es la proporción del vacío útil. ΦT reparte la luz como un patrón que cabe en el plano de tarea.
-
-Método de lúmenes: CU, snap de κ, N, Ēm. Tablas UNE-EN 12464-1:2012. Plano n×n y tablero de circuitos.
-
-### 💧 Hidráulica — vesica del caudal
-
-El litro es el círculo; el metro cúbico, el cubo. 1 000 L cierran un volumen. El salto H es la vertical del vesica: dos cotas, un huso de agua. P = 9,81 · Q · H · η es la línea que cae y se vuelve potencia.
-
-Convierte L ↔ m³, caudal y potencia de pico / microhidro. Energía anual con factor de planta.
-
-### ☀ Solar térmica — calor y fase
-
-Calcula radiación solar horaria para los cuatro días representativos de las estaciones, aporte anual, horas sol equivalentes y comparación por hora. El usuario ingresa mes y día; la aplicación obtiene automáticamente el día del año `n` y calcula la declinación con `δ = 23,45° · sen[(360° / 365) · (n − 81)]`. Incluye además la inclinación óptima de paneles mediante `β = |L − δ|`, con latitud y declinación editables; la calculadora de ángulo horario y altitud solar: `H = 15°(hora solar verdadera − 12)` y `sen(βₙ) = cos(L)cos(δ)cos(H) + sen(L)sen(δ)`; y la calculadora de azimut solar `cos(φₛ) = [sen(βₙ)sen(L) − sen(δ)] / [cos(βₙ)cos(L)]`, seguida de `φₛ = arccos(cos(φₛ))`. En azimut, la fecha seleccionada calcula `δ` y un menú muestra cada hora como `hora terrestre / hora solar verdadera`, ajustada con longitud, huso UTC y ecuación del tiempo; la altitud se obtiene automáticamente para esa hora. Los parámetros de latitud, irradiancia pico, atmósfera, orientación, inclinación y superficie son editables. Incluye una animación de la esfera solar dentro de un cubo celeste. También calcula calor sensible con `Q = m · c · ΔT` y calor latente con `Q = m · L`. Incluye plantillas de calor específico para agua, hielo, vapor de agua, aluminio, vidrio, hierro, cobre y aire, además de relaciones de fusión, solidificación, vaporización, condensación, sublimación y sublimación inversa. La relación sugerida se actualiza al cambiar la plantilla de material.
-
-También convierte temperaturas entre Kelvin, Celsius y Fahrenheit desde cualquiera de las tres entradas.
-
-La suite residencial agrega plantillas de departamento, casas familiares y vivienda muy bien aislada para aproximar carga de calefacción por piso radiante, superficie activa, longitud de tubo, circuitos y caudal. Incluye además ACS solar para parejas, familias y cabañas: consumo diario, energía, superficie de colectores, número de paneles, acumulación y energía de respaldo. Son predimensionamientos académicos editables, no una memoria térmica ni una especificación de montaje.
-
-### ◒ Eficiencia energética — potencia y envolvente
-
-Incluye 24 plantillas desde 5 hasta 500 kW instalados con artefactos habituales de vivienda, comercio, servicios y proceso. Cada escenario aproxima `η = P útil / P total × 100`, potencia útil y potencia perdida o margen no utilizado mediante factores de utilización editables. La calculadora de aislamiento térmico se actualiza con la plantilla y estima transmisión, infiltración, pérdida térmica, resistencia equivalente y clasificación preliminar.
-
-### ♨ BTU — proyección de calefacción
-
-Proyecta la carga de calefacción de un recinto desde sus dimensiones, temperaturas exterior/objetivo y aislación. Entrega BTU/h, kW térmicos, joules, kWh, equivalencia de agua en libras y litros, área sugerida, plano del recinto y una propuesta preliminar de tablero eléctrico para climatización.
-
-### ⌁ Consumo — cubo de coincidencias
-
-Cada carga es un vértice. El empalme es el cubo que las contiene. La simultaneidad no es la suma: es qué aristas se tocan a la vez. La pinza lee el régimen, no el relámpago del arranque.
-
-Empalme editable. Casa-granja o plantilla 10–500 kW. Duty, kWh, frío vs total, coincidencia. Tarifa de energía.
-
-### ▣ TAN / AHF — hexágono del tablero
-
-El tablero es un hexágono cerrado: In, Icc, ΔT, forma. Proyectar es inscribir la carga en esa figura. Los armónicos H3, H5, H7 son polígonos anidados sobre la fundamental. El banco 24 V es el cubo chico al lado del grande.
-
-Proyección IEC 61439 (nodo telecom), DSP 3P+N (Clarke / THDi académico) y banco 24 V · 120 W.
-
-### ⚡ Por Unidad (PU) — normalización del sistema
-
-El sistema eléctrico es una escala. Al llevar magnitudes reales a por unidad (pu), la red multi-tensión se unifica en una sola impedancia Thévenin. La potencia base Sb y la tensión Vb fijan el pulso del cálculo.
-
-Calcula bases trifásicas (Zb, Ib), cambio de base Zpu de transformadores y generadores, impedancia de línea, cortocircuito simétrico trifásico (Icc 3φ, Scc) y diagrama unilineal (SLD) interactivo. Incluye plantillas exclusivas de subestaciones de Los Ríos basadas en la información pública de [Infotécnica del Coordinador Eléctrico Nacional](https://infotecnica.coordinador.cl/instalaciones/subestaciones); las impedancias de estudio permanecen editables y no se presentan como datos oficiales.
-
-### ∠ Fasores — el giro del complejo
-
-Un número complejo tiene dos lecturas: la arista rectangular `a + jb` y el radio fasorial `A ∠ θ`. La calculadora convierte en ambos sentidos, usando grados y `atan2` para conservar el cuadrante correcto. Incluye 24 plantillas de circuitos trifásicos (motores, transformadores, cargas Y/Δ, rectificadores, filtros e inversores), cuyos valores alimentan la calculadora y cuyo esquema se dibuja con p5.js.
-
-### ✦ Magia — la electricidad según el mago Vaelithor
-
-Catorce pisos, cuatro puntos de vista. Un taller para una niña de siete años: peldaño, disfraz, pasaporte, casita, tobogán, pasillo pegajoso, cubo, ovillo, columpio, foto. Se juega con las manos, con un adulto. No sustituye las visitas del taller; aquí el mismo taller se toca.
-
-Cincuenta y seis tutoriales en p5.js, mesa de madera, juguetes que se arrastran. El inventario de inversión y la mesa de verdad de cada rincón van al lado.
-
-### ◐ Color — hexágono de la luz
-
-El HEX es un cristal de seis caras. RGB es trinidad; HSB es el círculo: tono, saturación, brillo. Un clic copia el número. El color deja de ser pigmento y queda vector.
-
-Conversor HEX → HSB con vista previa y RGB.
+Para publicar una versión se sube el número en `app/Info.plist`, se ajusta `app/NOTAS.md` y se lleva a `main`. GitHub Actions compila, prueba en Intel y Apple Silicon, y crea la release.
 
 ---
 
-## Uso
+## Uso local
 
-Abrir `index.html` o visitar el dominio.
+Desde la raíz del repositorio:
 
-Tema día / noche según el sistema, o a mano. Las plantillas viven en la galería del inicio y en el selector de cada panel. **Exportar PDF** captura el panel activo.
+```sh
+python3 -m http.server 8000
+```
 
-Todos los documentos que genera el sitio (informes PDF, diagrama imprimible, reporte SCADA y planos DXF) llevan el crédito «Autor: Andres Barbudo Rodriguez - Snocomm».
+Luego se abre `http://localhost:8000`. El simulador de subestaciones usa módulos ES, así que necesita un servidor y no basta con abrir el archivo.
+
+No hay framework ni empaquetador. Las tipografías vienen de Google Fonts, y los simuladores de cableado cargan p5.js desde jsDelivr: sin conexión, esos no abren.
+
+---
+
+## Pruebas
+
+Se necesita Node.js; estas se corrieron con la versión 22. Cada motor de cálculo se prueba por separado:
+
+```sh
+node test_calculo_cargas.js
+```
+
+Algunas pruebas del simulador de hogar usan `jsdom`, que no viene en el repositorio:
+
+```sh
+npm install --no-save jsdom
+```
+
+Las dos más largas se pueden repartir en varias terminales con `parte/partes`. Completa, la de diagnóstico tarda varios minutos:
+
+```sh
+node test_calculo_diagnostico.js 1/8
+```
+
+```sh
+node test_montaje.js 1/4
+```
+
+Las del simulador de subestaciones:
+
+```sh
+node --test SubstationTopologySim/tests/*.test.js
+```
+
+---
+
+## Publicación
+
+El sitio se compila a `dist/`, que no se versiona. Se necesita Ruby con Bundler:
+
+```sh
+bundle install --gemfile cms/Gemfile
+```
+
+```sh
+ruby cms/build_site.rb
+```
+
+- **Todo archivo nuevo de la raíz se agrega a `ROOT_FILES`** en `cms/build_site.rb`. Si no está ahí, no se publica.
+- `index.html` es el original. El build lo copia a `electricidad-aplicada.html`, que nunca se edita a mano.
+- `wrangler.jsonc` configura Cloudflare y `netlify.toml`, Netlify. Ambos usan el mismo build.
+
+El CMS local edita los artículos de `subestaciones_posts/` y los publica con Netlify CLI. Abre en `http://127.0.0.1:4567`:
+
+```sh
+./cms/bin/cms
+```
 
 ---
 
 ## Archivo
 
 ```
-index.html                  portada: una escena 3D que se rearma al bajar
-portada.js · portada.css    figuras, cámara y estilos de la portada
-documentos.html · .js        documentos que exige el RIC N°18 según la potencia, con PDF
-cargas.html · .js · .css    cuadro de cargas, demanda y empalme; el cálculo va en calculo-cargas.js
-alimentadores.html · .js · .css  sección, ducto y caída de tensión; el cálculo va en calculo-alimentadores.js
-cortocircuito.html · .js · .css  corrientes de falla y respuesta de las protecciones; cálculo en calculo-cortocircuito.js
-tierra.html · .js · .css      sondeo, electrodo y contactos indirectos; cálculo en calculo-tierra.js
-iluminacion.html · .js · .css luminarias por recinto; cálculo en calculo-iluminacion.js
-protecciones.html · .js · .css coordinación y selectividad; cálculo en calculo-protecciones.js
-emergencia.html · .js · .css  respaldo e iluminación de seguridad (RIC N°08); cálculo en calculo-emergencia.js
-solar.html · .js · .css       generación fotovoltaica; cálculo y clima en calculo-solar.js
-eolica.html · .js · .css      generación eólica; cálculo y viento en calculo-eolica.js
-verificacion.html · .js · .css  verificación inicial (RIC N°19); criterios en calculo-verificacion.js
-explicativa.html · .js · .css   memoria explicativa (RIC N°18); distancias y cubicación en calculo-explicativa.js
-piscinas.html · .js · .css piscinas y fuentes (RIC N°11); cálculo en calculo-piscinas.js
-ascensores.html · .js · .css ascensores (RIC N°11); cálculo en calculo-ascensores.js
-recintos.html · .js · .css recintos de uso médico (RIC N°11); cálculo en calculo-recintos.js
-hospital.html · biblioteca-hospital.html  electricidad hospitalaria: motor en calculo-hospital.js, 89 casos en casos-hospital.js y referencias en biblioteca-hospital.js
-plantillas.html · selector-plantillas.js 48 instalaciones de 3 a 500 kW: 24 comunes en plantillas.js y 24 de salud en plantillas-salud.js
-eficiencia.html · .js · .css eficiencia energética en edificios (RIC N°14); cálculo en calculo-eficiencia.js
-archivo-proyecto.js           guardar y abrir proyectos como archivo JSON, con sus fotos
-mantenimiento.html · .js · .css programa de mantenimiento (RIC N°17); tareas y fechas en calculo-mantenimiento.js
-simulador-solar.html · .js · .css   24 instalaciones solares para cablear; equipos, análisis y casos en casos-solares.js
-simulador-eolico.html        24 instalaciones eólicas; usa simulador-solar.js y .css, y sus casos están en casos-eolicos.js
-memoria.js                  documento PDF de las memorias: numeración, tablas, fórmulas y crédito
-memoria-capitulos.js        desarrollo de cada capítulo, con su normativa
-formulas.js                 composición de fórmulas en el PDF
-proyecto.js · .css          menú, datos guardados y estilos comunes a los diagnósticos
-tablero3d.js · .css         tablero 3D de los simuladores: cámara, cables y manos
-plano2d.js                  plano 2D con el dedo en ambos simuladores: tamaño legible, tocar dos bornes y deslizar
-plano-equipos.js            dibujo 2D compartido por los simuladores solar, eólico y de ejecución
-ejecucion.html · .js · .css simulador de ejecución de obras desde su plantilla; cálculo en calculo-ejecucion.js y fallas ocultas en calculo-diagnostico.js
-avance.html · .js · .css    avance de la práctica: ruta, errores, constancia y respaldo; cálculo en calculo-avance.js, con el examen
-aparatos3d.js               aparatos del tablero, uno por componente del simulador
-modelo-*.js                 piezas 3D compartidas por las páginas y el tablero
-electricidad-aplicada.html  copia en sincronía
-vendor/                     html2canvas · jsPDF · three.js (subconjunto)
-netlify.toml                configuración de build y publicación Netlify
-subestaciones_posts/        entradas Markdown para #subestaciones
-cms/                        CMS Ruby local (excluido de dist/)
+index.html · portada.*       portada: una escena 3D que se rearma al bajar
+<paso>.html · .js · .css     cada paso del proyecto y cada simulador, con su página
+calculo-*.js                 motores de cálculo, sin página; cada uno se prueba en Node
+proyecto.js · .css           menú, datos guardados y estilos comunes
+archivo-proyecto.js          guardar y abrir proyectos como JSON
+plantillas.js · plantillas-salud.js · selector-plantillas.js   las 48 plantillas
+memoria.js · memoria-capitulos.js · formulas.js                memorias en PDF
+
+sketch.js                    simulador de hogar
+industrial.js                simulador industrial
+simulador-solar.js           simuladores solar y eólico
+casos-*.js                   casos solares, eólicos y hospitalarios
+plano2d.js · plano-equipos.js   plano 2D
+tablero3d.js · aparatos3d.js    tablero 3D y sus aparatos
+visor3d.js · modelo-*.js · caja-riel.js · modulo-tecla.js   piezas 3D
+
+SubstationTopologySim/       simulador de subestaciones, con su propio README
+componentes/                 imágenes de los siete aparatos
+vendor/                      three.js · jsPDF · html2canvas · fuente de las fórmulas
+cms/                         build del sitio y CMS local en Ruby
+app/                         app de escritorio en Swift y su instalador
+subestaciones_posts/         artículos en Markdown y su compilado
+test_*.js                    pruebas
 ```
 
-Un solo origen: `index.html`. La copia se mantiene con:
+Ejecución se reparte en varios motores:
 
-```sh
-cp index.html electricidad-aplicada.html
-```
+| Motor | Qué resuelve |
+|---|---|
+| `calculo-ejecucion.js` | tablero general |
+| `calculo-montaje.js` | partes de la obra y cuánto falta |
+| `calculo-hojas.js` | base común de las partes que se montan aparte |
+| `calculo-partidores.js` · `calculo-paralelo.js` | motores y conductores en paralelo |
+| `calculo-transferencia.js` · `calculo-seguridad.js` | transferencia y luz de seguridad |
+| `calculo-salas.js` · `calculo-especiales.js` | salas médicas, ascensores y piscinas |
+| `calculo-pruebas.js` · `calculo-diagnostico.js` | pruebas, energización y fallas ocultas |
+| `calculo-avance.js` | ruta, examen, constancia y respaldo |
 
-Para gestionar y publicar artículos en `#subestaciones` vía Netlify CLI:
+### Fuera de la portada
 
-```sh
-./cms/bin/cms
-```
+- `magia/`: el taller del mago Vaelithor, con 14 pisos y 56 tutoriales en p5.js para jugar con un adulto. Se copia al publicar, pero hoy ninguna página lo carga.
+- `subestaciones_posts/`: los artículos se compilan, pero la portada actual no los muestra.
+- `planos/`: 13 planos isométricos en DXF, 8 domiciliarios y 5 industriales, con sus generadores en Python (`ezdxf`). No se publica.
+- `scada_ruby/`: prototipo de SCADA en Sinatra. Hoy simula los datos; la lectura Modbus del PLC está pendiente. No se publica.
+
+### Bitácoras y hojas de ruta
+
+- [Simulador de ejecución](hoja_de_ruta_simulador_de_ejecucion.md): los doce prompts, todos listos, y las reglas de construcción.
+- [Simulador de hogar](hoja_de_ruta_de_prompts_simulador_el_ctrico.md)
+- [Planos isométricos](planos/hoja_de_ruta_prompts_isometricos_dxf.md)
+- [Subestaciones](bitacora_substat_1.md)
+- [Magia](bitacora%20magia.md)
 
 ---
 
