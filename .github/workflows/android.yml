@@ -1,15 +1,17 @@
 # Compila la parte Android, arma la app dentro de Termux igual que en el teléfono y la prueba en emuladores.
-# No publica nada: la app se arma y se firma en cada teléfono con android/instalar.sh.
+# En main, además publica el APK de la versión de android/AndroidManifest.xml si todavía no está. Lo firma con el secreto
+# ANDROID_LLAVE, que es la llave del teléfono: así el APK publicado actualiza la app armada en Termux.
 name: Android
 
 on:
   push:
-    branches-ignore: [main]
+    branches: ["**"]
     paths: ["android/**", "app/sitio.sh", "app/empaquetar.rb", "app/Gemfile*", ".github/workflows/android.yml"]
+  workflow_dispatch:
 
 concurrency:
   group: android-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -40,6 +42,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add android/compilado
           git diff --cached --quiet && exit 0
+          if [ "$GITHUB_REF_NAME" = main ]; then
+            echo "::error::android/compilado no corresponde al código. Sube el cambio por una rama para que se compile"; exit 1
+          fi
           git commit -m "Compila la parte Android de la app"
           git pull --rebase origin "$GITHUB_REF_NAME"
           git push origin "HEAD:$GITHUB_REF_NAME"
@@ -146,3 +151,56 @@ jobs:
           name: capturas-android-${{ matrix.android }}
           path: cap*.png
           if-no-files-found: ignore
+
+  # En las ramas hace lo mismo con una llave de mentira, sin publicar
+  publicar:
+    name: Publicar APK
+    needs: probar
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: probado
+      - name: Firmar
+        id: firmar
+        env:
+          LLAVE: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_LLAVE || '' }}
+        run: |
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/llave"
+          P="$XDG_CONFIG_HOME/electricidad-aplicada/llave-android.pem"
+          trap 'rm -rf "$XDG_CONFIG_HOME"' EXIT
+          if [ -n "$LLAVE" ]; then
+            mkdir -p "$(dirname "$P")" && (umask 077; printf '%s\n' "$LLAVE" | tr -d '\r' > "$P")
+            if [ "$(openssl pkey -in "$P" -pubout 2>/dev/null)" != "$(openssl x509 -in "$P" -noout -pubkey 2>/dev/null)" ] || ! openssl x509 -in "$P" -noout 2>/dev/null; then
+              echo "::error::El secreto ANDROID_LLAVE no es el archivo llave-android.pem completo"; exit 1
+            fi
+          elif [ "$GITHUB_REF_NAME" = main ]; then
+            echo "::warning::Falta el secreto ANDROID_LLAVE: no se publica el APK. El README explica cómo agregarlo"; exit 0
+          fi
+          command -v bundle > /dev/null || sudo gem install bundler --no-document
+          bash android/instalar.sh --solo-armar
+          # Cambia la firma, pero adentro tiene que ir lo mismo que se probó
+          unzip -q probado/Electricidad-Aplicada.apk -d "$RUNNER_TEMP/probado"
+          unzip -q android/salida/Electricidad-Aplicada.apk -d "$RUNNER_TEMP/firmado"
+          diff -r "$RUNNER_TEMP/probado" "$RUNNER_TEMP/firmado" || { echo "::error::El APK no trae lo mismo que se probó"; exit 1; }
+          B=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$B/apksigner" verify --print-certs --min-sdk-version 26 android/salida/Electricidad-Aplicada.apk | tee firma.txt
+          echo "::notice::$(grep -i 'SHA-256' firma.txt | head -1)"
+          if [ -n "$LLAVE" ]; then echo "listo=si" >> "$GITHUB_OUTPUT"; fi
+      - name: Publicar
+        if: github.ref == 'refs/heads/main' && steps.firmar.outputs.listo == 'si'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' android/AndroidManifest.xml)
+          if gh release view "android-v$V" > /dev/null 2>&1; then
+            echo "::notice::La versión $V ya está publicada. Para sacar otra, sube versionCode y versionName en android/AndroidManifest.xml"; exit 0
+          fi
+          # Sin marcarla como la última: el enlace releases/latest es el de la app de Mac
+          gh release create "android-v$V" android/salida/Electricidad-Aplicada.apk --target "$GITHUB_SHA" --latest=false \
+            --title "Electricidad Aplicada $V para Android" --notes-file android/NOTAS.md

@@ -144,9 +144,15 @@ Para publicar una versión se sube el número en `app/Info.plist`, se ajusta `ap
 
 ## App para Android
 
-El teléfono arma la app desde un clon de este repositorio, en [Termux](https://termux.dev), y la instala con su ícono. Funciona sin conexión, no pide ningún permiso y sirve desde Android 8. No necesita Java ni el SDK.
+Todo el sitio en una app de 2,3 MB, con su ícono, sin conexión y sin pedir ningún permiso. Sirve desde Android 8.
 
-La primera vez:
+Se descarga en [Releases](https://github.com/Andrei-Barwood/electricidadaplicada/releases?q=android&expanded=true): se abre `Electricidad-Aplicada.apk` en el teléfono y se acepta instalar desde el navegador. Si Play Protect avisa que no conoce la app, se elige instalar de todas formas. Para ponerla en la barra de abajo, se mantiene apretado su ícono y se arrastra.
+
+Los datos quedan solo en la app. Un proyecto se lleva a otro equipo con «Guardar proyecto» y «Abrir», y la práctica, con el respaldo de «Mi avance».
+
+### Armarla en el teléfono
+
+También se puede armar desde un clon, en [Termux](https://termux.dev), sin Java ni el SDK:
 
 ```sh
 pkg upgrade -y && pkg install -y git
@@ -160,17 +166,31 @@ git clone --depth 1 https://github.com/Andrei-Barwood/electricidadaplicada ~/ele
 bash ~/electricidadaplicada/android/instalar.sh
 ```
 
-Al final se abre el instalador de Android. Pide permiso para instalar apps desde Termux: se acepta y se vuelve atrás. Si Play Protect avisa que no conoce la app, se elige instalar de todas formas.
-
-Para actualizarla sin perder los datos:
+Al final se abre el instalador de Android, que pide permiso para instalar desde Termux. Para actualizarla sin perder los datos:
 
 ```sh
 cd ~/electricidadaplicada && git pull && bash android/instalar.sh
 ```
 
-- **La firma es de cada teléfono.** La llave se crea la primera vez y queda en `~/.config/electricidad-aplicada/`, dentro de Termux. Si se pierde, por ejemplo al desinstalar Termux, Android no deja actualizar la app: hay que desinstalarla, y eso borra sus datos.
-- **Los datos quedan solo en la app.** Un proyecto se lleva a otro equipo con «Guardar proyecto» y «Abrir», y la práctica, con el respaldo de «Mi avance».
-- **La parte Android** está en `android/src/`. Al subir un cambio a una rama, GitHub la compila con el SDK de Google, la guarda en `android/compilado/`, arma la app dentro de Termux y la prueba en Android 13, 15 y 16.
+La primera vez se crea una llave de firma en `~/.config/electricidad-aplicada/llave-android.pem`. Android solo actualiza una app firmada con la misma llave: para pasar de una armada con otra llave a la de Releases, o al revés, hay que desinstalarla, y eso borra sus datos.
+
+### Publicar el APK
+
+GitHub lo firma con el secreto `ANDROID_LLAVE`, que es ese mismo archivo. Se guarda una sola vez, desde Termux:
+
+```sh
+pkg install -y gh && gh auth login
+```
+
+```sh
+gh secret set ANDROID_LLAVE -R Andrei-Barwood/electricidadaplicada < ~/.config/electricidad-aplicada/llave-android.pem
+```
+
+La llave no se comparte ni se sube al repositorio: quien la tenga puede publicar actualizaciones que los teléfonos aceptarían como propias.
+
+Para sacar una versión se suben `versionCode` y `versionName` en `android/AndroidManifest.xml`, se ajusta `android/NOTAS.md` y se lleva a `main`. GitHub la arma dentro de Termux, la prueba en Android 13, 15 y 16, y publica el APK.
+
+El código está en `android/src/`. Al subir un cambio a una rama, GitHub lo compila con el SDK de Google y lo guarda en `android/compilado/`.
 
 ---
 
