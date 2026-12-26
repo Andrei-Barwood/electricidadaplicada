@@ -110,9 +110,14 @@ const ve = () => pantalla().map((n) => n.texto).filter(Boolean).slice(0, 14).joi
   if (captura) { sh("input keyevent HOME"); await espera(1200); sh("input swipe 540 1900 540 500 300"); await espera(2500); fs.writeFileSync(captura.replace(".png", "-apps.png"), adb("exec-out", "screencap", "-p")); }
   // Android puede cerrar la app por memoria mientras se elige la carpeta: el archivo tiene que llegar igual
   sh(`am start -n ${APP}/.Principal`); await espera(1000); await ir("cargas.html"); await js("new jspdf.jsPDF().text('tres', 20, 20).save('tres.pdf')");
-  if (await hasta(20, panel)) { aProposito = true; sh(`am kill ${APP}; sleep 1; p=$(pidof ${APP}) && su 0 kill -9 $p; true`); await espera(1500); }
+  let antes = "";
+  if (await hasta(20, panel)) {
+    // El sistema solo cierra apps ya detenidas, que alcanzaron a guardar su estado
+    await hasta(25, () => /state=STOPPED/.test(sh(`dumpsys activity activities | grep -A40 "Hist .*${APP}/.Principal"`)));
+    antes = sh(`dumpsys activity activities | grep -A60 "Hist .*${APP}/.Principal" | grep -oE "state=[A-Z]+|mHaveState=[a-z]+|launchMode=[0-9]+" | sort -u | tr "\\n" " "; su 0 ls -l /data/data/${APP}/cache | grep guardar; true`); aProposito = true; sh(`am kill ${APP}; sleep 1; p=$(pidof ${APP}) && su 0 kill -9 $p; true`); await espera(1500);
+  }
   const murio = !sh(`pidof ${APP} || true`).trim(), tres = (await aceptar()) && (await llego("tres.pdf"));
-  const entero = murio && tres && sh("cat /sdcard/Download/tres.pdf").includes("(tres) Tj"); anotar(entero, "Guarda aunque Android haya cerrado la app", entero ? "" : `${murio ? "" : "no se cerró; "}${tres ? "" : sh("ls -l /sdcard/Download")}`);
+  const entero = murio && tres && sh("cat /sdcard/Download/tres.pdf").includes("(tres) Tj"); anotar(entero, "Guarda aunque Android haya cerrado la app", entero ? "" : `${murio ? "" : "no se cerró; "}${tres ? "" : `${antes} | ${sh(`stat -c "%n %s" /sdcard/Download/tres.pdf; su 0 ls -l /data/data/${APP}/cache | grep guardar; logcat -d | grep -E "am_|ActivityTaskManager|Principal|electricidadaplicada" | tail -14`)}`}`);
   const caidas = adb("logcat", "-d", "-s", "AndroidRuntime:E").toString(); anotar(!caidas.includes(APP), "Sin caídas", caidas.includes(APP) ? caidas.slice(-1500) : "");
   console.log(fallas ? `${fallas} fallas.` : "Todo bien."); fin();
 })();
