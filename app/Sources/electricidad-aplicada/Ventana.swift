@@ -232,6 +232,9 @@ final class Aplicacion: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ n: Notification) {
+        if Bundle.main.bundleURL.pathExtension != "app", let a = Sitio.comun.buscar("icono.png") {
+            NSApp.applicationIconImage = NSImage(data: Sitio.comun.datos(a)) // la .app ya trae el suyo
+        }
         if probar { Task { await Prueba().correr() }; return }
         Ventana(Ventana.configuracion()).abrir(pagina)
         NSApp.activate(ignoringOtherApps: true)

@@ -1,6 +1,6 @@
 Todo el sitio en un solo ejecutable de Swift, sin conexión y sin instalar nada más: simuladores, pasos de proyecto, plantillas y componentes en 3D. Para macOS 12 o superior, Apple Silicon e Intel.
 
-**Cambios en 1.0.1:** `--version` muestra el commit exacto con que se compiló, y se agregan las instrucciones para autorizar la app desde la terminal.
+**Cambios en 1.0.2:** ícono nuevo, también en el Dock cuando se usa el binario suelto.
 
 ### Desde la terminal
 

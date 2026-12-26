@@ -36,6 +36,9 @@ poner.("licencias/p5.txt", "p5", "license.txt")
 poner.("licencias/fraunces.txt", "fraunces", "LICENSE")
 poner.("licencias/ibm-plex-sans.txt", "ibm-plex-sans", "LICENSE")
 
+# El binario suelto no tiene Resources: su ícono del Dock viaja con el sitio
+archivos["icono.png"] = File.binread(File.join(APP, "icono", "icono.iconset", "icon_512x512.png"))
+
 # Las mismas familias que pide el sitio a Google Fonts. El navegador baja latin-ext solo si aparece un carácter suyo.
 RANGOS = {
   "latin-ext" => "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF",

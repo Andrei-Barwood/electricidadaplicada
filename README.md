@@ -129,6 +129,8 @@ El script instala lo que falte (herramientas de Xcode, Homebrew y Ruby), compila
 ./app/instalar.sh
 ```
 
+El ícono es el icosaedro truncado de la portada, visto de frente a un hexágono. Se calcula y se dibuja con `node app/icono/dibujar.js`, que necesita Playwright; solo hace falta correrlo si se cambia el diseño.
+
 En Linux exige Swift y Ruby ya instalados, y el binario funciona solo como servidor.
 
 Para publicar una versión se sube el número en `app/Info.plist`, se ajusta `app/NOTAS.md` y se lleva a `main`. GitHub Actions compila, prueba en Intel y Apple Silicon, y crea la release.
