@@ -90,7 +90,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { android: 14, api: 34 }
+          - { android: 13, api: 33 }
           - { android: 16, api: 36 }
     steps:
       - uses: actions/checkout@v4
@@ -109,6 +109,7 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd" && mkdir -p "$ANDROID_AVD_HOME"
           I="system-images;android-${{ matrix.api }};google_apis;x86_64"
           yes | sdkmanager --install platform-tools emulator "$I" > /dev/null
           echo no | avdmanager create avd -n t -k "$I" -d pixel_6 > /dev/null
