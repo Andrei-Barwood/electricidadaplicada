@@ -1,5 +1,6 @@
 /* Prueba la app instalada en un teléfono o emulador conectado por adb: abre todas las páginas y usa los paneles de Android.
-   Uso: node android/probar.js <sitio> [captura.png]     (Node 22 o superior; cierra y borra los datos de la app) */
+   Uso: node android/probar.js <sitio> [captura.png]     (Node 22 o superior; borra los datos de la app y la carpeta Download)
+   Termina con 1 si algo falla y con 3 si se perdió la conexión con el teléfono. */
 "use strict";
 const { execFileSync } = require("child_process"), fs = require("fs"), path = require("path");
 const APP = "app.electricidadaplicada", CASA = "https://appassets.androidplatform.net/", [sitio, captura] = process.argv.slice(2);
@@ -7,11 +8,11 @@ const adb = (...a) => execFileSync("adb", a, { maxBuffer: 1 << 26, stdio: ["igno
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 let fallas = 0, termino = false;
 // Si la app se cierra a mitad de camino, las respuestas pendientes no llegan nunca y Node terminaría como si todo estuviera bien
-function cortar(porque) {
+function cortar(porque, codigo = 1) {
   if (termino) return;
   termino = true; console.log(`✗ La prueba se cortó: ${porque}`);
   try { console.log(adb("logcat", "-d", "-t", "4000").toString().split("\n").filter((l) => /AndroidRuntime|am_kill|lowmemorykiller|lmkd|ActivityManager.*(Kill|died|Force)|WebViewLoader|chromium|FATAL|DEBUG +:/.test(l)).slice(-25).join("\n")); } catch (e) { /* sin teléfono */ }
-  process.exit(1);
+  process.exit(codigo);
 }
 process.on("exit", (n) => { if (!termino) { console.log("✗ La prueba no llegó al final"); process.exitCode = n || 1; } });
 process.on("unhandledRejection", (e) => cortar(e.stack || e));
@@ -24,7 +25,10 @@ async function conectar() {
   const pid = sh(`pidof ${APP}`).trim(); adb("forward", "tcp:9333", `localabstract:webview_devtools_remote_${pid}`);
   const p = (await (await fetch("http://127.0.0.1:9333/json")).json()).find((x) => x.type === "page"), ws = new WebSocket(p.webSocketDebuggerUrl);
   await new Promise((si, no) => { ws.onopen = si; ws.onerror = no; });
-  ws.onclose = () => cortar(`la app o su vista web se cerró (pid antes ${pid}, ahora ${sh(`pidof ${APP} || true`).trim() || "ninguno"})`);
+  ws.onclose = () => {
+    let ahora; try { ahora = sh(`pidof ${APP} || true`).trim() || "ninguno"; } catch (e) { return cortar(`se perdió la conexión con el teléfono: ${String(e.stderr).trim()}`, 3); }
+    cortar(`la app o su vista web se cerró (pid antes ${pid}, ahora ${ahora})`);
+  };
   let n = 0; const pend = new Map(), eventos = [];
   ws.onmessage = ({ data }) => { const m = JSON.parse(data); if (m.id) { pend.get(m.id)(m); pend.delete(m.id); } else eventos.push(m); };
   const pedir = (method, params = {}) => new Promise((si) => { pend.set(++n, (m) => si(m.result || { error: m.error })); ws.send(JSON.stringify({ id: n, method, params })); });

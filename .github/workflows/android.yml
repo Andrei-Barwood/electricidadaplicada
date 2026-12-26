@@ -124,15 +124,17 @@ jobs:
           set -o pipefail
           adb install -r Electricidad-Aplicada.apk
           mkdir s && unzip -q Electricidad-Aplicada.apk 'assets/sitio/*' -d s
-          node android/probar.js s/assets/sitio cap.png 2>&1 | tee p.log && R=0 || R=1
+          for i in 1 2 3; do
+            node android/probar.js s/assets/sitio cap.png 2>&1 | tee p.log && R=0 || R=$?
+            [ $R = 3 ] || break # el emulador a veces suelta la conexión recién encendido: eso no es de la app
+            echo "::warning::El emulador se desconectó en el intento $i"; adb wait-for-device; sleep 40
+          done
           adb install -r Electricidad-Aplicada.apk > /dev/null && echo "✓ Se instala sobre la anterior" | tee -a p.log
           grep -v "^✓.*html$" p.log | head -c 3500 | ruby -e 't=STDIN.read; puts "::notice::"+t.gsub("%","%25").gsub("\n","%0A")'
           exit $R
       - if: always()
-        run: pip install --quiet pillow
-      - if: always()
-        run: python3 android/ver.py cap.png
-      - if: always()
-        run: python3 android/ver.py cap-fotos.png
-      - if: always()
-        run: python3 android/ver.py cap-apps.png
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-android-${{ matrix.android }}
+          path: cap*.png
+          if-no-files-found: ignore

@@ -142,6 +142,38 @@ Para publicar una versión se sube el número en `app/Info.plist`, se ajusta `ap
 
 ---
 
+## App para Android
+
+El teléfono arma la app desde un clon de este repositorio, en [Termux](https://termux.dev), y la instala con su ícono. Funciona sin conexión, no pide ningún permiso y sirve desde Android 8. No necesita Java ni el SDK.
+
+La primera vez:
+
+```sh
+pkg upgrade -y && pkg install -y git
+```
+
+```sh
+git clone --depth 1 https://github.com/Andrei-Barwood/electricidadaplicada ~/electricidadaplicada
+```
+
+```sh
+bash ~/electricidadaplicada/android/instalar.sh
+```
+
+Al final se abre el instalador de Android. Pide permiso para instalar apps desde Termux: se acepta y se vuelve atrás. Si Play Protect avisa que no conoce la app, se elige instalar de todas formas.
+
+Para actualizarla sin perder los datos:
+
+```sh
+cd ~/electricidadaplicada && git pull && bash android/instalar.sh
+```
+
+- **La firma es de cada teléfono.** La llave se crea la primera vez y queda en `~/.config/electricidad-aplicada/`, dentro de Termux. Si se pierde, por ejemplo al desinstalar Termux, Android no deja actualizar la app: hay que desinstalarla, y eso borra sus datos.
+- **Los datos quedan solo en la app.** Un proyecto se lleva a otro equipo con «Guardar proyecto» y «Abrir», y la práctica, con el respaldo de «Mi avance».
+- **La parte Android** está en `android/src/`. Al subir un cambio a una rama, GitHub la compila con el SDK de Google, la guarda en `android/compilado/`, arma la app dentro de Termux y la prueba en Android 13 y 16.
+
+---
+
 ## Uso local
 
 Desde la raíz del repositorio:
@@ -235,7 +267,8 @@ SubstationTopologySim/       simulador de subestaciones, con su propio README
 componentes/                 imágenes de los siete aparatos
 vendor/                      three.js · jsPDF · html2canvas · fuente de las fórmulas
 cms/                         build del sitio y CMS local en Ruby
-app/                         app de escritorio en Swift y su instalador
+app/                         app de Mac en Swift, su instalador y la preparación del sitio para ambas apps
+android/                     app de Android y su instalador para Termux
 subestaciones_posts/         artículos en Markdown y su compilado
 test_*.js                    pruebas
 ```
