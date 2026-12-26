@@ -40,7 +40,8 @@ import java.util.Map;
 public final class Principal extends Activity {
     /** Dominio que Android reserva para esto. Da un origen seguro y fijo, y con él se guardan los datos: no cambiarlo. */
     private static final String CASA = "appassets.androidplatform.net";
-    private static final int GUARDAR = 1, ELEGIR = 2;
+    /** Desde GUARDAR en adelante, cada guardado usa un número propio: así dos seguidos no se mezclan. */
+    private static final int ELEGIR = 1, GUARDAR = 100;
     private static final Map<String, String> TIPOS = new HashMap<>();
 
     static {
@@ -53,7 +54,6 @@ public final class Principal extends Activity {
     private WebView web, hoja;
     private ValueCallback<Uri[]> elegidos;
     private Uri foto;
-    private File porGuardar;
 
     @Override
     protected void onCreate(Bundle estado) {
@@ -217,31 +217,37 @@ public final class Principal extends Activity {
             foto = null;
             if (elegidos != null) elegidos.onReceiveValue(lista);
             elegidos = null;
-        } else if (que == GUARDAR && porGuardar != null) {
+        } else if (que >= GUARDAR) {
+            File listo = porGuardar(que);
             if (como == RESULT_OK && datos != null && datos.getData() != null) {
-                try (InputStream de = new FileInputStream(porGuardar); OutputStream a = getContentResolver().openOutputStream(datos.getData(), "wt")) {
+                try (InputStream de = new FileInputStream(listo); OutputStream a = getContentResolver().openOutputStream(datos.getData(), "wt")) {
                     copiar(de, a);
                     avisar("Guardado");
                 } catch (IOException | RuntimeException e) {
                     avisar("No se pudo guardar: " + e.getMessage());
                 }
             }
-            porGuardar.delete();
-            porGuardar = null;
+            listo.delete();
         }
+    }
+
+    /** El archivo espera en el caché mientras se elige la carpeta. Se encuentra por su número aunque Android haya reiniciado la app. */
+    private File porGuardar(int numero) {
+        return new File(getCacheDir(), "guardar-" + numero);
     }
 
     // ---------- Lo que llama android/web/app.js ----------
 
     private final class Telefono {
-        private File archivo;
+        private int numero = GUARDAR + (int) (System.currentTimeMillis() / 1000 % 60000); // Android admite hasta 65535
+        private String nombre;
         private OutputStream salida;
 
         @JavascriptInterface
-        public void empezar(String nombre) throws IOException {
+        public void empezar(String como) throws IOException {
             if (salida != null) salida.close();
-            archivo = new File(getCacheDir(), new File(nombre).getName());
-            salida = new FileOutputStream(archivo);
+            nombre = new File(como).getName();
+            salida = new FileOutputStream(porGuardar(++numero));
         }
 
         @JavascriptInterface
@@ -253,13 +259,12 @@ public final class Principal extends Activity {
         public void terminar() throws IOException {
             salida.close();
             salida = null;
-            File listo = archivo;
-            String tipo = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension(listo.getName()));
+            int este = numero;
+            String titulo = nombre, tipo = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension(titulo));
             runOnUiThread(() -> {
-                porGuardar = listo;
                 try {
                     startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                        .setType(tipo == null ? "application/octet-stream" : tipo).putExtra(Intent.EXTRA_TITLE, listo.getName()), GUARDAR);
+                        .setType(tipo == null ? "application/octet-stream" : tipo).putExtra(Intent.EXTRA_TITLE, titulo), este);
                 } catch (ActivityNotFoundException e) {
                     avisar("Este teléfono no tiene dónde guardar archivos");
                 }

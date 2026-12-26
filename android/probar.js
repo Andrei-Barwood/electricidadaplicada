@@ -69,8 +69,21 @@ const ve = () => pantalla().map((n) => n.texto).filter(Boolean).slice(0, 14).joi
   js("window.__c = confirm('¿Seguir?')"); const toco = await tocar((n) => n.id === "android:id/button1", 10);
   anotar(toco && (await js("return window.__c")) === true, "Diálogos", toco ? "" : ve());
 
-  const guardar = async (accion, nombre) => { await js(accion); const t = await tocar((n) => /^(save|guardar)$/i.test(n.texto) || n.id === "android:id/button1"), f = `/sdcard/Download/${nombre}`; const hay = t && (await hasta(10, () => Number(sh(`stat -c %s ${f} 2>/dev/null`)) > 0)); anotar(hay, `Guarda ${nombre}`, hay ? "" : `${arriba()} ${ve()}`); return hay ? sh(`head -c 60 ${f}`) : ""; };
+  // Un toque se puede perder si el teléfono va lento: se repite hasta que el panel se cierra, como haría una persona
+  const panel = () => /documentsui/.test(arriba()), tarea = () => (/topResumedActivity=ActivityRecord\{(\S+)/.exec(sh("dumpsys activity activities")) || [])[1];
+  async function aceptar() {
+    if (!(await hasta(20, panel))) return false;
+    const este = tarea();
+    for (let i = 0; i < 6; i++) { await tocar((n) => /^(save|guardar)$/i.test(n.texto) || n.id === "android:id/button1", 15); if (await hasta(5, () => tarea() !== este)) return true; }
+    return false;
+  }
+  const llego = (nombre) => hasta(10, () => Number(sh(`stat -c %s "/sdcard/Download/${nombre}" 2>/dev/null || true`)) > 0);
+  const guardar = async (accion, nombre) => { await js(accion); const hay = (await aceptar()) && (await llego(nombre)); anotar(hay, `Guarda ${nombre}`, hay ? "" : `${arriba()} ${ve()}`); return hay ? sh(`head -c 60 "/sdcard/Download/${nombre}"`) : ""; };
   anotar((await guardar("new jspdf.jsPDF().text('Prueba', 20, 20).save('memoria.pdf')", "memoria.pdf")).startsWith("%PDF"), "El PDF llega entero");
+  // Dos guardados seguidos abren dos paneles, uno sobre otro: cada uno debe llevar lo suyo
+  await js("for (const n of ['uno', 'dos']) new jspdf.jsPDF().text(n, 20, 20).save(n + '.pdf')"); await espera(4000);
+  const dos = (await aceptar()) && (await aceptar()) && (await llego("uno.pdf")) && (await llego("dos.pdf"));
+  anotar(dos && ["uno", "dos"].every((n) => sh(`cat /sdcard/Download/${n}.pdf`).includes(`(${n}) Tj`)), "Dos guardados seguidos llegan enteros", dos ? "" : `${sh("ls -l /sdcard/Download")} ${arriba()}`);
   await js("Proyecto.guardar({ nombre: 'Casa de prueba' })");
   const json = `casa-de-prueba-${await js("const d = new Date(), dos = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`")}.json`;
   anotar((await guardar("document.querySelector('[data-a=guardar]').click()", json)).includes("electricidad-aplicada"), "El proyecto llega entero");
@@ -94,6 +107,11 @@ const ve = () => pantalla().map((n) => n.texto).filter(Boolean).slice(0, 14).joi
   sh(`am start -n ${APP}/.Principal`); await espera(800); anotar((await js("return location.pathname")) === "/index.html", "Los enlaces a internet no se abren dentro de la app");
 
   if (captura) { sh("input keyevent HOME"); await espera(1200); sh("input swipe 540 1900 540 500 300"); await espera(2500); fs.writeFileSync(captura.replace(".png", "-apps.png"), adb("exec-out", "screencap", "-p")); }
+  // Android puede cerrar la app por memoria mientras se elige la carpeta: el archivo tiene que llegar igual
+  sh(`am start -n ${APP}/.Principal`); await espera(1000); await ir("cargas.html"); await js("new jspdf.jsPDF().text('tres', 20, 20).save('tres.pdf')");
+  if (await hasta(20, panel)) { termino = true; sh(`am kill ${APP}`); await espera(1500); }
+  const murio = !sh(`pidof ${APP} || true`).trim(), tres = (await aceptar()) && (await llego("tres.pdf"));
+  const entero = murio && tres && sh("cat /sdcard/Download/tres.pdf").includes("(tres) Tj"); anotar(entero, "Guarda aunque Android haya cerrado la app", entero ? "" : `${murio ? "" : "no se cerró; "}${tres ? "" : sh("ls -l /sdcard/Download")}`);
   const caidas = adb("logcat", "-d", "-s", "AndroidRuntime:E").toString(); anotar(!caidas.includes(APP), "Sin caídas", caidas.includes(APP) ? caidas.slice(-1500) : "");
   console.log(fallas ? `${fallas} fallas.` : "Todo bien."); fin();
 })();
