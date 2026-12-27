@@ -1,0 +1,83 @@
+/* ==========================================================================
+   Patio 3D - SubstationTopologySim
+   Usa tablero3d.css del sitio, con los colores de este simulador.
+   ========================================================================== */
+
+.patio3d {
+  --cyan: var(--color-accent);
+  --panel-2: var(--color-bg-surface);
+  --line: var(--color-border-medium);
+  --text: var(--color-text-primary);
+  --muted: var(--color-text-secondary);
+  position: absolute;
+  inset: var(--top-nav-height) 0 0;
+  height: auto;
+}
+
+.patio3d .t3-lienzo canvas { display: block; width: 100% !important; height: 100% !important; }
+.patio3d .t3-lienzo:focus { outline: none; }
+.patio3d .t3-lienzo:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+
+/* En 3D sobran el plano y sus barras de desplazamiento */
+.canvas-container.en-3d > .canvas-viewport { visibility: hidden; }
+.canvas-container.en-3d > .canvas-nav-bar,
+.canvas-container.en-3d .solo-2d { display: none; }
+.canvas-container.en-3d .canvas-floating-controls { right: 12px; bottom: 12px; z-index: 3; }
+.patio3d .t3-mandos { right: 150px; }
+
+/* Nombres: discretos, para leer el patio sin tapar los equipos */
+.patio3d .t3-rotulos span:not([hidden]) { display: flex; }
+.patio3d .t3-rotulos span,
+html[data-theme="day"] .patio3d .t3-rotulos span {
+  flex-direction: column;
+  align-items: center;
+  padding: 2px 7px;
+  background: color-mix(in srgb, var(--color-bg-surface) 88%, transparent);
+  border: 1px solid var(--color-border-subtle);
+  color: var(--color-text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.patio3d .t3-rotulos b { font-weight: 500; }
+.patio3d .t3-rotulos em { font-style: normal; font-weight: 600; color: var(--color-text-secondary); }
+.patio3d .t3-rotulos em.malo { color: var(--color-state-closed); }
+.patio3d .t3-rotulos em.bien { color: var(--color-state-open); }
+.patio3d .t3-rotulos em.ojo { color: var(--color-warning); }
+html[data-theme="day"] .patio3d .t3-rotulos em.ojo { color: #8a6d0b; }
+.patio3d .t3-rotulos span.elegido { border-color: var(--color-accent); box-shadow: 0 0 0 1px var(--color-accent); }
+
+.patio3d .t3-aviso { max-width: min(560px, calc(100% - 170px)); font-size: 13px; line-height: 1.4; }
+.patio3d .t3-aviso.bloqueo { border-color: var(--color-danger); }
+.patio3d .patio-maniobra { border-color: var(--color-accent); color: var(--color-accent); font-weight: 600; }
+.patio3d .patio-maniobra[hidden] { display: none; }
+
+.patio-leyenda {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  margin: 0;
+  padding: 8px 12px;
+  list-style: none;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-bg-surface) 88%, transparent);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.7;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.patio-leyenda:empty { display: none; }
+.patio-leyenda i { display: inline-block; width: 16px; height: 4px; margin-right: 8px; border-radius: 2px; vertical-align: middle; }
+.patio-leyenda i.muerto { background: #8391a8; }
+
+@media (max-width: 680px) {
+  .patio3d { height: auto; }
+  .patio3d .t3-mandos { right: 8px; }
+  .patio3d .t3-aviso { left: 8px; top: 8px; max-width: calc(100% - 16px); }
+  .patio-leyenda { right: 8px; top: 62px; padding: 5px 9px; font-size: 11px; line-height: 1.6; }
+  .patio3d .t3-rotulos span { font-size: 11px; }
+  .canvas-container.en-3d .canvas-floating-controls { right: 8px; bottom: 112px; flex-direction: column; }
+  .canvas-container.en-3d .canvas-floating-controls .btn { min-width: 40px; min-height: 40px; }
+}

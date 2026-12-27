@@ -20,6 +20,8 @@ import { laminaA1 } from '../model/lamina-a1.js';
 import { TOPOLOGY_PRESET_KEYS, TOPOLOGY_PRESETS_METADATA } from '../model/topology-presets.js';
 import { SequenceOfEvents } from '../model/sequence-of-events.js';
 import { InterlockingEngine } from '../model/interlocking-engine.js';
+import { crearPatio, hay3D } from '../vista3d/patio.js';
+import { lugarLibre } from '../vista3d/disposicion.js';
 
 export class Application {
   constructor() {
@@ -111,6 +113,8 @@ export class Application {
     this.initTabs();
     this.initPalette();
     this.subscribeGlobalEvents();
+    this.initVista3D(canvasContainer);
+    this.initPanelesAngostos();
 
     if (this.presetsPanel) {
       this.presetsPanel.selectAndLoadPreset(TOPOLOGY_PRESET_KEYS.SINGLE_BUS);
@@ -185,6 +189,11 @@ export class Application {
 
       // Clic directo para añadir al centro de la vista
       item.addEventListener('click', () => {
+        if (this.patio?.activa) {
+          const { x, y } = this.patio.centro();
+          this.agregarEnPatio(type, x, y);
+          return;
+        }
         const { x, y, zoom } = this.stateStore.viewport;
         const rect = this.svgEditor.svg.getBoundingClientRect();
         const centerWorldX = (-x + rect.width / 2) / zoom;
@@ -193,7 +202,7 @@ export class Application {
         const snappedX = this.svgEditor.snap(centerWorldX);
         const snappedY = this.svgEditor.snap(centerWorldY);
 
-        const newComp = createComponent(type, {
+        const newComp = this.networkModel.createFreeComponent(type, {
           x: snappedX,
           y: snappedY
         });
@@ -205,11 +214,54 @@ export class Application {
   }
 
   /**
+   * Agrega un equipo centrado en un punto del patio, en el lugar libre más cercano, y lo deja seleccionado.
+   */
+  agregarEnPatio(type, x, y) {
+    const comp = this.networkModel.createFreeComponent(type, { x: 0, y: 0 });
+    const { width, height } = comp.dimensions;
+    comp.position = lugarLibre(this.networkModel, comp, this.svgEditor.snap(x - width / 2), this.svgEditor.snap(y - height / 2));
+    this.networkModel.addComponent(comp);
+    this.selectionManager.select(comp.id);
+  }
+
+  /**
+   * En una pantalla angosta los paneles laterales se abren encima del patio, uno a la vez.
+   */
+  initPanelesAngostos() {
+    const lados = ['izq', 'der'].map((l) => ({ boton: document.getElementById(`btn-panel-${l}`), panel: document.getElementById(`panel-${l}`) })).filter((l) => l.boton && l.panel);
+    const abrir = (cual) => lados.forEach((l) => { const si = l === cual; l.panel.classList.toggle('abierto', si); l.boton.setAttribute('aria-expanded', String(si)); });
+    lados.forEach((l) => l.boton.addEventListener('click', () => abrir(l.panel.classList.contains('abierto') ? null : l)));
+    document.getElementById('canvas-container').addEventListener('pointerdown', (e) => { if (!e.target.closest('.canvas-top-navbar')) abrir(null); });
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape') abrir(null); });
+    // Al elegir un equipo o una topología se vuelve al patio, que es donde se ve el resultado
+    lados[0]?.panel.addEventListener('click', (e) => { if (e.target.closest('.palette-item, .preset-card-btn')) abrir(null); });
+  }
+
+  /**
+   * Vista 3D: el mismo modelo, dibujado como patio. Sin las bibliotecas del sitio o sin WebGL queda el plano 2D.
+   */
+  initVista3D(contenedor) {
+    const boton = document.getElementById('btn-vista');
+    if (!boton || !hay3D()) return;
+    this.patio = crearPatio({
+      contenedor, boton, networkModel: this.networkModel, stateStore: this.stateStore, eventBus: this.eventBus,
+      selectionManager: this.selectionManager, svgEditor: this.svgEditor, interlockingEngine: this.interlockingEngine
+    });
+    if (!this.patio) return;
+    document.getElementById('quick-btn-zoom-fit')?.addEventListener('click', () => { if (this.patio.activa) this.patio.centrar(); });
+  }
+
+  /**
    * Escucha eventos globales entre módulos.
    */
   subscribeGlobalEvents() {
+    this.svgEditor.alSoltar = (type, x, y) => (this.patio?.activa ? this.patio.enPlano(x, y) : null);
     this.eventBus.on('editor:drop-component', ({ type, position }) => {
-      const newComp = createComponent(type, {
+      if (this.patio?.activa) {
+        this.agregarEnPatio(type, position.x, position.y);
+        return;
+      }
+      const newComp = this.networkModel.createFreeComponent(type, {
         x: position.x,
         y: position.y
       });

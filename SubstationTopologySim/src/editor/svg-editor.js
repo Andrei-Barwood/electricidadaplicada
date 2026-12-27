@@ -51,7 +51,8 @@ export class SvgEditor {
    * Inicializa la estructura interna del SVG y la rejilla.
    */
   initSvg() {
-    this.container.innerHTML = '';
+    // El contenedor ya trae la barra de topologías y los controles flotantes: el plano va detrás de ellos
+    this.container.querySelectorAll(':scope > .canvas-viewport, :scope > .canvas-nav-bar').forEach((o) => o.remove());
 
     this.svg = document.createElementNS(SVG_NS, 'svg');
     this.svg.setAttribute('class', 'canvas-viewport');
@@ -95,7 +96,7 @@ export class SvgEditor {
     this.viewportGroup.appendChild(this.componentsLayer);
 
     this.svg.appendChild(this.viewportGroup);
-    this.container.appendChild(this.svg);
+    this.container.prepend(this.svg);
 
     this.initNavBars();
     this.applyViewportTransform();
@@ -562,7 +563,8 @@ export class SvgEditor {
       const type = e.dataTransfer.getData('application/substation-component-type');
       if (!type) return;
 
-      const worldPos = this.screenToWorld(e.clientX, e.clientY);
+      // En la vista 3D el punto sale del suelo del patio
+      const worldPos = this.alSoltar?.(type, e.clientX, e.clientY) || this.screenToWorld(e.clientX, e.clientY);
       const snappedPos = {
         x: this.snap(worldPos.x),
         y: this.snap(worldPos.y)

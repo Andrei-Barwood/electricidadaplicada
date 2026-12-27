@@ -7,41 +7,50 @@
 
 ## 1. Resumen de la Aplicación
 
-**SubstationTopologySim** es una plataforma frontend de simulación interactiva diseñada para la docencia universitaria y la pre-ingeniería de sistemas eléctricos de potencia. Implementa en Vanilla ES Modules (sin dependencias externas de empaquetado ni frameworks pesados) los siguientes módulos de ingeniería:
+**SubstationTopologySim** es una plataforma frontend de simulación interactiva diseñada para la docencia universitaria y la pre-ingeniería de sistemas eléctricos de potencia. Implementa en Vanilla ES Modules (sin empaquetado ni frameworks) los siguientes módulos de ingeniería:
 
-1. **Editor Unifilar SVG Interactivo:**
+1. **Patio 3D** (`src/vista3d/`)**:**
+   - El unifilar acostado en el suelo, con barras, interruptores, seccionadores, transformadores, fuentes y alimentadores en sus tres fases.
+   - Usa el mismo modelo que el plano: lo que se arma u opera en una vista está en la otra. El botón «Ver plano 2D» cambia entre ellas.
+   - Conductores con el color de su tensión. La corriente avanza solo donde hay consumo, y lo que está sin tensión queda gris.
+   - Se opera tocando el mando del equipo, con el botón Abrir o Cerrar, o con el teclado: flechas para recorrer, Enter para operar, Suprimir para borrar.
+   - Si el enclavamiento bloquea una maniobra, marca el interruptor que hay que abrir primero. En bypass, abrir con carga dibuja el arco.
+   - «Equipos críticos» marca los que, si fallan solos, dejan carga sin servicio.
+   - Las medidas son ilustrativas. No sirve para medir distancias eléctricas ni reemplaza el plano de disposición.
+   - Necesita `vendor/three.min.js`, `visor3d.js` y `tablero3d.css`, de la raíz del sitio. Sin ellos, o sin WebGL, queda el plano 2D.
+2. **Editor Unifilar SVG Interactivo:**
    - Lienzo vectorial con pan continuo, zoom dinámico centrado en cursor y ajuste a rejilla CAD de 20 px (*Snap to Grid*).
    - Biblioteca normalizada de equipos primarios con doble codificación accesible (color + estados IEC `I`/`O`/`MTO` + corte dieléctrico visible).
-2. **Modelo Eléctrico y Cableado Manhattan:**
+3. **Modelo Eléctrico y Cableado Manhattan:**
    - Grafo de red explícito con terminales polares por activo.
    - Enrutamiento ortogonal dinámico a 90° para ramas y conductores.
    - Validador topológico por exploración de grafos (BFS) para propagación de energización y detección automática de deslastre de carga.
-3. **Catálogo de 18 Topologías Normalizadas (IEEE / IEC / CIGRE):**
-   - **Transmisión AT / EAT (9 Esquemas):** Barra Simple (220 kV), Barra Principal y Transferencia (220 kV), Barra Seccionada / Partida (220 kV), Doble Barra con Acoplamiento Bus Tie (220 kV), Doble Barra con Transferencia / Triple Barra (220 kV), Barra en Anillo 4-CB (220 kV), Barra en Anillo Ampliado 6-CB (220 kV), Interruptor y Medio $1\,\frac{1}{2}$ CB (500 kV), Doble Barra con Doble Interruptor (500 kV).
+4. **Catálogo de 18 Topologías Normalizadas (IEEE / IEC / CIGRE):**
+   - **Transmisión AT / EAT (9 Esquemas):** Barra Simple (220 kV), Barra Principal y Transferencia (220 kV), Barra Seccionada / Partida (220 kV), Doble Barra con Acoplamiento Bus Tie (220 kV), Doble Barra con Transferencia / Triple Barra (220 kV), Barra en Anillo 4-CB (220 kV), Barra en Anillo Ampliado 6-CB (220 kV), Interruptor y Medio $1\,\frac{1}{2}$ CB (220 kV), Doble Barra con Doble Interruptor (220 kV).
    - **Distribución MT y Compactas (5 Esquemas):** Puente en H / *H-Scheme* (66/23 kV), Puente de Línea con Seccionamiento (66/23 kV), Doble Radial con Transferencia Automática ATS (23 kV), Distribución Urbana en Bucle Abierto (23 kV), Subestación Encapsulada GIS en $\text{SF}_6$ (110/23 kV).
    - **Renovables e Industria Crítica (4 Esquemas):** Colectora Parque Solar Fotovoltaico con GSU (23/110 kV), Evacuación Parque Eólico con STATCOM (33/220 kV), Industrial Pesada Minera/Siderúrgica con mitigación de flicker (220/23 kV), Data Center Tier IV con redundancia activa 2N (23 kV).
    - Pestañas de filtrado por categoría (`Todas`, `Transmisión`, `Distribución`, `Industria`), buscador en tiempo real, distintivos de tensión/confiabilidad y ficha técnica comparativa con ventajas, limitaciones y multiplicador CAPEX.
-4. **Motor de Enclavamientos de Seguridad Operacional (IEC 62271-102):**
+5. **Motor de Enclavamientos de Seguridad Operacional (IEC 62271-102):**
    - Bloqueo estricto de maniobras de seccionadores bajo carga.
    - Secuencia segura de energización y consignación de seguridad LOTO (`OUT_OF_SERVICE`).
    - Modo Bypass / Override de contingencia con auditoría.
    - Registro cronológico SOE (*Sequence of Events*) de alta resolución exportable a CSV.
-5. **Motor de Contingencias N-1 y Confiabilidad Probabilística (IEEE 493 / CIGRE):**
+6. **Motor de Contingencias N-1 y Confiabilidad Probabilística (IEEE 493 / CIGRE):**
    - Simulación iterativa de desconexión N-1 de cada activo de patio.
    - Cálculo cuantitativo de EENS (MWh/año), LOLE (horas/año) y LOLP.
    - Identificación automática de contingencias críticas y peor caso.
-   - Benchmark comparativo automático entre las 6 topologías.
-6. **Evaluación Tecnoeconómica de Ciclo de Vida (LCC / TAC):**
+   - Benchmark comparativo automático entre las 18 topologías.
+7. **Evaluación Tecnoeconómica de Ciclo de Vida (LCC / TAC):**
    - Desglose de inversión inicial (CAPEX) electromecánico, civil (30%), control/SCADA (15%) e ingeniería (8%).
    - Escalamiento exponencial no lineal de costos en transformadores ($S^{0.75} \cdot V^{0.40}$).
    - Gastos operativos y de mantenimiento anuales (OPEX).
    - Penalización por costo de falla regulatoria CENS ($\text{VoLL} = 2{,}000\text{ USD/MWh}$).
    - Costo Anualizado Comparable (TAC) mediante Factor de Recuperación de Capital (CRF).
-7. **Láminas A1 en DXF y PDF:**
+8. **Láminas A1 en DXF y PDF:**
    - Un ZIP con el unifilar en PDF A1 y en un DXF con su presentación A1, escrito con ezdxf (`src/model/lamina-a1.js` y `../laminas.js`).
    - Capas por nivel de tensión, y tablas de equipos con su estado, confiabilidad N-1 y costo de ciclo de vida.
    - Las ramas no cruzan los equipos ni se montan entre sí. Lo que está encimado en el editor se separa en la lámina.
-8. **Exportador DXF R12 de respaldo**, para cuando esta carpeta se sirve sola, sin el resto del sitio:
+9. **Exportador DXF R12 de respaldo**, para cuando esta carpeta se sirve sola, sin el resto del sitio:
    - Generación de planos técnicos según estándar universal AutoCAD R11/R12 (AC1009).
    - Capas disciplinarias (`0_BARRAS`, `0_EQUIPOS`, `0_CONEXIONES`, `0_TEXTOS`) y cromáticas según nivel de tensión (ACI).
    - Transformación geométrica paramétrica SVG a WCS de CAD sin inversión de espejo.
@@ -65,7 +74,7 @@ Visite `http://localhost:3000` en su navegador.
 ```bash
 npm test
 ```
-Ejecuta la suite completa de 55 pruebas unitarias y de integración sobre Node.js test runner nativo (`node:test`).
+Ejecuta las pruebas unitarias y de integración con el test runner de Node (`node:test`). La del patio en un navegador es `test_patio3d.js`, en la raíz del sitio.
 
 ---
 
@@ -86,14 +95,19 @@ SubstationTopologySim/
 │   ├── model/
 │   │   ├── components.js        # Fábricas, parámetros de confiabilidad y modelo de activos
 │   │   ├── network-model.js     # Grafo eléctrico de componentes y ramas galvánicas
-│   │   ├── topology-presets.js  # Definición paramétrica de las 6 topologías IEEE/IEC
+│   │   ├── topology-presets.js  # Definición paramétrica de las 18 topologías IEEE/IEC
 │   │   ├── topology-validator.js# Algoritmo BFS de propagación y deslastre de carga
 │   │   ├── interlocking-engine.js# Lógica de interbloqueos de seguridad (IEC 62271-102)
 │   │   ├── sequence-of-events.js# Registro cronológico SOE de eventos con sellado temporal
 │   │   ├── reliability-engine.js# Motor de contingencias N-1, EENS, LOLE y LOLP
 │   │   ├── economic-engine.js   # Evaluación tecnoeconómica LCC, CAPEX, OPEX, CENS y TAC
+│   │   ├── recorrido.js         # Por dónde pasa cada rama, para la lámina A1 y el patio 3D
 │   │   ├── lamina-a1.js         # Lámina A1 del unifilar, con sus tablas
 │   │   └── dxf-exporter.js      # Generador vectorial ASCII DXF para planos CAD
+│   ├── vista3d/
+│   │   ├── disposicion.js       # Dónde va cada equipo y cada conductor del patio. Solo cálculo
+│   │   ├── piezas.js            # Los equipos en 3D
+│   │   └── patio.js             # La escena, la cámara y el uso con ratón, dedos y teclado
 │   ├── editor/
 │   │   ├── svg-editor.js        # Controlador del lienzo SVG, pan, zoom y transformaciones
 │   │   ├── component-renderer.js# Renderizado vectorial SVG de aparamenta y terminales
@@ -110,17 +124,19 @@ SubstationTopologySim/
 │       ├── tokens.css           # Variables de diseño (colores SCADA, niveles de tensión, espaciados)
 │       ├── layout.css           # Estructura espacial de paneles flexibles
 │       ├── editor.css           # Estilos del lienzo SVG, cuadrícula y selección
+│       ├── patio.css            # Patio 3D
 │       └── components.css       # Estilos visuales de tarjetas, inspectores, tablas y KPIs
 └── tests/
     ├── components.test.js       # Verificación del modelo de datos de componentes
     ├── network-model.test.js    # Verificación del grafo eléctrico y conexiones
     ├── topology-validator.test.js # Verificación de BFS y flujo de energización
-    ├── topology-presets.test.js # Verificación de los 6 esquemas normalizados
+    ├── topology-presets.test.js # Verificación de los 18 esquemas normalizados
     ├── interlocking.test.js     # Verificación de reglas IEC 62271-102 y SOE
     ├── reliability.test.js      # Verificación del motor N-1, EENS y LOLE
     ├── economics.test.js        # Verificación de LCC, CAPEX, OPEX y TAC
     ├── dxf-exporter.test.js     # Verificación de primitivas CAD y capas DXF
     ├── lamina-a1.test.js        # Láminas A1 de las 18 topologías
+    ├── vista3d.test.js          # Disposición del patio 3D de las 18 topologías
     └── integration-release.test.js # Pruebas de integración E2E y esquinas numéricas
 ```
 

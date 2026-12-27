@@ -43,7 +43,7 @@
   --voltage-220kv: #0ED1FF;
   --voltage-110kv: #E3CA75;
   --voltage-66kv:  #92C21D;
-  --voltage-23kv:  #A5E1FA;
+  --voltage-23kv:  #C99BFF;
   --voltage-13kv:  #5A64BF;
   --voltage-default: #0ED1FF;
 
@@ -129,7 +129,7 @@ html[data-theme="day"] {
   --voltage-220kv: #0284c7;
   --voltage-110kv: #CEB143;
   --voltage-66kv:  #6A882F;
-  --voltage-23kv:  #0891b2;
+  --voltage-23kv:  #8B3FC9;
   --voltage-13kv:  #485199;
   --voltage-default: #0284c7;
 

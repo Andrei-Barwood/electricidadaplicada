@@ -5,8 +5,11 @@
    ========================================================================== */
 
 .canvas-viewport {
+  position: absolute;
+  top: var(--top-nav-height);
+  left: 0;
   width: 100%;
-  height: 100%;
+  height: calc(100% - var(--top-nav-height));
   display: block;
   cursor: crosshair;
 }
@@ -243,7 +246,11 @@
   display: flex;
   align-items: center;
   gap: var(--space-sm);
+  min-width: 0;
 }
+
+.canvas-top-navbar { gap: var(--space-sm); }
+.canvas-top-navbar .btn { flex-shrink: 0; white-space: nowrap; }
 
 .canvas-nav-label {
   font-size: 11px;
@@ -254,6 +261,8 @@
 }
 
 .nav-select {
+  min-width: 0;
+  text-overflow: ellipsis;
   background-color: var(--color-bg-surface-elevated);
   border: 1px solid var(--color-border-medium);
   border-radius: var(--radius-sm);
@@ -273,6 +282,7 @@
 
 .canvas-nav-actions {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: var(--space-xs);
 }
