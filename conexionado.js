@@ -1,14 +1,16 @@
 /* Tabla de conexionado: compara lo que está cableado con lo que pide el plano, conductor por conductor. Solo cálculo, sin página.
    plan y real son listas de { a, b, papel, mat }: a y b, los bornes; papel, la función del conductor, y mat, su material. internos son los pares de
-   bornes que un aparato ya trae unidos por dentro, como los de una barra. El orden del plano es el orden en que conviene cablear. */
+   bornes que un aparato ya trae unidos por dentro, como los de una barra. El orden del plano es el orden en que conviene cablear.
+   Si real es null no hay nada cableado que comparar: la tabla sale lista para marcarla en terreno. */
 const Conexionado = (() => {
   "use strict";
 
-  const ESTADOS = { si: ["Coincide", "COINCIDE"], otro: ["Otro conductor", "EQUIVALE"], igual: ["Equivale", "EQUIVALE"], falta: ["Falta", "REVISAR"], fuera: ["Fuera del plano", "REVISAR"] };
+  const ESTADOS = { si: ["Coincide", "COINCIDE"], otro: ["Otro conductor", "EQUIVALE"], igual: ["Equivale", "EQUIVALE"], falta: ["Falta", "REVISAR"], fuera: ["Fuera del plano", "REVISAR"], pend: ["Por marcar", "TEXTOS"] };
   const nodos = (pares) => { const p = new Map(), raiz = (n) => { while (p.has(n)) n = p.get(n); return n; }; pares.forEach(([a, b]) => { const x = raiz(a), y = raiz(b); if (x !== y) p.set(x, y); }); return raiz; };
   const lista = (l) => (l.length > 1 ? `${l.slice(0, -1).join(", ")} y ${l[l.length - 1]}` : `${l[0]}`);
 
   function comparar({ plan, real, internos = [] }) {
+    if (!real) return { filas: plan.map((w, i) => ({ orden: i + 1, a: w.a, b: w.b, papel: w.papel, plan: w.mat || "", cable: "", real: "", estado: "pend", nota: "" })), cuenta: { pend: plan.length }, plan: plan.length, real: 0 };
     const interno = nodos(internos), par = (w) => [w.a, w.b].sort().join(" "), casi = (w) => [interno(w.a), interno(w.b)].sort().join(" "), usados = new Set(), filas = [];
     const toma = (clave, w) => { const i = real.findIndex((q, j) => !usados.has(j) && clave(q) === clave(w)); if (i >= 0) usados.add(i); return i; }, exactos = plan.map((w) => toma(par, w)), cercanos = plan.map((w, i) => (exactos[i] < 0 ? toma(casi, w) : -1));
     // Camino de cables tendidos entre dos bornes, contando lo que las barras unen por dentro
@@ -27,6 +29,7 @@ const Conexionado = (() => {
 
   const COLS = [["Orden", 13, true], ["Desde", 62], ["Borne", 24], ["Hasta", 62], ["Borne", 24], ["Función", 22], ["Según el plano", 48], ["Conectado", 48], ["Cable N°", 14, true], ["Coincidencia", 27], ["Observación", 48]];
   function resumen(r) {
+    if (r.cuenta.pend) return `${r.plan} conexiones en el plano. Marca cada una cuando esté conectada y revisada en terreno.`;
     const c = r.cuenta, bien = c.si + c.igual + c.otro, partes = [[c.si, "coincide", "coinciden"], [c.igual, "equivale", "equivalen"], [c.otro, "va con otro conductor", "van con otro conductor"], [c.falta, "falta", "faltan"], [c.fuera, "está fuera del plano", "están fuera del plano"]].filter(([n]) => n).map(([n, u, v]) => `${n} ${n === 1 ? u : v}`);
     return `${r.plan} conexiones en el plano y ${r.real} ${r.real === 1 ? "cable tendido" : "cables tendidos"}: ${lista(partes)}.${!c.falta && !c.fuera && bien ? " El conexionado corresponde a la planimetría." : ""}`;
   }

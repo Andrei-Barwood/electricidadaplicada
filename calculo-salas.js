@@ -70,6 +70,6 @@ const CalculoSalas = (() => {
     lineas: (o, e, d, s) => [...["en1", "en2"].map((k) => [H.nombre(o, k), s.on(k) ? "Con tensión" : "Sin tensión", s.on(k) ? "on" : ""]), ...(d.abrio && !e.cerrados.qd ? [["Diferencial", "Abrió por la fuga", "alta"]] : []), ...mide(o, e).filter((m) => m.R !== null).map((m) => [`${H.mayus(m.n)} a la barra`, `${num(m.R, 2)} Ω`, ""])], falla: (o, s) => (s.corto ? `Cortocircuito entre ${s.corto}: abrió la protección.` : ""), viva: (o, s, x) => s.viva && s.r(x) === s.L, hitos: (o, e, d, s) => [...(e.cerrados.emp ? ["emp"] : []), ...(s.on("en1") && s.on("en2") ? ["qd"] : []), ...(d.abrio ? ["fuga"] : [])],
   };
   const hoja = (r) => (r.g === 2 ? aislada(r) : comun(r));
-  return { hoja, leeIT, pruebaIT, pruebaA, vivoIT, vivoA };
+  return { hoja, TIPOS, leeIT, pruebaIT, pruebaA, vivoIT, vivoA };
 })();
 if (typeof module !== "undefined") module.exports = CalculoSalas;

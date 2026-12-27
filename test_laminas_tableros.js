@@ -6,7 +6,7 @@ function pagina(html, simulador) {
   ["pixelDensity", "textFont", "loop", "noLoop", "redraw"].forEach((k) => { w[k] = nada; });
   // Cada archivo corre como un script de la página, en el mismo orden. Del tablero 3D se usa solo el trazador de cables
   const corre = (codigo, filename) => new vm.Script(codigo, { filename }).runInContext(dom.getInternalVMContext()); w.module = undefined;
-  ["vendor/three.min.js", simulador, "visor3d.js", "aparatos3d.js", "tablero3d.js", "simbolos.js", "laminas.js", "conexionado.js", "planilla.js", "unilineal.js", "laminas-tableros.js"].forEach((f) => corre(lee(f), f));
+  ["vendor/three.min.js", simulador, "visor3d.js", "aparatos3d.js", "ruteador.js", "tablero3d.js", "simbolos.js", "laminas.js", "conexionado.js", "planilla.js", "unilineal.js", "laminas-tableros.js"].forEach((f) => corre(lee(f), f));
   corre("window.estado = () => ({ nodes, wires, components, activeLevel, circuitAnalysis }); window.Laminas = Laminas;", "prueba"); return w;
 }
 async function revisa(w, id) {

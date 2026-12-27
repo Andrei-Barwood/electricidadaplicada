@@ -117,6 +117,7 @@ module SubestacionesCMS
       tablero3d.js
       plano2d.js
       plano-equipos.js
+      ruteador.js
       simbolos.js
       laminas.js
       laminas-tableros.js
@@ -125,6 +126,7 @@ module SubestacionesCMS
       planilla.js
       unilineal.js
       unilineal-obra.js
+      laminas-hospital.js
       laminas.py
       ejecucion.html
       ejecucion.css

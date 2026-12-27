@@ -72,8 +72,8 @@ const Simbolos = (() => {
   // Recorrido ortogonal de cada cable, con el mismo trazador del tablero 3D
   let ruteador = null;
   function trazar(aparatos, cables, ancho, alto) {
-    const { PX } = Aparatos3D, u = (x, y) => [(x - ancho / 2) / PX, (alto / 2 - y) / PX], p = ([x, y]) => [x * PX + ancho / 2, alto / 2 - y * PX], mapa = new Map(), lejos = (w) => Math.hypot(w.from.x - w.to.x, w.from.y - w.to.y);
-    ruteador = ruteador || Tablero3D.crearRuteador(); ruteador.preparar(ancho / PX, alto / PX, aparatos.map((c) => [...u(c.x, c.y), c.w / PX + 0.4, c.h / PX + 0.4]));
+    const { PX } = Ruteador, u = (x, y) => [(x - ancho / 2) / PX, (alto / 2 - y) / PX], p = ([x, y]) => [x * PX + ancho / 2, alto / 2 - y * PX], mapa = new Map(), lejos = (w) => Math.hypot(w.from.x - w.to.x, w.from.y - w.to.y);
+    ruteador = ruteador || Ruteador.crear(); ruteador.preparar(ancho / PX, alto / PX, aparatos.map((c) => [...u(c.x, c.y), c.w / PX + 0.4, c.h / PX + 0.4]));
     const sale = (n) => { const s = n.dy < 0 ? 1 : -1, [x, y] = u(n.x, n.y); return [[x, y + s * 0.8], [0, s]]; };
     [...cables].sort((a, b) => lejos(a) - lejos(b)).forEach((w) => {
       const [a, da] = sale(w.from), [b, db] = sale(w.to), r = ruteador.trazar(a, da, b, db), l = [[w.from.x, w.from.y]]; const pasa = (q) => { const o = l[l.length - 1]; if (Math.abs(o[0] - q[0]) > 0.5 && Math.abs(o[1] - q[1]) > 0.5) l.push([o[0], q[1]]); l.push(q); };
@@ -84,3 +84,4 @@ const Simbolos = (() => {
 
   return { simbolo, equipo, trazar };
 })();
+if (typeof module !== "undefined") module.exports = Simbolos;

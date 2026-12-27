@@ -130,6 +130,11 @@ const Laminas = (() => {
     pon("ACEPTACIÓN PROPIETARIO", XR + 27.5, YF + 49.5, 2.5, "c"); pon("INSTALADOR", xm + 27.5, YF + 49.5, 2.5, "c"); [XR, xm].forEach((x) => { raya(x + 8, YF + 66, x + 47, YF + 66, "TABLAS"); pon("FIRMA", x + 27.5, YF + 65, 2, "c"); }); pon("RUT:", XR + 8, YF + 70, 2.5); ["LICENCIA O TÍTULO:", "DOMICILIO COMERCIAL:", "TELÉFONO:"].forEach((t, j) => pon(t, xm + 8, YF + 69.6 + j * 3.6, 2));
   }
 
+  // La lista de láminas de un plano a lámina completa va en la franja, en columnas. Si no cabe, se queda en la lista para las últimas láminas
+  function enFranja(z, lista) {
+    const n = lista[0].filas.length > 34 ? 4 : 3, an = (XC - X0 - 8 - (n - 1) * 5) / n, prueba = []; let t = { ...lista[0], cols: [["N°", 16], ["Contenido", an - 16]], letra: 2 }; for (let c = 0; c < n && t; c++) t = tabla(prueba, t, X0 + 4 + c * (an + 5), YF + 3, Y1 - 6).resto; if (!t) { z.push(...prueba); lista.shift(); }
+  }
+
   // d: { proyecto, destino, comuna, fecha, hojas }. Una hoja es { nombre, sub, dibujar, capa, tablas } con sus tablas al lado; con todo, el plano ocupa la lámina y sus
   // tablas van al final; con flujo, la lámina es de tablas anchas y sigue en las que haga falta. Lo que no cabe va en las últimas láminas
   function componer(d) {
@@ -137,9 +142,10 @@ const Laminas = (() => {
     const pasada = () => {
       const s = [], ahora = [], pendiente = [], indice = d.hojas.length > 1 || total > 1 ? [{ titulo: "Láminas del proyecto", cols: [["N°", 14], ["Contenido", 190]], filas: [...d.hojas.map((h, j) => [donde[j] || "", h.nombre]), ...(sigue.fin ? [[sigue.fin, "Tablas que siguen"]] : [])] }] : [];
       d.hojas.forEach((h, i) => {
-        ahora[i] = String(s.length + 1); const lista = i ? [] : indice;
+        ahora[i] = String(s.length + 1); const lista = i ? [] : [...indice];
         if (h.flujo) { for (let r = [...lista, ...h.flujo], a = s.length; r.length;) { const z = [], w = Math.max(...r.map(anchoDe)), n = Math.max(1, Math.floor((X1 - X0 - 6) / (w + 4))), hueco = (X1 - X0 - n * w) / (n + 1); for (let c = 0; c < n && r.length; c++) r = columna(z, r, X0 + hueco + c * (w + hueco), BANDA + 3, TOPE); s.push({ h: { ...h, todo: true }, papel: z }); if (s.length - a > 1) ahora[i] = `${a + 1} a ${s.length}`; } return; }
-        const z = [], t = [...lista, ...(h.tablas || [])], resto = h.todo ? t : columna(z, t, COLUMNA + BORDE, BANDA + 3, TOPE - 4); if (resto.length) { if (!h.todo) texto(z, "TEXTOS", `Sigue en la lámina ${sigue[i] || ""}`, COLUMNA + BORDE + 1, TOPE, LETRA); resto.forEach((q) => pendiente.push({ ...q, titulo: d.hojas.length > 1 && q !== indice[0] ? `${h.nombre}. ${q.titulo}` : q.titulo, hoja: i })); }
+        const z = []; if (h.todo && lista.length && !h.franja) enFranja(z, lista);
+        const t = [...lista, ...(h.tablas || [])], resto = h.todo ? t : columna(z, t, COLUMNA + BORDE, BANDA + 3, TOPE - 4); if (resto.length) { if (!h.todo) texto(z, "TEXTOS", `Sigue en la lámina ${sigue[i] || ""}`, COLUMNA + BORDE + 1, TOPE, LETRA); resto.forEach((q) => pendiente.push({ ...q, titulo: d.hojas.length > 1 && q !== indice[0] ? `${h.nombre}. ${q.titulo}` : q.titulo, hoja: i })); }
         s.push({ h, papel: z, ...planos[i] });
       });
       const a = s.length, seguidas = []; for (let r = pendiente; r.length;) { const z = [], w = Math.max(UTIL, ...r.map(anchoDe)), n = Math.max(1, Math.floor((X1 - X0 - 6) / (w + 4))), hueco = (X1 - X0 - n * w) / (n + 1); for (let c = 0; c < n && r.length; c++) { r.forEach((t) => { seguidas[t.hoja] = seguidas[t.hoja] || s.length + 1; }); r = columna(z, r, X0 + hueco + c * (w + hueco), BANDA + 3, TOPE); } s.push({ h: { nombre: "Tablas que siguen", todo: true }, papel: z }); }

@@ -1,0 +1,17 @@
+// Láminas de los 89 casos hospitalarios: la solución dibujada es la que cumple, y los contactos hacen lo que pide su tabla de verdad. Uso: node test_laminas_hospital.js
+const assert = require("assert"); global.window = { jspdf: require("./vendor/jspdf.umd.min.js") }; global.Ruteador = require("./ruteador.js");
+const L = require("./laminas-hospital.js"), M = require("./calculo-hospital.js"), H = require("./calculo-hojas.js"), A = require("./laminas.js"), { TODOS } = require("./casos-hospital.js");
+(async () => {
+  let laminas = 0, estados = 0; assert.strictEqual(TODOS.length, 89);
+  for (const c of TODOS) {
+    const i = L.correcta(c), r = M.evaluar(c, i), { o } = L.instalacion(c), p = L.proyecto(c, "01-01-2027"); assert(r.ok && !/bastaba/.test(r.texto), `${c.id}: no es la justa: ${r.texto}`);
+    assert.deepStrictEqual(p.hojas.map((h) => h.nombre), ["Diagrama unilineal", "Diagrama de conexiones", "Tabla de conexionado"], c.id); assert.strictEqual(p.planilla[0].filas.length, o.sol.length); assert(p.planilla[0].filas.every((f) => f[9] === "Por marcar" && f[6] && !f[7]), `${c.id}: nada se da por conectado`);
+    // Cada carga recibe fase y neutro distintos, y su tierra llega a la llegada. En el sistema IT ningún conductor del secundario toca tierra
+    const cerrados = o.comps.filter((q) => q.corta).flatMap((q) => q.bornes.filter((n) => n.clave[0] === "i").map((n) => [n.id, `${q.id}.o${n.clave.slice(1)}`])), polos = o.comps.filter((q) => q.id === "kn" || q.id === "k1").flatMap((q) => [["l1", "t1"], ["l2", "t2"], ["l3", "t3"], ...(q.id === "kn" ? [["no13", "no14"]] : [])].map(([a, b]) => [`${q.id}.${a}`, `${q.id}.${b}`])), ups = o.porId.has("ups") ? ["L1", "L2", "L3", "N"].filter((k) => o.bornes.has(`ups.${k}`)).map((k) => [`ups.${k}`, `ups.${k}b`]) : [], n = H.redes(o, o.sol, [...cerrados, ...polos, ...ups]);
+    o.comps.filter((q) => ["equipo", "equipo3", "tomaIT", "grupo2"].includes(q.tipo)).forEach((q) => { const v = q.bornes.filter((b) => b.papel !== "PE").map((b) => n(b.id)); assert.strictEqual(new Set(v).size, v.length, `${c.id}: ${q.nombre} en corto`); assert.strictEqual(n(`${q.id}.PE`), n("emp.PE"), `${c.id}: ${q.nombre} sin tierra`); if (q.tipo === "tomaIT") { assert.deepStrictEqual(v, [n("tr.s1"), n("tr.s2")], `${c.id}: ${q.nombre}`); v.forEach((x) => assert(![n("emp.PE"), n("emp.N"), n("emp.L")].includes(x), `${c.id}: el secundario toca la red o la tierra`)); } else assert(v.includes(n("emp.N")), `${c.id}: ${q.nombre} sin neutro`); });
+    // La red de contactos contra la expresión pedida, en todos sus estados
+    if (c.m === "logica") { const k = Object.keys(c.d.v), cuales = o.comps.filter((q) => q.tipo === "pulsador"); for (let e = 0; e < 1 << k.length; e++) { const v = Object.fromEntries(k.map((x, j) => [x, Boolean(e & (1 << j))])), une = cuales.filter((q) => v[k.find((x) => c.d.v[x] === q.nombre)] !== Boolean(q.nc)).map((q) => [`${q.id}.n1`, `${q.id}.n2`]), z = H.redes(o, o.sol, une); assert.strictEqual(z("emp.L") === z("k1.a1"), M.logica(c.d.debe, v), `${c.id}: ${c.d.debe} con ${JSON.stringify(v)}`); estados += 1; } }
+    const x = await A.armar(p); laminas += x.laminas.length; x.laminas.forEach((l) => [...(l.modelo || []), ...l.papel].filter(([q]) => q === "texto").forEach(([, , t]) => assert(!/undefined|NaN|null|\[object/.test(t), `${c.id}: ${t}`)));
+  }
+  console.log(`Láminas de Hospital: ${TODOS.length} casos, ${laminas} láminas y ${estados} estados de mando contrastados.`);
+})().catch((e) => { console.error(e.message || e); process.exit(1); });
