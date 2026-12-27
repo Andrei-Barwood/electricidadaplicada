@@ -77,6 +77,16 @@ final class Prueba {
         let bajo = await esperar(15) { esPDF(pdf) }
         anotar(bajo, "Descarga un PDF", bajo ? "" : "bajados: \(Ventana.bajados)")
 
+        // El patio 3D de subestaciones. Sin WebGL tiene que quedar el plano 2D
+        _ = await cargar("SubstationTopologySim/index.html")
+        let patio = await js("""
+        const a = window.__substationApp, gl = document.createElement('canvas').getContext('webgl2');
+        if (!gl) return a && !a.patio ? 'sin WebGL, queda el plano 2D' : 'sin WebGL y no quedó el plano';
+        const d = a?.patio?.activa && a.patio.datos();
+        return d && d.equipos === 14 && d.ramas === 13 ? 'patio' : JSON.stringify(d || null)
+        """) as? String ?? "sin respuesta"
+        anotar(patio == "patio" || patio.hasSuffix("queda el plano 2D"), "Abre el patio de subestaciones", patio == "patio" ? "" : patio)
+
         // Las láminas A1: Python escribe el DXF adentro de la página. Si no pudiera, bajaría solo el PDF
         for (pagina, boton, estado, nombre) in [
             ("simulador-solar.html", "#exporta button", "#exporta p", "solar-1-A1.zip"),

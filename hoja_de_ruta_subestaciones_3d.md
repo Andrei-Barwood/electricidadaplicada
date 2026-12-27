@@ -16,17 +16,17 @@ Un tablero se mira de frente. Una subestación se recorre: aquí el unifilar se 
 | Listo | Prompt | Qué se logra | Necesita |
 |---|---|---|---|
 | [x] | 1. Tensiones de las 18 topologías | Cada equipo con la tensión de la barra a la que se conecta, y el costo que le corresponde. | Nada |
-| [ ] | 2. El patio y su cámara | Entrar en 3D, girar, mover, acercar y volver al plano 2D. | Nada |
-| [ ] | 3. Barras, aisladores y suelo | Las tres fases de cada barra sobre sus pórticos, en un patio de grava. | 2 |
-| [ ] | 4. Interruptores | Tres polos con su mando y su señal I/O, y la cámara de corte por dentro. | 3 |
-| [ ] | 5. Seccionadores | La cuchilla que abre a la vista. | 3 |
-| [ ] | 6. Transformadores | Estanque, radiadores, bushings de cada lado y ventiladores. | 3 |
-| [ ] | 7. Fuentes y alimentadores | Torre de línea, campo solar, aerogenerador o grupo diésel, según lo que sea. | 3 |
-| [ ] | 8. Conductores y energización | Tres conductores por rama, sin cruzar equipos, con la corriente que avanza. | 3 |
-| [ ] | 9. Armar el patio con las manos | Agregar, mover, unir y borrar en 3D, con ratón o con el dedo. | 8 |
-| [ ] | 10. Maniobras y enclavamientos | Operar desde el mando, ver por qué se bloquea y qué pasa si se fuerza. | 4, 5 y 9 |
-| [ ] | 11. Contingencias N-1 a la vista | Simular una falla y ver qué cargas se quedan sin servicio. | 10 |
-| [ ] | 12. Teléfono, accesibilidad y pruebas | Que funcione en pantallas chicas, con teclado, en las apps y con pruebas que lo cuiden. | Todos |
+| [x] | 2. El patio y su cámara | Entrar en 3D, girar, mover, acercar y volver al plano 2D. | Nada |
+| [x] | 3. Barras, aisladores y suelo | Las tres fases de cada barra sobre sus pórticos, en un patio de grava. | 2 |
+| [x] | 4. Interruptores | Tres polos con su mando y su señal I/O, y la cámara de corte por dentro. | 3 |
+| [x] | 5. Seccionadores | La cuchilla que abre a la vista. | 3 |
+| [x] | 6. Transformadores | Estanque, radiadores, bushings de cada lado y ventiladores. | 3 |
+| [x] | 7. Fuentes y alimentadores | Torre de línea, campo solar, aerogenerador o grupo diésel, según lo que sea. | 3 |
+| [x] | 8. Conductores y energización | Tres conductores por rama, sin cruzar equipos, con la corriente que avanza. | 3 |
+| [x] | 9. Armar el patio con las manos | Agregar, mover, unir y borrar en 3D, con ratón o con el dedo. | 8 |
+| [x] | 10. Maniobras y enclavamientos | Operar desde el mando, ver por qué se bloquea y qué pasa si se fuerza. | 4, 5 y 9 |
+| [x] | 11. Contingencias N-1 a la vista | Simular una falla y ver qué cargas se quedan sin servicio. | 10 |
+| [x] | 12. Teléfono, accesibilidad y pruebas | Que funcione en pantallas chicas, con teclado, en las apps y con pruebas que lo cuiden. | Todos |
 
 ## Reglas comunes
 
@@ -205,3 +205,71 @@ Había 27 interruptores y seccionadores sin tensión declarada, en 9 de las 18 t
 | Data center | 1.101.786 | 435.120 | −61 % |
 
 Las otras nueve no cambian. Una prueba impide que vuelva a pasar.
+
+### 2
+
+Listo en `src/vista3d/patio.js`. La disposición se calcula aparte, en `src/vista3d/disposicion.js`, sin THREE ni página, para poder probarla.
+
+- El encuadre se ajusta a lo que ocupan los equipos en pantalla. En el teléfono parte más cerca y se recorre con el dedo.
+- Volvieron la barra de topologías y los controles flotantes: llevaban tiempo escritos en la página y nunca se veían.
+- Sin WebGL, o si la carpeta se sirve sola, queda el plano 2D y no se ofrece el patio.
+
+### 3
+
+Tres tubos por barra, con marcos cada 11 unidades o menos. Cada marco se corre lo necesario para no quedar atravesado por una rama que pasa por debajo.
+
+En vez de instancias, los aisladores se funden en una geometría por equipo, y los equipos iguales la comparten. Da el mismo resultado con menos código. El nombre que no cabe se esconde: primero las barras y los transformadores, y siempre los que avisan algo.
+
+### 4
+
+Tanque vivo con mando común. «Sin tapas» quita la porcelana y deja ver el contacto móvil. En mantenimiento aparecen el candado y la tarjeta «NO OPERAR».
+
+### 5
+
+Apertura vertical, a 80°. La cuchilla se mueve unas seis veces más lento que el contacto del interruptor, junto con la manivela.
+
+### 6
+
+Estanque con foso, rieles, radiadores, conservador y ventiladores. Los bushings altos quedan del lado de mayor tensión, también si el transformador es elevador. La placa se rehace al cambiar los datos en el inspector. «Sin tapas» muestra el núcleo y los devanados.
+
+### 7
+
+El tipo de fuente sale del nombre: solar, eólica, diésel o, si no dice nada, torre de línea. Los alimentadores muestran sus MW, o «Sin servicio» en rojo.
+
+### 8
+
+El recorrido se separó en `src/model/recorrido.js`, que usan la lámina A1 y el patio. De paso mejoró para los dos: ninguna rama pasa por encima de un equipo, y un interruptor que tiene sus vecinos al otro lado se dibuja girado, así el anillo parece un anillo.
+
+- La corriente avanza solo por las ramas que están entre una fuente y una carga. Una rama con tensión que termina en un equipo abierto lleva su color, pero quieta. No es un flujo de potencia.
+- El color de 23 kV casi no se distinguía del de 220 kV. Ahora es violeta, en las dos vistas.
+
+### 9
+
+Todo se puede hacer con ratón o con el dedo. Un equipo que se suelta encima de otro va al lugar libre más cercano, sin correr a los demás.
+
+Apareció un error anterior: agregar un equipo desde la biblioteca podía fallar, porque su identificador chocaba con uno de la plantilla. Corregido, también para las ramas.
+
+### 10
+
+El bloqueo marca en amarillo el interruptor que hay que abrir y lo nombra. En bypass, el arco va de la cuchilla al contacto mientras se levanta.
+
+De lejos el mando es un punto, y ahí un toque solo selecciona: se opera con el botón Abrir o Cerrar. Así no se abre nada sin querer.
+
+### 11
+
+Si el equipo que falla ya está a la vista, la cámara no se mueve: así se ve también lo que se apaga.
+
+Dos errores anteriores, corregidos:
+
+- Al simular una falla, el panel recalculaba el N-1 con la falla puesta y podía decir «Cumple criterio N-1» con la barra principal caída.
+- Al restablecer, el equipo quedaba siempre cerrado, aunque fuera uno de reserva que estaba abierto.
+
+### 12
+
+Hasta 1200 px de ancho, los paneles se abren encima del patio con los botones «Equipos» y «Datos». La topología más grande usa 208 llamadas de dibujo.
+
+- `tests/vista3d.test.js` revisa la disposición de las 18: nada se toca, cada fase llega a sus dos terminales y los conductores de fases o ramas distintas quedan separados.
+- `test_patio3d.js` usa el patio en un navegador de verdad, con puntero, dedos y teclado: 75 comprobaciones.
+- Las apps de Mac y Android abren el patio en su prueba automática.
+
+Falta verlo en un teléfono real: hasta ahora se probó con uno emulado.

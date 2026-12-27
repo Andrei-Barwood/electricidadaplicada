@@ -22,9 +22,11 @@ Material de apoyo académico. No sustituye los pliegos vigentes, los catálogos,
 | [Solar](simulador-solar.html) | 24 instalaciones: strings, microinversores, inyección cero, baterías, aisladas y trifásicas. |
 | [Eólico](simulador-eolico.html) | 24 instalaciones: turbina, freno, rectificador, bombeo, viento con sol y trifásicas. |
 | [Hospital](hospital.html) | 89 casos en dos aventuras, Cyberia (48) y Hob Mills × Celeste Mirage (41), con una [biblioteca](biblioteca-hospital.html) de 26 referencias. |
-| [Subestaciones](SubstationTopologySim/README.md) | 18 topologías, con enclavamientos, contingencia N-1, costos de ciclo de vida y planos en DXF. |
+| [Subestaciones](SubstationTopologySim/README.md) | 18 topologías en un patio 3D, con enclavamientos, contingencia N-1, costos de ciclo de vida y planos en DXF. |
 
 Hogar, Industrial, Solar, Eólico y Ejecución se cablean en plano 2D o en tablero 3D. En Hogar, Industrial y Ejecución, el plano 2D está adaptado para usarlo con el dedo, en el teléfono.
+
+Subestaciones se arma en plano unifilar o en un patio 3D: el mismo unifilar acostado en el suelo, con cada equipo en sus tres fases. Se opera desde el mando de cada interruptor y seccionador, y se ve qué bloquea una maniobra y qué cargas se pierden con una falla. Las medidas son ilustrativas: no es un plano de disposición.
 
 ### Ejecución de obras
 
@@ -270,6 +272,16 @@ Las del simulador de subestaciones:
 
 ```sh
 node --test SubstationTopologySim/tests/*.test.js
+```
+
+La del patio 3D usa un navegador de verdad y necesita `playwright`. Tarda menos de un minuto:
+
+```sh
+npm install --no-save playwright
+```
+
+```sh
+node test_patio3d.js
 ```
 
 ---
