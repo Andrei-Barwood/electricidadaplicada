@@ -16,7 +16,8 @@ import { SoePanel } from '../ui/soe-panel.js';
 import { ReliabilityPanel } from '../ui/reliability-panel.js';
 import { EconomicsPanel } from '../ui/economics-panel.js';
 import { DxfExporter } from '../model/dxf-exporter.js';
-import { TOPOLOGY_PRESET_KEYS } from '../model/topology-presets.js';
+import { laminaA1 } from '../model/lamina-a1.js';
+import { TOPOLOGY_PRESET_KEYS, TOPOLOGY_PRESETS_METADATA } from '../model/topology-presets.js';
 import { SequenceOfEvents } from '../model/sequence-of-events.js';
 import { InterlockingEngine } from '../model/interlocking-engine.js';
 
@@ -230,11 +231,38 @@ export class Application {
       this.loadFromLocalStorage();
     });
 
-    // Exportación estándar CAD (ASCII DXF)
-    document.getElementById('btn-export-dxf')?.addEventListener('click', () => {
-      const presetKey = this.presetsPanel?.currentPresetKey || 'subestacion';
-      DxfExporter.downloadDXF(this.networkModel, `${presetKey}_unifilar.dxf`);
-    });
+    this.initExportacion();
+  }
+
+  /**
+   * Láminas A1 en DXF y PDF, con laminas.js del sitio. Si la carpeta se sirve sola y no está, baja el DXF R12 de siempre.
+   */
+  initExportacion() {
+    const boton = document.getElementById('btn-export-dxf');
+    if (!boton) return;
+
+    if (typeof Laminas === 'undefined') {
+      boton.addEventListener('click', () => {
+        const presetKey = this.presetsPanel?.activePresetKey || 'subestacion';
+        DxfExporter.downloadDXF(this.networkModel, `${presetKey}_unifilar.dxf`);
+      });
+      return;
+    }
+
+    // El aviso flota sobre el plano, así que se retira solo cuando ya dijo el resultado
+    const estado = document.getElementById('export-estado');
+    let reloj = null;
+    const aviso = {
+      set textContent(texto) {
+        estado.textContent = texto;
+        clearTimeout(reloj);
+        if (!/^(Dibujando|\d)/.test(texto)) reloj = setTimeout(() => { estado.textContent = ''; }, 9000);
+      }
+    };
+    Laminas.conectar(null, () => {
+      const clave = this.presetsPanel?.activePresetKey;
+      return laminaA1(this.networkModel, { clave, meta: TOPOLOGY_PRESETS_METADATA[clave], parametros: this.economicsPanel?.params, fecha: Laminas.hoy() });
+    }, boton, aviso);
   }
 
   /**

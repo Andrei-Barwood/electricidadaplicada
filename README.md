@@ -39,9 +39,19 @@ Las pruebas siguen el orden del RIC N°19. En [Mi avance](avance.html) están la
 
 ### Láminas A1 en DXF y PDF
 
-Al terminar una obra de Ejecución o un caso de Solar o Eólico aparece «Exportar láminas A1». Baja un ZIP con el mismo proyecto en dos archivos: un PDF de 841 × 594 mm por lámina y un DXF con cada lámina como presentación A1, lista para trazar en 1:1 con `DWG To PDF.pc3`. Se dibuja lo que montó la persona, con las protecciones y la lista de conductores numerados de borne a borne.
+Al completar un ejercicio de Hogar, Industrial, Solar, Eólico o Ejecución aparece «Exportar láminas A1». En Subestaciones el botón está siempre arriba. Baja un ZIP con el mismo proyecto en dos archivos: un PDF de 841 × 594 mm por lámina y un DXF con cada lámina como presentación A1, lista para trazar en 1:1 con `DWG To PDF.pc3`.
 
-Es un esquema de conexiones sin escala: no reemplaza la planta ni el diagrama unilineal del RIC N°18.
+Se dibuja lo que montó la persona, con símbolos normalizados y los aparatos en reposo:
+
+| Simulador | Qué trae además del diagrama |
+|---|---|
+| Hogar | Cuadro de cargas, empalme y conductores de borne a borne |
+| Industrial | Características de los aparatos y, si hay PLC, su programa en ladder |
+| Solar y Eólico | Equipos, conductores y protecciones con su norma |
+| Ejecución | Todas las partes de la obra, con protecciones y ajustes |
+| Subestaciones | Estado de cada equipo, fallas N-1 y costo de ciclo de vida |
+
+Son esquemas sin escala: no reemplazan la planta ni el diagrama unilineal del RIC N°18. Hospital no exporta, porque sus casos son decisiones y no tienen cableado.
 
 El DXF lo escribe [ezdxf](https://ezdxf.mozman.at) dentro del navegador, con Python en WebAssembly ([Pyodide](https://pyodide.org)). Son unos 10 MB que se bajan solo al exportar.
 
@@ -79,7 +89,7 @@ Se giran, se desarman y se ven actuar.
 - El proyecto, la práctica y las fotos quedan solo en el navegador. Si se borran los datos del sitio, se pierden: conviene guardar una copia.
 - El proyecto se guarda y se abre como archivo JSON, con sus fotos. La práctica tiene su propio respaldo en «Mi avance» y nunca modifica el proyecto.
 - El tema día o noche sigue al sistema, o se elige a mano.
-- Las memorias en PDF, las láminas A1, el diagrama industrial y los DXF de subestaciones llevan el crédito «Autor: Andres Barbudo Rodriguez - Snocomm».
+- Las memorias en PDF, las láminas A1 y el diagrama industrial llevan el crédito «Autor: Andres Barbudo Rodriguez - Snocomm».
 
 ---
 
@@ -248,6 +258,12 @@ La de las láminas A1 escribe un DXF con el mismo Python que se publica:
 
 ```sh
 node test_laminas.js
+```
+
+La de Hogar e Industrial cablea y exporta sus plantillas; también usa `jsdom`:
+
+```sh
+node test_laminas_tableros.js
 ```
 
 Las del simulador de subestaciones:

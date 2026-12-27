@@ -78,11 +78,16 @@ final class Prueba {
         anotar(bajo, "Descarga un PDF", bajo ? "" : "bajados: \(Ventana.bajados)")
 
         // Las láminas A1: Python escribe el DXF adentro de la página. Si no pudiera, bajaría solo el PDF
-        _ = await cargar("simulador-solar.html")
-        _ = await js("document.getElementById('btn-autocomplete').click(); document.querySelector('#exporta button').click()")
-        let zip = carpeta.appendingPathComponent("solar-1-A1.zip")
-        let armo = await esperar(90) { ((try? Data(contentsOf: zip)) ?? Data()).suffix(22).starts(with: Data("PK".utf8)) }
-        anotar(armo, "Exporta las láminas A1", armo ? "" : (await js("return [...__fallas, document.querySelector('#exporta p').textContent].join(' | ')") as? String ?? "") + " \(Ventana.bajados.map(\.lastPathComponent))")
+        for (pagina, boton, estado, nombre) in [
+            ("simulador-solar.html", "#exporta button", "#exporta p", "solar-1-A1.zip"),
+            ("SubstationTopologySim/index.html", "#btn-export-dxf", "#export-estado", "subestacion-single-bus-A1.zip"), // carga todo desde otra carpeta
+        ] {
+            _ = await cargar(pagina)
+            _ = await js("document.getElementById('btn-autocomplete')?.click(); document.querySelector('\(boton)').click()")
+            let zip = carpeta.appendingPathComponent(nombre)
+            let armo = await esperar(90) { ((try? Data(contentsOf: zip)) ?? Data()).suffix(22).starts(with: Data("PK".utf8)) }
+            anotar(armo, "Exporta \(nombre)", armo ? "" : (await js("return [...__fallas, document.querySelector('\(estado)').textContent].join(' | ')") as? String ?? "") + " \(Ventana.bajados.map(\.lastPathComponent))")
+        }
 
         // El diagrama industrial: ventana nueva, imprimir y cerrarse sola
         _ = await cargar("industrial.html")

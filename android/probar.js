@@ -97,9 +97,11 @@ const ve = () => pantalla().map((n) => n.texto).filter(Boolean).slice(0, 14).joi
   anotar(await hasta(10, async () => (await js("return Proyecto.leer().nombre")) === "Casa de prueba"), "Abre un proyecto guardado", detalle);
 
   // Las láminas A1: Python escribe el DXF adentro de la página. Si no pudiera, bajaría solo el PDF
-  await ir("simulador-solar.html"); await espera(800);
-  const zip = await guardar("document.getElementById('btn-autocomplete').click(); const b = document.querySelector('#exporta button'); b.click(); for (let i = 0; i < 100 && b.disabled; i++) await new Promise((r) => setTimeout(r, 500))", "solar-1-A1.zip");
-  anotar(zip.startsWith("PK"), "Exporta las láminas A1", zip.startsWith("PK") ? "" : await js("return document.querySelector('#exporta p').textContent"));
+  for (const [pagina, boton, estado, nombre] of [["simulador-solar.html", "#exporta button", "#exporta p", "solar-1-A1.zip"], ["SubstationTopologySim/index.html", "#btn-export-dxf", "#export-estado", "subestacion-single-bus-A1.zip"]]) { // la segunda carga todo desde otra carpeta
+    await ir(pagina); await espera(800);
+    const zip = await guardar(`document.getElementById('btn-autocomplete')?.click(); const b = document.querySelector('${boton}'); b.click(); for (let i = 0; i < 100 && b.disabled; i++) await new Promise((r) => setTimeout(r, 500))`, nombre);
+    anotar(zip.startsWith("PK"), `Exporta ${nombre}`, zip.startsWith("PK") ? "" : await js(`return document.querySelector('${estado}').textContent`));
+  }
 
   await ir("verificacion.html"); await js("document.getElementById('archivo').click()");
   const menu = await hasta(10, () => !arriba().startsWith(APP) && arriba()); await espera(2000); if (captura) fs.writeFileSync(captura.replace(".png", "-fotos.png"), adb("exec-out", "screencap", "-p"));

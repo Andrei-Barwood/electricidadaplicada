@@ -37,7 +37,11 @@
    - Gastos operativos y de mantenimiento anuales (OPEX).
    - Penalización por costo de falla regulatoria CENS ($\text{VoLL} = 2{,}000\text{ USD/MWh}$).
    - Costo Anualizado Comparable (TAC) mediante Factor de Recuperación de Capital (CRF).
-7. **Exportador Universal CAD ASCII DXF:**
+7. **Láminas A1 en DXF y PDF:**
+   - Un ZIP con el unifilar en PDF A1 y en un DXF con su presentación A1, escrito con ezdxf (`src/model/lamina-a1.js` y `../laminas.js`).
+   - Capas por nivel de tensión, y tablas de equipos con su estado, confiabilidad N-1 y costo de ciclo de vida.
+   - Las ramas no cruzan los equipos ni se montan entre sí. Lo que está encimado en el editor se separa en la lámina.
+8. **Exportador DXF R12 de respaldo**, para cuando esta carpeta se sirve sola, sin el resto del sitio:
    - Generación de planos técnicos según estándar universal AutoCAD R11/R12 (AC1009).
    - Capas disciplinarias (`0_BARRAS`, `0_EQUIPOS`, `0_CONEXIONES`, `0_TEXTOS`) y cromáticas según nivel de tensión (ACI).
    - Transformación geométrica paramétrica SVG a WCS de CAD sin inversión de espejo.
@@ -61,7 +65,7 @@ Visite `http://localhost:3000` en su navegador.
 ```bash
 npm test
 ```
-Ejecuta la suite completa de 50 pruebas unitarias y de integración sobre Node.js test runner nativo (`node:test`).
+Ejecuta la suite completa de 55 pruebas unitarias y de integración sobre Node.js test runner nativo (`node:test`).
 
 ---
 
@@ -88,6 +92,7 @@ SubstationTopologySim/
 │   │   ├── sequence-of-events.js# Registro cronológico SOE de eventos con sellado temporal
 │   │   ├── reliability-engine.js# Motor de contingencias N-1, EENS, LOLE y LOLP
 │   │   ├── economic-engine.js   # Evaluación tecnoeconómica LCC, CAPEX, OPEX, CENS y TAC
+│   │   ├── lamina-a1.js         # Lámina A1 del unifilar, con sus tablas
 │   │   └── dxf-exporter.js      # Generador vectorial ASCII DXF para planos CAD
 │   ├── editor/
 │   │   ├── svg-editor.js        # Controlador del lienzo SVG, pan, zoom y transformaciones
@@ -115,6 +120,7 @@ SubstationTopologySim/
     ├── reliability.test.js      # Verificación del motor N-1, EENS y LOLE
     ├── economics.test.js        # Verificación de LCC, CAPEX, OPEX y TAC
     ├── dxf-exporter.test.js     # Verificación de primitivas CAD y capas DXF
+    ├── lamina-a1.test.js        # Láminas A1 de las 18 topologías
     └── integration-release.test.js # Pruebas de integración E2E y esquinas numéricas
 ```
 

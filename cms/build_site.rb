@@ -117,7 +117,9 @@ module SubestacionesCMS
       tablero3d.js
       plano2d.js
       plano-equipos.js
+      simbolos.js
       laminas.js
+      laminas-tableros.js
       laminas-motor.js
       laminas.py
       ejecucion.html

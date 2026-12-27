@@ -4,6 +4,7 @@
 const Laminas = (() => {
   "use strict";
 
+  const RAIZ = typeof document !== "undefined" && document.currentScript ? new URL(".", document.currentScript.src).href : ""; // Subestaciones lo carga desde su carpeta
   const ANCHO = 841, ALTO = 594, X0 = 20, Y0 = 10, X1 = 831, Y1 = 584, COLUMNA = 621, BORDE = 3; // marco con 20 mm para archivar y columna de 210
   const VENTANA = [X0 + 5, Y0 + 5, COLUMNA - X0 - 10, Y1 - Y0 - 10], UTIL = X1 - COLUMNA - 2 * BORDE, ROTULO = 88, TOPE = Y1 - ROTULO - 4;
   const LETRA = 2.5, CHICA = 1.8, ESCALA = 0.6; // alturas de mayúscula, y mm por unidad del simulador en los casos chicos
@@ -14,7 +15,7 @@ const Laminas = (() => {
   /* ---------- Letra: Arial en el DXF y Helvetica en el PDF, que miden lo mismo ---------- */
 
   let regla = null;
-  const puntos = (alto) => alto / 0.716 / 0.3528, simple = (t) => String(t).replace(/−/g, "-").replace(/Ω/g, "ohm").replace(/[≤≥]/g, (c) => (c === "≤" ? "<=" : ">="));
+  const puntos = (alto) => alto / 0.716 / 0.3528, simple = (t) => String(t).replace(/−/g, "-").replace(/Ω/g, "ohm").replace(/Δ/g, "D").replace(/[≤≥]/g, (c) => (c === "≤" ? "<=" : ">="));
   const mide = (t, alto) => { regla.setFont("helvetica", "normal"); regla.setFontSize(puntos(alto)); return regla.getTextWidth(simple(t)); };
   // Lado: i, c o d. Con ancho, el texto que no cabe se angosta
   const texto = (z, capa, t, x, y, alto, lado = "i", ancho = 0) => { t = String(t ?? ""); if (!t) return; const w = ancho ? mide(t, alto) : 0; z.push(["texto", capa, t, x, y, alto, lado, w > ancho ? Math.max(0.5, ancho / w) : 1]); };
@@ -22,14 +23,16 @@ const Laminas = (() => {
 
   /* ---------- El plano ---------- */
 
-  // Graba en unidades del simulador. h.dibujar(lápiz) es dibujarPlano, y h.capa(cable) dice a qué capa va cada conductor
+  // Graba en unidades del simulador. h.dibujar(lápiz) es dibujarPlano, y h.capa(cable) dice a qué capa va cada conductor. Con lápiz.capa
+  // los símbolos van a otra capa; traza() es un conductor sin número, y nota(), un texto que parte en ese punto
   function grabar(h) {
     const z = [], c = (...a) => z.push(a);
-    h.dibujar({
-      linea: (a, b, d, e) => c("linea", "SIMBOLOS", a, b, d, e), caja: (x, y, w, a) => c("caja", "SIMBOLOS", x, y, w, a), cuerpo: (x, y, w, a) => c("caja", "EQUIPOS", x, y, w, a), elipse: (x, y, w, a) => c("elipse", "SIMBOLOS", x, y, w / 2, a / 2),
-      curva: (...p) => c("curva", "SIMBOLOS", ...p), texto: (t, x, y, s, ancho) => t && c("rotulo", "TEXTOS", String(t), x, y, s, ancho), borne: (n) => c("elipse", "BORNES", n.x, n.y, 7, 7), cable: (w, l) => c("camino", h.capa(w), l, w),
-    });
-    return z;
+    const L = {
+      capa: "SIMBOLOS", traza: (l) => c("traza", L.capa, l), nota: (t, x, y, s) => t && c("nota", "TEXTOS", String(t), x, y, s),
+      linea: (a, b, d, e) => c("linea", L.capa, a, b, d, e), caja: (x, y, w, a) => c("caja", L.capa, x, y, w, a), cuerpo: (x, y, w, a) => c("caja", "EQUIPOS", x, y, w, a), elipse: (x, y, w, a) => c("elipse", L.capa, x, y, w / 2, a / 2),
+      curva: (...p) => c("curva", L.capa, ...p), texto: (t, x, y, s, ancho) => t && c("rotulo", "TEXTOS", String(t), x, y, s, ancho), borne: (n) => c("elipse", "BORNES", n.x, n.y, 7, 7), cable: (w, l) => c("camino", h.capa(w), l, w),
+    };
+    h.dibujar(L); return z;
   }
   // Un nombre largo va en dos líneas, o en tres si no alcanza, sin salir del espacio libre entre el símbolo y los bornes
   function rotulo(z, t, x, y, k, s, ancho) {
@@ -39,11 +42,11 @@ const Laminas = (() => {
   }
   function plano(h) {
     const g = grabar(h), xs = [], ys = [], entra = (x, y) => { xs.push(x); ys.push(y); };
-    g.forEach(([q, , ...t]) => { if (q === "caja") { entra(t[0] - t[2] / 2, t[1] - t[3] / 2); entra(t[0] + t[2] / 2, t[1] + t[3] / 2); } else if (q === "elipse") { entra(t[0] - t[2], t[1] - t[3]); entra(t[0] + t[2], t[1] + t[3]); } else if (q === "camino") t[0].forEach((p) => entra(...p)); });
-    const [a, b, c, d] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], [vx, vy, vw, vh] = VENTANA, k = Math.min(ESCALA, vw / (c - a), vh / (d - b)), x = (v) => vx + vw / 2 + (v - (a + c) / 2) * k, y = (v) => vy + vh / 2 + (v - (b + d) / 2) * k, p = ([m, n]) => [x(m), y(n)];
+    g.forEach(([q, , ...t]) => { if (q === "caja") { entra(t[0] - t[2] / 2, t[1] - t[3] / 2); entra(t[0] + t[2] / 2, t[1] + t[3] / 2); } else if (q === "elipse") { entra(t[0] - t[2], t[1] - t[3]); entra(t[0] + t[2], t[1] + t[3]); } else if (q === "camino" || q === "traza") t[0].forEach((p) => entra(...p)); else if (q === "linea") { entra(t[0], t[1]); entra(t[2], t[3]); } else if (q === "nota") { entra(t[1], t[2] - t[3]); entra(t[1] + mide(t[0], 1) * t[3] * 0.72, t[2] + t[3] / 2); } });
+    const [a, b, c, d] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], [vx, vy, vw, vh] = VENTANA, k = Math.min(h.escala || ESCALA, vw / (c - a), vh / (d - b)), x = (v) => vx + vw / 2 + (v - (a + c) / 2) * k, y = (v) => vy + vh / 2 + (v - (b + d) / 2) * k, p = ([m, n]) => [x(m), y(n)];
     const z = [], numeros = new Map(); let n = 0;
     g.forEach(([q, capa, ...t]) => {
-      if (q === "linea") z.push([q, capa, x(t[0]), y(t[1]), x(t[2]), y(t[3])]); else if (q === "elipse") z.push([q, capa, x(t[0]), y(t[1]), t[2] * k, t[3] * k]); else if (q === "curva") z.push([q, capa, ...t.map(p)]); else if (q === "rotulo") rotulo(z, t[0], x(t[1]), y(t[2]), k, t[3], t[4]);
+      if (q === "linea") z.push([q, capa, x(t[0]), y(t[1]), x(t[2]), y(t[3])]); else if (q === "elipse") z.push([q, capa, x(t[0]), y(t[1]), t[2] * k, t[3] * k]); else if (q === "curva") z.push([q, capa, ...t.map(p)]); else if (q === "traza") z.push(["camino", capa, t[0].map(p), false]); else if (q === "nota") { const alto = Math.max(CHICA, t[3] * k * 0.72); texto(z, capa, t[0], x(t[1]), y(t[2]) + alto / 2, alto); } else if (q === "rotulo") rotulo(z, t[0], x(t[1]), y(t[2]), k, t[3], t[4]);
       else if (q === "caja") { const [m, r, w, u] = t; z.push(["camino", capa, [[m - w / 2, r - u / 2], [m + w / 2, r - u / 2], [m + w / 2, r + u / 2], [m - w / 2, r + u / 2]].map(p), true]); }
       else { n += 1; const l = t[0].map(p); z.push([q, capa, l, false]); [l, [...l].reverse()].forEach((ruta) => { const [e, s] = ruta; const id = `${e[0].toFixed(1)} ${e[1].toFixed(1)}`; if (!numeros.has(id)) numeros.set(id, { e, s: Math.sign(s[1] - e[1]) || 1, der: ruta.every((v) => v[0] <= e[0] + 0.3 || Math.abs(v[1] - e[1]) > 16 * k + 5), l: [] }); numeros.get(id).l.push(n); }); }
     });
@@ -105,11 +108,11 @@ const Laminas = (() => {
 
   /* ---------- Los dos archivos ---------- */
 
-  const cargarPDF = () => (window.jspdf ? Promise.resolve() : new Promise((si, no) => { const s = document.createElement("script"); s.src = "vendor/jspdf.umd.min.js"; s.onload = si; s.onerror = () => no(new Error("no se pudo bajar jsPDF")); document.head.append(s); }));
+  const cargarPDF = () => (window.jspdf ? Promise.resolve() : new Promise((si, no) => { const s = document.createElement("script"); s.src = `${RAIZ}vendor/jspdf.umd.min.js`; s.onload = si; s.onerror = () => no(new Error("no se pudo bajar jsPDF")); document.head.append(s); }));
   // ezdxf corre en un hilo aparte para no trabar la página, y se cierra al terminar: así devuelve la memoria. Si el hilo falla, corre aquí mismo
   function motor(...datos) {
     return new Promise((si, no) => {
-      const aqui = () => import("./laminas-motor.js").then((m) => m.armar(...datos)).then(si, no); let w; try { w = new Worker("laminas-motor.js", { type: "module" }); } catch (e) { aqui(); return; }
+      const aqui = () => import("./laminas-motor.js").then((m) => m.armar(...datos)).then(si, no); let w; try { w = new Worker(`${RAIZ}laminas-motor.js`, { type: "module" }); } catch (e) { aqui(); return; }
       w.onmessage = ({ data }) => { w.terminate(); if (data.zip) si(data.zip); else { console.warn(data.falla); aqui(); } }; w.onerror = (e) => { e.preventDefault(); w.terminate(); aqui(); }; w.postMessage(datos);
     });
   }
@@ -120,9 +123,9 @@ const Laminas = (() => {
   }
   const plural = (n) => `${n} ${n === 1 ? "lámina" : "láminas"}`;
 
-  // Botón de exportar: caja trae un button y un p de estado. datos() devuelve lo que pide componer, más archivo y capas, o { falta } si ya no está bien
-  function conectar(caja, datos) {
-    const b = caja.querySelector("button"), p = caja.querySelector("p"), decir = (t) => { p.textContent = t; };
+  // Botón de exportar: caja trae un button y un p de estado, o se dan aparte. datos() devuelve lo que pide componer, más archivo y capas, o { falta } si ya no está bien
+  function conectar(caja, datos, b = caja.querySelector("button"), p = caja.querySelector("p")) {
+    const decir = (t) => { p.textContent = t; };
     b.addEventListener("click", async () => {
       if (b.disabled) return; b.disabled = true; decir("Dibujando las láminas."); await new Promise((r) => setTimeout(r, 30)); // que alcance a verse
       try {
