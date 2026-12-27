@@ -16,10 +16,10 @@ function preparar() {
   python.catch(() => { python = null; }); return python; // si falló la descarga, la próxima vez se intenta de nuevo
 }
 
-// Devuelve los bytes del ZIP con el DXF y el PDF
-export async function armar(datos, pdf, archivo) {
-  const P = await preparar(), f = P.globals.get("armar"), q = P.toPy(pdf);
-  try { const z = f(JSON.stringify(datos), q, archivo), b = z.toJs(); z.destroy(); return b; } finally { f.destroy(); q.destroy(); }
+// Devuelve los bytes del ZIP con el DXF, el PDF y, si viene, la planilla
+export async function armar(datos, pdf, archivo, planilla = null) {
+  const P = await preparar(), f = P.globals.get("armar"), q = [pdf, planilla].map((x) => (x ? P.toPy(x) : null));
+  try { const z = f(JSON.stringify(datos), q[0], archivo, ...(q[1] ? [q[1]] : [])), b = z.toJs(); z.destroy(); return b; } finally { f.destroy(); q.forEach((x) => x && x.destroy()); }
 }
 
 if (typeof WorkerGlobalScope !== "undefined") onmessage = async ({ data }) => {

@@ -39,7 +39,7 @@ function analizarCircuito() {
   circuitAnalysis = { faltas: a.faltas, revision: a.revision, completo: a.completo, culpable: a.culpable ? cable(a.culpable) : null, vivos: new Set([...a.vivos].map(cable)), kw: a.kw };
   components.forEach((c) => { c.est = a.est.get(c.q); });
   if (a.completo) marcarHecho(activeLevel.id);
-  escribirEstado(); exporta.mostrar(a.completo);
+  escribirEstado(); exporta.mostrar(a.completo, wires.length > 0);
 }
 function escribirEstado() {
   const { faltas, revision, completo, kw } = circuitAnalysis, tarjeta = $("circuit-status").closest(".status-card"), abiertos = components.filter((c) => c.interactive && !c.closed), suelta = abiertos.length && components.some((c) => c.est.suelta), listos = revision.filter((r) => r.ok).length;
@@ -118,20 +118,34 @@ function mouseReleased() { if (draggingComponent) { if (!movido) { draggingCompo
 /* ---------- Láminas A1 en DXF y PDF, al completar el caso ---------- */
 
 const CAPA_CABLE = { pos: "COND_POSITIVO", neg: "COND_NEGATIVO", L1: "COND_FASE_1", L2: "COND_FASE_2", L3: "COND_FASE_3", N: "COND_NEUTRO", PE: "COND_TIERRA", dato: "COND_DATOS" };
-const enTabla = (n) => `${n.dueno.label}, ${n.label === "+" ? "positivo" : n.label === "−" ? "negativo" : n.papel === "PE" ? (n.dueno.tipo === "tierra" ? `tornillo ${n.q.clave.slice(1)}` : "tierra") : n.label}`;
+// Lo tendido contra la solución del caso
+function conexionado() {
+  const pasa = ([a, b, t]) => ({ a: a.id, b: b.id, papel: PAPELES[t], mat: PAPELES[t] }), une = (c, r) => { const l = c.nodes.filter((n) => r.test(n.q.clave)); return l.slice(1).map((n) => [l[0].id, n.id]); }, porId = new Map(nodes.map((n) => [n.id, n]));
+  const nombre = (n) => (n.label === "+" ? "Positivo" : n.label === "−" ? "Negativo" : n.papel === "PE" ? (n.dueno.tipo === "tierra" ? `Tornillo ${n.q.clave.slice(1)}` : "Tierra") : n.label), op = { borne: (id) => { const n = porId.get(id); return [n.dueno.label, `${nombre(n)}${n.dueno.q.corta && /^[io]/.test(n.q.clave) ? (n.q.clave[0] === "i" ? " entrada" : " salida") : ""}`]; }, papel: (p) => p };
+  const internos = components.flatMap((c) => (c.tipo === "tierra" ? une(c, /./) : c.tipo === "tablero" ? [...une(c, /^L/), ...une(c, /^N/)] : c.tipo === "repartidor" ? [...une(c, /^p/), ...une(c, /^n/)] : []));
+  return { r: Conexionado.comparar({ plan: solucion().map(([a, b]) => pasa([a, b, new Wire(a, b).type])), real: wires.map((w) => pasa([w.from, w.to, w.type])), internos }), op };
+}
+function avanceA1() { if (!wires.length) return { falta: "Todavía no hay cables que comparar." }; const c = conexionado(), caso = activeLevel.caso; return { proyecto: `Conexionado. Caso ${caso.n}: ${caso.t}`, archivo: caso.id, planilla: [Conexionado.hoja(c.r, c.op)] }; }
+function unilinealA1(tablas) {
+  const U = Unilineal, num = (v) => String(v).replace(".", ","), P = { tm2: 2, tm3: 3, tm4: 4, id2: 2, id4: 4 }, caso = activeLevel.caso, tierra = components.some((c) => c.tipo === "tierra"), red = components.find((c) => c.tipo.startsWith("red"));
+  const aparatos = components.map((c) => ({ id: c.id, tipo: c.tipo, nombre: c.label, x: c.x, bornes: c.nodes.map((n) => ({ id: n.id, clave: n.q.clave, papel: n.papel })) })), CARGA = ["luz", "luzcc", "enchufe", "auto", "bomba"], de = new Map(components.map((c) => [c.id, c]));
+  const datos = (a) => { const { o, tipo, label } = de.get(a.id); return tipo.startsWith("red") ? {} : tipo === "tablero" || tipo === "repartidor" ? { t: [label] } : CARGA.includes(tipo) ? { pie: [label] } : tipo.startsWith("panel") ? { t: ["Módulo de " + num(o.pmod || 550) + " W"] } : { t: [/^(Termomagnético|Diferencial) \dP$/.test(label) ? "" : label, tipo.startsWith("tm") && o.a ? `${P[tipo]}x${num(o.a)} A` : tipo.startsWith("id") && o.ma ? `${P[tipo]}P, ${o.ma} mA, tipo A` : ""].filter(Boolean) }; };
+  const arboles = U.arbol({ aparatos, cables: wires.map((w) => ({ a: w.from.id, b: w.to.id })) }, datos); if (!arboles.length) return [];
+  const bloque = U.bloque({ arboles, cabeza: red ? { empresa: "EMPRESA DISTRIBUIDORA", polos: red.tipo === "red3" ? 4 : 2, empalme: [`Empalme ${red.tipo === "red3" ? "trifásico, 380/220 V" : "monofásico, 220 V"}, 50 Hz`, caso.controla ? "Medidor bidireccional, sin inyección" : "Medidor bidireccional", "Acometida: la define la distribuidora"], tierra: ["TP y TS: electrodo de la instalación", tierra ? "Marcos y equipos, a la barra de tierra" : "El caso no cablea la tierra. En obra va a marcos y equipos", "Su valor se mide con telurímetro"] } : {} });
+  return U.laminas([bloque], "Diagrama unilineal", "RIC N°18, punto 6.3.15 y anexo 18.5", { tablas: [...tablas, { ...U.simbologia([bloque]), cols: [["Símbolo", 24], ["Designación", 76], ["Características", 104]] }] });
+}
 // Los aparatos se dibujan en reposo, con las protecciones abiertas, aunque en pantalla estén en marcha
 function planoEnReposo(L) { const antes = components; components = antes.map((c) => Object.create(c, { closed: { value: c.tipo.startsWith("red") }, on: { value: false } })); try { dibujarPlano(L); } finally { components = antes; } }
 function proyectoA1() {
   if (!circuitAnalysis.completo) return { falta: "Completa el caso para exportarlo." };
-  const caso = activeLevel.caso, resta = SIM.faltaEnObra(caso), tablas = [
+  const caso = activeLevel.caso, c = conexionado(), resta = SIM.faltaEnObra(caso), tablas = [
     { titulo: "Equipos", cols: [["Equipo", 176], ["Cantidad", 28, true]], filas: SIM.equipos(caso) },
     { titulo: "Conductores y protecciones", cols: [["Tramo", 46], ["Diseño", 20, true], ["Conductor", 46], ["Protección", 48], ["Norma", 44]], filas: SIM.cableado(caso).map((f) => [f.tramo, f.i || "No aplica", f.cable, f.prot, f.punto]) },
-    { titulo: "Conexiones, de borne a borne", cols: [["N°", 12, true], ["Desde", 82], ["Hasta", 82], ["Conductor", 28]], filas: wires.map((w, i) => [i + 1, enTabla(w.from), enTabla(w.to), PAPELES[w.type]]) },
     ...(resta.length ? [{ titulo: "Falta en obra", cols: [["El caso aísla una parte. La instalación debe incorporar además", 204]], filas: resta.map((t) => [t[0].toUpperCase() + t.slice(1)]) }] : []),
   ];
-  return { proyecto: `${SIM.TEMA.titulo}. Caso ${caso.n}: ${caso.t}`, archivo: caso.id, fecha: Laminas.hoy(), capas: Object.fromEntries(Object.entries(CAPA_CABLE).map(([k, n]) => [n, [k === "N" ? "#8E9BB5" : ["neg", "L2"].includes(k) ? "#000000" : CABLES[k], 0.5]])), hojas: [{ nombre: caso.t, dibujar: planoEnReposo, capa: (w) => CAPA_CABLE[w.type], tablas }] };
+  return { proyecto: `${SIM.TEMA.titulo}. Caso ${caso.n}: ${caso.t}`, archivo: caso.id, fecha: Laminas.hoy(), capas: Object.fromEntries(Object.entries(CAPA_CABLE).map(([k, n]) => [n, [k === "N" ? "#8E9BB5" : ["neg", "L2"].includes(k) ? "#000000" : CABLES[k], 0.5]])), planilla: [Conexionado.hoja(c.r, c.op)], hojas: [...unilinealA1(tablas), { nombre: "Diagrama de conexiones", sub: caso.t, todo: true, dibujar: planoEnReposo, capa: (w) => CAPA_CABLE[w.type] }, { nombre: "Tabla de conexionado", sub: "Lo tendido contra la solución del caso", flujo: [Conexionado.tabla(c.r, c.op)] }] };
 }
-const exporta = Laminas.conectar($("exporta"), proyectoA1);
+const exporta = Laminas.conectar($("exporta"), proyectoA1, undefined, undefined, avanceA1);
 
 /* ---------- Lámina en PDF ---------- */
 

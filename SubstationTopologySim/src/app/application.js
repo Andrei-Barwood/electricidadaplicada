@@ -17,7 +17,7 @@ import { ReliabilityPanel } from '../ui/reliability-panel.js';
 import { EconomicsPanel } from '../ui/economics-panel.js';
 import { DxfExporter } from '../model/dxf-exporter.js';
 import { laminaA1 } from '../model/lamina-a1.js';
-import { TOPOLOGY_PRESET_KEYS, TOPOLOGY_PRESETS_METADATA } from '../model/topology-presets.js';
+import { TOPOLOGY_PRESET_KEYS, TOPOLOGY_PRESETS_METADATA, loadTopologyPreset } from '../model/topology-presets.js';
 import { SequenceOfEvents } from '../model/sequence-of-events.js';
 import { InterlockingEngine } from '../model/interlocking-engine.js';
 import { crearPatio, hay3D } from '../vista3d/patio.js';
@@ -322,7 +322,13 @@ export class Application {
     };
     Laminas.conectar(null, () => {
       const clave = this.presetsPanel?.activePresetKey;
-      return laminaA1(this.networkModel, { clave, meta: TOPOLOGY_PRESETS_METADATA[clave], parametros: this.economicsPanel?.params, fecha: Laminas.hoy() });
+      // La topología de partida, intacta: con ella se compara lo que está conectado
+      let plantilla = null;
+      if (clave) { plantilla = new NetworkModel(); loadTopologyPreset(plantilla, clave); }
+      return laminaA1(this.networkModel, {
+        clave, plantilla, meta: TOPOLOGY_PRESETS_METADATA[clave], parametros: this.economicsPanel?.params, fecha: Laminas.hoy(), interlocking: this.interlockingEngine,
+        Conexionado: typeof Conexionado === 'undefined' ? null : Conexionado
+      });
     }, boton, aviso);
   }
 

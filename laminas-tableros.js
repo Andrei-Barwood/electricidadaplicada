@@ -1,4 +1,4 @@
-/* Láminas A1 de Hogar e Industrial. En pantalla sus aparatos son ilustraciones que se mueven y cambian de tamaño; en la lámina van con los
+/* Láminas A1 de Hogar e Industrial: unilineal, diagrama de conexiones y tabla de conexionado. En pantalla sus aparatos son ilustraciones que se mueven y cambian de tamaño; en la lámina van con los
    símbolos de simbolos.js, en filas y en el mismo orden en que se ven. Los cables son los que tendió la persona, con los mismos bornes.
    Lee components, wires, nodes, activeLevel y circuitAnalysis del simulador. Se ofrece mientras siga el cableado que completó la plantilla. */
 (() => {
@@ -42,12 +42,13 @@
     LM2596: () => ({ tipo: "regulador", w: 180, h: 160, b: [["inPos", -30, ENTRA, "IN+"], ["inNeg", 30, ENTRA, "IN−"], ["outPos", -30, SALE, "OUT+"], ["outNeg", 30, SALE, "OUT−"]], dato: "24 a 5 V" }), Turbina: dos("bomba", "pos", "neg"), MotorDC: dos("bomba", "pos", "neg"),
   };
 
+  const idDe = (n) => `b${nodes.indexOf(n)}`;
   // Traduce el tablero en pantalla. Los bornes conservan su identidad: de cada uno viejo se llega al nuevo
   function traducir() {
     const nuevos = new Map(), de = (n) => nuevos.get(n), sueltos = nodes.filter((n) => !components.some((c) => c.nodes.includes(n)));
     const pasa = (c, q) => {
       const o = { id: c.id, label: c.label, x: 0, y: 0, x0: c.x, y0: c.y, closed: q.tipo.startsWith("red"), on: false, o: {}, nodes: [], ...q };
-      q.b.forEach(([k, dx, lado, letrero, clave = k]) => { const viejo = typeof k === "string" ? c[k] : k, n = { label: letrero, dx, dy: (-lado * q.h) / 2, dueno: o, lado }; nuevos.set(viejo, n); o.nodes.push(n); if (typeof clave === "string") o[clave] = n; }); if (q.arma) q.arma(o, de); return o;
+      q.b.forEach(([k, dx, lado, letrero, clave = k]) => { const viejo = typeof k === "string" ? c[k] : k, n = { id: idDe(viejo), clave: typeof clave === "string" ? clave : letrero, label: letrero, dx, dy: (-lado * q.h) / 2, dueno: o, lado }; nuevos.set(viejo, n); o.nodes.push(n); if (typeof clave === "string") o[clave] = n; }); if (q.arma) q.arma(o, de); return o;
     };
     const lista = components.map((c) => { const f = APARATOS[c.constructor.name]; if (!f) throw new Error(`Sin símbolo para ${c.constructor.name}`); return pasa(c, f(c)); });
     if (HOGAR) { // la red y la barra de tierra del TDA son bornes sin aparato
@@ -96,28 +97,68 @@
   const CAPAS = () => (HOGAR ? { fase: ["COND_FASE", "#ED4329", "Fase"], neutro: ["COND_NEUTRO", "#8E9BB5", "Neutro"], tierra: ["COND_TIERRA", "#3E9B4F", "Tierra"] }
     : continua() ? { L1: ["COND_POSITIVO", "#ED4329", "Positivo"], L2: ["COND_PUENTE", "#000000", "Puente en serie"], L3: ["COND_POSITIVO_5V", "#D35400", "Positivo 5 V"], N: ["COND_NEGATIVO", "#8E9BB5", "Negativo"] }
     : { L1: ["COND_FASE_1", "#6D78DB", "Fase 1"], L2: ["COND_FASE_2", "#000000", "Fase 2"], L3: ["COND_FASE_3", "#ED4329", "Fase 3"], N: ["COND_NEUTRO", "#8E9BB5", "Neutro"] });
-  function tablas({ lista, hilos }, K) {
-    const l = []; if (HOGAR) {
-      const t = calcCuadroCargas(activeLevel), n = (v) => String(v).replace(".", ","); l.push({ titulo: "Cuadro de cargas TDA-01", cols: [["Circuito", 34], ["Puntos", 20], ["Potencia", 18, true], ["Corriente", 18, true], ["Automático", 32], ["Diferencial", 26], ["Conductor", 34], ["Ducto", 22]], filas: t.circuits.map((c) => [`${c.id} ${c.name}`, c.points, `${c.powerW} W`, `${n(c.currentA)} A`, c.breaker, c.diff, n(c.wire), c.conduit]) });
-      l.push({ titulo: "Demanda y empalme", cols: [["Potencia instalada", 38], ["Factor", 20], ["Demanda", 38], ["Empalme", 108]], filas: [[`${t.totalPowerW} W`, n(t.demandFactor), `${t.demandPowerW} W, ${n(t.totalCurrentA)} A`, n(t.empalme)]] });
-    }
-    l.push({ titulo: "Aparatos", cols: [["Aparato", 116], ["Características", 88]], filas: lista.map((o) => [o.label, o.dato || ""]) });
-    l.push({ titulo: "Conductores, de borne a borne", cols: [["N°", 12, true], ["Desde", 78], ["Hasta", 78], ["Conductor", 36]], filas: hilos.map((w, i) => [i + 1, borne(w.from), borne(w.to), K[w.type][2]]) }); return l;
+  const tablas = ({ lista }) => [{ titulo: "Aparatos", cols: [["Aparato", 116], ["Características", 88]], filas: lista.map((o) => [o.label, o.dato || ""]) }];
+
+  /* ---------- Unilineal ---------- */
+
+  const PAPEL = (t, o) => (/^N$|^−$|−$/.test(t) || (o.tipo === "polos" && continua() && t === "1") ? "N" : t === "PE" ? "PE" : "L1"), U = Unilineal, red = (lista) => lista.find((o) => o.tipo.startsWith("red"));
+  // El PLC es una carga más. Cada salida que alimenta una carga, y no una bobina, va aparte como contacto
+  function aparatos(lista, hilos) {
+    const l = lista.map((o) => ({ id: o.id, tipo: o.tipo === "seccionador" ? "seccionadorL" : o.tipo, nombre: unidad(o.label), x: o.x0, bornes: o.nodes.map((n) => ({ id: n.id, clave: n.clave, papel: PAPEL(n.label, o) })) }));
+    lista.filter((o) => o.tipo === "plc").forEach((o) => [1, 2, 3].forEach((i) => { const [a, b] = [o[`q${i}a`], o[`q${i}b`]]; if (hilos.some((w) => [w.from, w.to].includes(b) && [w.from, w.to].some((n) => ["bomba", "motor", "luz"].includes(n.dueno.tipo)))) l.push({ id: `${o.id}-q${i}`, tipo: "contactor", nombre: `Salida Q${i} del PLC`, x: o.x0 + i, bornes: [{ id: a.id, clave: "l1", papel: "L1" }, { id: b.id, clave: "t1", papel: "L1" }] }); })); return l;
   }
+  const coma = (t) => String(t).replace(/(\d)\.(\d)/g, "$1,$2").replace(/ × /g, " x "), recorre = (h, f, padres = []) => { f(h, padres); h.hijos.forEach((q) => recorre(q, f, [...padres, h])); }, tabla = (t) => ({ ...t, letra: 2 });
+  function unilineal({ lista, hilos }) {
+    const mando = U.MANDO.filter((t) => !HOGAR || t !== "pulsador"), cables = hilos.map((w) => ({ a: w.from.id, b: w.to.id })), orden = new Map(lista.map((o) => [o.id, o])), CC = continua(), carga = (o) => ["luz", "enchufe", "timbre", "motor", "bomba", "plc"].includes(o.tipo);
+    const de = (c) => { const o = orden.get(c.id); if (!o) return { t: [c.nombre] }; const nombre = unidad(o.label), suyo = o.tipo.startsWith("red") || (HOGAR ? o.id.startsWith("tda-") || o.tipo === "tm1" : !["motor", "bomba"].includes(o.tipo)); return { dentro: suyo, ...(o.tipo === "bomba" ? { s: "motorcc" } : {}), ...(o.tipo.startsWith("red") ? {} : o.tipo === "polos" ? { t: [nombre] } : carga(o) && (o.tipo !== "plc" || CC) ? { pie: [nombre] } : { t: [nombre, o.dato !== o.label && !/Trifásico$/.test(o.dato || "") ? o.dato : ""].filter(Boolean) }) }; };
+    const arboles = U.arbol({ aparatos: aparatos(lista, hilos), cables }, de, { mando }), polos = HOGAR ? 2 : 4; if (!arboles.length) return null;
+    const c = HOGAR ? calcCuadroCargas(activeLevel) : null, circuito = (h) => { let e = null; recorre(h, (q) => { if (!e && !q.hijos.length) e = q.s; }); return c.circuits.find((k) => (k.name === "Enchufes") === (e === "enchufe")) || c.circuits[0]; };
+    if (HOGAR) arboles.forEach((a) => recorre(a, (h, padres) => { if (h.dentro || !padres.every((p) => p.dentro !== false)) return; const k = circuito(h); h.n = k.id.replace(/\D/g, ""); recorre(h, (q) => { if (q.pie) q.pie = [...q.pie, coma(k.wire), `Ducto de ${k.conduit}`]; }); }));
+    const cabeza = !red(lista) ? {} : { empresa: "EMPRESA DISTRIBUIDORA", polos, empalme: HOGAR ? [unidad(coma(c.empalme)), "220 V, 50 Hz", "Acometida: la define la distribuidora"] : ["Empalme trifásico, 380/220 V, 50 Hz", "Acometida: la define la distribuidora"], tierra: HOGAR ? ["TP y TS: electrodo de la vivienda", "Su valor se mide con telurímetro y se anota en la verificación inicial"] : ["TP y TS: electrodo del empalme", "El ejercicio no cablea el conductor de protección. En obra va a cada tablero y a la carcasa de cada motor"], alimentador: ["Alimentador", "Sección, largo y caída de tensión: según la obra"] };
+    const marco = !red(lista) ? null : HOGAR ? { sigla: "T.D.A. 01", nombre: "TABLERO DE ALUMBRADO" } : { sigla: "T.D.F.", nombre: "TABLERO DE FUERZA Y MANDO", tierra: false, neutro: false }, bloque = U.bloque({ cabeza, arboles, marco });
+    const hoja = U.laminas([bloque], "Diagrama unilineal", "RIC N°18, punto 6.3.15 y anexo 18.5", { tablas: [U.simbologia([bloque])].map((t) => ({ ...t, cols: [["Símbolo", 24], ["Designación", 76], ["Características", 104]] })) }), extra = [];
+    if (HOGAR) {
+      const n = (k, q) => (k.name === q ? parseInt(k.points, 10) : ""), suma = (q) => c.circuits.reduce((s, k) => s + (n(k, q) || 0), 0) || "", v = (t) => String(t).replace(/ × /g, "x").replace(/(\d)(m?A)\b/g, "$1 $2").replace(/ Curva /, " ");
+      extra.push(tabla(U.cuadros.alumbrado(c.circuits.map((k) => ["T.D.A. 01", k.id.replace(/\D/g, ""), n(k, "Alumbrado"), n(k, "Enchufes"), "", parseInt(k.points, 10), k.powerW, "R", v(k.diff), v(k.breaker), coma(k.wire).replace(" (F+N+PE)", ""), k.conduit.replace(" PVC", ""), k.location]), [suma("Alumbrado"), suma("Enchufes"), "", (suma("Alumbrado") || 0) + (suma("Enchufes") || 0), c.totalPowerW])));
+    } else if (!CC) {
+      const filas = []; arboles.forEach((a) => recorre(a, (h, padres) => { if (h.s !== "motor") return; const s = padres.map((p) => p.s), dato = (t) => { const p = padres.find((q) => q.s === t); return p ? (orden.get(p.c.id).dato || "") : ""; }, k = lista.filter((o) => o.tipo === "contactor").length, yd = h.hijos.length > 0; filas.push(["T.D.F.", filas.length + 1, "", "", dato("id4"), dato("tm4"), s.includes("rele") ? "Sí" : "", filas.length + 1, "", "RST", "", "", yd || s.includes("variador") || !k ? "" : "X", yd ? "Estrella-triángulo" : s.includes("variador") ? "Variador" : "", "", h.nombre]); }));
+      if (filas.length) extra.push(tabla(U.cuadros.fuerza(filas, "")));
+    }
+    if (extra.length) hoja[0].franja = extra[0]; return { hoja };
+  }
+
+  /* ---------- Conexionado: lo tendido contra la solución de la plantilla ---------- */
+
+  let guardada = null;
+  // Corre el autocompletado del simulador sin que se note: anota sus cables y deja todo como estaba
+  function solucion() {
+    if (guardada && guardada.nivel === activeLevel) return guardada.hilos;
+    const simple = (v) => v === null || ["boolean", "number", "string"].includes(typeof v), foto = components.map((c) => [c, Object.entries(c).filter(([k, v]) => simple(v) || k === "ladderGrid")]), teclas = components.flatMap((c) => c.keyList || []).map((k) => [k, k.closed]), antes = [wires, circuitAnalysis], tapa = ["analizarCircuito", ...(HOGAR ? [] : ["savePLC"])], originales = tapa.map((k) => window[k]), plc = HOGAR ? null : [activePLC, plcGridData]; let hilos = [];
+    try { tapa.forEach((k) => { window[k] = () => {}; }); wires = []; if (HOGAR) { autoWireTdaInternal(); autoWireScenario(); } else autocompleteCurrentLevel(); hilos = wires; }
+    finally { tapa.forEach((k, i) => { window[k] = originales[i]; }); [wires, circuitAnalysis] = antes; if (plc) [activePLC, plcGridData] = plc; foto.forEach(([c, l]) => { Object.keys(c).forEach((k) => { if (k === "ladderGrid" && !l.some(([q]) => q === k)) delete c[k]; }); l.forEach(([k, v]) => { c[k] = v; }); }); teclas.forEach(([k, v]) => { k.closed = v; }); }
+    guardada = { nivel: activeLevel, hilos }; return hilos;
+  }
+  function conexionado(t = traducir(), K = CAPAS()) {
+    const pasa = (l) => l.map((w) => ({ a: idDe(w.from), b: idDe(w.to), papel: K[w.type][2], mat: K[w.type][2] })), porId = new Map(t.lista.flatMap((o) => o.nodes.map((n) => [n.id, n]))), barras = t.lista.filter((o) => o.barras).flatMap((o) => o.barras).concat(t.lista.filter((o) => o.tipo === "tierra").map((o) => o.nodes));
+    const r = Conexionado.comparar({ plan: pasa(solucion()), real: pasa(wires), internos: barras.flatMap((l) => l.slice(1).map((n) => [l[0].id, n.id])) }), op = { borne: (id) => { const n = porId.get(id); return [n.dueno.label, `${n.label}${n.dueno.corta ? (n.lado === ENTRA ? " entrada" : " salida") : ""}`]; }, papel: (p) => p }; return { r, op };
+  }
+  const archivo = () => `${HOGAR ? "hogar" : "industrial"}-${activeLevel.id}`;
+  function avance() { if (!activeLevel || !wires.length) return { falta: "Todavía no hay cables que comparar." }; const c = conexionado(); return { proyecto: `Conexionado de ${limpia(activeLevel.headline)}`, archivo: archivo(), planilla: [Conexionado.hoja(c.r, c.op)] }; }
   const firma = () => JSON.stringify([wires.map((w) => `${[w.from.id, w.to.id].sort().join(">")}|${w.type}`).sort(), components.map((c) => c.ladderGrid || 0)]);
   let bueno = null; const vale = () => Boolean(bueno && activeLevel && bueno.nivel === activeLevel && bueno.firma === firma());
   function proyectoA1() {
     if (!vale()) return { falta: "El cableado cambió. Complétalo otra vez para exportarlo." };
     const K = CAPAS(), t = disponer(traducir()), plc = components.find((c) => c.ladderGrid), nombre = limpia(activeLevel.headline), capas = Object.fromEntries(Object.values(K).map(([n, c]) => [n, [c, 0.5]]));
     const dibujar = (L) => { t.lista.forEach((o) => Simbolos.equipo(o, L)); const r = Simbolos.trazar(t.lista, t.hilos, t.ancho, t.alto); t.hilos.forEach((w) => L.cable(w, r.get(w))); t.lista.forEach((o) => o.nodes.forEach((n) => { L.borne(n); L.texto(n.label, n.x, n.y + (n.dy < 0 ? 20 : -20), 10); })); };
-    const hojas = [{ nombre: HOGAR ? "Tablero y circuitos" : plc ? "Fuerza y mando" : "Diagrama de conexiones", dibujar, capa: (w) => K[w.type][0], tablas: tablas(t, K) }]; if (plc) hojas.push({ nombre: "Programa del PLC", dibujar: escalera(plc), tablas: tablasPLC(plc, t) });
-    return { proyecto: nombre, archivo: `${HOGAR ? "hogar" : "industrial"}-${activeLevel.id}`, fecha: Laminas.hoy(), capas, hojas };
+    const u = unilineal(t), c = conexionado(), hojas = [...(u ? u.hoja : []), { nombre: "Diagrama de conexiones", sub: HOGAR ? "Tablero y circuitos" : plc ? "Fuerza y mando" : "", dibujar, capa: (w) => K[w.type][0], tablas: tablas(t) }]; if (plc) hojas.push({ nombre: "Programa del PLC", dibujar: escalera(plc), tablas: tablasPLC(plc, t) });
+    hojas.push({ nombre: "Tabla de conexionado", sub: "Lo tendido contra la solución de la plantilla", flujo: [Conexionado.tabla(c.r, c.op)] });
+    return { proyecto: nombre, archivo: archivo(), fecha: Laminas.hoy(), capas, hojas, planilla: [Conexionado.hoja(c.r, c.op)] };
   }
 
   /* ---------- En la página ---------- */
 
   // Industrial completa la plantilla mientras el motor gira. Al detenerlo el cableado sigue siendo el bueno: se recuerda cuál fue
-  const exporta = Laminas.conectar(document.getElementById("exporta"), proyectoA1), analizar = window.analizarCircuito;
-  window.analizarCircuito = function (...a) { const r = analizar.apply(this, a); if (activeLevel && circuitAnalysis.complete) bueno = { nivel: activeLevel, firma: firma() }; exporta.mostrar(vale()); return r; };
-  window.proyectoA1 = proyectoA1;
+  const exporta = Laminas.conectar(document.getElementById("exporta"), proyectoA1, undefined, undefined, avance), analizar = window.analizarCircuito;
+  window.analizarCircuito = function (...a) { const r = analizar.apply(this, a); if (activeLevel && circuitAnalysis.complete) bueno = { nivel: activeLevel, firma: firma() }; exporta.mostrar(vale(), Boolean(activeLevel) && wires.length > 0); return r; };
+  Object.assign(window, { proyectoA1, avanceA1: avance });
 })();

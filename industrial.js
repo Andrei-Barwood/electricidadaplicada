@@ -1134,20 +1134,22 @@ const LEVELS = [
   {
     id: "control-fuerza-5",
     headline: "5 · Arranque Estrella-Triángulo (Y-Δ)",
-    objective: "Arranque a Tensión Reducida Y-Δ:\n1. Alimenta la Barra Tetrapolar desde el Tablero de Protecciones.\n2. Conecta el Contactor de Línea K1 y el Contactor Estrella K3.\n3. El Temporizador desconecta la Estrella y conecta el Contactor Triángulo K2.\n4. Verifica que el contactor K1 y K2 o K3 queden activos.",
+    objective: "Arranque a Tensión Reducida Y-Δ:\n1. Alimenta la Barra Tetrapolar desde el Tablero de Protecciones.\n2. Conecta el Contactor de Línea K1 y el Contactor Estrella K3.\n3. Fuerza: K1 alimenta U1, V1 y W1; K3 une U2, V2 y W2, y K2 lleva L1 a W2, L2 a U2 y L3 a V2.\n4. El Temporizador KT desconecta la Estrella y conecta el Contactor Triángulo K2, con los contactos 21-22 de K2 y K3 cruzados.\n5. Verifica que el motor gire con K1 y K3, y después con K1 y K2.",
     build() {
       const src = new Source3Phase(180, 80);
       const tm = new TermomagneticoIndustrial("tm", 400, 80);
       const dif = new DisyuntorDiferencialIndustrial("dif", 620, 80);
       const bus = new BarraTetrapolar("bus", 920, 110);
 
-      const pStart = new Pushbutton("pStart", 180, 280, "Start", "NO");
-      const k1 = new Contactor("k1", 380, 360, "K1 Línea");
-      const k2 = new Contactor("k2", 580, 360, "K2 Triángulo");
-      const k3 = new Contactor("k3", 780, 360, "K3 Estrella");
-      const m1 = new Motor3Phase("m1", 1000, 360, "Motor 3~");
+      const pStop = new Pushbutton("pStop", 110, 270, "Stop", "NC");
+      const pStart = new Pushbutton("pStart", 110, 430, "Start", "NO");
+      const kt = new Timer("kt", 260, 360, "Temporizador KT", 4000);
+      const k1 = new Contactor("k1", 430, 360, "K1 Línea");
+      const k2 = new Contactor("k2", 620, 360, "K2 Triángulo");
+      const k3 = new Contactor("k3", 810, 360, "K3 Estrella");
+      const m1 = new Motor3Phase("m1", 1030, 360, "Motor 3~");
 
-      return { check: () => k1.active && (k2.active || k3.active) };
+      return { check: () => k1.active && (k2.active || k3.active) && m1.forward };
     }
   },
   {
@@ -1165,7 +1167,7 @@ const LEVELS = [
       const m1 = new Motor3Phase("m1", 400, 560, "Bomba 1");
       const m2 = new Motor3Phase("m2", 700, 560, "Bomba 2");
 
-      return { check: () => k1.active || k2.active || m1.running || m2.running };
+      return { check: () => m1.forward && m2.forward };
     }
   },
   {
@@ -2185,7 +2187,7 @@ function exportDiagramPDF() {
         </style>
       </head>
       <body>
-        <h1>Diagrama Unilineal / Multifilar Industrial</h1>
+        <h1>Diagrama de conexiones industrial</h1>
         <p><strong>Plantilla:</strong> ${activeLevel ? activeLevel.headline : ''}</p>
         <div class="img-container">
           <img src="${imgData}" alt="Diagrama de Canvas" />
@@ -2411,7 +2413,7 @@ function autocompleteCurrentLevel() {
     }
   } else if (activeLevel.id === "control-fuerza-5") {
     const src = getC("source"), tm = getC("tm"), dif = getC("dif"), bus = getC("bus");
-    const pStart = getC("pStart"), k1 = getC("k1"), k2 = getC("k2"), k3 = getC("k3"), m1 = getC("m1");
+    const pStop = getC("pStop"), pStart = getC("pStart"), kt = getC("kt"), k1 = getC("k1"), k2 = getC("k2"), k3 = getC("k3"), m1 = getC("m1");
     if (src && tm && dif && bus && k1 && k3) {
       connect(src.l1, tm.inL1, "L1"); connect(src.l2, tm.inL2, "L2"); connect(src.l3, tm.inL3, "L3"); connect(src.n, tm.inN, "N");
       connect(tm.outL1, dif.inL1, "L1"); connect(tm.outL2, dif.inL2, "L2"); connect(tm.outL3, dif.inL3, "L3"); connect(tm.outN, dif.inN, "N");
@@ -2420,12 +2422,49 @@ function autocompleteCurrentLevel() {
       connect(dif.outL2, bus.bars[2][0], "L2");
       connect(dif.outL3, bus.bars[3][0], "L3");
 
-      connect(bus.bars[1][2], pStart.n1, "L1");
+      // Fuerza: K1 al motor; K2 cierra el triángulo (U1-W2, V1-U2, W1-V2) y K3 une los otros extremos en estrella
+      connect(bus.bars[1][1], k1.l1, "L1"); connect(bus.bars[2][1], k1.l2, "L2"); connect(bus.bars[3][1], k1.l3, "L3");
+      connect(k1.t1, m1.u1, "L1"); connect(k1.t2, m1.v1, "L2"); connect(k1.t3, m1.w1, "L3");
+      connect(k1.l1, k2.l1, "L1"); connect(k1.l2, k2.l2, "L2"); connect(k1.l3, k2.l3, "L3");
+      connect(k2.t1, m1.w2, "L1"); connect(k2.t2, m1.u2, "L2"); connect(k2.t3, m1.v2, "L3");
+      connect(k2.t1, k3.l1, "L1"); connect(k2.t2, k3.l2, "L2"); connect(k2.t3, k3.l3, "L3");
+      connect(k3.t1, k3.t2, "L1"); connect(k3.t2, k3.t3, "L2");
+      // Mando: K1 con retención; KT pasa de K3 a K2, y cada uno abre el mando del otro con su 21-22
+      connect(bus.bars[1][2], pStop.n1, "L1");
+      connect(pStop.n2, pStart.n1, "L1");
       connect(pStart.n2, k1.a1, "L1");
-      connect(pStart.n2, k3.a1, "L1");
-      connect(k1.a2, bus.bars[0][1], "N");
-      connect(k3.a2, bus.bars[0][1], "N");
+      connect(pStart.n1, k1.no13, "L1");
+      connect(pStart.n2, k1.no14, "L1");
+      connect(k1.a1, kt.a1, "L1");
+      connect(kt.a1, kt.nc1, "L1"); connect(kt.nc1, kt.no1, "L1");
+      connect(kt.nc2, k2.nc21, "L1"); connect(k2.nc22, k3.a1, "L1");
+      connect(kt.no2, k3.nc21, "L1"); connect(k3.nc22, k2.a1, "L1");
+      connect(k1.a2, bus.bars[0][1], "N"); connect(kt.a2, bus.bars[0][1], "N");
+      connect(k2.a2, bus.bars[0][2], "N"); connect(k3.a2, bus.bars[0][2], "N");
       pStart.pressed = true;
+    }
+  } else if (["control-fuerza-2", "control-fuerza-6"].includes(activeLevel.id)) {
+    const src = getC("source"), tm = getC("tm"), dif = getC("dif"), bus = getC("bus"), k1 = getC("k1"), m1 = getC("m1");
+    connect(src.l1, tm.inL1, "L1"); connect(src.l2, tm.inL2, "L2"); connect(src.l3, tm.inL3, "L3"); connect(src.n, tm.inN, "N");
+    connect(tm.outL1, dif.inL1, "L1"); connect(tm.outL2, dif.inL2, "L2"); connect(tm.outL3, dif.inL3, "L3"); connect(tm.outN, dif.inN, "N");
+    connect(dif.outN, bus.bars[0][0], "N"); connect(dif.outL1, bus.bars[1][0], "L1"); connect(dif.outL2, bus.bars[2][0], "L2"); connect(dif.outL3, bus.bars[3][0], "L3");
+    const fuerza = (k, m, borne) => {
+      connect(bus.bars[1][borne], k.l1, "L1"); connect(bus.bars[2][borne], k.l2, "L2"); connect(bus.bars[3][borne], k.l3, "L3");
+      connect(k.t1, m.u1, "L1"); connect(k.t2, m.v1, "L2"); connect(k.t3, m.w1, "L3");
+      connect(k.a2, bus.bars[0][borne], "N");
+    };
+    fuerza(k1, m1, 1);
+    if (activeLevel.id === "control-fuerza-6") { // cada bomba con su contactor, desde bornes distintos de la barra
+      const k2 = getC("k2");
+      fuerza(k2, getC("m2"), 2);
+      connect(bus.bars[1][1], k1.a1, "L1"); connect(bus.bars[1][2], k2.a1, "L1");
+    } else { // las paradas en serie; las marchas en paralelo, igual que la retención
+      const s0a = getC("s0a"), s0b = getC("s0b"), s1a = getC("s1a"), s1b = getC("s1b");
+      connect(bus.bars[1][2], s0a.n1, "L1"); connect(s0a.n2, s0b.n1, "L1");
+      connect(s0b.n2, s1a.n1, "L1"); connect(s1a.n1, s1b.n1, "L1"); connect(s1a.n2, s1b.n2, "L1");
+      connect(s1a.n2, k1.a1, "L1");
+      connect(s1b.n1, k1.no13, "L1"); connect(s1b.n2, k1.no14, "L1");
+      s1a.pressed = true;
     }
   } else if (activeLevel.id === "control-fuerza-7") {
     const src = getC("source"), tm = getC("tm"), dif = getC("dif"), bus = getC("bus");

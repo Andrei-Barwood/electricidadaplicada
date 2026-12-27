@@ -136,7 +136,7 @@ button:disabled { opacity: .45; cursor: default; }
 .status-card strong { display: block; margin-top: 5px; font-size: 1.25rem; }
 .status-card p { color: var(--muted); margin: 5px 0 0; }
 .exporta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 14px 0; }
-.exporta[hidden] { display: none; }
+.exporta[hidden], .exporta [hidden] { display: none; }
 .exporta p { flex: 1 1 240px; margin: 0; color: var(--muted); }
 .instructions p:first-of-type { color: var(--text); }
 #level-objective { color: var(--text); }

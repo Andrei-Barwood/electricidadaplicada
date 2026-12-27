@@ -236,7 +236,7 @@ function dibujarFalla(x) {
 /* ---------- La obra completa ---------- */
 
 function escribirMapa() {
-  exporta.mostrar(!dx && !ex && plan.every((h) => MO.lista(raiz, h.id))); $("mapa").hidden = plan.length < 2; if (plan.length < 2) return; const g = new Map(); plan.forEach((h) => { if (!g.has(h.grupo)) g.set(h.grupo, []); g.get(h.grupo).push(h); }); $("mapa-cuenta").textContent = `${plan.filter((h) => MO.lista(raiz, h.id)).length} de ${plan.length} partes listas`;
+  exporta.mostrar(!dx && !ex && plan.every((h) => MO.lista(raiz, h.id)), !dx && !ex && (wires.length > 0 || plan.some((h) => h.id !== hoja && ((MO.estadoDe(raiz, h.id) || {}).cables || []).length))); $("mapa").hidden = plan.length < 2; if (plan.length < 2) return; const g = new Map(); plan.forEach((h) => { if (!g.has(h.grupo)) g.set(h.grupo, []); g.get(h.grupo).push(h); }); $("mapa-cuenta").textContent = `${plan.filter((h) => MO.lista(raiz, h.id)).length} de ${plan.length} partes listas`;
   $("mapa-lista").innerHTML = [...g].map(([n, l]) => `<li><h3>${escapar(n)}</h3><ul>${l.map((h) => { const x = MO.estadoDe(raiz, h.id) || {}, a = x.avance || [0, 1], p = MO.lista(raiz, h.id) ? 100 : Math.min(99, Math.round((a[0] / a[1]) * 100)); return `<li><button type="button" data-hoja="${h.id}"${h.id === hoja ? ' aria-current="true"' : ""}><span>${escapar(h.nombre)}</span> <b class="${p === 100 ? "si" : ""}">${p === 100 ? "Listo" : p ? `${p} %` : "Sin empezar"}</b></button></li>`; }).join("")}</ul></li>`).join("");
 }
 
@@ -253,21 +253,28 @@ function conHoja(h, f) {
 }
 const sinArticulo = (t) => J.mayus(t.replace(/^(el|la|los|las) /, ""));
 function tablasHoja() {
-  const borne = (n) => `${sinArticulo(X.quien(ob, n.dueno.id))}, ${n.label || (n.papel === "PE" ? "tierra" : n.papel)}${n.dueno.q.corta && /^[io]/.test(n.q.clave) ? (n.q.clave[0] === "i" ? " entrada" : " salida") : ""}`, material = (w) => { const t = J.textoMaterial({ c: w.c, s: w.s, k: w.type, n: w.n }); return t.replace(" de ", " ").replace("Pletina cobre", "Pletina"); };
   const ajuste = (x) => x.campos.map((c) => { const v = (est.ajustes[x.id] || {})[c.k]; return c.si ? [c.t, v ? "sí" : "no"] : [c.t, c.numero ? num(+v) : (c.opciones.find(([o]) => String(o) === String(v)) || [])[1]]; }).map(([t, v]) => `${t}: ${v}`).join(". ");
   const p = ob.H ? (ob.ajustes || []).map((x) => [x.nombre, ajuste(x)]) : ob.prots.map((x) => [sinArticulo(J.quien(ob, x.id)), J.textoProt(x, est.prot[x.id])]);
-  return [...(p.length ? [{ titulo: ob.H ? "Ajustes" : "Protecciones", cols: [["Aparato", 90], [ob.H ? "Ajuste" : "Protección", 114]], filas: p }] : []), { titulo: "Conductores, de borne a borne", cols: [["N°", 12, true], ["Desde", 70], ["Hasta", 70], ["Conductor", 52]], filas: wires.map((w, i) => [i + 1, borne(w.from), borne(w.to), material(w)]) }];
+  return p.length ? [{ titulo: ob.H ? "Ajustes" : "Protecciones", cols: [["Aparato", 90], [ob.H ? "Ajuste" : "Protección", 114]], filas: p }] : [];
+}
+const estadoHoja = (h) => (h.id === hoja ? est : { ...MO.motor(h.abre()).nuevo(), ...MO.estadoDe(raiz, h.id) }), rotulo = () => `${plantilla.nombre}, ${plantilla.comuna}`;
+// La tabla de conexionado de las partes con algún cable: lo tendido contra lo que pide el plano. Los números son los de cada cable en su plano
+function conexionadoDe(partes) { return partes.map((h) => { const c = UnilinealObra.conexionado(h.abre(), estadoHoja(h)); return { tabla: Conexionado.tabla(c.r, { titulo: h.nombre, ...c.op }), hoja: Conexionado.hoja(c.r, { titulo: h.nombre, ...c.op }) }; }); }
+function avanceA1() {
+  est.cables = cablesDe(); const l = plan.filter((h) => estadoHoja(h).cables.length); if (!l.length) return { falta: "Todavía no hay cables que comparar." };
+  return { proyecto: `Conexionado de ${rotulo()}`, archivo: plantilla.id, planilla: conexionadoDe(l).map((x) => x.hoja) };
 }
 function proyectoA1() {
   est.cables = cablesDe(); const hojas = [];
   for (const h of plan) {
     // Una parte marcada como lista pudo cambiar después: se revisa otra vez antes de exportar
-    const falta = conHoja(h, () => { const r = X.revisar(ob, est); if (r.pend.length || r.obs.some((o) => o.tipo !== "falta" || !["energia", "prueba"].includes(o.etapa))) return true; const tablas = tablasHoja(); hojas.push({ nombre: h.nombre, tablas, capa: (w) => CAPA_CABLE[w.type], dibujar: (L) => conHoja(h, () => dibujarPlano(L, ob.ancho, ob.alto)) }); return false; });
+    const falta = conHoja(h, () => { const r = X.revisar(ob, est); if (r.pend.length || r.obs.some((o) => o.tipo !== "falta" || !["energia", "prueba"].includes(o.etapa))) return true; const tablas = tablasHoja(); hojas.push({ nombre: h.nombre, sub: "Diagrama de conexiones", tablas, todo: !tablas.length, capa: (w) => CAPA_CABLE[w.type], dibujar: (L) => conHoja(h, () => dibujarPlano(L, ob.ancho, ob.alto)) }); return false; });
     if (falta) return { falta: `${plan.length > 1 ? `La parte «${h.nombre}»` : "La obra"} cambió después de quedar lista. Corrige lo que indica la revisión y vuelve a exportar.` };
   }
-  return { proyecto: `${plantilla.nombre}, ${plantilla.comuna}`, archivo: plantilla.id, fecha: Laminas.hoy(), hojas, capas: Object.fromEntries(Object.entries(CAPA_CABLE).map(([k, n]) => [n, [k === "blanco" ? "#8E9BB5" : k === "negro" ? "#000000" : TINTES[k], 0.5]])) };
+  const u = UnilinealObra.proyecto({ p0: raiz.p0.p, plan, estados: estadoHoja, partidas: raiz.partida }), c = conexionadoDe(plan);
+  return { proyecto: rotulo(), destino: plantilla.nombre, comuna: plantilla.comuna, archivo: plantilla.id, fecha: Laminas.hoy(), planilla: c.map((x) => x.hoja), hojas: [...u.unilineales, { nombre: "Cuadros de carga y simbología", sub: "RIC N°18, anexos 18.3 y 18.4", flujo: [...u.cuadros, u.simbologia] }, ...hojas, { nombre: "Tabla de conexionado", sub: "Lo tendido contra lo que pide el plano", flujo: c.map((x) => x.tabla) }], capas: Object.fromEntries(Object.entries(CAPA_CABLE).map(([k, n]) => [n, [k === "blanco" ? "#8E9BB5" : k === "negro" ? "#000000" : TINTES[k], 0.5]])) };
 }
-const exporta = Laminas.conectar($("exporta"), proyectoA1);
+const exporta = Laminas.conectar($("exporta"), proyectoA1, undefined, undefined, avanceA1);
 
 /* ---------- Las tres fases ---------- */
 

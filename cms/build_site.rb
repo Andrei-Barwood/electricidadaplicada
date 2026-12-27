@@ -121,6 +121,10 @@ module SubestacionesCMS
       laminas.js
       laminas-tableros.js
       laminas-motor.js
+      conexionado.js
+      planilla.js
+      unilineal.js
+      unilineal-obra.js
       laminas.py
       ejecucion.html
       ejecucion.css

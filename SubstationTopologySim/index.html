@@ -60,7 +60,7 @@
           Cargar
         </button>
         <div style="width: 1px; height: 24px; background: var(--color-border-subtle); margin: 0 4px;"></div>
-        <button id="btn-export-dxf" class="btn btn-primary" title="Exportar el unifilar en lámina A1, en DXF (AutoCAD) y PDF">
+        <button id="btn-export-dxf" class="btn btn-primary" title="Exportar el proyecto completo en láminas A1: DXF para AutoCAD, PDF y planilla de conexionado">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <polyline points="16 16 12 12 8 16"/>
             <line x1="12" y1="12" x2="12" y2="21"/>
@@ -432,6 +432,8 @@
   <!-- Entrada del Módulo ES -->
   <!-- De la raíz del sitio: láminas A1 y vista 3D. Sin ellos el simulador funciona igual, solo con el plano 2D -->
   <script src="../laminas.js"></script>
+  <script src="../conexionado.js"></script>
+  <script src="../planilla.js"></script>
   <script src="../vendor/three.min.js"></script>
   <script src="../visor3d.js"></script>
   <script type="module" src="./src/main.js"></script>

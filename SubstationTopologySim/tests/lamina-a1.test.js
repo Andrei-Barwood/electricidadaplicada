@@ -1,38 +1,67 @@
 /**
- * Pruebas unitarias - Lámina A1 del unifilar
- * Las 18 topologías se dibujan completas, sin equipos encimados y sin tocar el modelo.
+ * Pruebas unitarias - Proyecto A1 de una subestación
+ * Las 18 topologías salen completas: unilineal, planta y cortes a escala, malla, trifilar y conexionado, sin tocar el modelo.
  */
 
+import { createRequire } from 'node:module';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { NetworkModel } from '../src/model/network-model.js';
 import { TOPOLOGY_PRESET_KEYS, TOPOLOGY_PRESETS_METADATA, loadTopologyPreset } from '../src/model/topology-presets.js';
+import { acercamientos, patioReal } from '../src/model/patio-real.js';
 import { laminaA1 } from '../src/model/lamina-a1.js';
+import { fichasDe } from '../src/model/proyecto-a1.js';
+import { InterlockingEngine } from '../src/model/interlocking-engine.js';
 import { orientar, rama, seMontan, separar, trazarRamas } from '../src/model/recorrido.js';
 
+const Conexionado = createRequire(import.meta.url)('../../conexionado.js');
+// Un lápiz que anota todo lo que se le pide, con la capa del momento
 const lapiz = () => {
-  const z = [], c = (tipo) => (...a) => z.push([tipo, L.capa, ...a]);
-  const L = { z, capa: '', linea: c('linea'), caja: c('caja'), elipse: c('elipse'), curva: c('curva'), traza: c('traza'), nota: c('nota') };
-  return L;
+  const z = [];
+  return new Proxy({ z, capa: '' }, {
+    get: (o, k) => (k in o ? o[k] : (...a) => { z.push([k, o.capa, ...a]); if (k === 'bloque' && typeof a[4] === 'function') a[4](lapiz()); })
+  });
 };
 const datos = (m) => { const { timestamp, ...resto } = m.toJSON(); return JSON.stringify(resto); };
 
-describe('Lámina A1 del unifilar', () => {
-  it('debe dibujar todos los equipos y ramas de las 18 topologías sin cambiar el modelo', () => {
+describe('Proyecto A1 de una subestación', () => {
+  const HOJAS = [/^Diagrama unilineal/, /^Planta/, /^Corte/, /^Vista/, /^Fundaciones/, /^Malla/, /^Diagrama de conexiones/, /^Tabla de conexionado/, /^Equipos/];
+  it('debe dar el proyecto completo de las 18 topologías sin cambiar el modelo', () => {
+    for (const clave of Object.values(TOPOLOGY_PRESET_KEYS)) {
+      const m = new NetworkModel(), plantilla = new NetworkModel(); loadTopologyPreset(m, clave); loadTopologyPreset(plantilla, clave);
+      const antes = datos(m), p = laminaA1(m, { clave, plantilla, Conexionado, interlocking: new InterlockingEngine(), meta: TOPOLOGY_PRESETS_METADATA[clave], fecha: '01-01-2027' });
+      const nombres = p.hojas.map((h) => h.nombre);
+      const barras = m.getAllComponents().some((c) => c.type === 'BUSBAR'); // un anillo no tiene barras que mirar de frente
+      for (const r of HOJAS) if (barras || !r.test('Vista')) assert.ok(nombres.some((n) => r.test(n)), `${clave}: falta la lámina ${r} en ${nombres.join(', ')}`);
+      const L = lapiz(); p.hojas[0].dibujar(L);
+      const letras = L.z.filter(([t]) => ['letra', 'nota', 'texto'].includes(t)).map(([, , t]) => String(t)).join('\n');
+      // En el unilineal va la sigla de cada equipo; su nombre completo, en las tablas
+      const tablas = JSON.stringify(p.hojas.flatMap((h) => [...(h.tablas || []), ...(h.flujo || [])]).map((t) => t.filas)), fichas = fichasDe(m);
+      for (const c of m.getAllComponents()) { const { sigla, nombre } = fichas.get(c.id); assert.ok(letras.includes(sigla), `${clave}: falta ${sigla} en el unilineal`); assert.ok(tablas.includes(sigla) && tablas.includes(nombre), `${clave}: falta ${nombre} en las tablas`); }
+      for (const h of p.hojas) {
+        const D = lapiz(); if (h.dibujar) h.dibujar(D);
+        for (const [t, , ...a] of D.z) assert.ok(!a.flat(3).some((v) => typeof v === 'number' && !Number.isFinite(v)), `${clave}, ${h.nombre}: ${t} ${a}`);
+        for (const t of [...(h.tablas || []), ...(h.flujo || [])]) for (const f of t.filas) assert.ok(f.ancha || (f.length === t.cols.length && f.every((v) => !/undefined|NaN|null/.test(v))), `${clave}: ${t.titulo}, ${f}`);
+      }
+      assert.equal(datos(m), antes, `${clave}: el modelo cambió`);
+      assert.ok(p.planilla[0].filas.length && p.planilla[0].filas.every((f) => f.includes('Coincide')), `${clave}: recién cargada, todo coincide`);
+    }
+  });
+
+  it('debe decir qué conexión falta y cuál sobra respecto de la topología', () => {
+    const clave = Object.values(TOPOLOGY_PRESET_KEYS)[0], m = new NetworkModel(), plantilla = new NetworkModel(); loadTopologyPreset(m, clave); loadTopologyPreset(plantilla, clave);
+    m.removeConnection(m.getAllConnections()[0].id);
+    const f = laminaA1(m, { clave, plantilla, Conexionado }).planilla[0].filas;
+    assert.equal(f.filter((x) => x.includes('Falta')).length, 1);
+  });
+
+  it('debe guardar las distancias de seguridad en todos los patios', () => {
     for (const clave of Object.values(TOPOLOGY_PRESET_KEYS)) {
       const m = new NetworkModel(); loadTopologyPreset(m, clave);
-      const antes = datos(m), p = laminaA1(m, { clave, meta: TOPOLOGY_PRESETS_METADATA[clave], fecha: '01-01-2027' }), L = lapiz();
-      p.hojas[0].dibujar(L);
-
-      assert.equal(datos(m), antes, `${clave}: el modelo cambió`);
-      assert.equal(L.z.filter(([t]) => t === 'traza').length, m.getAllConnections().length, `${clave}: ramas`);
-      for (const c of m.getAllComponents()) assert.ok(L.z.some(([t, , texto]) => t === 'nota' && texto.startsWith(c.name)), `${clave}: falta ${c.name}`);
-      for (const [, capa] of L.z.filter(([t]) => t !== 'nota')) assert.ok(p.capas[capa], `${clave}: capa ${capa} sin definir`);
-      for (const t of p.hojas[0].tablas) {
-        assert.equal(t.cols.reduce((s, [, w]) => s + w, 0), 204, `${clave}: ancho de ${t.titulo}`);
-        for (const f of t.filas) assert.ok(f.length === t.cols.length && f.every((v) => !/undefined|NaN|null/.test(v)), `${clave}: ${t.titulo}, ${f}`);
-      }
+      const p = patioReal(m), cerca = acercamientos(p);
+      assert.deepEqual(cerca, [], `${clave}: conductores demasiado cerca`);
+      assert.equal([...p.equipos.values()].length, m.getAllComponents().length, `${clave}: equipos`);
     }
   });
 

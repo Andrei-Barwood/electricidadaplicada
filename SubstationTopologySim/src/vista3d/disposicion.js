@@ -58,32 +58,30 @@ function ensanchar(original) {
   return { getAllComponents: () => [...mapa.values()], getComponent: (id) => mapa.get(id), getAllConnections: () => networkModel.getAllConnections() };
 }
 
-/** Recorrido desplazado hacia un lado, con las esquinas en inglete. Así los tres conductores doblan sin cruzarse. */
-function paralela(puntos, d) {
-  const l = puntos.filter((p, i) => !i || Math.hypot(p[0] - puntos[i - 1][0], p[1] - puntos[i - 1][1]) > 1e-3);
-  const normal = (i) => { const [a, b] = [l[i], l[i + 1]], largo = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / largo, (b[0] - a[0]) / largo]; };
-  return l.map((p, i) => {
-    const n = i < l.length - 1 ? normal(i) : normal(i - 1), m = i > 0 ? normal(i - 1) : n, derecho = Math.abs(n[0] - m[0]) + Math.abs(n[1] - m[1]) < 1e-6;
-    return derecho ? [p[0] + n[0] * d, p[1] + n[1] * d] : [p[0] + (n[0] + m[0]) * d, p[1] + (n[1] + m[1]) * d];
-  });
-}
-
-/** Los tres conductores de una rama, en 3D. */
-function conductores(puntos, desde, hasta) {
-  let l = puntos.map(([x, y]) => [x / PX, y / PX]);
-  if (l.length === 4 && Math.abs(l[0][0] - l[3][0]) < 1.2 && Math.abs(l[1][0] - l[0][0]) < 0.01) l = [l[0], l[3]]; // casi enfrentados: van derecho
+/**
+ * Los tres conductores de una rama, en 3D. l es su recorrido visto desde arriba; fase0, la separación entre conductores, y altura, la de cada nivel.
+ * Cada fase conserva su polo de punta a punta: a lo largo va siempre a su lado del eje y, para doblar, cruza a lo ancho por otro nivel. Así una
+ * rama que da la vuelta no invierte las fases, que en un anillo sería un cortocircuito.
+ */
+export function conductores(l0, desde, hasta, fase0 = FASE, altura = ALTURA) {
+  let l = l0.filter((p, i) => !i || Math.hypot(p[0] - l0[i - 1][0], p[1] - l0[i - 1][1]) > 1e-3);
+  if (l.length === 1) l = [l[0], l[0]];
+  if (l.length === 4 && Math.abs(l[0][0] - l[3][0]) < fase0 && Math.abs(l[1][0] - l[0][0]) < 0.01) l = [l[0], l[3]]; // casi enfrentados: van derecho
+  const ancho = (i) => i >= 0 && i < l.length - 1 && Math.abs(l[i + 1][0] - l[i][0]) > 1e-3 && Math.abs(l[i + 1][1] - l[i][1]) < 1e-3, sube = (i) => (i >= 0 && i < l.length - 1 ? Math.sign(l[i + 1][1] - l[i][1]) : 0);
+  // Un desvío corto que sigue en el mismo sentido no necesita cambiar de nivel
+  const bajo = [desde, hasta].map((t) => t.te && t.te(0, t === desde ? l[0] : l[l.length - 1], true)?.[1]); // una T sobre un conductor que va a la altura de los equipos se hace por arriba
+  const llega = (i) => (i === 0 && bajo[0] !== undefined && bajo[0] < altura.ancho - 0.4) || (i === l.length - 2 && bajo[1] !== undefined && bajo[1] < altura.ancho - 0.4);
+  const nivel = (i) => (!ancho(i) && llega(i) ? altura.ancho : ancho(i) && !(Math.abs(l[i + 1][0] - l[i][0]) < 2.5 * fase0 && sube(i - 1) && sube(i - 1) === sube(i + 1)) ? altura.ancho : altura.largo);
+  const deLado = (i) => (i === 0 && desde.eje === 'x' && !desde.te) || (i === l.length - 2 && hasta.eje === 'x' && !hasta.te); // un equipo acostado fija de qué lado va cada fase
+  const corre = (i) => (deLado(i) ? 1 : -Math.sign((l[i + 1][0] - l[i][0]) * (sube(i - 1) || sube(i + 1) || 1))); // para no cruzarse, dobla primero la fase de más adentro
   return FASES.map((fase) => {
-    const p = paralela(l, fase * FASE), alto = (i) => (Math.abs(p[i + 1][0] - p[i][0]) < 3 ? ALTURA.largo : ALTURA.ancho), s = []; // un desvío corto no necesita subir
-    const pon = (x, y, z) => { const u = s[s.length - 1]; if (!u || Math.hypot(u[0] - x, u[1] - y, u[2] - z) > 0.02) s.push([x, y, z]); };
-    // En una punta: sale del equipo, o baja del tubo de su fase. El lado de la fase sale del desplazamiento que tocó ahí
-    const extremo = (t, q, alFinal) => {
-      const lado = Math.round((q[0] - (alFinal ? l[l.length - 1] : l[0])[0]) / FASE);
-      if (t.barra) return [[q[0], ALTURA.barra, t.z + fase * FASE], [q[0], alto(alFinal ? p.length - 2 : 0), t.z + fase * FASE]];
-      return [[t.x + lado * t.punta.ancho, t.punta.y, t.z + t.punta.z], [q[0], ALTURA.largo, q[1]]];
-    };
-    extremo(desde, p[0], false).forEach((q) => pon(...q));
-    for (let i = 1; i < p.length - 1; i++) { const [x, z] = p[i]; pon(x, alto(i - 1), z); pon(x, alto(i), z); }
-    extremo(hasta, p[p.length - 1], true).reverse().forEach((q) => pon(...q));
+    const d = fase * fase0, s = [], pon = (x, y, z) => { const u = s[s.length - 1]; if (!u || Math.hypot(u[0] - x, u[1] - y, u[2] - z) > 0.02) s.push([x, y, z]); };
+    const p = l.map(([x, z], i) => { const j = ancho(i) ? i : ancho(i - 1) ? i - 1 : -1; return [x + (sube(i - 1) || sube(i) || l.length === 2 && !ancho(0) ? d : 0), z + (j < 0 ? 0 : corre(j) * d)]; });
+    // En una punta: sale del equipo, o baja del tubo de su fase
+    const extremo = (t, q, i) => { if (t.te) { const u = t.te(fase, q, !ancho(i)); return [u, [u[0], nivel(i), u[2]]]; } if (t.eje === 'x') return [[t.x + t.punta.x, t.punta.y, t.z + fase * t.punta.ancho], [q[0], altura.largo, q[1]], [q[0], nivel(i), q[1]]]; if (t.barra) { const zb = t.z + fase * (t.fase || fase0); return [[q[0], t.punta.y, zb], [q[0], nivel(i), zb]]; } return [[t.x + fase * t.punta.ancho, t.punta.y, t.z + t.punta.z], [q[0], altura.largo, q[1]], [q[0], nivel(i), q[1]]]; };
+    extremo(desde, p[0], 0).forEach((q) => pon(...q));
+    for (let i = 1; i < p.length - 1; i++) { const [x, z] = p[i]; pon(x, nivel(i - 1), z); pon(x, nivel(i), z); }
+    extremo(hasta, p[p.length - 1], l.length - 2).reverse().forEach((q) => pon(...q));
     return s;
   });
 }
@@ -146,7 +144,7 @@ export function disponer(networkModel) {
     equipos.set(c.id, { id: c.id, x, z, w, d, barra, terminales, baja: alturas.get(c.id) - c.position.y, y: alturas.get(c.id) });
   }
   const terminal = (t) => equipos.get(t.comp).terminales.find((q) => q.id === t.id);
-  const ramas = trazarRamas(modelo, alturas, MEDIDAS).map((r) => ({ id: r.conn.id, a: r.a, b: r.b, puntos: r.puntos, kv: tensionEn(networkModel.getComponent(r.a.comp), r.a.id), fases: conductores(r.puntos, terminal(r.a), terminal(r.b)) }));
+  const ramas = trazarRamas(modelo, alturas, MEDIDAS).map((r) => ({ id: r.conn.id, a: r.a, b: r.b, puntos: r.puntos, kv: tensionEn(networkModel.getComponent(r.a.comp), r.a.id), fases: conductores(r.puntos.map(([x, y]) => [x / PX, y / PX]), terminal(r.a), terminal(r.b)) }));
   // Por dónde cruza bajo cada barra lo que va a lo largo del patio
   for (const e of equipos.values()) if (e.barra) e.soportes = soportes(e, ramas.flatMap((r) => r.puntos.slice(1).flatMap(([x, y], i) => {
     const [p, q] = r.puntos[i], z0 = Math.min(y, q) / PX, z1 = Math.max(y, q) / PX; return Math.abs(x - p) < 1 && z0 < e.z + 3.4 && z1 > e.z - 3.4 ? [x / PX] : [];
