@@ -1,5 +1,9 @@
 Todo el sitio en un solo ejecutable de Swift, sin conexión y sin instalar nada más: simuladores, pasos de proyecto, plantillas y componentes en 3D. Para macOS 12 o superior, Apple Silicon e Intel.
 
+### Cambios en 1.3.0
+
+**Buscar actualizaciones.** Está en el menú Electricidad Aplicada y en la portada. La app baja la versión nueva, comprueba que sea igual a la publicada, se reemplaza y se vuelve a abrir, sin tocar tus datos ni pasar otra vez por Privacidad y seguridad. Se conecta solo cuando lo pides.
+
 ### Cambios en 1.2.0
 
 **Subestaciones en 3D.** El simulador ahora es un patio: el unifilar acostado en el suelo, con barras, interruptores, seccionadores, transformadores, fuentes y alimentadores en sus tres fases. El plano 2D queda a un botón.

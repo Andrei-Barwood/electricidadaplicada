@@ -196,3 +196,7 @@ html:not(.con3d) :is(#estado-anillo, .solo3d) { display: none; }
 /* Pantallas bajas: menos texto antes que texto cortado */
 @media (max-height: 760px) and (max-width: 820px) { .con3d .texto .suave.extra, .con3d #inicio .suave { display: none; } .con3d #inicio .bajada { font-size: 16px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* Solo dentro de la app: versión y botón para buscar otra */
+#version-app { color: var(--muted); font-size: 15px; } #version-app[hidden] { display: none; }
+#version-app a { display: inline-block; padding: 10px 0; color: var(--foam); font-weight: 600; text-decoration-color: var(--cyan); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+#version-app a.vieja { text-decoration-color: #CEB143; }

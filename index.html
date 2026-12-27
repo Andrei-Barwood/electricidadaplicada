@@ -64,6 +64,7 @@
           <p class="bajada">Geometría de la corriente. Cinco simuladores para cablear y maniobrar, y siete aparatos en 3D para verlos por dentro.</p>
           <p class="suave solo3d">Baja: las 90 aristas de la esfera se sueltan y arman cada circuito.</p>
           <a class="boton" href="documentos.html">¿Qué documentos exige tu proyecto?</a>
+          <p id="version-app" hidden></p>
         </div>
       </div>
     </section>
@@ -189,6 +190,7 @@
             <footer>
               <p>Andres Barbudo Rodriguez, CFT de Paillaco</p>
               <p>Contacto personal: <a href="https://wa.me/56975622259" target="_blank" rel="noopener">WhatsApp +56 9 7562 2259</a></p>
+              <p id="descargar-app"><a href="https://electricidadaplicada.app/actualizar">Descargar la app para Android o Mac</a></p>
               <p>Material de apoyo académico.</p>
             </footer>
           </div>
@@ -199,5 +201,13 @@
 
   <script src="vendor/three.min.js"></script>
   <script src="portada.js"></script>
+  <script>
+    // Dentro de la app (EA_APP lo pone app/empaquetar.rb): qué versión es y cómo buscar una nueva. Con los meses lo recuerda, sin conectarse a nada
+    if (window.EA_APP) (({ sistema, version, fecha }) => {
+      const p = document.getElementById("version-app"), a = document.createElement("a"), meses = Math.floor((Date.now() - new Date(fecha)) / 2629800000);
+      a.href = `https://electricidadaplicada.app/actualizar?app=${sistema}&v=${version}`; a.textContent = "Buscar actualización"; a.className = meses > 2 ? "vieja" : "";
+      p.append(meses > 2 ? `Esta versión, la ${version}, ya tiene ${meses} meses. ` : `Versión ${version}. `, a); p.hidden = false; document.getElementById("descargar-app").remove();
+    })(window.EA_APP);
+  </script>
 </body>
 </html>

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Descargar o actualizar la app</title>
+  <meta name="description" content="La app de Electricidad Aplicada para Android y para Mac: gratis, sin conexión y sin pedir permisos. Se actualiza encima y conserva tus datos." />
+  <link rel="icon" href="favicon.jpeg?v=1" type="image/jpeg" />
+  <link rel="apple-touch-icon" href="favicon.jpeg?v=1" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://electricidadaplicada.app/actualizar.html" />
+  <meta property="og:title" content="Descargar o actualizar la app" />
+  <meta property="og:description" content="La app de Electricidad Aplicada para Android y para Mac: gratis, sin conexión y sin pedir permisos. Se actualiza encima y conserva tus datos." />
+  <meta property="og:image" content="https://electricidadaplicada.app/vista-previa.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:alt" content="Contactor abierto en 3D, con la bobina de cobre y los contactos a la vista, junto al nombre Electricidad Aplicada" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Descargar o actualizar la app" />
+  <meta name="twitter:description" content="La app de Electricidad Aplicada para Android y para Mac: gratis, sin conexión y sin pedir permisos. Se actualiza encima y conserva tus datos." />
+  <meta name="twitter:image" content="https://electricidadaplicada.app/vista-previa.jpg" />
+  <meta name="twitter:image:alt" content="Contactor abierto en 3D, con la bobina de cobre y los contactos a la vista, junto al nombre Electricidad Aplicada" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,650&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    (function () {
+      var t;
+      try { t = localStorage.getItem("ea-theme"); } catch (e) { t = null; }
+      if (t !== "day" && t !== "night") {
+        t = window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
+      }
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="portada.css" />
+  <link rel="stylesheet" href="proyecto.css" />
+  <link rel="stylesheet" href="actualizar.css" />
+</head>
+<body class="pagina">
+  <div class="lamina" aria-hidden="true"></div>
+
+  <header class="barra">
+    <a class="marca" href="index.html">Electricidad Aplicada</a>
+    <div class="tema" role="group" aria-label="Tema de color">
+      <button type="button" id="theme-day">Día</button>
+      <button type="button" id="theme-night">Noche</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="entrada" aria-live="polite">
+      <h1 id="titulo" tabindex="-1">Buscando la última versión</h1>
+      <p class="bajada" id="texto"></p>
+      <p class="accion"><a class="boton" id="bajar" hidden></a> <a class="enlace" id="notas" target="_blank" rel="noopener" hidden>Ver qué trae</a></p>
+    </div>
+
+    <ol data-app="android" hidden>
+      <li><b>Abre el archivo que se bajó.</b> Está en el aviso de descarga, o en la carpeta Descargas. La primera vez, Android pide permiso para instalar desde el navegador: acéptalo y vuelve atrás.</li>
+      <li><b>Toca Actualizar.</b> Si es la primera vez, dice Instalar. Si Play Protect avisa que no conoce la app, elige instalar de todas formas.</li>
+      <li><b>Abre la app.</b> Después de actualizarse compara tus datos con los que había, y te avisa si falta algo.</li>
+    </ol>
+    <p data-app="android" class="cuidado" hidden><b>No desinstales la app para actualizarla: eso borra tus datos.</b> Si Android dice que hay un conflicto, la tuya se armó en Termux y se actualiza desde ahí.</p>
+
+    <ol data-app="mac" hidden>
+      <li><b>Abre el archivo que se bajó</b> y arrastra la app a la carpeta Aplicaciones. Si ya estaba, elige Reemplazar: tus datos quedan, porque macOS los guarda aparte.</li>
+      <li><b>Ábrela.</b> La primera vez macOS no la deja, porque no pasa por la revisión de Apple. Ve a Ajustes del Sistema → Privacidad y seguridad, y elige Abrir igualmente.</li>
+      <li><b>Desde la 1.3.0 no necesitas volver aquí:</b> en el menú Electricidad Aplicada, elige Buscar actualizaciones y la app hace el resto.</li>
+    </ol>
+
+    <p><button type="button" class="enlace" id="otra"></button></p>
+  </main>
+
+  <footer class="pie">
+      <p>Andres Barbudo Rodriguez, CFT de Paillaco</p>
+      <p>Contacto personal: <a href="https://wa.me/56975622259" target="_blank" rel="noopener">WhatsApp +56 9 7562 2259</a></p>
+      <p>Material de apoyo académico.</p>
+  </footer>
+
+  <script>
+    (() => {
+      const b = ["day", "night"].map((t) => document.getElementById(`theme-${t}`)), marcar = () => b.forEach((x) => x.setAttribute("aria-pressed", String(x.id === `theme-${document.documentElement.dataset.theme}`)));
+      b.forEach((x) => x.addEventListener("click", () => { const t = x.id.slice(6); document.documentElement.dataset.theme = t; try { localStorage.setItem("ea-theme", t); } catch (e) { /* vale para esta visita */ } marcar(); })); marcar();
+    })();
+  </script>
+  <script src="actualizar.js"></script>
+</body>
+</html>

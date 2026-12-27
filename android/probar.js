@@ -116,6 +116,9 @@ const ve = () => pantalla().map((n) => n.texto).filter(Boolean).slice(0, 14).joi
   await ir("industrial.html"); await espera(800); await js("document.getElementById('btn-export-pdf').click()");
   const imp = await hasta(20, () => /printspooler/.test(arriba())); anotar(imp, "Imprime el diagrama industrial", imp ? "" : `${arriba()} ${ve()}`); sh("input keyevent BACK"); await espera(1500);
 
+  await ir("index.html"); const boton = await js("const p = document.getElementById('version-app'), a = p.querySelector('a'), c = p.getBoundingClientRect(); return JSON.stringify([!p.hidden && c.height > 0 && c.bottom <= innerHeight, a.href])"), instalada = (/versionName=(\S+)/.exec(sh(`dumpsys package ${APP}`)) || [])[1];
+  anotar(boton === JSON.stringify([true, `https://electricidadaplicada.app/actualizar?app=android&v=${instalada}`]), "La portada trae el botón para buscar actualización", boton);
+
   await ir("index.html"); await js("const a = document.querySelector('a[href*=\"wa.me\"]'); a.scrollIntoView(); a.click()"); await espera(2500);
   sh(`am start -n ${APP}/.Principal`); await espera(800); anotar((await js("return location.pathname")) === "/index.html", "Los enlaces a internet no se abren dentro de la app");
 

@@ -1,0 +1,8 @@
+/* Descargar o actualizar la app */
+.accion { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-top: 26px; } .accion [hidden], main > [hidden] { display: none; }
+.pagina main > ol { max-width: 62ch; margin: 0; padding: 0; list-style: none; counter-reset: paso; }
+.pagina main > ol li { position: relative; padding: 18px 0 18px 56px; border-top: 1px solid var(--line, var(--muted)); counter-increment: paso; }
+.pagina main > ol li::before { content: counter(paso); position: absolute; left: 0; top: 14px; font: 650 30px/1.1 var(--serif); }
+.cuidado { max-width: 62ch; margin: 8px 0 0; padding: 18px 0; border-top: 1px solid var(--line, var(--muted)); }
+.enlace { color: var(--foam); font-weight: 600; text-decoration: underline; text-decoration-color: var(--cyan); text-decoration-thickness: 2px; text-underline-offset: 5px; }
+button.enlace { margin-top: 18px; padding: 10px 0; border: 0; background: none; font-family: var(--sans); font-size: 16px; cursor: pointer; }

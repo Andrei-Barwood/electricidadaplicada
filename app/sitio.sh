@@ -41,4 +41,6 @@ bundle install --quiet
 ruby "$COPIA/cms/build_site.rb"
 COMMIT="$(git -C "$RAIZ" rev-parse --short HEAD 2>/dev/null || echo local)"
 [ -z "$(git -C "$RAIZ" status --porcelain 2>/dev/null)" ] || COMMIT="$COMMIT+cambios"
+EA_FECHA="$(git -C "$RAIZ" log -1 --format=%cs 2>/dev/null || true)"
+export EA_FECHA
 ruby "$APP/empaquetar.rb" "$COPIA/dist" "$CACHE/npm" "$COMMIT" "$@"

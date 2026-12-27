@@ -1,0 +1,10 @@
+// La página para descargar o actualizar la app: qué versión ofrece y qué le dice a cada persona. Uso: node test_actualizar.js
+const assert = require("assert"), { comparar, elegir, estado, valida } = require("./actualizar.js");
+assert(comparar("1.10.0", "1.9.9") > 0 && comparar("1.2.1", "1.2.0") > 0 && comparar("2.0", "1.99.99") > 0 && comparar("1.2", "1.2.0") === 0 && comparar("1.2.0", "1.3.0") < 0);
+const pub = (tag, archivos, x = {}) => ({ tag_name: tag, html_url: `https://notas/${tag}`, assets: archivos.map((name) => ({ name, browser_download_url: `https://baja/${tag}/${name}` })), ...x }), APK = "Electricidad-Aplicada.apk", ZIP = "Electricidad-Aplicada-macos.zip";
+const lista = [pub("app-v1.10.0", [ZIP, APK]), pub("android-v1.9.0", [APK]), pub("app-v1.9.0", [ZIP]), pub("android-v1.2.1", [APK]), pub("android-v9.0.0", [APK], { draft: true }), pub("android-v8.0.0", [APK], { prerelease: true }), pub("android-v7.0.0", []), pub("otra-cosa", [APK]), { tag_name: null }];
+assert.deepStrictEqual(elegir(lista, "android"), { version: "1.9.0", url: `https://baja/android-v1.9.0/${APK}`, notas: "https://notas/android-v1.9.0" }, "ni borradores, ni una publicada que todavía no tiene su APK, ni la de Mac");
+assert.strictEqual(elegir(lista, "mac").version, "1.10.0"); assert.strictEqual(elegir([], "mac"), null); assert.strictEqual(elegir({ message: "API rate limit exceeded" }, "mac"), null);
+const nueva = { version: "1.3.0" }; assert.match(estado("1.2.1", nueva).titulo, /Ya salió la 1\.3\.0/); assert.match(estado("1.2.1", nueva).texto, /conserva tus datos/); assert.strictEqual(estado("1.3.0", nueva).bajar, ""); assert.strictEqual(estado("1.4.0", nueva).titulo, "Tienes la última versión", "una armada desde el repo puede ir adelante");
+assert.match(estado(null, nueva).texto, /La última versión es la 1\.3\.0/); assert.match(estado("1.2.1", null).texto, /^Tienes la 1\.2\.1\. .*baja la última igual/); assert(estado(null, null).bajar); assert(!valida("<b>1.2</b>") && !valida("") && !valida("1")); assert.match(estado("<img>", nueva).titulo, /Lleva la app/);
+console.log("Descargar o actualizar la app: todo correcto.");

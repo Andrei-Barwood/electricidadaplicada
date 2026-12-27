@@ -1,5 +1,9 @@
 Todo el sitio en una app para Android 8 o superior: simuladores, pasos de proyecto, plantillas y componentes en 3D. Funciona sin conexión y no pide ningún permiso.
 
+### Cambios en 1.3.0
+
+**Buscar actualización.** En la portada está la versión que tienes y un botón para ver si hay otra. Abre el sitio en el navegador, te dice cuál es la última y la descarga: se instala encima y conserva tus datos. La app sigue sin pedir permiso de internet, y si pasan meses sin actualizarla te lo recuerda.
+
 ### Cambios en 1.2.1
 
 **Tus datos, a la vista.** Después de cada actualización la app compara lo que tenías guardado con lo que hay, y te avisa si algo falta. La primera vez solo toma nota.

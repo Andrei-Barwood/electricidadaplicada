@@ -161,6 +161,8 @@ La app guarda sus datos aparte del navegador. Un proyecto se lleva de uno a otro
 
 ### Actualizarla
 
+En el menú **Electricidad Aplicada → Buscar actualizaciones**, desde la 1.3.0. Baja la última publicada, comprueba su huella SHA-256 y su firma, se reemplaza y se vuelve a abrir. Se conecta solo cuando se le pide.
+
 Desde un clon del repositorio, sin bajar nada de Releases:
 
 ```sh
@@ -198,6 +200,8 @@ Todo el sitio en una app de 12 MB, con su ícono, sin conexión y sin pedir ning
 **[Descargar el APK](https://github.com/Andrei-Barwood/electricidadaplicada/releases/latest/download/Electricidad-Aplicada.apk)**
 
 Se abre el archivo en el teléfono y se acepta instalar desde el navegador. Si Play Protect avisa que no conoce la app, se elige instalar de todas formas. Para ponerla en la barra de abajo, se mantiene apretado su ícono y se arrastra.
+
+Para actualizarla, la portada de la app trae **Buscar actualización**. Abre [electricidadaplicada.app/actualizar](https://electricidadaplicada.app/actualizar) en el navegador, que compara la versión con la publicada y ofrece el APK. Se instala encima y conserva los datos; la app no necesita permiso de internet.
 
 Los datos quedan solo en la app. Un proyecto se lleva a otro equipo con «Guardar proyecto» y «Abrir», y la práctica, con el respaldo de «Mi avance».
 
@@ -289,6 +293,12 @@ La de las láminas A1 escribe un DXF con el mismo Python que se publica:
 
 ```sh
 node test_laminas.js
+```
+
+La página para bajar o actualizar la app:
+
+```sh
+node test_actualizar.js
 ```
 
 La del actualizador usa repositorios, apps y teléfonos de mentira, en una carpeta temporal. Necesita `ruby`:

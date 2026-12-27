@@ -26,7 +26,8 @@ TIPOS = {
   "jpg" => "image/jpeg", "jpeg" => "image/jpeg", "png" => "image/png", "webp" => "image/webp", "woff2" => "font/woff2"
 }.freeze
 # magia/ se publica con el sitio, pero ninguna página lo carga y pesa cuatro veces más que todo el resto
-FUERA = %r{\A(magia/|_headers\z|SubstationTopologySim/tests/)}
+# actualizar.* necesita internet: la app la abre en el navegador
+FUERA = %r{\A(magia/|_headers\z|actualizar\.|SubstationTopologySim/tests/)}
 
 archivos = {}
 Dir.glob("**/*", base: dist).sort.each do |r|
@@ -59,6 +60,12 @@ caras = RANGOS.flat_map do |zona, rango|
     end
 end
 archivos["vendor/tipografias.css"] = "#{caras.join("\n")}\n"
+
+# La portada muestra la versión y el botón para buscar otra. La fecha es la del commit, así el mismo código da siempre el mismo archivo
+version = File.read(File.join(APP, "Info.plist"))[%r{CFBundleShortVersionString</key><string>([^<]+)}, 1]
+de_android = File.read(File.join(APP, "..", "android", "AndroidManifest.xml"), encoding: "UTF-8")[/versionName="([^"]+)"/, 1]
+ficha = JSON.generate(sistema: carpeta ? "android" : "mac", version: carpeta ? de_android : version, fecha: ENV.fetch("EA_FECHA", ""))
+archivos["index.html"] = archivos["index.html"].dup.force_encoding("UTF-8").sub("<head>", "<head>\n  <script>window.EA_APP = #{ficha}</script>").b
 
 archivos["app.js"] = File.binread(script) if script
 archivos.each do |r, datos|
@@ -94,7 +101,6 @@ if carpeta
   exit
 end
 
-version = File.read(File.join(APP, "Info.plist"))[%r{CFBundleShortVersionString</key><string>([^<]+)}, 1]
 inicio = 0
 lista = archivos.sort.map do |r, d|
   tipo = TIPOS[File.extname(r).delete(".").downcase] or abort "No sé el tipo de #{r}: agrégalo a TIPOS"

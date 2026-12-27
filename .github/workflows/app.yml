@@ -58,6 +58,24 @@ jobs:
           grep "Siguen intactos" "$RUNNER_TEMP/u.log" | sed 's/^/::notice::/'
           bash update.py --sin-traer | grep "Ya tienes lo último"
           perl -e 'alarm 240; exec @ARGV' "$B" --probar | tail -3
+          # «Buscar actualizaciones», con una publicación de mentira que trae la 9.9.9
+          N="$RUNNER_TEMP/n"; mkdir "$N"; cp -R "$A" "$N/"; P="$N/Electricidad Aplicada.app"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 9.9.9" "$P/Contents/Info.plist"; codesign --force --sign - "$P"
+          ditto -c -k --keepParent "$P" "$N/Electricidad-Aplicada-macos.zip"; (cd "$N" && shasum -a 256 *.zip > SHA256SUMS.txt)
+          python3 - "$N" <<'E'
+          import json, sys
+          n = sys.argv[1]; v = lambda t, *f: {"tag_name": t, "draft": False, "prerelease": False, "assets": [{"name": x, "browser_download_url": f"file://{n}/{x}"} for x in f]}
+          json.dump([v("android-v99.0.0", "Electricidad-Aplicada.apk"), v("app-v99.0.0"), v("app-v1.0.0", "Electricidad-Aplicada-macos.zip", "SHA256SUMS.txt"), v("app-v9.9.9", "Electricidad-Aplicada-macos.zip", "SHA256SUMS.txt")], open(f"{n}/lista.json", "w"))
+          E
+          V() { /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$A/Contents/Info.plist"; }; ANTES="$(V)"; D1="$(cd "$D" && find . -type f -exec shasum {} + | sort)"
+          cp "$N/SHA256SUMS.txt" "$N/s"; sed -i '' 's/^..../0000/' "$N/SHA256SUMS.txt"
+          if "$B" --probar-actualizar "file://$N/lista.json"; then echo "::error::Aceptó una descarga alterada"; exit 1; fi
+          test "$(V)" = "$ANTES"; mv "$N/s" "$N/SHA256SUMS.txt"
+          "$B" --probar-actualizar "file://$N/lista.json" | tee "$N/r"; grep -q "✓ Actualizada a la 9.9.9" "$N/r"; test "$(V)" = 9.9.9
+          codesign --verify --strict "$A"; if xattr -lr "$A" | grep quarantine; then echo "::error::Quedó en cuarentena"; exit 1; fi
+          test "$D1" = "$(cd "$D" && find . -type f -exec shasum {} + | sort)" && echo "::notice::Buscar actualizaciones: de $ANTES a 9.9.9, sin cuarentena y con los datos iguales"
+          "$B" --probar-actualizar "file://$N/lista.json" | grep "Tienes la última versión, la 9.9.9"
+          "$B" --probar-actualizar "https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=30" || echo "::warning::No se pudo leer la lista real de GitHub"
           rm -rf app/salida && mv "$RUNNER_TEMP/publicable" app/salida
       - uses: actions/upload-artifact@v4
         with:

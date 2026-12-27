@@ -23,7 +23,7 @@ func salir(_ mensaje: String) -> Never {
     exit(1)
 }
 
-var pagina = "index.html", puerto: UInt16 = 8417, servidor = false, abrir = true, probar = false
+var pagina = "index.html", puerto: UInt16 = 8417, servidor = false, abrir = true, probar = false, lista: URL?
 var args = Array(CommandLine.arguments.dropFirst())
 while !args.isEmpty {
     let a = args.removeFirst()
@@ -34,6 +34,10 @@ while !args.isEmpty {
     case "--servidor": servidor = true
     case "--sin-abrir": abrir = false
     case "--probar": probar = true
+    case "--probar-actualizar": // solo para las pruebas: con la dirección de una lista como la de GitHub
+        guard let u = args.first.flatMap({ URL(string: $0) }) else { salir("--probar-actualizar necesita la dirección de la lista") }
+        args.removeFirst()
+        lista = u
     case "--puerto":
         guard let n = args.first.flatMap({ UInt16($0) }) else { salir("--puerto necesita un número de 0 a 65535") }
         args.removeFirst()
@@ -71,6 +75,10 @@ func servir() -> Never {
 }
 
 #if os(macOS)
+if let u = lista {
+    Task { @MainActor in exit(await Actualizador.probar(u)) }
+    RunLoop.main.run()
+}
 if servidor && !probar { servir() }
 MainActor.assumeIsolated { Aplicacion.partir(pagina, probar: probar) }
 #else

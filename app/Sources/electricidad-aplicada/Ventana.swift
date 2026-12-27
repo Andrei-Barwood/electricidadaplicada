@@ -128,7 +128,9 @@ final class Ventana: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDeleg
     /// Los enlaces a internet se abren en el navegador, no dentro de la app.
     private func deAfuera(_ url: URL?) -> Bool {
         guard let u = url, ["http", "https", "mailto", "tel"].contains(u.scheme?.lowercased() ?? "") else { return false }
-        if Self.carpetaPrueba == nil { NSWorkspace.shared.open(u) }
+        guard Self.carpetaPrueba == nil else { return true }
+        // El botón de la portada: aquí la app se actualiza sola, sin pasar por el navegador
+        if u.host == "electricidadaplicada.app", u.path == "/actualizar" { Actualizador.preguntar() } else { NSWorkspace.shared.open(u) }
         return true
     }
 
@@ -243,6 +245,7 @@ final class Aplicacion: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { !probar }
 
     @objc private func nueva(_ s: Any?) { Ventana(Ventana.configuracion()).abrir("index.html") }
+    @objc private func actualizar(_ s: Any?) { Actualizador.preguntar() }
 
     private func menu() -> NSMenu {
         typealias Fila = (String, Selector, String)
@@ -257,7 +260,8 @@ final class Aplicacion: NSObject, NSApplicationDelegate {
             barra.addItem(i)
         }
         agregar("Electricidad Aplicada", [
-            ("Acerca de Electricidad Aplicada", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""), nil,
+            ("Acerca de Electricidad Aplicada", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""),
+            ("Buscar actualizaciones…", #selector(actualizar(_:)), ""), nil,
             ("Ocultar Electricidad Aplicada", #selector(NSApplication.hide(_:)), "h"), nil,
             ("Salir de Electricidad Aplicada", #selector(NSApplication.terminate(_:)), "q"),
         ])

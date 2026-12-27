@@ -89,6 +89,9 @@ module SubestacionesCMS
       recintos.css
       recintos.js
       calculo-recintos.js
+      actualizar.html
+      actualizar.css
+      actualizar.js
       hospital.html
       hospital.css
       hospital.js
