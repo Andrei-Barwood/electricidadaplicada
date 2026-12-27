@@ -22,7 +22,7 @@ Material de apoyo académico. No sustituye los pliegos vigentes, los catálogos,
 | [Solar](simulador-solar.html) | 24 instalaciones: strings, microinversores, inyección cero, baterías, aisladas y trifásicas. |
 | [Eólico](simulador-eolico.html) | 24 instalaciones: turbina, freno, rectificador, bombeo, viento con sol y trifásicas. |
 | [Hospital](hospital.html) | 89 casos en dos aventuras, Cyberia (48) y Hob Mills × Celeste Mirage (41), con una [biblioteca](biblioteca-hospital.html) de 26 referencias. |
-| [Subestaciones](SubstationTopologySim/README.md) | 18 topologías en un patio 3D, con enclavamientos, contingencia N-1, costos de ciclo de vida y planos en DXF. |
+| [Subestaciones](SubstationTopologySim/README.md) | 18 topologías en un patio 3D, con enclavamientos, contingencia N-1, costos de ciclo de vida y el proyecto completo en DXF. |
 
 Hogar, Industrial, Solar, Eólico y Ejecución se cablean en plano 2D o en tablero 3D. En Hogar, Industrial y Ejecución, el plano 2D está adaptado para usarlo con el dedo, en el teléfono.
 
@@ -39,21 +39,32 @@ Cada obra sale de su plantilla: si cambia la plantilla, cambia la práctica. Va 
 
 Las pruebas siguen el orden del RIC N°19. En [Mi avance](avance.html) están la ruta de las 48 obras, los errores que más se repiten, los exámenes, una constancia en PDF y el respaldo de la práctica.
 
-### Láminas A1 en DXF y PDF
+### Láminas A1 en DXF, PDF y Excel
 
-Al completar un ejercicio de Hogar, Industrial, Solar, Eólico o Ejecución aparece «Exportar láminas A1». En Subestaciones el botón está siempre arriba. Baja un ZIP con el mismo proyecto en dos archivos: un PDF de 841 × 594 mm por lámina y un DXF con cada lámina como presentación A1, lista para trazar en 1:1 con `DWG To PDF.pc3`.
+Al completar un ejercicio aparece «Exportar láminas A1». En Subestaciones el botón está siempre arriba. Baja un ZIP con el mismo proyecto en tres archivos:
 
-Se dibuja lo que montó la persona, con símbolos normalizados y los aparatos en reposo:
+- **PDF**, con una hoja de 841 × 594 mm por lámina.
+- **DXF** en formato 2010, que abren AutoCAD y la mayoría de los CAD. Cada lámina es una presentación A1, lista para trazar en 1:1 con `DWG To PDF.pc3`.
+- **XLSX**, con la tabla de conexionado.
 
-| Simulador | Qué trae además del diagrama |
+Las láminas siguen el formato del RIC N°18: márgenes, rotulación, espacio para el timbre y el croquis, y cuadro de modificaciones. Todo proyecto trae:
+
+- **Diagrama unilineal**, con el esquema del anexo 18.5: distribuidora, límite de propiedad, empalme, tierras, alimentador, tablero, protecciones y circuitos numerados. Sale de seguir los cables desde la fuente hasta cada carga.
+- **Diagrama de conexiones**, de borne a borne, con cada cable numerado.
+- **Tabla de conexionado**, que compara lo cableado con el plano: qué coincide, qué equivale por otro camino, qué falta y qué sobra.
+
+La tabla también se baja sola, a medio cablear, para ver cuánto falta. En el examen y en el diagnóstico de Ejecución no se ofrece.
+
+| Simulador | Qué trae además |
 |---|---|
-| Hogar | Cuadro de cargas, empalme y conductores de borne a borne |
-| Industrial | Características de los aparatos y, si hay PLC, su programa en ladder |
+| Hogar | Cuadro de cargas de alumbrado, según el anexo 18.4 |
+| Industrial | Cuadro de fuerza y, si hay PLC, su programa en ladder |
 | Solar y Eólico | Equipos, conductores y protecciones con su norma |
-| Ejecución | Todas las partes de la obra, con protecciones y ajustes |
-| Subestaciones | Estado de cada equipo, fallas N-1 y costo de ciclo de vida |
+| Ejecución | Unilineal de cada tablero, partidor, sala IT y transferencia, y los cuadros de cargas y alimentadores |
+| Hospital | La solución de cada caso como instalación, con la tabla para marcar en terreno |
+| Subestaciones | Planta, cortes, vista de barras, fundaciones y malla de tierra a escala, y el trifilar |
 
-Son esquemas sin escala: no reemplazan la planta ni el diagrama unilineal del RIC N°18. Hospital no exporta, porque sus casos son decisiones y no tienen cableado.
+Son ejercicios: no reemplazan el proyecto ni la declaración ante la SEC. Lo que un ejercicio no define, como el largo de un alimentador en Hogar, queda dicho en la lámina. Las subestaciones de alta tensión no se rigen por los RIC (RIC N°18, 5.9), así que ahí se usa solo su formato.
 
 El DXF lo escribe [ezdxf](https://ezdxf.mozman.at) dentro del navegador, con Python en WebAssembly ([Pyodide](https://pyodide.org)). Son unos 10 MB que se bajan solo al exportar.
 
@@ -268,6 +279,18 @@ La de Hogar e Industrial cablea y exporta sus plantillas; también usa `jsdom`:
 node test_laminas_tableros.js
 ```
 
+Los unilineales y la tabla de conexionado de las 48 obras:
+
+```sh
+node test_unilineal.js
+```
+
+Y los de los 89 casos hospitalarios:
+
+```sh
+node test_laminas_hospital.js
+```
+
 Las del simulador de subestaciones:
 
 ```sh
@@ -329,6 +352,10 @@ casos-*.js                   casos solares, eólicos y hospitalarios
 plano2d.js · plano-equipos.js   plano 2D
 tablero3d.js · aparatos3d.js    tablero 3D y sus aparatos
 visor3d.js · modelo-*.js · caja-riel.js · modulo-tecla.js   piezas 3D
+simbolos.js · ruteador.js    símbolos normalizados y recorrido de los cables
+laminas.js · .py · laminas-*.js   láminas A1 en PDF y DXF, y las de cada simulador
+unilineal.js · unilineal-obra.js   unilineal y cuadros del RIC N°18
+conexionado.js · planilla.js   tabla de conexionado y su archivo de Excel
 
 SubstationTopologySim/       simulador de subestaciones, con su propio README
 componentes/                 imágenes de los siete aparatos

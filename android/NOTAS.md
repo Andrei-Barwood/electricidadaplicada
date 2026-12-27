@@ -10,7 +10,12 @@ Todo el sitio en una app para Android 8 o superior: simuladores, pasos de proyec
 - Los paneles de equipos y de datos se abren encima del patio, así queda toda la pantalla para trabajar.
 - Las medidas son ilustrativas: no es un plano de disposición.
 
-**Láminas A1.** Al completar un ejercicio de Hogar, Industrial, Solar, Eólico o Ejecución, el proyecto se exporta en DXF y en PDF, a tamaño A1. En Subestaciones se puede en cualquier momento.
+**Proyectos completos en A1.** Cada ejercicio terminado se exporta en DXF para AutoCAD y otros CAD, en PDF y en Excel, con el formato del RIC N°18.
+
+- Todo trae su diagrama unilineal, aparte del diagrama de conexiones: Hogar, Industrial, Solar, Eólico, Hospital, Subestaciones y las 48 obras de Ejecución, con sus salas médicas, partidores y transferencias.
+- La tabla de conexionado compara lo cableado con el plano y dice qué coincide, qué falta y qué sobra. También se baja a medio cablear.
+- Las 18 subestaciones salen con planta, cortes, fundaciones y malla de tierra a escala, con sus cotas y bloques, y el trifilar.
+- Ejecución agrega los cuadros de cargas y de alimentadores.
 
 **Correcciones**
 
@@ -18,6 +23,7 @@ Todo el sitio en una app para Android 8 o superior: simuladores, pasos de proyec
 - El análisis N-1 ya no se recalcula con una falla puesta, y un equipo de reserva vuelve a quedar abierto al reponerla.
 - Agregar un equipo a una topología ya no falla por un identificador repetido.
 - Las prácticas 11 y 12 de PLC traen su paro de emergencia en la entrada I2. Antes faltaba, y la «Solución» no las completaba.
+- En Industrial, la «Solución» de las dos estaciones de mando, del estrella-triángulo y de las dos bombas dejaba motores o botoneras sin conectar. El estrella-triángulo tiene ahora su temporizador y su parada.
 
 ### Instalar
 
