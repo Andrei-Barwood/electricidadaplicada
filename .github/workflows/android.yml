@@ -100,7 +100,7 @@ jobs:
     name: Probar en Android ${{ matrix.android }}
     needs: armar
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 80
     strategy:
       fail-fast: false
       matrix:
@@ -144,16 +144,17 @@ jobs:
         with:
           node-version: 22
       - name: App
-        timeout-minutes: 35
+        timeout-minutes: 72
         run: |
           set -o pipefail
           mkdir s && unzip -q Electricidad-Aplicada.apk 'assets/sitio/*' -d s
           # El emulador a veces se apaga solo, sobre todo el de Android 16. Eso no es de la app: se enciende otro y se parte de cero
-          for i in 1 2 3; do
+          for i in 1 2 3 4 5; do
             R=3
             if bash -e "$RUNNER_TEMP/encender.sh" && adb install -r Electricidad-Aplicada.apk; then
               node android/probar.js s/assets/sitio cap.png Electricidad-Aplicada.apk 2>&1 | tee p.log && R=0 || R=$?
             fi
+            cp emu.log "emu-$i.log" || true
             [ $R = 3 ] || break
             echo "::warning::El emulador se apagó en el intento $i"
           done
@@ -169,7 +170,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: capturas-android-${{ matrix.android }}
-          path: cap*.png
+          path: |
+            cap*.png
+            emu-*.log
           if-no-files-found: ignore
 
   # En las ramas hace lo mismo con una llave de mentira, sin publicar

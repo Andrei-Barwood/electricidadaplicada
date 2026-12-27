@@ -14,7 +14,11 @@ function cortar(porque, codigo = 1) {
   try { console.log(adb("logcat", "-d", "-t", "4000").toString().split("\n").filter((l) => /AndroidRuntime|am_kill|lowmemorykiller|lmkd|ActivityManager.*(Kill|died|Force)|WebViewLoader|chromium|FATAL|DEBUG +:/.test(l)).slice(-25).join("\n")); } catch (e) { /* sin teléfono */ }
   process.exit(codigo);
 }
-process.on("exit", (n) => { if (!termino) { console.log("✗ La prueba no llegó al final"); process.exitCode = n || 1; } });
+process.on("exit", (n) => {
+  if (termino) return;
+  let sigue = true; try { adb("get-state"); } catch (e) { sigue = false; } // sin teléfono no hay nada que concluir de la app: 3 pide otro intento
+  console.log(`✗ La prueba no llegó al final${sigue ? "" : ": se perdió la conexión con el teléfono"}`); process.exitCode = sigue ? n || 1 : 3;
+});
 process.on("unhandledRejection", (e) => cortar(e.stack || e, /no devices|offline|not found|ETIMEDOUT/.test(`${e.stderr || ""}${e.code || ""}`) ? 3 : 1));
 const fin = () => { termino = true; process.exit(fallas ? 1 : 0); };
 const anotar = (bien, que, detalle = "") => { console.log(`${bien ? "✓" : "✗"} ${que}${detalle ? `: ${detalle}` : ""}`); if (!bien) fallas++; };
@@ -139,9 +143,9 @@ const ve = () => pantalla().map((n) => n.texto).filter(Boolean).slice(0, 14).joi
     aProposito = true;
     const partir = (mas = "") => sh(`am start -W -n ${APP}/.Principal --ez depurar true ${mas}`), dice = () => hasta(45, () => pantalla().map((n) => n.texto).find((t) => /^Versión .*datos/.test(t))), anotado = () => sh(`su 0 grep -o 'resultado">[^<]*' /data/data/${APP}/shared_prefs/registro.xml || true`).trim();
     await espera(6000); // la app acaba de volver a abrirse: cerrarla mientras parte deja una caída que nadie vería usándola
-    sh(`am force-stop ${APP}`); partir(); const a = await hasta(40, conectar); await a.ir("cargas.html");
+    sh(`am force-stop ${APP}`); partir(); const a = await hasta(40, conectar); aProposito = false; await a.ir("cargas.html");
     await a.js("localStorage.setItem('ea-prueba', 'otra vez'); await Proyecto.fotos('readwrite', (s) => s.put({ id: 1 }))"); await a.ir("tierra.html"); sh("input keyevent HOME"); await espera(4000);
-    adb("install", "-r", apk); partir("--ez verificar true"); const bien = await dice(); anotar(/siguen intactos: \d+ registros? y 1 foto, iguales/.test(bien), "Actualizar conserva los datos, y la app lo comprueba", bien || `${ve()} | La app anotó: ${anotado()}`);
+    aProposito = true; adb("install", "-r", apk); partir("--ez verificar true"); const bien = await dice(); anotar(/siguen intactos: \d+ registros? y 1 foto, iguales/.test(bien), "Actualizar conserva los datos, y la app lo comprueba", bien || `${ve()} | La app anotó: ${anotado()}`);
     await tocar((n) => n.id === "android:id/button1", 10); sh("input keyevent HOME"); await espera(4000);
     // Si de verdad faltaran, tiene que decirlo
     sh(`am force-stop ${APP}; su 0 rm -rf "/data/data/${APP}/app_webview/Default/Local Storage"`); adb("install", "-r", apk); partir("--ez verificar true");
