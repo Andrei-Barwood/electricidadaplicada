@@ -3,7 +3,7 @@
   "use strict";
 
   const AV = CalculoAvance, D = CalculoDiagnostico, J = CalculoEjecucion, CLAVE = "ea-ejecucion", $ = (id) => document.getElementById(id), escapar = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const LISTA = [...Plantillas.LISTA, ...PlantillasSalud.LISTA], K = { C: CalculoCargas, A: CalculoAlimentadores, K: CalculoCortocircuito, T: CalculoTierra, I: CalculoIluminacion, E: CalculoEmergencia, R: CalculoRecintos, S: CalculoAscensores, W: CalculoPiscinas }, tDe = (id) => LISTA.find((t) => t.id === id), arma = (id) => Plantillas.armar(tDe(id), K);
+  const LISTA = [...Plantillas.LISTA, ...PlantillasSalud.LISTA], K = { C: CalculoCargas, A: CalculoAlimentadores, K: CalculoCortocircuito, T: CalculoTierra, I: CalculoIluminacion, E: CalculoEmergencia, R: CalculoRecintos, S: CalculoAscensores, W: CalculoPiscinas, V: CalculoRecarga }, tDe = (id) => LISTA.find((t) => t.id === id), arma = (id) => Plantillas.armar(tDe(id), K);
   const leer = () => { try { return JSON.parse(localStorage.getItem(CLAVE)) || {}; } catch (e) { return {}; } }, kW = (v) => `${v.toLocaleString("es-CL", { maximumFractionDigits: 1 })} kW`, dia = (f) => String(f).split("-").reverse().join("-"), enlace = (id, hoja) => `ejecucion.html#${id}${hoja && hoja !== "general" ? `/${hoja}` : ""}`, plural = (n, uno, dos) => `${n} ${n === 1 ? uno : dos}`, minus = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 
   /* ---------- Tema ---------- */
@@ -23,7 +23,7 @@
       ${di.length ? `<p>${plural(di.length, "falla diagnosticada", "fallas diagnosticadas")}, con ${prom} puntos de promedio. La última, ${nombre(di[di.length - 1].obra)}: ${di[di.length - 1].nota} de 100. <a href="ejecucion.html#dx/${escapar(di[di.length - 1].codigo)}">Repetirla</a></p>` : '<p class="suave">Sin diagnósticos. Están en Ejecución de obras, en el modo Diagnóstico.</p>'}`;
     const con = ruta.filter((f) => f.estado !== "nueva" || ex.some((x) => x.obra === f.id) || di.some((x) => x.obra === f.id)), antes = $("c-obra").value || (s && s.id); $("c-obra").innerHTML = con.map((f) => `<option value="${f.id}"${f.id === antes ? " selected" : ""}>${escapar(f.nombre)}</option>`).join("") || '<option value="">Practica una obra primero</option>'; $("c-bajar").disabled = $("c-obra").disabled = !con.length; if (document.activeElement !== $("c-nombre")) $("c-nombre").value = g.nombre || "";
   }
-  // Son 48 obras: se arman de a pocas para no trabar el teléfono
+  // Son 49 obras: se arman de a pocas para no trabar el teléfono
   function armar() { const g = leer(), F = [], cola = [...J.OBRAS], sigue = () => { const t0 = performance.now(); while (cola.length && performance.now() - t0 < 30) { const id = cola.shift(); F.push(AV.ficha(tDe(id), arma(id), (g.obras || {})[id] || {})); } if (cola.length) return setTimeout(sigue); ruta = AV.ruta(F, g.obras); escribir(); document.body.dataset.listo = "1"; }; sigue(); }
   armar(); addEventListener("pageshow", (e) => { if (e.persisted) armar(); }); addEventListener("storage", (e) => { if (e.key === CLAVE) armar(); });
 

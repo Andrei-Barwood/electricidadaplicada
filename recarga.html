@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Recarga de vehículos eléctricos, RIC N°15</title>
+  <meta name="description" content="Calcula el circuito, las protecciones, el diferencial y el empalme para cargar vehículos eléctricos según el RIC N°15 de 2024, con unilineal, láminas A1 y memoria en PDF." />
+  <link rel="icon" href="favicon.jpeg?v=1" type="image/jpeg" />
+  <link rel="apple-touch-icon" href="favicon.jpeg?v=1" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://electricidadaplicada.app/recarga.html" />
+  <meta property="og:title" content="Recarga de vehículos eléctricos, RIC N°15" />
+  <meta property="og:description" content="Calcula el circuito, las protecciones, el diferencial y el empalme para cargar vehículos eléctricos según el RIC N°15 de 2024, con unilineal, láminas A1 y memoria en PDF." />
+  <meta property="og:image" content="https://electricidadaplicada.app/vista-previa.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:alt" content="Contactor abierto en 3D, con la bobina de cobre y los contactos a la vista, junto al nombre Electricidad Aplicada" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Recarga de vehículos eléctricos, RIC N°15" />
+  <meta name="twitter:description" content="Calcula el circuito, las protecciones, el diferencial y el empalme para cargar vehículos eléctricos según el RIC N°15 de 2024, con unilineal, láminas A1 y memoria en PDF." />
+  <meta name="twitter:image" content="https://electricidadaplicada.app/vista-previa.jpg" />
+  <meta name="twitter:image:alt" content="Contactor abierto en 3D, con la bobina de cobre y los contactos a la vista, junto al nombre Electricidad Aplicada" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,650&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    (function () {
+      var t;
+      try { t = localStorage.getItem("ea-theme"); } catch (e) { t = null; }
+      if (t !== "day" && t !== "night") {
+        t = window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
+      }
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="portada.css" />
+  <link rel="stylesheet" href="proyecto.css" />
+  <link rel="stylesheet" href="piscinas.css" />
+  <link rel="stylesheet" href="recarga.css" />
+</head>
+<body class="pagina">
+  <div class="lamina" aria-hidden="true"></div>
+
+  <header class="barra">
+    <a class="marca" href="index.html">Electricidad Aplicada</a>
+    <nav class="capitulos" aria-label="Diagnósticos del proyecto" id="pasos"></nav>
+    <div class="tema" role="group" aria-label="Tema de color">
+      <button type="button" id="theme-day">Día</button>
+      <button type="button" id="theme-night">Noche</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="entrada">
+      <h1>Recarga de vehículos</h1>
+      <p class="bajada">Un auto cargando es como una ducha eléctrica que funciona toda la noche. Por eso lleva su propio circuito, y el empalme tiene que alcanzar para todo.</p>
+    </div>
+
+    <section class="vista" aria-labelledby="veredicto">
+      <svg id="svg" role="img" aria-label="Diagrama unilineal de la instalación"></svg>
+      <div aria-live="polite">
+        <h2 id="veredicto"></h2>
+        <dl class="fic" id="medidas"></dl>
+        <ul class="lista mal" id="avisos"></ul>
+        <ul class="lista" id="falta"></ul>
+      </div>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-in">
+      <h2 id="t-in">La instalación</h2>
+      <div class="ajustes">
+        <div class="campo"><label for="servicio">Para quién es</label><select id="servicio" data-k="servicio"></select></div>
+        <div class="campo"><label for="conexion">Cómo se conecta</label><select id="conexion" data-k="conexion"></select></div>
+        <div class="campo corto"><label for="sistema">Empalme</label><select id="sistema" data-k="sistema"><option value="mono">Monofásico, 220 V</option><option value="tri">Trifásico, 380 V</option></select></div>
+        <div class="campo corto" data-si="bajo"><label for="emp">Corriente del empalme actual</label><select id="emp" data-k="emp"></select></div>
+        <div class="campo corto" data-si="bajo"><label for="otras">Otras cargas instaladas, kW</label><input type="text" inputmode="decimal" id="otras" data-k="otras" autocomplete="off" /></div>
+        <div class="campo corto" data-si="edificio"><label for="estac">Estacionamientos subterráneos</label><input type="text" inputmode="numeric" id="estac" data-k="estac" autocomplete="off" /></div>
+      </div>
+      <p class="suave" id="de-cargas" hidden></p>
+      <div class="marcas"><label class="casilla"><input type="checkbox" data-k="techado" /><span>Se carga bajo techo</span></label><label class="casilla" data-si="publico"><input type="checkbox" data-k="vereda" /><span>Está en la vía pública o en una carretera</span></label><label class="casilla" data-si="edificio"><input type="checkbox" data-k="duenos" /><span>Los cargadores son de distintos dueños</span></label><label class="casilla" data-si="edificio"><input type="checkbox" data-k="comunes" /><span>Usa el empalme de servicios comunes</span></label></div>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-eq">
+      <h2 id="t-eq">Los cargadores</h2>
+      <p class="suave">Copia la corriente de la placa del cargador. Si no la tienes, borra ese dato y se calcula con la potencia.</p>
+      <div class="ajustes"><div class="campo"><label for="modo-nuevo">Agregar</label><select id="modo-nuevo"></select></div><button type="button" class="boton segundo" id="agregar">Agregar</button></div>
+      <ul id="equipos"></ul>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-sg">
+      <h2 id="t-sg">Si el empalme no alcanza</h2>
+      <p class="suave">Un sistema de gestión de carga (SGC) mide el consumo y baja la potencia de los cargadores cuando hace falta, como una llave de paso.</p>
+      <div class="ajustes">
+        <label class="casilla"><input type="checkbox" id="sgc" data-k="sgc" /><span>Usar gestión de carga</span></label>
+        <div class="campo corto" data-si="sgc"><label for="limite">Límite para los cargadores, kW</label><input type="text" inputmode="decimal" id="limite" data-k="limite" autocomplete="off" /></div>
+      </div>
+      <p class="suave" id="sgc-dice"></p>
+    </section>
+
+    <section class="bloque" aria-labelledby="t-ta">
+      <h2 id="t-ta">Tablero y alimentador</h2>
+      <div class="ajustes">
+        <div class="campo corto" data-si="alim"><label for="La">Del empalme al tablero, m</label><input type="text" inputmode="decimal" id="La" data-k="La" autocomplete="off" /></div>
+        <label class="casilla" data-si="bajo"><input type="checkbox" id="propio" data-k="propio" /><span>La recarga lleva su propio tablero</span></label>
+        <div class="campo corto" data-si="sub"><label for="Ls">Hasta ese tablero, m</label><input type="text" inputmode="decimal" id="Ls" data-k="Ls" autocomplete="off" /></div>
+        <label class="casilla" data-si="nuevo"><input type="checkbox" id="difTodos" data-k="difTodos" /><span>Todos los circuitos existentes tienen diferencial</span></label>
+      </div>
+      <details><summary>Conductor, tierra y poder de corte</summary><div class="ajustes">
+        <div class="campo corto" data-si="tramo"><label for="cable">Conductor del alimentador</label><select id="cable" data-k="cable"><option value="RZ1K">RZ1-K</option><option value="RVK">RV-K</option></select></div>
+        <div class="campo" data-si="tramo"><label for="metodo">Canalización</label><select id="metodo" data-k="metodo"></select></div>
+        <div class="campo corto" data-si="tablero"><label for="previa">Caída hasta el tablero existente, %</label><input type="text" inputmode="decimal" id="previa" data-k="previa" autocomplete="off" /></div>
+        <div class="campo corto"><label for="temp">Temperatura ambiente, °C</label><input type="text" inputmode="numeric" id="temp" data-k="temp" autocomplete="off" /></div>
+        <div class="campo corto"><label for="kA">Poder de corte, kA</label><select id="kA" data-k="kA"><option>6</option><option>10</option><option>16</option><option>25</option><option>36</option><option>50</option></select></div>
+        <div class="campo corto"><label for="tierra">Esquema de tierra</label><select id="tierra" data-k="tierra"><option value="TNS">TN-S</option><option value="TT">TT</option></select></div>
+        <div class="campo corto"><label for="rpt">Resistencia de tierra medida, Ω</label><input type="text" inputmode="decimal" id="rpt" data-k="rpt" autocomplete="off" placeholder="Si la tienes" /></div>
+      </div><div class="marcas"><label class="casilla" data-si="privado"><input type="checkbox" data-k="dps" /><span>Protector contra sobretensiones</span></label><label class="casilla"><input type="checkbox" data-k="v2g" /><span>Los autos devuelven energía a la red (V2G)</span></label></div></details>
+    </section>
+
+    <div class="acciones">
+      <button type="button" class="boton" id="bajar">Descargar memoria</button>
+      <button type="button" class="boton segundo" id="a-cargas">Llevar a Cargas</button>
+    </div>
+    <p class="suave" id="llevado" role="status"></p>
+    <div class="exporta" id="exporta" hidden><button type="button" class="boton segundo">Exportar láminas A1 (DXF, PDF y Excel)</button><p class="suave" role="status"></p></div>
+
+    <section class="bloque" id="con" aria-labelledby="t-items"><h2 id="t-items">Lo que también exige el pliego</h2><ul id="items"></ul></section>
+
+    <section class="bloque" id="tramite" aria-labelledby="t-te"><h2 id="t-te">Para declararla</h2><p class="suave" id="te-dice"></p><ul class="lista" id="te6"></ul></section>
+
+    <p class="suave norma">Según el RIC N°15, versión 2024, y la Instrucción Técnica RIC N°15.1/2026 del trámite TE6. La protección se elige sobre 1,10 veces la corriente del cargador. Con más de un circuito, el corte general suma ese margen y no es menor que el mayor de sus circuitos: es un criterio de esta página, y el pliego pide además revisar la selectividad. El pliego permite conectar un solo cargador directo al empalme si está a 3 m y trae sus protecciones; aquí siempre se usa un tablero.</p>
+  </main>
+
+  <footer class="pie">
+      <p>Andres Barbudo Rodriguez, CFT de Paillaco</p>
+      <p>Contacto personal: <a href="https://wa.me/56975622259" target="_blank" rel="noopener">WhatsApp +56 9 7562 2259</a></p>
+      <p>Material de apoyo académico.</p>
+  </footer>
+
+  <script src="vendor/jspdf.umd.min.js" defer></script>
+  <script src="vendor/fuente-formulas.js" defer></script>
+  <script src="proyecto.js" defer></script>
+  <script src="archivo-proyecto.js" defer></script>
+  <script src="calculo-cargas.js" defer></script>
+  <script src="calculo-alimentadores.js" defer></script>
+  <script src="calculo-cortocircuito.js" defer></script>
+  <script src="calculo-tierra.js" defer></script>
+  <script src="calculo-iluminacion.js" defer></script>
+  <script src="calculo-protecciones.js" defer></script>
+  <script src="calculo-solar.js" defer></script>
+  <script src="calculo-eolica.js" defer></script>
+  <script src="calculo-emergencia.js" defer></script>
+  <script src="calculo-eficiencia.js" defer></script>
+  <script src="calculo-recintos.js" defer></script>
+  <script src="calculo-ascensores.js" defer></script>
+  <script src="calculo-piscinas.js" defer></script>
+  <script src="calculo-recarga.js" defer></script>
+  <script src="calculo-hojas.js" defer></script>
+  <script src="ruteador.js" defer></script>
+  <script src="simbolos.js" defer></script>
+  <script src="laminas.js" defer></script>
+  <script src="conexionado.js" defer></script>
+  <script src="planilla.js" defer></script>
+  <script src="unilineal.js" defer></script>
+  <script src="laminas-recarga.js" defer></script>
+  <script src="formulas.js" defer></script>
+  <script src="memoria.js" defer></script>
+  <script src="memoria-capitulos.js" defer></script>
+  <script src="recarga.js" defer></script>
+</body>
+</html>

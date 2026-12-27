@@ -44,6 +44,7 @@ const Simbolos = (() => {
     if (tipo === "piloto") { [c.x1, c.x2].forEach((n) => L.linea(n.x, y + 24, n.x, y - 8)); L.linea(c.x1.x, y - 8, x - 14, y - 8); L.linea(c.x2.x, y - 8, x + 14, y - 8); L.elipse(x, y - 8, 28, 28, c.lit); L.linea(x - 10, y - 18, x + 10, y + 2); L.linea(x + 10, y - 18, x - 10, y + 2); return; }
     if (tipo === "motor") { ["u1", "v1", "w1"].forEach((k) => L.linea(c[k].x, y - 76, x + (c[k].x - x) * 0.35, y - 30)); ["u2", "v2", "w2"].forEach((k) => L.linea(c[k].x, y + 58, x + (c[k].x - x) * 0.5, y + 18)); L.elipse(x, y - 10, 66, 66, c.running); L.texto("M 3~", x, y - 10, 15); return; }
     if (tipo === "variador") { L.caja(x, y, 62, 62); L.linea(x - 31, y + 31, x + 31, y - 31); onda(x - 14, y - 14); L.texto(`${Math.round(c.frequency || 0)} Hz`, x + 11, y + 17, 11); return; }
+    if (tipo === "save") { L.caja(x, y + 4, 74, 46); L.linea(x - 37, y - 6, x + 37, y - 6); L.linea(x - 37, y + 14, x + 37, y + 14); L.texto("SAVE", x, y + 4, 14); return; }
     if (["equipo", "clima", "equipo3"].includes(tipo)) { L.caja(x, y + 6, 74, 34); L.texto(c.potencia, x, y + 6, 14); return; }
     if (["enchufe", "toma", "tomaIT"].includes(tipo)) { L.elipse(x, y + 6, 38, 38, c.on); [-9, 0, 9].forEach((d) => L.elipse(x + d, y + 6, 4, 4)); return; }
     if (tipo === "auto") { L.caja(x, y + 14, 60, 18); L.caja(x - 2, y - 1, 32, 14); [-17, 17].forEach((d) => L.elipse(x + d, y + 25, 12, 12, c.on)); return; }

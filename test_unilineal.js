@@ -1,6 +1,6 @@
-// Unilineales del RIC N°18, tabla de conexionado y planilla de las 48 obras de Ejecución, y las reglas de cada parte. Uso: node test_unilineal.js [parte/partes]
+// Unilineales del RIC N°18, tabla de conexionado y planilla de las 49 obras de Ejecución, y las reglas de cada parte. Uso: node test_unilineal.js [parte/partes]
 const assert = require("assert"), U = require("./unilineal.js"), C = require("./conexionado.js"), X = require("./planilla.js"), O = require("./unilineal-obra.js"), M = require("./calculo-montaje.js"), J = require("./calculo-ejecucion.js"), P = require("./plantillas.js"), S = require("./plantillas-salud.js"), q = (n) => require(`./calculo-${n}.js`);
-const K = { C: q("cargas"), A: q("alimentadores"), K: q("cortocircuito"), T: q("tierra"), I: q("iluminacion"), E: q("emergencia"), R: q("recintos"), S: q("ascensores"), W: q("piscinas") }, [n0, de] = (process.argv[2] || "1/1").split("/").map(Number);
+const K = { C: q("cargas"), A: q("alimentadores"), K: q("cortocircuito"), T: q("tierra"), I: q("iluminacion"), E: q("emergencia"), R: q("recintos"), S: q("ascensores"), W: q("piscinas"), V: q("recarga") }, [n0, de] = (process.argv[2] || "1/1").split("/").map(Number);
 const lapiz = () => { const z = []; return new Proxy({ z, capa: "" }, { set: (o, k, v) => { o[k] = v; return true; }, get: (o, k) => (k in o ? o[k] : (...a) => { z.push([k, o.capa, ...a]); }) }); }, dice = (z) => z.filter(([k]) => k === "letra" || k === "globo").map((t) => String(t[2]));
 
 /* ---------- Conexionado ---------- */
