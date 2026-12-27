@@ -272,4 +272,6 @@ Hasta 1200 px de ancho, los paneles se abren encima del patio con los botones «
 - `test_patio3d.js` usa el patio en un navegador de verdad, con puntero, dedos y teclado: 75 comprobaciones.
 - Las apps de Mac y Android abren el patio en su prueba automática.
 
+De paso se corrigieron los textos claros de los paneles, que en el tema día no se leían, y el inspector, que decía «220/66 kV» en todos los equipos.
+
 Falta verlo en un teléfono real: hasta ahora se probó con uno emulado.

@@ -63,6 +63,12 @@
   --color-success: #92C21D;
   --color-info: #0ED1FF;
 
+  /* Texto sobre un fondo teñido del mismo color */
+  --tinta-mala: #fca5a5;
+  --tinta-buena: #6ee7b7;
+  --tinta-aviso: #fde68a;
+  --tinta-dato: #7dd3fc;
+
   /* Scrollbars / Barras de navegación */
   --scrollbar-track: rgba(22, 22, 34, 0.6);
   --scrollbar-thumb: rgba(173, 186, 209, 0.35);
@@ -148,6 +154,11 @@ html[data-theme="day"] {
   --color-warning: #CEB143;
   --color-success: #6A882F;
   --color-info: #0284c7;
+
+  --tinta-mala: #A81410;
+  --tinta-buena: #09684A;
+  --tinta-aviso: #6E5200;
+  --tinta-dato: #075985;
 
   /* Scrollbars / Barras de navegación */
   --scrollbar-track: rgba(234, 238, 244, 0.8);

@@ -139,7 +139,8 @@ export class PropertiesPanel {
     const stateBadgeLabel = isOOS ? 'MTO (Fuera serv.)' : (isClosed ? 'I (Cerrado)' : 'O (Abierto)');
 
     const energBadgeClass = comp.isEnergized ? 'badge-energized' : 'badge-deenergized';
-    const energBadgeLabel = comp.isEnergized ? 'VIVO (220/66 kV)' : 'DESENERGIZADO';
+    const kv = (comp.type === ComponentType.TRANSFORMER ? [comp.properties.voltageLevel, comp.properties.secondaryVoltage] : [comp.properties.voltageLevel]).filter(Boolean).map((v) => Number(v).toLocaleString('es-CL')).join('/');
+    const energBadgeLabel = comp.isEnergized ? `VIVO (${kv} kV)` : 'DESENERGIZADO';
 
     const unavailMinutesYear = (comp.unavailability * 8760 * 60).toFixed(1);
 

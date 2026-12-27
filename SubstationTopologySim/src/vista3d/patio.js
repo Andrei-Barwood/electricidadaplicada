@@ -165,7 +165,7 @@ export function crearPatio({ contenedor, boton, networkModel, stateStore, eventB
     equipos.forEach((q) => { q.vivo = a.energizedComponentIds.has(q.id) && q.comp.operationalState !== OperationalState.OUT_OF_SERVICE; const kv = tensionEn(q.comp, q.comp.terminals[0]?.id), m = material(kv, q.vivo ? '=' : ''); (q.pieza.conductoras || []).forEach((o) => { o.material = m; }); rotular(q); });
     const niveles = [...new Set(patio.ramas.map((r) => r.kv).concat([...equipos.values()].filter((q) => q.comp.type === ComponentType.BUSBAR).map((q) => tensionEn(q.comp))))].sort((p, q) => q - p);
     leyenda.innerHTML = niveles.map((kv) => `<li><i style="background:var(--voltage-${banda(kv)})"></i>${numero(kv)} kV</li>`).join('') + (niveles.length ? '<li><i class="muerto"></i>Sin tensión</li>' : '');
-    marcar(); pedirCuadro();
+    marcar(); fijos = null; pedirCuadro();
   }
   function estadoDe(q) {
     const c = q.comp, fuera = c.operationalState === OperationalState.OUT_OF_SERVICE;
@@ -221,7 +221,7 @@ export function crearPatio({ contenedor, boton, networkModel, stateStore, eventB
 
   function medir() {
     if (!activa) return; W = lienzo.clientWidth; H = lienzo.clientHeight; if (!W || !H) return;
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, W < 640 ? 1.75 : 2)); renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); if (!tocada) centrar(); sombra();
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, W < 640 ? 1.75 : 2)); renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); fijos = null; if (!tocada) centrar(); sombra();
   }
 
   /* ---------- Cuadro ---------- */
@@ -245,12 +245,18 @@ export function crearPatio({ contenedor, boton, networkModel, stateStore, eventB
     if (avisoHasta && ahora > avisoHasta) { avisoHasta = 0; mTraba.visible = false; decir(''); } else if (avisoHasta) vivo = true;
     poneLetreros(); renderer.render(scene, camera); if (vivo && visible) pedirCuadro();
   }
+  // Lo que flota sobre el patio también ocupa lugar: un letrero debajo no se leería
+  let fijos = null;
+  function tapados() {
+    if (!fijos) { const o = lienzo.getBoundingClientRect(); fijos = [aviso, leyenda, contenedor.querySelector('.canvas-floating-controls'), ...caja.querySelectorAll('.t3-mandos > *')].filter((e) => e && e.offsetWidth).map((e) => { const r = e.getBoundingClientRect(); return [r.left - o.left, r.top - o.top, r.right - o.left, r.bottom - o.top]; }); }
+    return [...fijos];
+  }
   // Primero los importantes. El que se encima con uno ya puesto no se muestra
   function poneLetreros() {
-    const elegido = selectionManager.getSelectedId(), puestos = [], cerca = cam.d < 62;
+    const elegido = selectionManager.getSelectedId(), puestos = tapados(), cerca = cam.d < 62;
     [...equipos.values()].map((q) => ({ q, v: (q.id === elegido || q.id === sobreId ? 100 : 0) + (q.avisa ? 50 : 0) + PRIORIDAD[q.comp.type] })).sort((a, b) => b.v - a.v).forEach(({ q, v }) => {
       const p = q.grupo.position, en = (x) => proyectar(x, q.pieza.alto + 0.5, p.z); let [px, py, pz] = en(q.e.barra ? p.x - q.e.w / 2 + 2.5 : p.x), si; if (q.e.barra && (px < 0 || px > W)) [px, py, pz] = en(clamp(cam.x, p.x - q.e.w / 2 + 2.5, p.x + q.e.w / 2 - 2.5)); // la barra se nombra donde se vea
-      si = pz < 1 && px > -40 && px < W + 40 && py > 6 && py < H + 10 && (v > 2.5 || cerca);
+      si = pz < 1 && px > 0 && px < W && py > 6 && py < H + 10 && (v > 2.5 || cerca);
       if (si) { if (!q.ancho) { q.letrero.hidden = false; q.ancho = q.letrero.offsetWidth; q.altoL = q.letrero.offsetHeight; } if (q.ancho < W - 12) px = clamp(px, q.ancho / 2 + 6, W - q.ancho / 2 - 6); const r = [px - q.ancho / 2 - 3, py - q.altoL - 2, px + q.ancho / 2 + 3, py + 2]; si = !puestos.some((s) => r[0] < s[2] && r[2] > s[0] && r[1] < s[3] && r[3] > s[1]); if (si) puestos.push(r); }
       q.letrero.hidden = !si; q.letrero.classList.toggle('elegido', q.id === elegido); if (si) q.letrero.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) translate(-50%, -100%)`;
     });
@@ -260,7 +266,7 @@ export function crearPatio({ contenedor, boton, networkModel, stateStore, eventB
 
   const PISTA = tactil.matches ? 'Toca un equipo para ver sus datos, o su mando para operarlo.' : 'Arrastra para girar. Haz clic en un equipo o en su mando.';
   let pista = PISTA;
-  function decir(t, segundos = 0, clase = '') { if (!t && avisoHasta) return; aviso.textContent = t || pista; aviso.hidden = !aviso.textContent; aviso.className = `t3-aviso ${clase}`; if (segundos) { avisoHasta = performance.now() + segundos * 1000; pedirCuadro(); } }
+  function decir(t, segundos = 0, clase = '') { if (!t && avisoHasta) return; aviso.textContent = t || pista; aviso.hidden = !aviso.textContent; aviso.className = `t3-aviso ${clase}`; fijos = null; if (segundos) { avisoHasta = performance.now() + segundos * 1000; pedirCuadro(); } }
   const nombre = (id) => networkModel.getComponent(id)?.name || id;
   const ficha = (c) => { const [t] = estadoDe(equipos.get(c.id) || { comp: c, id: c.id, vivo: false }), e = MANIOBRA.includes(c.type) ? (c.operationalState === OperationalState.CLOSED ? 'cerrado' : c.operationalState === OperationalState.OPEN ? 'abierto' : 'en mantenimiento') : t.toLowerCase(); return [`${c.name}, ${NOMBRE_TIPO[c.type]}`, c.type === ComponentType.TRANSFORMER ? `${numero(c.properties.voltageLevel)}/${numero(c.properties.secondaryVoltage || 66)} kV` : `${numero(c.properties.voltageLevel)} kV`, e, analisis().energizedComponentIds.has(c.id) ? 'con tensión' : 'sin tensión'].filter((x, i, l) => x && l.indexOf(x) === i).join(', '); };
   function describir() { lienzo.setAttribute('aria-label', `Patio en 3D con ${equipos.size} equipos. Con las flechas pasas de un equipo a otro, con Enter operas interruptores y seccionadores, y con Suprimir borras.`); }
