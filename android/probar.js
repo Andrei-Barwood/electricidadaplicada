@@ -40,7 +40,8 @@ async function conectar() {
 }
 
 /* ---------- La pantalla, como la usa una persona ---------- */
-function pantalla() { sh("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1"); return [...sh("cat /sdcard/ui.xml").matchAll(/<node [^>]*>/g)].map(([t]) => ({ texto: /text="([^"]*)"/.exec(t)[1], id: /resource-id="([^"]*)"/.exec(t)[1], caja: /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(t).slice(1).map(Number) })); }
+// Se borra antes de pedirla: si el teléfono va lento y no la entrega, quedaría la anterior y se leería una pantalla que ya no está
+function pantalla() { return [...sh("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml 2>/dev/null || true").matchAll(/<node [^>]*>/g)].map(([t]) => ({ texto: /text="([^"]*)"/.exec(t)[1], id: /resource-id="([^"]*)"/.exec(t)[1], caja: /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(t).slice(1).map(Number) })); }
 async function tocar(q, segundos = 20) { const n = await hasta(segundos, () => pantalla().find(q)); if (!n) return false; const [a, b, c, d] = n.caja; sh(`input tap ${(a + c) >> 1} ${(b + d) >> 1}`); await espera(1200); return true; }
 const ve = () => pantalla().map((n) => n.texto).filter(Boolean).slice(0, 14).join(" · "), arriba = () => (/topResumedActivity=.*? (\S+\/\S+)/.exec(sh("dumpsys activity activities")) || [])[1] || "";
 
@@ -136,14 +137,14 @@ const ve = () => pantalla().map((n) => n.texto).filter(Boolean).slice(0, 14).joi
   // Actualizar conserva los datos, y la app lo comprueba al abrir. Con un diálogo a la vista la página no responde: se lee la pantalla
   if (apk) {
     aProposito = true;
-    const partir = (mas = "") => sh(`am start -W -n ${APP}/.Principal --ez depurar true ${mas}`), dice = () => hasta(30, () => pantalla().map((n) => n.texto).find((t) => /^Versión .*datos/.test(t)));
+    const partir = (mas = "") => sh(`am start -W -n ${APP}/.Principal --ez depurar true ${mas}`), dice = () => hasta(45, () => pantalla().map((n) => n.texto).find((t) => /^Versión .*datos/.test(t))), anotado = () => sh(`su 0 grep -o 'resultado">[^<]*' /data/data/${APP}/shared_prefs/registro.xml || true`).trim();
     sh(`am force-stop ${APP}`); partir(); const a = await hasta(40, conectar); await a.ir("cargas.html");
     await a.js("localStorage.setItem('ea-prueba', 'otra vez'); await Proyecto.fotos('readwrite', (s) => s.put({ id: 1 }))"); await a.ir("tierra.html"); sh("input keyevent HOME"); await espera(4000);
-    adb("install", "-r", apk); partir("--ez verificar true"); const bien = await dice(); anotar(/siguen intactos: \d+ registros? y 1 foto, iguales/.test(bien), "Actualizar conserva los datos, y la app lo comprueba", bien || ve());
+    adb("install", "-r", apk); partir("--ez verificar true"); const bien = await dice(); anotar(/siguen intactos: \d+ registros? y 1 foto, iguales/.test(bien), "Actualizar conserva los datos, y la app lo comprueba", bien || `${ve()} | La app anotó: ${anotado()}`);
     await tocar((n) => n.id === "android:id/button1", 10); sh("input keyevent HOME"); await espera(4000);
     // Si de verdad faltaran, tiene que decirlo
     sh(`am force-stop ${APP}; su 0 rm -rf "/data/data/${APP}/app_webview/Default/Local Storage"`); adb("install", "-r", apk); partir("--ez verificar true");
-    const falta = await dice(); anotar(/faltan datos: \d+ registro/.test(falta), "Si faltan datos, la app avisa", falta || ve()); await tocar((n) => n.id === "android:id/button1", 10);
+    const falta = await dice(); anotar(/faltan datos: \d+ registro/.test(falta), "Si faltan datos, la app avisa", `${falta || ve()} | La app anotó: ${anotado()}`); await tocar((n) => n.id === "android:id/button1", 10);
   }
 
   const caidas = adb("logcat", "-d", "-s", "AndroidRuntime:E").toString(); anotar(!caidas.includes(APP), "Sin caídas", caidas.includes(APP) ? caidas.slice(-1500) : "");
