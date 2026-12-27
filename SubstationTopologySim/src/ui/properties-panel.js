@@ -247,7 +247,7 @@ export class PropertiesPanel {
         <div class="prop-grid-2">
           <div class="prop-group">
             <label class="prop-label">Tensión (kV)</label>
-            <input type="number" id="prop-voltage" class="prop-input" value="${comp.properties.voltageLevel || 220}" min="1" max="1000" />
+            <input type="number" id="prop-voltage" class="prop-input" value="${comp.properties.voltageLevel || 220}" min="0.1" step="any" max="1000" />
           </div>
           <div class="prop-group">
             <label class="prop-label">Corriente Nom. (A)</label>

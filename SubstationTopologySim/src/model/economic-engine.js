@@ -69,6 +69,19 @@ export const DEFAULT_ECONOMIC_PARAMS = Object.freeze({
 
 export class EconomicEngine {
   /**
+   * Costo de un equipo según su clase de tensión: la que tiene su mismo nivel o la siguiente hacia arriba. Un equipo de 33 kV se compra en
+   * clase 66, y uno de 0,4 kV, en la menor. Sobre 500 kV se usa la de 500.
+   * @param {string} type - Tipo de componente
+   * @param {number} kv - Tensión nominal en kV
+   * @returns {number}
+   */
+  static costoPorTension(type, kv) {
+    const tabla = UNIT_COST_DATABASE[type];
+    const clases = Object.keys(tabla).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
+    return tabla[clases.find((c) => c >= kv) ?? clases[clases.length - 1]] ?? tabla.default;
+  }
+
+  /**
    * Calcula el factor de recuperación de capital (CRF).
    * @param {number} rate - Tasa de descuento (ej. 0.07)
    * @param {number} years - Años de vida útil (ej. 30)
@@ -120,12 +133,12 @@ export class EconomicEngine {
 
       switch (comp.type) {
         case ComponentType.CIRCUIT_BREAKER:
-          cost = UNIT_COST_DATABASE[ComponentType.CIRCUIT_BREAKER][kv] || UNIT_COST_DATABASE[ComponentType.CIRCUIT_BREAKER].default;
+          cost = this.costoPorTension(ComponentType.CIRCUIT_BREAKER, kv);
           countCB++;
           break;
 
         case ComponentType.DISCONNECTOR:
-          cost = UNIT_COST_DATABASE[ComponentType.DISCONNECTOR][kv] || UNIT_COST_DATABASE[ComponentType.DISCONNECTOR].default;
+          cost = this.costoPorTension(ComponentType.DISCONNECTOR, kv);
           countDS++;
           break;
 
@@ -142,12 +155,12 @@ export class EconomicEngine {
           break;
 
         case ComponentType.SOURCE:
-          cost = UNIT_COST_DATABASE[ComponentType.SOURCE][kv] || UNIT_COST_DATABASE[ComponentType.SOURCE].default;
+          cost = this.costoPorTension(ComponentType.SOURCE, kv);
           countSRC++;
           break;
 
         case ComponentType.FEEDER_LOAD:
-          cost = UNIT_COST_DATABASE[ComponentType.FEEDER_LOAD][kv] || UNIT_COST_DATABASE[ComponentType.FEEDER_LOAD].default;
+          cost = this.costoPorTension(ComponentType.FEEDER_LOAD, kv);
           countLD++;
           break;
 

@@ -211,7 +211,7 @@ export const TOPOLOGY_PRESETS_METADATA = Object.freeze({
     name: 'Interruptor y Medio (1 1/2 CB)',
     englishName: 'Breaker-and-a-Half Scheme',
     standard: 'IEEE C37.100 / IEC 61936-1',
-    voltageLevel: 500,
+    voltageLevel: 220,
     description: 'Configuración estándar en subestaciones troncales de transmisión (220 kV y 500 kV). Dispone de dos barras principales y calles de 3 interruptores para alimentar 2 circuitos (1.5 interruptores por circuito), garantizando máxima continuidad ante fallas o mantenimiento.',
     advantages: [
       'Cualquier interruptor puede salir a mantenimiento sin perturbar ningún circuito',
@@ -234,7 +234,7 @@ export const TOPOLOGY_PRESETS_METADATA = Object.freeze({
     name: 'Doble Barra con Doble Interruptor',
     englishName: 'Double Bus Double Breaker',
     standard: 'IEEE C37.100 / IEC 61936-1',
-    voltageLevel: 500,
+    voltageLevel: 220,
     description: 'Configuración de redundancia física absoluta. Cuenta con dos barras principales independientes y dos interruptores completos dedicados a cada posición o circuito. Empleada en centrales generadoras nucleares o nodos críticos de extrema seguridad.',
     advantages: [
       'Aislamiento total e independiente de barras y de interruptores',
@@ -1557,8 +1557,8 @@ export function buildHSchemeBridgePreset() {
   // 2 Líneas de llegada 66 kV
   const src1 = createComponent(ComponentType.SOURCE, { id: 'SRC-L1', name: 'Línea AT 1 (66 kV)', x: 150, y: 30, properties: { voltageLevel: 66 } });
   const src2 = createComponent(ComponentType.SOURCE, { id: 'SRC-L2', name: 'Línea AT 2 (66 kV)', x: 450, y: 30, properties: { voltageLevel: 66 } });
-  const cbL1 = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-L1', name: 'Int. Línea 1', x: 150, y: 110, operationalState: OperationalState.CLOSED });
-  const cbL2 = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-L2', name: 'Int. Línea 2', x: 450, y: 110, operationalState: OperationalState.CLOSED });
+  const cbL1 = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-L1', name: 'Int. Línea 1', x: 150, y: 110, operationalState: OperationalState.CLOSED, properties: { voltageLevel: 66 } });
+  const cbL2 = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-L2', name: 'Int. Línea 2', x: 450, y: 110, operationalState: OperationalState.CLOSED, properties: { voltageLevel: 66 } });
   components.push(src1, src2, cbL1, cbL2);
 
   connections.push(
@@ -1567,9 +1567,9 @@ export function buildHSchemeBridgePreset() {
   );
 
   // Rama transversal Puente en H (con interruptor central de enlace)
-  const dsBr1 = createComponent(ComponentType.DISCONNECTOR, { id: 'DS-BR1', name: 'Secc. Puente Izq.', x: 230, y: 190, operationalState: OperationalState.CLOSED });
-  const cbBridge = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-BRIDGE', name: 'Int. Puente H', x: 300, y: 190, operationalState: OperationalState.CLOSED });
-  const dsBr2 = createComponent(ComponentType.DISCONNECTOR, { id: 'DS-BR2', name: 'Secc. Puente Der.', x: 370, y: 190, operationalState: OperationalState.CLOSED });
+  const dsBr1 = createComponent(ComponentType.DISCONNECTOR, { id: 'DS-BR1', name: 'Secc. Puente Izq.', x: 230, y: 190, operationalState: OperationalState.CLOSED, properties: { voltageLevel: 66 } });
+  const cbBridge = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-BRIDGE', name: 'Int. Puente H', x: 300, y: 190, operationalState: OperationalState.CLOSED, properties: { voltageLevel: 66 } });
+  const dsBr2 = createComponent(ComponentType.DISCONNECTOR, { id: 'DS-BR2', name: 'Secc. Puente Der.', x: 370, y: 190, operationalState: OperationalState.CLOSED, properties: { voltageLevel: 66 } });
   components.push(dsBr1, cbBridge, dsBr2);
 
   connections.push(
@@ -1608,7 +1608,7 @@ export function buildLineBridgePreset() {
 
   const src1 = createComponent(ComponentType.SOURCE, { id: 'SRC-1', name: 'Línea Infeed 1 (66 kV)', x: 160, y: 30, properties: { voltageLevel: 66 } });
   const src2 = createComponent(ComponentType.SOURCE, { id: 'SRC-2', name: 'Línea Infeed 2 (66 kV)', x: 460, y: 30, properties: { voltageLevel: 66 } });
-  const cbTieLine = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-LINE-TIE', name: 'Int. Puente Líneas', x: 310, y: 90, operationalState: OperationalState.CLOSED });
+  const cbTieLine = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-LINE-TIE', name: 'Int. Puente Líneas', x: 310, y: 90, operationalState: OperationalState.CLOSED, properties: { voltageLevel: 66 } });
   components.push(src1, src2, cbTieLine);
 
   connections.push(
@@ -1616,8 +1616,8 @@ export function buildLineBridgePreset() {
     { id: 'CONN-LB-2', fromComponentId: 'CB-LINE-TIE', fromTerminalId: 'CB-LINE-TIE-t2', toComponentId: 'SRC-2', toTerminalId: 'SRC-2-t1' }
   );
 
-  const cbT1 = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-T1', name: 'Int. Trafo 1', x: 160, y: 170, operationalState: OperationalState.CLOSED });
-  const cbT2 = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-T2', name: 'Int. Trafo 2', x: 460, y: 170, operationalState: OperationalState.CLOSED });
+  const cbT1 = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-T1', name: 'Int. Trafo 1', x: 160, y: 170, operationalState: OperationalState.CLOSED, properties: { voltageLevel: 66 } });
+  const cbT2 = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-T2', name: 'Int. Trafo 2', x: 460, y: 170, operationalState: OperationalState.CLOSED, properties: { voltageLevel: 66 } });
   const tr1 = createComponent(ComponentType.TRANSFORMER, { id: 'TR-1', name: 'Trafo 1 (66/23 kV)', x: 160, y: 270, properties: { voltageLevel: 66, secondaryVoltage: 23, ratedPower: 30 } });
   const tr2 = createComponent(ComponentType.TRANSFORMER, { id: 'TR-2', name: 'Trafo 2 (66/23 kV)', x: 460, y: 270, properties: { voltageLevel: 66, secondaryVoltage: 23, ratedPower: 30 } });
   const ld1 = createComponent(ComponentType.FEEDER_LOAD, { id: 'LD-1', name: 'Alimentador 1 (23 kV)', x: 165, y: 390, properties: { voltageLevel: 23, ratedPower: 25 } });
@@ -1661,7 +1661,7 @@ export function buildDualRadialPreset() {
 
   // Acometida 1
   const src1 = createComponent(ComponentType.SOURCE, { id: 'SRC-1', name: 'Alimentador Principal 1', x: 120, y: 30, properties: { voltageLevel: 23 } });
-  const cbSrc1 = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-SRC1', name: 'Int. Entrada 1', x: 120, y: 100, operationalState: OperationalState.CLOSED });
+  const cbSrc1 = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-SRC1', name: 'Int. Entrada 1', x: 120, y: 100, operationalState: OperationalState.CLOSED, properties: { voltageLevel: 23 } });
   components.push(src1, cbSrc1);
   connections.push(
     { id: 'CONN-DR-IN1', fromComponentId: 'SRC-1', fromTerminalId: 'SRC-1-t1', toComponentId: 'CB-SRC1', toTerminalId: 'CB-SRC1-t1' },
@@ -1670,7 +1670,7 @@ export function buildDualRadialPreset() {
 
   // Acometida 2
   const src2 = createComponent(ComponentType.SOURCE, { id: 'SRC-2', name: 'Alimentador Principal 2', x: 580, y: 30, properties: { voltageLevel: 23 } });
-  const cbSrc2 = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-SRC2', name: 'Int. Entrada 2', x: 580, y: 100, operationalState: OperationalState.CLOSED });
+  const cbSrc2 = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-SRC2', name: 'Int. Entrada 2', x: 580, y: 100, operationalState: OperationalState.CLOSED, properties: { voltageLevel: 23 } });
   components.push(src2, cbSrc2);
   connections.push(
     { id: 'CONN-DR-IN2', fromComponentId: 'SRC-2', fromTerminalId: 'SRC-2-t1', toComponentId: 'CB-SRC2', toTerminalId: 'CB-SRC2-t1' },
@@ -1701,13 +1701,13 @@ export function buildOpenRingDistributionPreset() {
   const connections = [];
 
   const src1 = createComponent(ComponentType.SOURCE, { id: 'SRC-1', name: 'Subestación Cabecera', x: 80, y: 40, properties: { voltageLevel: 23 } });
-  const cbMain = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-MAIN', name: 'Int. Cabecera Anillo', x: 80, y: 120, operationalState: OperationalState.CLOSED });
+  const cbMain = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-MAIN', name: 'Int. Cabecera Anillo', x: 80, y: 120, operationalState: OperationalState.CLOSED, properties: { voltageLevel: 23 } });
   components.push(src1, cbMain);
   connections.push({ id: 'CONN-OR-1', fromComponentId: 'SRC-1', fromTerminalId: 'SRC-1-t1', toComponentId: 'CB-MAIN', toTerminalId: 'CB-MAIN-t1' });
 
   // Centro de Transformación 1
-  const tr1 = createComponent(ComponentType.TRANSFORMER, { id: 'TR-1', name: 'CT 1 (23/0.4 kV)', x: 220, y: 200, properties: { voltageLevel: 23, secondaryVoltage: 13, ratedPower: 2 } });
-  const ld1 = createComponent(ComponentType.FEEDER_LOAD, { id: 'LD-1', name: 'Consumo BT 1', x: 225, y: 320, properties: { voltageLevel: 13, ratedPower: 1.5 } });
+  const tr1 = createComponent(ComponentType.TRANSFORMER, { id: 'TR-1', name: 'CT 1 (23/0.4 kV)', x: 220, y: 200, properties: { voltageLevel: 23, secondaryVoltage: 0.4, ratedPower: 2 } });
+  const ld1 = createComponent(ComponentType.FEEDER_LOAD, { id: 'LD-1', name: 'Consumo BT 1', x: 225, y: 320, properties: { voltageLevel: 0.4, ratedPower: 1.5 } });
   components.push(tr1, ld1);
 
   connections.push(
@@ -1716,15 +1716,15 @@ export function buildOpenRingDistributionPreset() {
   );
 
   // Seccionador de Frontera Abierto (Punto Abierto Normal)
-  const dsOpenPoint = createComponent(ComponentType.DISCONNECTOR, { id: 'DS-OPEN', name: 'Punto Frontera (Abierto)', x: 360, y: 200, operationalState: OperationalState.OPEN });
+  const dsOpenPoint = createComponent(ComponentType.DISCONNECTOR, { id: 'DS-OPEN', name: 'Punto Frontera (Abierto)', x: 360, y: 200, operationalState: OperationalState.OPEN, properties: { voltageLevel: 23 } });
   components.push(dsOpenPoint);
   connections.push({ id: 'CONN-OR-3', fromComponentId: 'TR-1', fromTerminalId: 'TR-1-t1', toComponentId: 'DS-OPEN', toTerminalId: 'DS-OPEN-t1' });
 
   // Centro de Transformación 2 y retorno a otra fuente
-  const tr2 = createComponent(ComponentType.TRANSFORMER, { id: 'TR-2', name: 'CT 2 (23/0.4 kV)', x: 500, y: 200, properties: { voltageLevel: 23, secondaryVoltage: 13, ratedPower: 2 } });
-  const ld2 = createComponent(ComponentType.FEEDER_LOAD, { id: 'LD-2', name: 'Consumo BT 2', x: 505, y: 320, properties: { voltageLevel: 13, ratedPower: 1.5 } });
+  const tr2 = createComponent(ComponentType.TRANSFORMER, { id: 'TR-2', name: 'CT 2 (23/0.4 kV)', x: 500, y: 200, properties: { voltageLevel: 23, secondaryVoltage: 0.4, ratedPower: 2 } });
+  const ld2 = createComponent(ComponentType.FEEDER_LOAD, { id: 'LD-2', name: 'Consumo BT 2', x: 505, y: 320, properties: { voltageLevel: 0.4, ratedPower: 1.5 } });
   const src2 = createComponent(ComponentType.SOURCE, { id: 'SRC-2', name: 'Subestación Retorno', x: 620, y: 40, properties: { voltageLevel: 23 } });
-  const cbRet = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-RET', name: 'Int. Retorno', x: 620, y: 120, operationalState: OperationalState.CLOSED });
+  const cbRet = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-RET', name: 'Int. Retorno', x: 620, y: 120, operationalState: OperationalState.CLOSED, properties: { voltageLevel: 23 } });
   components.push(tr2, ld2, src2, cbRet);
 
   connections.push(
@@ -1752,7 +1752,7 @@ export function buildGISCompactPreset() {
   components.push(bbGis1, bbGis2);
 
   // Acople GIS
-  const cbGisTie = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-GIS-TIE', name: 'Int. Acople GIS', x: 130, y: 130, operationalState: OperationalState.CLOSED });
+  const cbGisTie = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-GIS-TIE', name: 'Int. Acople GIS', x: 130, y: 130, operationalState: OperationalState.CLOSED, properties: { voltageLevel: 110 } });
   components.push(cbGisTie);
   connections.push(
     { id: 'CONN-GIS-T1', fromComponentId: 'BB-GIS-1', fromTerminalId: 'BB-GIS-1-t1', toComponentId: 'CB-GIS-TIE', toTerminalId: 'CB-GIS-TIE-t1' },
@@ -1761,7 +1761,7 @@ export function buildGISCompactPreset() {
 
   // Entrada GIS
   const src1 = createComponent(ComponentType.SOURCE, { id: 'SRC-1', name: 'Cable Subterráneo 110 kV', x: 260, y: 20, properties: { voltageLevel: 110 } });
-  const cbSrc = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-SRC', name: 'Int. Entrada GIS', x: 260, y: 130, operationalState: OperationalState.CLOSED });
+  const cbSrc = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-SRC', name: 'Int. Entrada GIS', x: 260, y: 130, operationalState: OperationalState.CLOSED, properties: { voltageLevel: 110 } });
   components.push(src1, cbSrc);
   connections.push(
     { id: 'CONN-GIS-IN1', fromComponentId: 'SRC-1', fromTerminalId: 'SRC-1-t1', toComponentId: 'CB-SRC', toTerminalId: 'CB-SRC-t1' },
@@ -1769,7 +1769,7 @@ export function buildGISCompactPreset() {
   );
 
   // Salida GIS con Transformador
-  const cbOut = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-OUT', name: 'Int. Trafo GIS', x: 440, y: 130, operationalState: OperationalState.CLOSED });
+  const cbOut = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-OUT', name: 'Int. Trafo GIS', x: 440, y: 130, operationalState: OperationalState.CLOSED, properties: { voltageLevel: 110 } });
   const trGis = createComponent(ComponentType.TRANSFORMER, { id: 'TR-GIS', name: 'Trafo GIS (110/23 kV)', x: 435, y: 230, properties: { voltageLevel: 110, secondaryVoltage: 23, ratedPower: 50 } });
   const ld1 = createComponent(ComponentType.FEEDER_LOAD, { id: 'LD-1', name: 'Distribución Urbana (23 kV)', x: 440, y: 350, properties: { voltageLevel: 23, ratedPower: 45 } });
   components.push(cbOut, trGis, ld1);
@@ -1799,11 +1799,11 @@ export function buildSolarPVCollectorPreset() {
 
   // 3 Bloques de generación fotovoltaica
   const pv1 = createComponent(ComponentType.SOURCE, { id: 'PV-1', name: 'Inversores Campo Solar 1', x: 120, y: 30, properties: { voltageLevel: 23, ratedPower: 25 } });
-  const cbPv1 = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-PV1', name: 'Int. Colector 1', x: 120, y: 90, operationalState: OperationalState.CLOSED });
+  const cbPv1 = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-PV1', name: 'Int. Colector 1', x: 120, y: 90, operationalState: OperationalState.CLOSED, properties: { voltageLevel: 23 } });
   const pv2 = createComponent(ComponentType.SOURCE, { id: 'PV-2', name: 'Inversores Campo Solar 2', x: 260, y: 30, properties: { voltageLevel: 23, ratedPower: 25 } });
-  const cbPv2 = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-PV2', name: 'Int. Colector 2', x: 260, y: 90, operationalState: OperationalState.CLOSED });
+  const cbPv2 = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-PV2', name: 'Int. Colector 2', x: 260, y: 90, operationalState: OperationalState.CLOSED, properties: { voltageLevel: 23 } });
   const pv3 = createComponent(ComponentType.SOURCE, { id: 'PV-3', name: 'Inversores Campo Solar 3', x: 400, y: 30, properties: { voltageLevel: 23, ratedPower: 25 } });
-  const cbPv3 = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-PV3', name: 'Int. Colector 3', x: 400, y: 90, operationalState: OperationalState.CLOSED });
+  const cbPv3 = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-PV3', name: 'Int. Colector 3', x: 400, y: 90, operationalState: OperationalState.CLOSED, properties: { voltageLevel: 23 } });
   components.push(pv1, cbPv1, pv2, cbPv2, pv3, cbPv3);
 
   connections.push(
@@ -1816,9 +1816,9 @@ export function buildSolarPVCollectorPreset() {
   );
 
   // Bahía GSU Elevadora hacia Red 110 kV
-  const cbGsu = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-GSU', name: 'Int. Principal GSU', x: 540, y: 200, operationalState: OperationalState.CLOSED });
+  const cbGsu = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-GSU', name: 'Int. Principal GSU', x: 540, y: 200, operationalState: OperationalState.CLOSED, properties: { voltageLevel: 23 } });
   const trGsu = createComponent(ComponentType.TRANSFORMER, { id: 'TR-GSU', name: 'Trafo Elevador (23/110 kV)', x: 535, y: 280, properties: { voltageLevel: 23, secondaryVoltage: 110, ratedPower: 80 } });
-  const cbGrid = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-GRID', name: 'Int. Inyección SEN', x: 540, y: 390, operationalState: OperationalState.CLOSED });
+  const cbGrid = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-GRID', name: 'Int. Inyección SEN', x: 540, y: 390, operationalState: OperationalState.CLOSED, properties: { voltageLevel: 110 } });
   const ldGrid = createComponent(ComponentType.FEEDER_LOAD, { id: 'LD-GRID', name: 'Inyección Red Troncal 110 kV', x: 545, y: 480, properties: { voltageLevel: 110, ratedPower: 75 } });
   components.push(cbGsu, trGsu, cbGrid, ldGrid);
 
@@ -1842,16 +1842,16 @@ export function buildWindFarmEvacuationPreset() {
   const components = [];
   const connections = [];
 
-  const bbWind = createComponent(ComponentType.BUSBAR, { id: 'BB-WIND', name: 'Barra Colectora Eólica (33 kV)', x: 80, y: 150, width: 550, terminalCount: 4, properties: { voltageLevel: 66 } });
+  const bbWind = createComponent(ComponentType.BUSBAR, { id: 'BB-WIND', name: 'Barra Colectora Eólica (33 kV)', x: 80, y: 150, width: 550, terminalCount: 4, properties: { voltageLevel: 33 } });
   components.push(bbWind);
 
   // Aerogeneradores
-  const wtg1 = createComponent(ComponentType.SOURCE, { id: 'WTG-1', name: 'Circuito Aerogeneradores 1', x: 120, y: 30, properties: { voltageLevel: 66, ratedPower: 40 } });
-  const wtg2 = createComponent(ComponentType.SOURCE, { id: 'WTG-2', name: 'Circuito Aerogeneradores 2', x: 260, y: 30, properties: { voltageLevel: 66, ratedPower: 40 } });
-  const cbW1 = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-W1', name: 'Int. Eólico 1', x: 120, y: 90, operationalState: OperationalState.CLOSED });
-  const cbW2 = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-W2', name: 'Int. Eólico 2', x: 260, y: 90, operationalState: OperationalState.CLOSED });
+  const wtg1 = createComponent(ComponentType.SOURCE, { id: 'WTG-1', name: 'Circuito Aerogeneradores 1', x: 120, y: 30, properties: { voltageLevel: 33, ratedPower: 40 } });
+  const wtg2 = createComponent(ComponentType.SOURCE, { id: 'WTG-2', name: 'Circuito Aerogeneradores 2', x: 260, y: 30, properties: { voltageLevel: 33, ratedPower: 40 } });
+  const cbW1 = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-W1', name: 'Int. Eólico 1', x: 120, y: 90, operationalState: OperationalState.CLOSED, properties: { voltageLevel: 33 } });
+  const cbW2 = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-W2', name: 'Int. Eólico 2', x: 260, y: 90, operationalState: OperationalState.CLOSED, properties: { voltageLevel: 33 } });
   // Banco Reactivo / STATCOM
-  const ldComp = createComponent(ComponentType.FEEDER_LOAD, { id: 'LD-COMP', name: 'Compensación STATCOM', x: 400, y: 250, properties: { voltageLevel: 66, ratedPower: 15 } });
+  const ldComp = createComponent(ComponentType.FEEDER_LOAD, { id: 'LD-COMP', name: 'Compensación STATCOM', x: 400, y: 250, properties: { voltageLevel: 33, ratedPower: 15 } });
   components.push(wtg1, wtg2, cbW1, cbW2, ldComp);
 
   connections.push(
@@ -1863,7 +1863,7 @@ export function buildWindFarmEvacuationPreset() {
   );
 
   // Transformador Elevador y salida 220 kV
-  const trWind = createComponent(ComponentType.TRANSFORMER, { id: 'TR-WIND', name: 'Trafo Eólico (66/220 kV)', x: 535, y: 220, properties: { voltageLevel: 66, secondaryVoltage: 220, ratedPower: 100 } });
+  const trWind = createComponent(ComponentType.TRANSFORMER, { id: 'TR-WIND', name: 'Trafo Eólico (33/220 kV)', x: 535, y: 220, properties: { voltageLevel: 33, secondaryVoltage: 220, ratedPower: 100 } });
   const cbHv = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-HV', name: 'Int. Evacuación 220 kV', x: 540, y: 330, operationalState: OperationalState.CLOSED });
   const ldGrid = createComponent(ComponentType.FEEDER_LOAD, { id: 'LD-GRID', name: 'Inyección Red 220 kV', x: 545, y: 430, properties: { voltageLevel: 220, ratedPower: 80 } });
   components.push(trWind, cbHv, ldGrid);
@@ -1909,7 +1909,7 @@ export function buildHeavyIndustrialPreset() {
   // Barra Seccionada 23 kV
   const bbMv1 = createComponent(ComponentType.BUSBAR, { id: 'BB-MV1', name: 'Barra Molienda 23 kV', x: 80, y: 310, width: 250, terminalCount: 3, properties: { voltageLevel: 23 } });
   const bbMv2 = createComponent(ComponentType.BUSBAR, { id: 'BB-MV2', name: 'Barra Flotación 23 kV', x: 400, y: 310, width: 250, terminalCount: 3, properties: { voltageLevel: 23 } });
-  const cbTieMv = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-TIE-MV', name: 'Int. Acople 23 kV', x: 335, y: 310, operationalState: OperationalState.CLOSED });
+  const cbTieMv = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-TIE-MV', name: 'Int. Acople 23 kV', x: 335, y: 310, operationalState: OperationalState.CLOSED, properties: { voltageLevel: 23 } });
   components.push(bbMv1, bbMv2, cbTieMv);
 
   connections.push(
@@ -1945,15 +1945,15 @@ export function buildMissionCriticalDataCenterPreset() {
   // Acometidas independientes de Red Eléctrica
   const srcA = createComponent(ComponentType.SOURCE, { id: 'SRC-GRID-A', name: 'Acometida Red A (23 kV)', x: 140, y: 30, properties: { voltageLevel: 23 } });
   const srcB = createComponent(ComponentType.SOURCE, { id: 'SRC-GRID-B', name: 'Acometida Red B (23 kV)', x: 500, y: 30, properties: { voltageLevel: 23 } });
-  const cbA = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-GRID-A', name: 'Int. Entrada A', x: 140, y: 100, operationalState: OperationalState.CLOSED });
-  const cbB = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-GRID-B', name: 'Int. Entrada B', x: 500, y: 100, operationalState: OperationalState.CLOSED });
+  const cbA = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-GRID-A', name: 'Int. Entrada A', x: 140, y: 100, operationalState: OperationalState.CLOSED, properties: { voltageLevel: 23 } });
+  const cbB = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-GRID-B', name: 'Int. Entrada B', x: 500, y: 100, operationalState: OperationalState.CLOSED, properties: { voltageLevel: 23 } });
   components.push(srcA, srcB, cbA, cbB);
 
   // Barras A y B
   const bbA = createComponent(ComponentType.BUSBAR, { id: 'BB-DC-A', name: 'Barra Sala IT - Rama A', x: 70, y: 190, width: 250, terminalCount: 3, properties: { voltageLevel: 23 } });
   const bbB = createComponent(ComponentType.BUSBAR, { id: 'BB-DC-B', name: 'Barra Sala IT - Rama B', x: 420, y: 190, width: 250, terminalCount: 3, properties: { voltageLevel: 23 } });
   // Interruptor de amarre sincronizado (normalmente abierto)
-  const cbTie = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-TIE-DC', name: 'Acople Sincronizado (N.O.)', x: 330, y: 190, operationalState: OperationalState.OPEN });
+  const cbTie = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-TIE-DC', name: 'Acople Sincronizado (N.O.)', x: 330, y: 190, operationalState: OperationalState.OPEN, properties: { voltageLevel: 23 } });
   components.push(bbA, bbB, cbTie);
 
   connections.push(

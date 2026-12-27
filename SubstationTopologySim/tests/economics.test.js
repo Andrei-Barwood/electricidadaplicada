@@ -88,4 +88,13 @@ describe('Fase 6: Motor de Análisis Tecnoeconómico (Economic Engine)', () => {
       assert.ok(benchmark[i].totalAnnualizedCostUsd <= benchmark[i + 1].totalAnnualizedCostUsd);
     }
   });
+
+  test('debe cobrar cada equipo en su clase de tensión, o en la siguiente hacia arriba', () => {
+    const cb = (kv) => EconomicEngine.costoPorTension('CIRCUIT_BREAKER', kv);
+    assert.equal(cb(23), 32000);
+    assert.equal(cb(0.4), 32000);
+    assert.equal(cb(33), cb(66));
+    assert.equal(cb(765), cb(500));
+    assert.ok(cb(23) < cb(66) && cb(66) < cb(110) && cb(110) < cb(220) && cb(220) < cb(500));
+  });
 });

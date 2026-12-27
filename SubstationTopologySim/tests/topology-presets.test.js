@@ -165,4 +165,25 @@ describe('Fase 3: Módulo de Topologías Predefinidas (Presets)', () => {
       loadTopologyPreset(model, 'TOPOLOGIA_INEXISTENTE');
     }, /no reconocida/);
   });
+
+  test('ninguna topología une tensiones distintas sin un transformador, y los nombres dicen la tensión que corresponde', () => {
+    for (const key of Object.values(TOPOLOGY_PRESET_KEYS)) {
+      const model = new NetworkModel();
+      loadTopologyPreset(model, key);
+      const kv = (id, terminalId) => {
+        const c = model.getComponent(id);
+        return c.type === 'TRANSFORMER' && terminalId === c.terminals[1].id ? c.properties.secondaryVoltage : c.properties.voltageLevel;
+      };
+      for (const c of model.getAllConnections()) {
+        assert.equal(kv(c.fromComponentId, c.fromTerminalId), kv(c.toComponentId, c.toTerminalId), `${key}: ${c.fromComponentId} con ${c.toComponentId}`);
+      }
+      for (const c of model.getAllComponents()) {
+        const [, a, b] = c.name.match(/([\d.]+)\/([\d.]+) kV/) || [], [, solo] = b ? [] : c.name.match(/([\d.]+) kV/) || [];
+        if (b) assert.deepEqual([c.properties.voltageLevel, c.properties.secondaryVoltage], [Number(a), Number(b)], `${key}: ${c.name}`);
+        else if (solo) assert.equal(c.properties.voltageLevel, Number(solo), `${key}: ${c.name}`);
+      }
+      assert.ok(model.getAllComponents().some((c) => c.type === 'BUSBAR' || c.type === 'CIRCUIT_BREAKER' ? c.properties.voltageLevel === TOPOLOGY_PRESETS_METADATA[key].voltageLevel : false), `${key}: la ficha dice otra tensión`);
+      assert.equal(model.lastTopologyAnalysis.warnings.filter((w) => w.type === 'VOLTAGE_MISMATCH').length, 0, key);
+    }
+  });
 });
