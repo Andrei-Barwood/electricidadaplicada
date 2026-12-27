@@ -24,6 +24,18 @@ export class NetworkModel {
   }
 
   /**
+   * Crea un componente con un identificador que no esté en uso: las topologías y los proyectos guardados traen los suyos.
+   * @param {string} type
+   * @param {Object} [options]
+   * @returns {Object}
+   */
+  createFreeComponent(type, options = {}) {
+    let comp;
+    do comp = createComponent(type, options); while (this.components.has(comp.id));
+    return comp;
+  }
+
+  /**
    * Agrega un nuevo componente al modelo eléctrico.
    * @param {Object} component
    * @returns {Object}
@@ -206,7 +218,8 @@ export class NetworkModel {
       throw new Error('[NetworkModel] Ya existe una conexión eléctrica entre estos terminales');
     }
 
-    const id = connData.id || `BRANCH-${connectionCounter++}`;
+    let id = connData.id;
+    while (!id || (!connData.id && this.connections.some((c) => c.id === id))) id = `BRANCH-${connectionCounter++}`;
     const newConn = {
       id,
       fromComponentId,
@@ -309,7 +322,7 @@ export class NetworkModel {
       throw new Error(`[NetworkModel] Componente '${id}' no encontrado para duplicar`);
     }
 
-    const duplicated = createComponent(original.type, {
+    const duplicated = this.createFreeComponent(original.type, {
       name: `${original.name} (Copia)`,
       x: original.position.x + offsetX,
       y: original.position.y + offsetY,

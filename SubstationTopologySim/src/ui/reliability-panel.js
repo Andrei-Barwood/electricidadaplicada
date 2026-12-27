@@ -217,17 +217,20 @@ export class ReliabilityPanel {
 
     if (this.simulatedAssetId === assetId) {
       // Restablecer
-      this.networkModel.updateComponent(assetId, { operationalState: OperationalState.CLOSED });
+      this.networkModel.updateComponent(assetId, { operationalState: this.estadoPrevio });
       this.simulatedAssetId = null;
     } else {
       // Si había otro simulado, restablecerlo primero
       if (this.simulatedAssetId) {
-        this.networkModel.updateComponent(this.simulatedAssetId, { operationalState: OperationalState.CLOSED });
+        this.networkModel.updateComponent(this.simulatedAssetId, { operationalState: this.estadoPrevio });
       }
-      // Poner en fuera de servicio
-      this.networkModel.updateComponent(assetId, { operationalState: OperationalState.OUT_OF_SERVICE });
+      // Poner en fuera de servicio, recordando cómo estaba: un equipo de reserva puede estar abierto
+      this.estadoPrevio = comp.operationalState;
+      // El id va primero: con él puesto no se recalcula el N-1 sobre la red ya fallada
       this.simulatedAssetId = assetId;
+      this.networkModel.updateComponent(assetId, { operationalState: OperationalState.OUT_OF_SERVICE });
     }
+    this.eventBus.emit('reliability:fault-simulated', { assetId: this.simulatedAssetId });
 
     if (this.lastAnalysis) {
       this.displayAnalysis(this.lastAnalysis);

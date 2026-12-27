@@ -111,4 +111,13 @@ describe('NetworkModel (Grafo de Red)', () => {
     assert.equal(model2.getAllComponents().length, 2);
     assert.equal(model2.getComponent('SRC-JSON').position.x, 200);
   });
+
+  test('debe crear equipos y ramas con identificadores que no estén en uso', () => {
+    const m = new NetworkModel(new EventBus()); const usado = createComponent(ComponentType.FEEDER_LOAD).id, n = Number(usado.split('-')[1]);
+    for (let i = 1; i <= 3; i++) m.addComponent(createComponent(ComponentType.FEEDER_LOAD, { id: `LD-${n + i}` }));
+    const nuevo = m.createFreeComponent(ComponentType.FEEDER_LOAD); m.addComponent(nuevo); assert.equal(m.getAllComponents().length, 4); assert.equal(m.duplicateComponent(nuevo.id) && m.getAllComponents().length, 5);
+    const [a, b, c] = ['BUSBAR', 'CIRCUIT_BREAKER', 'CIRCUIT_BREAKER'].map((t) => m.addComponent(m.createFreeComponent(t)));
+    const r = m.addConnection({ fromComponentId: a.id, fromTerminalId: a.terminals[0].id, toComponentId: b.id, toTerminalId: b.terminals[0].id }), sigue = Number(r.id.split('-')[1]) + 1;
+    r.id = `BRANCH-${sigue}`; assert.notEqual(m.addConnection({ fromComponentId: a.id, fromTerminalId: a.terminals[1].id, toComponentId: c.id, toTerminalId: c.terminals[0].id }).id, r.id);
+  });
 });
