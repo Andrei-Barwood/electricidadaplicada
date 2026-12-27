@@ -2,8 +2,8 @@
 <!-- Sin permiso de internet a propósito: todo el sitio va dentro de la app. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="app.electricidadaplicada"
-    android:versionCode="3"
-    android:versionName="1.2.0">
+    android:versionCode="4"
+    android:versionName="1.2.1">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
     <application
         android:allowBackup="false"

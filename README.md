@@ -159,6 +159,22 @@ Sin terminal, se intenta abrir la app y después se permite en Ajustes del Siste
 
 La app guarda sus datos aparte del navegador. Un proyecto se lleva de uno a otro con «Guardar proyecto» y «Abrir».
 
+### Actualizarla
+
+Desde un clon del repositorio, sin bajar nada de Releases:
+
+```sh
+python3 update.py
+```
+
+Trae los cambios, compila, cambia la app de Aplicaciones y el comando de la terminal, y si algo falla deja la versión anterior. Antes de reemplazar espera a que cierres la app y copia tus datos en `~/Library/Application Support/Electricidad Aplicada/`; al final compara archivo por archivo que sigan iguales.
+
+Para ver qué hay instalado, sin cambiar nada:
+
+```sh
+python3 update.py --revisar
+```
+
 ### Compilarla
 
 El script instala lo que falte (herramientas de Xcode, Homebrew y Ruby), compila en `app/salida/` y deja el comando en `~/.local/bin`:
@@ -201,11 +217,17 @@ git clone --depth 1 https://github.com/Andrei-Barwood/electricidadaplicada ~/ele
 bash ~/electricidadaplicada/android/instalar.sh
 ```
 
-Al final se abre el instalador de Android, que pide permiso para instalar desde Termux. Para actualizarla sin perder los datos:
+Al final se abre el instalador de Android, que pide permiso para instalar desde Termux. Para actualizarla sin perder los datos, con el mismo script que en la Mac:
 
 ```sh
-cd ~/electricidadaplicada && git pull && bash android/instalar.sh
+pkg install -y python
 ```
+
+```sh
+cd ~/electricidadaplicada && python update.py
+```
+
+Antes de armar revisa que la app instalada tenga tu misma llave, porque con otra Android la rechaza. Termux no puede leer los datos de otra app: los compara la propia app al abrirse y muestra el resultado.
 
 La primera vez se crea una llave de firma en `~/.config/electricidad-aplicada/llave-android.pem`. Android solo actualiza una app firmada con la misma llave: para pasar de una armada con otra llave a la de Releases, o al revés, hay que desinstalarla, y eso borra sus datos.
 
@@ -271,6 +293,12 @@ La de las láminas A1 escribe un DXF con el mismo Python que se publica:
 
 ```sh
 node test_laminas.js
+```
+
+La del actualizador usa repositorios, apps y teléfonos de mentira, en una carpeta temporal. Necesita `ruby`:
+
+```sh
+python3 test_update.py
 ```
 
 La de Hogar e Industrial cablea y exporta sus plantillas; también usa `jsdom`:
@@ -363,6 +391,7 @@ vendor/                      three.js · jsPDF · html2canvas · fuente de las f
 cms/                         build del sitio y CMS local en Ruby
 app/                         app de Mac en Swift, su instalador y la preparación del sitio para ambas apps
 android/                     app de Android y su instalador para Termux
+update.py                    actualiza la app instalada, en Mac o en Android
 subestaciones_posts/         artículos en Markdown y su compilado
 test_*.js                    pruebas
 ```

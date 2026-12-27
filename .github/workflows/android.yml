@@ -73,13 +73,14 @@ jobs:
           S=$(date +%s); bash android/instalar.sh --solo-armar > /dev/null 2>&1; echo "segunda vez: $(( $(date +%s) - S )) s"
           [ "$H" = "$(sha256sum < ~/.config/electricidad-aplicada/llave-android.pem)" ] || { echo "✗ cambió la llave"; exit 1; }
           du -sh android/.cache | cut -f1
+          pkg install -y python > /dev/null 2>&1 && python update.py --revisar | grep "No veo la app instalada"
           cp android/salida/*.apk /salida/
           E
           sed -i 's/^ *//' "$RUNNER_TEMP/termux.sh"; chmod 644 "$RUNNER_TEMP/termux.sh"
           # Termux baja los paquetes de un servidor al azar, y a veces toca uno que no responde: se intenta con otro
           for i in 1 2 3; do
             S=$(date +%s)
-            timeout 270 docker run --rm --name termux --privileged -v "$PWD:/repo:ro" -v "$PWD/salida:/salida" -v "$RUNNER_TEMP/termux.sh:/termux.sh:ro" \
+            timeout 340 docker run --rm --name termux --privileged -v "$PWD:/repo:ro" -v "$PWD/salida:/salida" -v "$RUNNER_TEMP/termux.sh:/termux.sh:ro" \
               termux/termux-docker:aarch64 bash /termux.sh 2>&1 | tee "$RUNNER_TEMP/t.log" && R=0 || R=$?
             [ $R = 124 ] || break
             echo "::warning::Termux no terminó en el intento $i: $(tail -1 "$RUNNER_TEMP/t.log")"; docker rm -f termux > /dev/null 2>&1 || true
@@ -147,7 +148,7 @@ jobs:
           for i in 1 2 3; do
             R=3
             if bash -e "$RUNNER_TEMP/encender.sh" && adb install -r Electricidad-Aplicada.apk; then
-              node android/probar.js s/assets/sitio cap.png 2>&1 | tee p.log && R=0 || R=$?
+              node android/probar.js s/assets/sitio cap.png Electricidad-Aplicada.apk 2>&1 | tee p.log && R=0 || R=$?
             fi
             [ $R = 3 ] || break
             echo "::warning::El emulador se apagó en el intento $i"

@@ -5,6 +5,9 @@ import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -35,6 +38,9 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.HashMap;
 import java.util.Map;
+
+import org.json.JSONException;
+import org.json.JSONObject;
 
 /** La app: una vista web que lee el sitio desde adentro del paquete. No pide permiso de internet. */
 public final class Principal extends Activity {
@@ -77,6 +83,14 @@ public final class Principal extends Activity {
         web.setWebViewClient(new Paginas());
         web.setWebChromeClient(new Dialogos());
         if (estado == null || web.restoreState(estado) == null) web.loadUrl("https://" + CASA + "/index.html");
+    }
+
+    /** update.py la abre pidiendo que muestre cómo quedaron los datos. Si ya estaba abierta, llega por aquí. */
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        if (i.getBooleanExtra("verificar", false)) web.evaluateJavascript("window.revisarDatos && revisarDatos()", null);
     }
 
     @Override
@@ -238,6 +252,19 @@ public final class Principal extends Activity {
 
     // ---------- Lo que llama android/web/app.js ----------
 
+    /** El resumen de los datos que compara android/web/app.js. Va aparte de ellos, para notar si faltan. */
+    private SharedPreferences registro() {
+        return getSharedPreferences("registro", MODE_PRIVATE);
+    }
+
+    private PackageInfo paquete() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0);
+        } catch (PackageManager.NameNotFoundException e) {
+            throw new IllegalStateException(e); // es esta misma app
+        }
+    }
+
     private final class Telefono {
         private int numero = GUARDAR + (int) (System.currentTimeMillis() / 1000 % 60000); // Android admite hasta 65535
         private String nombre;
@@ -269,6 +296,32 @@ public final class Principal extends Activity {
                     avisar("Este teléfono no tiene dónde guardar archivos");
                 }
             });
+        }
+
+        /** Lo que hace falta para comparar los datos de antes y después de actualizar. */
+        @JavascriptInterface
+        public String previa() throws JSONException {
+            PackageInfo p = paquete();
+            SharedPreferences r = registro();
+            return new JSONObject().put("version", p.versionName).put("actualizada", r.getLong("revisada", 0) != p.lastUpdateTime)
+                .put("pedida", getIntent().getBooleanExtra("verificar", false)).put("antes", r.getString("antes", ""))
+                .put("resultado", r.getString("resultado", "")).toString();
+        }
+
+        @JavascriptInterface
+        public void anotar(String resumen) {
+            registro().edit().putString("antes", resumen).apply();
+        }
+
+        @JavascriptInterface
+        public void revisado(String resultado) {
+            registro().edit().putLong("revisada", paquete().lastUpdateTime).putString("resultado", resultado).commit();
+            getIntent().removeExtra("verificar");
+        }
+
+        @JavascriptInterface
+        public void decir(String texto) {
+            runOnUiThread(() -> avisar(texto));
         }
 
         /** Con texto, imprime ese documento. Sin texto, la página que se está viendo. */

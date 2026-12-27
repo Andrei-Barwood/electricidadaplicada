@@ -1,5 +1,9 @@
 Todo el sitio en una app para Android 8 o superior: simuladores, pasos de proyecto, plantillas y componentes en 3D. Funciona sin conexión y no pide ningún permiso.
 
+### Cambios en 1.2.1
+
+**Tus datos, a la vista.** Después de cada actualización la app compara lo que tenías guardado con lo que hay, y te avisa si algo falta. La primera vez solo toma nota.
+
 ### Cambios en 1.2.0
 
 **Subestaciones en 3D.** El simulador ahora es un patio: el unifilar acostado en el suelo, con barras, interruptores, seccionadores, transformadores, fuentes y alimentadores en sus tres fases. El plano 2D queda a un botón.

@@ -41,6 +41,24 @@ jobs:
           ditto -c -k --keepParent "Electricidad Aplicada.app" Electricidad-Aplicada-macos.zip
           shasum -a 256 electricidad-aplicada-macos.tar.gz Electricidad-Aplicada-macos.zip | tee SHA256SUMS.txt
           ls -lh
+      # Como lo haría una persona: con la 1.0.2 publicada en Aplicaciones, usada una vez para que tenga datos
+      - name: Actualizar con update.py
+        run: |
+          set -o pipefail
+          export DEVELOPER_DIR="$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer"
+          A="/Applications/Electricidad Aplicada.app"; B="$A/Contents/MacOS/electricidad-aplicada"; D="$HOME/Library/WebKit/app.electricidadaplicada.escritorio"
+          cp -R app/salida "$RUNNER_TEMP/publicable" # update.py compila de nuevo en app/salida
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/v.zip" https://github.com/$GITHUB_REPOSITORY/releases/download/app-v1.0.2/Electricidad-Aplicada-macos.zip
+          ditto -x -k "$RUNNER_TEMP/v.zip" /Applications && "$B" --version | grep -F "1.0.2"
+          "$B" ejecucion & sleep 15; kill $! || true; sleep 3
+          find "$D" -type f | head -20; test -n "$(find "$D" -type f -size +0 | head -1)"
+          python3 update.py --revisar
+          python3 update.py --sin-traer 2>&1 | tee "$RUNNER_TEMP/u.log" || { grep -A4 "✗" "$RUNNER_TEMP/u.log" | sed 's/^/::error::/'; exit 1; }
+          "$B" --version | grep -F "(${GITHUB_SHA:0:7})"
+          grep "Siguen intactos" "$RUNNER_TEMP/u.log" | sed 's/^/::notice::/'
+          python3 update.py --sin-traer | grep "Ya tienes lo último"
+          perl -e 'alarm 240; exec @ARGV' "$B" --probar | tail -3
+          rm -rf app/salida && mv "$RUNNER_TEMP/publicable" app/salida
       - uses: actions/upload-artifact@v4
         with:
           name: app-macos

@@ -1,9 +1,9 @@
 /* Prueba la app instalada en un teléfono o emulador conectado por adb: abre todas las páginas y usa los paneles de Android.
-   Uso: node android/probar.js <sitio> [captura.png]     (Node 22 o superior; borra los datos de la app y la carpeta Download)
+   Uso: node android/probar.js <sitio> [captura.png [app.apk]]     (con el APK prueba también a actualizar; Node 22 o superior; borra los datos de la app y la carpeta Download)
    Termina con 1 si algo falla y con 3 si se perdió la conexión con el teléfono. */
 "use strict";
 const { execFileSync } = require("child_process"), fs = require("fs"), path = require("path");
-const APP = "app.electricidadaplicada", CASA = "https://appassets.androidplatform.net/", [sitio, captura] = process.argv.slice(2);
+const APP = "app.electricidadaplicada", CASA = "https://appassets.androidplatform.net/", [sitio, captura, apk] = process.argv.slice(2);
 const adb = (...a) => execFileSync("adb", a, { maxBuffer: 1 << 26, timeout: 60000, stdio: ["ignore", "pipe", "pipe"] }), sh = (c) => adb("shell", c).toString();
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 let fallas = 0, termino = false, aProposito = false;
@@ -130,6 +130,19 @@ const ve = () => pantalla().map((n) => n.texto).filter(Boolean).slice(0, 14).joi
   }
   const murio = !sh(`pidof ${APP} || true`).trim(), tres = (await aceptar()) && (await llego("tres.pdf"));
   const entero = murio && tres && sh("cat /sdcard/Download/tres.pdf").includes("(tres) Tj"); anotar(entero, "Guarda aunque Android haya cerrado la app", entero ? "" : `${murio ? "" : "no se cerró; "}${tres ? "" : `${antes} | ${sh(`stat -c "%n %s" /sdcard/Download/tres.pdf; su 0 ls -l /data/data/${APP}/cache | grep guardar; logcat -d | grep -E "am_|ActivityTaskManager|Principal|electricidadaplicada" | tail -14`)}`}`);
+  // Actualizar conserva los datos, y la app lo comprueba al abrir. Con un diálogo a la vista la página no responde: se lee la pantalla
+  if (apk) {
+    aProposito = true;
+    const partir = (mas = "") => sh(`am start -W -n ${APP}/.Principal --ez depurar true ${mas}`), dice = () => hasta(30, () => pantalla().map((n) => n.texto).find((t) => /^Versión .*datos/.test(t)));
+    sh(`am force-stop ${APP}`); partir(); const a = await hasta(40, conectar); await a.ir("cargas.html");
+    await a.js("localStorage.setItem('ea-prueba', 'otra vez'); await Proyecto.fotos('readwrite', (s) => s.put({ id: 1 }))"); await a.ir("tierra.html"); sh("input keyevent HOME"); await espera(4000);
+    adb("install", "-r", apk); partir("--ez verificar true"); const bien = await dice(); anotar(/siguen intactos: \d+ registros? y 1 foto, iguales/.test(bien), "Actualizar conserva los datos, y la app lo comprueba", bien || ve());
+    await tocar((n) => n.id === "android:id/button1", 10); sh("input keyevent HOME"); await espera(4000);
+    // Si de verdad faltaran, tiene que decirlo
+    sh(`am force-stop ${APP}; su 0 rm -rf "/data/data/${APP}/app_webview/Default/Local Storage"`); adb("install", "-r", apk); partir("--ez verificar true");
+    const falta = await dice(); anotar(/faltan datos: \d+ registro/.test(falta), "Si faltan datos, la app avisa", falta || ve()); await tocar((n) => n.id === "android:id/button1", 10);
+  }
+
   const caidas = adb("logcat", "-d", "-s", "AndroidRuntime:E").toString(); anotar(!caidas.includes(APP), "Sin caídas", caidas.includes(APP) ? caidas.slice(-1500) : "");
   console.log(fallas ? `${fallas} fallas.` : "Todo bien."); fin();
 })();
