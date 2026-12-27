@@ -111,7 +111,7 @@ function dibujarPlanta(L, p, fichas, cortes) {
   // Ejes: columnas numeradas y filas con letra, acotados desde el cerco
   L.capa = 'EJES'; const zt = c.z0 - 13 * k, xt = c.x0 - 13 * k; col.forEach((q) => { L.linea(q.x, zt + 2.5 * k, q.x, c.z1 - 9); L.globo(q.n, q.x, zt, 3, 'EJES'); });
   const letra = (i) => (i > 25 ? 'A' : '') + String.fromCharCode(65 + (i % 26)), ejesZ = filas.filter((z, i) => !i || z - filas[i - 1] > 5.6 * k); ejesZ.forEach((z, i) => { L.linea(xt + 2.5 * k, z, p.limites.x1 + 2, z); L.globo(letra(i), xt, z, 3, 'EJES'); });
-  const xs = [c.x0, ...col.map((q) => q.x), c.x1]; xs.slice(1).forEach((x, i) => { if (x - xs[i] > 0.5) L.cota(xs[i], c.z0, x, c.z0, 5); }); L.cota(c.x0, c.z0, c.x1, c.z0, 24); const zs = [c.z0, ...ejesZ, c.z1]; zs.slice(1).forEach((z, i) => { if (z - zs[i] > 0.5) L.cota(c.x0, z, c.x0, zs[i], 5); }); L.cota(c.x0, c.z1, c.x0, c.z0, 24);
+  const xs = [c.x0, ...col.map((q) => q.x), c.x1]; xs.slice(1).forEach((x, i) => { if (x - xs[i] > 0.5) L.cota(xs[i], c.z0, x, c.z0, 5); }); L.cota(c.x0, c.z0, c.x1, c.z0, 12); const zs = [c.z0, ...ejesZ, c.z1]; zs.slice(1).forEach((z, i) => { if (z - zs[i] > 0.5) L.cota(c.x0, z, c.x0, zs[i], 5); }); L.cota(c.x0, c.z1, c.x0, c.z0, 12);
   // Marcas de corte
   cortes.forEach((q) => { L.capa = 'SIMBOLOS'; [[c.z0 - 2.2 * k, -1], [c.z1 + 3.4 * k, 1]].forEach(([z, s]) => { L.linea(q.x + q.dx * k, z, q.x + q.dx * k, z - s * 3 * k); L.lleno([[q.x + q.dx * k, z], [q.x + (q.dx + 2) * k, z - 0.7 * k], [q.x + (q.dx + 2) * k, z + 0.7 * k]]); L.letra(q.letra, q.x + (q.dx + 2.8) * k, z + 1.1 * k, 3.5, 'i'); }); });
 }
