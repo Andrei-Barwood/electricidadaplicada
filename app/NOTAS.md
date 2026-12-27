@@ -24,6 +24,10 @@ La app no está notarizada por Apple, así que macOS la bloquea la primera vez s
 xattr -dr com.apple.quarantine "/Applications/Electricidad Aplicada.app"
 ```
 
+### En Android
+
+Descarga `Electricidad-Aplicada.apk` en el teléfono, ábrelo y acepta instalar desde el navegador. Sirve desde Android 8, sin conexión y sin pedir permisos.
+
 ### Tus datos
 
 La ventana y el navegador guardan por separado, y ninguno ve lo que tienes en electricidadaplicada.app. Para pasar un proyecto de uno a otro, usa «Guardar proyecto» y «Abrir»; para la práctica, el respaldo de «Mi avance».
