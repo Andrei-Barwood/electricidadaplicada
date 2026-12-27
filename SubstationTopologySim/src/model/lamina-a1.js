@@ -8,6 +8,7 @@ import { ComponentType, OperationalState } from './components.js';
 import { TopologyValidator } from './topology-validator.js';
 import { ReliabilityEngine } from './reliability-engine.js';
 import { EconomicEngine } from './economic-engine.js';
+import { orientar, separar, tramos, trazarRamas } from './recorrido.js';
 
 const TIPOS = {
   [ComponentType.BUSBAR]: 'Barra', [ComponentType.CIRCUIT_BREAKER]: 'Interruptor', [ComponentType.DISCONNECTOR]: 'Seccionador',
@@ -31,75 +32,9 @@ function tension(comp, terminalId) {
 
 const conTension = (nombre, kv) => (/kV/i.test(nombre) ? nombre : `${nombre}, ${numero(kv, 1)} kV`);
 
-/**
- * Algunas topologías traen equipos encimados. Aquí se baja lo que haga falta para que no se toquen, sin cambiar el orden ni el modelo.
- * @returns {Map<string, number>} Altura de cada equipo en la lámina
- */
-export function separar(componentes, aire = 16) {
-  const alturas = new Map(), puestos = [];
-  let baja = 0;
-  for (const c of [...componentes].sort((p, q) => p.position.y - q.position.y || p.position.x - q.position.x)) {
-    const x0 = c.position.x, x1 = x0 + c.dimensions.width;
-    for (const p of puestos) if (p.x0 < x1 && x0 < p.x1) baja = Math.max(baja, p.fin + aire - c.position.y);
-    const y = c.position.y + baja;
-    alturas.set(c.id, y);
-    puestos.push({ x0, x1, fin: y + c.dimensions.height });
-  }
-  return alturas;
-}
-
-const CARRILES = [0, 12, -12, 24, -24, 36, -36, 48, -48];
-
-/**
- * Rama ortogonal que sale del terminal hacia afuera del equipo, para no cruzarlo. Lado: -1 arriba, 1 abajo, 0 si es una barra.
- * libre(puntos) dice si el recorrido no se monta sobre otra rama: si se monta, se prueba el carril de al lado.
- */
-export function rama(a, b, libre = () => true, sale = 14) {
-  if (!a.lado && b.lado) return rama(b, a, libre, sale).reverse();
-  if (a.lado && !b.lado) return aBarra(a, b, libre, sale);
-  const sa = a.lado || Math.sign(b.y - a.y) || 1, sb = b.lado || Math.sign(a.y - b.y) || 1, ya = a.y + sa * sale, yb = b.y + sb * sale, lejos = Math.abs(a.x - b.x);
-  const completa = (medio) => [[a.x, a.y], ...medio, [b.x, b.y]], izq = Math.min(a.x, b.x), der = Math.max(a.x, b.x);
-  const porFuera = (x) => CARRILES.map((d) => completa([[a.x, ya], [x + d, ya], [x + d, yb], [b.x, yb]]));
-  let l;
-  if (sa !== sb && sa * (b.y - a.y) > 0) { // uno frente al otro
-    const y = (a.y + b.y) / 2, cabe = Math.abs(b.y - a.y) / 2 - 3;
-    l = lejos < 2 ? [completa([])] : CARRILES.filter((d) => !d || Math.abs(d) < cabe).map((d) => completa([[a.x, y + d], [b.x, y + d]]));
-  } else if (lejos <= 80) l = porFuera(der + 60);
-  else if (sa === sb) { const y = sa > 0 ? Math.max(ya, yb) : Math.min(ya, yb); l = CARRILES.filter((d) => d >= 0).map((d) => completa([[a.x, y + sa * d], [b.x, y + sa * d]])); }
-  else l = porFuera(der - 44); // los nombres van a la derecha de cada equipo: a su izquierda hay lugar
-  return l.find(libre) || [der - 44, izq - 44, der + 60, (izq + der) / 2].flatMap(porFuera).find(libre) || l[0];
-}
-
-/** La barra es un solo nodo: la rama llega derecho a cualquier punto de ella. Si el terminal mira al otro lado, rodea el equipo. */
-function aBarra(a, barra, libre, sale) {
-  const { desde = barra.x, hasta = barra.x } = barra, dentro = (x) => Math.min(Math.max(x, desde), hasta), y0 = a.y + a.lado * sale;
-  const por = (x) => { const v = dentro(x); return Math.abs(v - a.x) < 1 && a.lado * (barra.y - a.y) > 0 ? [[a.x, a.y], [a.x, barra.y]] : [[a.x, a.y], [a.x, y0], [v, y0], [v, barra.y]]; };
-  const bases = a.lado * (barra.y - a.y) > 0 ? [a.x, barra.x] : [a.x - 44, a.x + 60, barra.x], l = bases.flatMap((x) => CARRILES.map((d) => por(x + d)));
-  return l.find(libre) || l[0];
-}
-
-const tramos = (l) => l.slice(1).map(([x, y], i) => { const [p, q] = l[i], v = Math.abs(x - p) < 1; return { v, en: v ? x : y, de: v ? Math.min(y, q) : Math.min(x, p), a: v ? Math.max(y, q) : Math.max(x, p) }; });
-/** Dos ramas que comparten un tramo parecen unidas. Solo pueden hacerlo si salen del mismo terminal. */
-export const seMontan = (l, m) => tramos(l).some((p) => tramos(m).some((q) => p.v === q.v && Math.abs(p.en - q.en) < 6 && Math.min(p.a, q.a) - Math.max(p.de, q.de) > 1));
-
-/** Recorrido de todas las ramas. Primero las cortas, que tienen menos por dónde pasar. */
-export function trazarRamas(networkModel, alturas = separar(networkModel.getAllComponents())) {
-  const terminal = (id, terminalId) => {
-    const comp = networkModel.getComponent(id), t = comp?.terminals.find((q) => q.id === terminalId);
-    return t && { id: terminalId, x: comp.position.x + comp.dimensions.width * t.relX, y: alturas.get(id) + comp.dimensions.height * t.relY, lado: t.relY === 0 ? -1 : t.relY === 1 ? 1 : 0, desde: comp.position.x + 8, hasta: comp.position.x + comp.dimensions.width - 8 };
-  };
-  const ramas = networkModel.getAllConnections().map((conn) => ({ conn, a: terminal(conn.fromComponentId, conn.fromTerminalId), b: terminal(conn.toComponentId, conn.toTerminalId) })).filter((r) => r.a && r.b);
-  const largo = (r) => Math.abs(r.a.x - r.b.x) + Math.abs(r.a.y - r.b.y), hechas = [];
-  for (const r of [...ramas].sort((p, q) => largo(p) - largo(q))) {
-    const ajenas = hechas.filter((h) => ![h.a.id, h.b.id].some((id) => id === r.a.id || id === r.b.id));
-    r.puntos = rama(r.a, r.b, (l) => !ajenas.some((h) => seMontan(l, h.puntos)));
-    hechas.push(r);
-  }
-  return ramas;
-}
-
 /** Dibuja el unifilar con el lápiz de laminas.js, en las mismas coordenadas del editor. */
-export function dibujarUnifilar(networkModel, L) {
+export function dibujarUnifilar(original, L) {
+  const networkModel = orientar(original);
   const linea = (a, b, c, d) => L.linea(a, b, c, d), alturas = separar(networkModel.getAllComponents()), ramas = trazarRamas(networkModel, alturas);
   const verticales = ramas.flatMap((r) => tramos(r.puntos)).filter((t) => t.v);
   for (const { conn, a, b, puntos } of ramas) {

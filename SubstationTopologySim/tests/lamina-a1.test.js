@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 
 import { NetworkModel } from '../src/model/network-model.js';
 import { TOPOLOGY_PRESET_KEYS, TOPOLOGY_PRESETS_METADATA, loadTopologyPreset } from '../src/model/topology-presets.js';
-import { laminaA1, rama, seMontan, separar, trazarRamas } from '../src/model/lamina-a1.js';
+import { laminaA1 } from '../src/model/lamina-a1.js';
+import { orientar, rama, seMontan, separar, trazarRamas } from '../src/model/recorrido.js';
 
 const lapiz = () => {
   const z = [], c = (tipo) => (...a) => z.push([tipo, L.capa, ...a]);
@@ -46,7 +47,7 @@ describe('Lámina A1 del unifilar', () => {
   it('no debe montar una rama sobre otra que sale de otro terminal: parecerían unidas', () => {
     for (const clave of Object.values(TOPOLOGY_PRESET_KEYS)) {
       const m = new NetworkModel(); loadTopologyPreset(m, clave);
-      const l = trazarRamas(m), comparten = (p, q) => [p.a.id, p.b.id].some((id) => id === q.a.id || id === q.b.id);
+      const l = trazarRamas(orientar(m)), comparten = (p, q) => [p.a.id, p.b.id].some((id) => id === q.a.id || id === q.b.id);
       l.forEach((p, i) => l.slice(i + 1).forEach((q) => assert.ok(comparten(p, q) || !seMontan(p.puntos, q.puntos), `${clave}: ${p.a.id}-${p.b.id} sobre ${q.a.id}-${q.b.id}`)));
     }
   });
@@ -61,6 +62,12 @@ describe('Lámina A1 del unifilar', () => {
     assert.ok(rama({ x: 50, y: 0, lado: 1 }, { x: 50, y: 100, lado: 1 }).some(([x]) => x > 90));
     assert.deepEqual(rama({ x: 200, y: 90, lado: 0, desde: 0, hasta: 400 }, { x: 120, y: 150, lado: -1 }), [[120, 90], [120, 150]], 'a la barra se baja derecho');
     assert.deepEqual(rama({ x: 50, y: 0, lado: 1 }, { x: 50, y: 100, lado: -1 }), [[50, 0], [50, 100]]);
+  });
+
+  it('debe girar en el dibujo el interruptor que tiene sus vecinos al otro lado, sin tocar el modelo', () => {
+    const m = new NetworkModel(); loadTopologyPreset(m, 'RING_BUS_6CB');
+    const antes = datos(m), girado = orientar(m).getComponent('CB-R6');
+    assert.equal(girado.terminals[0].relY, 1); assert.equal(m.getComponent('CB-R6').terminals[0].relY, 0); assert.equal(datos(m), antes);
   });
 
   it('debe avisar si el plano está vacío', () => assert.ok(laminaA1(new NetworkModel()).falta));
