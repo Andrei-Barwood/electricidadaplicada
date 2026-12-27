@@ -68,12 +68,13 @@ jobs:
           cat > "$RUNNER_TEMP/termux.sh" <<'E'
           set -e
           cp -r /repo ~/electricidadaplicada && cd ~/electricidadaplicada
+          # Recién abierto, Termux no trae Python: update.py lo instala y continúa
+          ! command -v python3 && bash update.py --revisar > ~/u.log 2>&1; grep -E "^voy a instalar python3 y continuo|^No veo la app instalada" ~/u.log | tee ~/v.log; [ "$(wc -l < ~/v.log)" = 2 ] || { tail -5 ~/u.log; exit 1; }
           bash android/instalar.sh --solo-armar
           H=$(sha256sum < ~/.config/electricidad-aplicada/llave-android.pem)
           S=$(date +%s); bash android/instalar.sh --solo-armar > /dev/null 2>&1; echo "segunda vez: $(( $(date +%s) - S )) s"
           [ "$H" = "$(sha256sum < ~/.config/electricidad-aplicada/llave-android.pem)" ] || { echo "✗ cambió la llave"; exit 1; }
           du -sh android/.cache | cut -f1
-          ! command -v python3 && bash update.py --revisar > ~/u.log 2>&1; grep -E "^voy a instalar python3 y continuo|^No veo la app instalada" ~/u.log | tee ~/v.log; [ "$(wc -l < ~/v.log)" = 2 ] || { tail -5 ~/u.log; exit 1; }
           cp android/salida/*.apk /salida/
           E
           sed -i 's/^ *//' "$RUNNER_TEMP/termux.sh"; chmod 644 "$RUNNER_TEMP/termux.sh"
