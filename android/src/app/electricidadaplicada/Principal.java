@@ -45,7 +45,7 @@ public final class Principal extends Activity {
     private static final Map<String, String> TIPOS = new HashMap<>();
 
     static {
-        String[] t = {"html", "text/html", "css", "text/css", "js", "text/javascript", "json", "application/json", "txt", "text/plain",
+        String[] t = {"html", "text/html", "css", "text/css", "js", "text/javascript", "mjs", "text/javascript", "wasm", "application/wasm", "json", "application/json", "txt", "text/plain",
             "md", "text/plain", "svg", "image/svg+xml", "png", "image/png", "jpg", "image/jpeg", "jpeg", "image/jpeg", "webp", "image/webp",
             "woff2", "font/woff2"};
         for (int i = 0; i < t.length; i += 2) TIPOS.put(t[i], t[i + 1]);

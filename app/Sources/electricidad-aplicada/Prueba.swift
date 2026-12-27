@@ -77,6 +77,13 @@ final class Prueba {
         let bajo = await esperar(15) { esPDF(pdf) }
         anotar(bajo, "Descarga un PDF", bajo ? "" : "bajados: \(Ventana.bajados)")
 
+        // Las láminas A1: Python escribe el DXF adentro de la página. Si no pudiera, bajaría solo el PDF
+        _ = await cargar("simulador-solar.html")
+        _ = await js("document.getElementById('btn-autocomplete').click(); document.querySelector('#exporta button').click()")
+        let zip = carpeta.appendingPathComponent("solar-1-A1.zip")
+        let armo = await esperar(90) { ((try? Data(contentsOf: zip)) ?? Data()).suffix(22).starts(with: Data("PK".utf8)) }
+        anotar(armo, "Exporta las láminas A1", armo ? "" : (await js("return [...__fallas, document.querySelector('#exporta p').textContent].join(' | ')") as? String ?? "") + " \(Ventana.bajados.map(\.lastPathComponent))")
+
         // El diagrama industrial: ventana nueva, imprimir y cerrarse sola
         _ = await cargar("industrial.html")
         _ = await js("document.getElementById('btn-export-pdf').click()")

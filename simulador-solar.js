@@ -1,4 +1,4 @@
-/* Simuladores solar y eólico domiciliarios: mandos y lámina en PDF. El plano 2D está en plano-equipos.js. La parte eléctrica y los casos están en
+/* Simuladores solar y eólico domiciliarios: mandos, lámina en PDF y láminas A1. El plano 2D está en plano-equipos.js. La parte eléctrica y los casos están en
    casos-solares.js y casos-eolicos.js; la vista 3D, en tablero3d.js y aparatos3d.js, que leen nodes, wires, components y activeLevel. */
 const COLORS = {}, SIM = typeof CasosEolicos !== "undefined" ? CasosEolicos : CasosSolares;
 // Continua: rojo y negro (RGR N°02/2024). Alterna: azul, negro y rojo, neutro blanco y tierra verde (RIC N°04)
@@ -39,7 +39,7 @@ function analizarCircuito() {
   circuitAnalysis = { faltas: a.faltas, revision: a.revision, completo: a.completo, culpable: a.culpable ? cable(a.culpable) : null, vivos: new Set([...a.vivos].map(cable)), kw: a.kw };
   components.forEach((c) => { c.est = a.est.get(c.q); });
   if (a.completo) marcarHecho(activeLevel.id);
-  escribirEstado();
+  escribirEstado(); exporta.mostrar(a.completo);
 }
 function escribirEstado() {
   const { faltas, revision, completo, kw } = circuitAnalysis, tarjeta = $("circuit-status").closest(".status-card"), abiertos = components.filter((c) => c.interactive && !c.closed), suelta = abiertos.length && components.some((c) => c.est.suelta), listos = revision.filter((r) => r.ok).length;
@@ -114,6 +114,24 @@ function tender(n) { if (!repetido(draggingFrom, n)) { recordar(); wires.push(ne
 function mouseDragged() { if (!draggingComponent || fuera()) return; if (!movido && dist(mouseX - dragOffset.x, mouseY - dragOffset.y, draggingComponent.x, draggingComponent.y) < 5) return; movido = true; draggingComponent.move(mouseX - dragOffset.x, mouseY - dragOffset.y); return false; }
 // Soltar en otro borne tiende el cable; soltar en el mismo lo deja tomado, para elegir el otro con un segundo toque
 function mouseReleased() { if (draggingComponent) { if (!movido) { draggingComponent.onPress(); analizarCircuito(); } draggingComponent = null; } else if (draggingFrom && !fuera()) { const n = nodes.find((q) => q.isHovered(mouseX, mouseY)); if (n && n !== draggingFrom) tender(n); else if (!n) draggingFrom = null; } }
+
+/* ---------- Láminas A1 en DXF y PDF, al completar el caso ---------- */
+
+const CAPA_CABLE = { pos: "COND_POSITIVO", neg: "COND_NEGATIVO", L1: "COND_FASE_1", L2: "COND_FASE_2", L3: "COND_FASE_3", N: "COND_NEUTRO", PE: "COND_TIERRA", dato: "COND_DATOS" };
+const enTabla = (n) => `${n.dueno.label}, ${n.label === "+" ? "positivo" : n.label === "−" ? "negativo" : n.papel === "PE" ? (n.dueno.tipo === "tierra" ? `tornillo ${n.q.clave.slice(1)}` : "tierra") : n.label}`;
+// Los aparatos se dibujan en reposo, con las protecciones abiertas, aunque en pantalla estén en marcha
+function planoEnReposo(L) { const antes = components; components = antes.map((c) => Object.create(c, { closed: { value: c.tipo.startsWith("red") }, on: { value: false } })); try { dibujarPlano(L); } finally { components = antes; } }
+function proyectoA1() {
+  if (!circuitAnalysis.completo) return { falta: "Completa el caso para exportarlo." };
+  const caso = activeLevel.caso, resta = SIM.faltaEnObra(caso), tablas = [
+    { titulo: "Equipos", cols: [["Equipo", 176], ["Cantidad", 28, true]], filas: SIM.equipos(caso) },
+    { titulo: "Conductores y protecciones", cols: [["Tramo", 46], ["Diseño", 20, true], ["Conductor", 46], ["Protección", 48], ["Norma", 44]], filas: SIM.cableado(caso).map((f) => [f.tramo, f.i || "No aplica", f.cable, f.prot, f.punto]) },
+    { titulo: "Conexiones, de borne a borne", cols: [["N°", 12, true], ["Desde", 82], ["Hasta", 82], ["Conductor", 28]], filas: wires.map((w, i) => [i + 1, enTabla(w.from), enTabla(w.to), PAPELES[w.type]]) },
+    ...(resta.length ? [{ titulo: "Falta en obra", cols: [["El caso aísla una parte. La instalación debe incorporar además", 204]], filas: resta.map((t) => [t[0].toUpperCase() + t.slice(1)]) }] : []),
+  ];
+  return { proyecto: `${SIM.TEMA.titulo}. Caso ${caso.n}: ${caso.t}`, archivo: caso.id, fecha: Laminas.hoy(), capas: Object.fromEntries(Object.entries(CAPA_CABLE).map(([k, n]) => [n, [k === "N" ? "#8E9BB5" : ["neg", "L2"].includes(k) ? "#000000" : CABLES[k], 0.5]])), hojas: [{ nombre: caso.t, dibujar: planoEnReposo, capa: (w) => CAPA_CABLE[w.type], tablas }] };
+}
+const exporta = Laminas.conectar($("exporta"), proyectoA1);
 
 /* ---------- Lámina en PDF ---------- */
 

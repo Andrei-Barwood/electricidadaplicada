@@ -96,6 +96,11 @@ const ve = () => pantalla().map((n) => n.texto).filter(Boolean).slice(0, 14).joi
   await hasta(8, () => js("const b = document.querySelector('dialog[open] [data-d=seguir]'); if (b) b.click(); return Boolean(b)"));
   anotar(await hasta(10, async () => (await js("return Proyecto.leer().nombre")) === "Casa de prueba"), "Abre un proyecto guardado", detalle);
 
+  // Las láminas A1: Python escribe el DXF adentro de la página. Si no pudiera, bajaría solo el PDF
+  await ir("simulador-solar.html"); await espera(800);
+  const zip = await guardar("document.getElementById('btn-autocomplete').click(); const b = document.querySelector('#exporta button'); b.click(); for (let i = 0; i < 100 && b.disabled; i++) await new Promise((r) => setTimeout(r, 500))", "solar-1-A1.zip");
+  anotar(zip.startsWith("PK"), "Exporta las láminas A1", zip.startsWith("PK") ? "" : await js("return document.querySelector('#exporta p').textContent"));
+
   await ir("verificacion.html"); await js("document.getElementById('archivo').click()");
   const menu = await hasta(10, () => !arriba().startsWith(APP) && arriba()); await espera(2000); if (captura) fs.writeFileSync(captura.replace(".png", "-fotos.png"), adb("exec-out", "screencap", "-p"));
   anotar(menu, "Agregar fotos muestra la cámara y la galería", menu || arriba()); sh("input keyevent BACK"); await espera(1000);

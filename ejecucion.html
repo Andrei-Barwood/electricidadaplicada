@@ -61,6 +61,7 @@
 
     <section class="board-card" aria-label="La obra">
       <div id="paso" aria-live="polite"><div><strong id="paso-titulo"></strong><p id="paso-detalle"></p><p id="paso-lee" aria-hidden="true"></p></div><span id="cuenta"></span><div id="paso-boton"></div></div>
+      <div class="exporta" id="exporta" hidden><button type="button" class="button ready">Exportar láminas A1 (DXF y PDF)</button><p role="status"></p></div>
       <div id="simulator-canvas"></div>
       <div id="lcd" role="status" hidden><p id="lcd-que"></p><strong id="lcd-lee"></strong><p id="lcd-entre"></p><p id="lcd-nota"></p></div>
       <p id="evento" role="status"></p>
@@ -157,6 +158,7 @@
 <script src="calculo-diagnostico.js"></script>
 <script src="calculo-avance.js"></script>
 <script src="plano-equipos.js"></script>
+<script src="laminas.js"></script>
 <script src="ejecucion.js"></script>
 <script src="vendor/three.min.js"></script>
 <script src="visor3d.js"></script>

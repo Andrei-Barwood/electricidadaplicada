@@ -21,6 +21,7 @@ CSITIO = File.join(APP, "Sources", "CSitio")
 P5 = "https://cdn.jsdelivr.net/npm/p5@1.11.1/lib/p5.min.js"
 TIPOS = {
   "html" => "text/html; charset=utf-8", "css" => "text/css; charset=utf-8", "js" => "text/javascript; charset=utf-8",
+  "mjs" => "text/javascript; charset=utf-8", "wasm" => "application/wasm", "zip" => "application/zip", "py" => "text/plain; charset=utf-8",
   "json" => "application/json; charset=utf-8", "txt" => "text/plain; charset=utf-8", "md" => "text/plain; charset=utf-8",
   "jpg" => "image/jpeg", "jpeg" => "image/jpeg", "png" => "image/png", "webp" => "image/webp", "woff2" => "font/woff2"
 }.freeze

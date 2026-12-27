@@ -1,6 +1,6 @@
 /* Página del simulador de ejecución. Una obra tiene varias hojas: los tableros, en calculo-ejecucion.js, y lo que se monta aparte, en calculo-hojas.js y
    los motores que lo usan. calculo-montaje.js dice cuáles son. raiz es lo guardado de la obra y est, lo de la hoja abierta; el plano 2D, en plano-equipos.js, y el tablero 3D,
-   en tablero3d.js y aparatos3d.js, que leen nodes, wires, components y activeLevel. La práctica se guarda aparte del proyecto. */
+   en tablero3d.js y aparatos3d.js, que leen nodes, wires, components y activeLevel. Las láminas A1, en laminas.js. La práctica se guarda aparte del proyecto. */
 const J = CalculoEjecucion, T = CalculoPruebas, D = CalculoDiagnostico, H = CalculoHojas, MO = CalculoMontaje, AV = CalculoAvance, COLORS = {}, TINTES = Object.fromEntries(Object.entries(J.COLORES).map(([k, [, c]]) => [k, c])), CABLES = { L: TINTES.azul, L1: TINTES.azul, L2: TINTES.negro, L3: TINTES.rojo, N: TINTES.blanco, PE: TINTES.verde, M: "#8E9BB5", ...TINTES };
 let nodes = [], wires = [], components = [], activeLevel = null, circuitAnalysis = { culpable: null, culpables: new Set(), vivos: new Set(), cargas: new Map() };
 let selectedWireType = "azul", draggingFrom = null, draggingComponent = null, dragOffset = { x: 0, y: 0 }, movido = false, historia = [], pointer = { x: 0, y: 0 };
@@ -236,9 +236,38 @@ function dibujarFalla(x) {
 /* ---------- La obra completa ---------- */
 
 function escribirMapa() {
-  $("mapa").hidden = plan.length < 2; if (plan.length < 2) return; const g = new Map(); plan.forEach((h) => { if (!g.has(h.grupo)) g.set(h.grupo, []); g.get(h.grupo).push(h); }); $("mapa-cuenta").textContent = `${plan.filter((h) => MO.lista(raiz, h.id)).length} de ${plan.length} partes listas`;
+  exporta.mostrar(!dx && !ex && plan.every((h) => MO.lista(raiz, h.id))); $("mapa").hidden = plan.length < 2; if (plan.length < 2) return; const g = new Map(); plan.forEach((h) => { if (!g.has(h.grupo)) g.set(h.grupo, []); g.get(h.grupo).push(h); }); $("mapa-cuenta").textContent = `${plan.filter((h) => MO.lista(raiz, h.id)).length} de ${plan.length} partes listas`;
   $("mapa-lista").innerHTML = [...g].map(([n, l]) => `<li><h3>${escapar(n)}</h3><ul>${l.map((h) => { const x = MO.estadoDe(raiz, h.id) || {}, a = x.avance || [0, 1], p = MO.lista(raiz, h.id) ? 100 : Math.min(99, Math.round((a[0] / a[1]) * 100)); return `<li><button type="button" data-hoja="${h.id}"${h.id === hoja ? ' aria-current="true"' : ""}><span>${escapar(h.nombre)}</span> <b class="${p === 100 ? "si" : ""}">${p === 100 ? "Listo" : p ? `${p} %` : "Sin empezar"}</b></button></li>`; }).join("")}</ul></li>`).join("");
 }
+
+/* ---------- Láminas A1 en DXF y PDF, con la obra terminada ---------- */
+
+const CAPA_CABLE = Object.fromEntries(Object.keys(J.COLORES).map((k) => [k, `COND_${k.toUpperCase()}`]));
+// Cada hoja se dibuja con los cables que tendió la persona, no con la solución. Los aparatos van en reposo: abiertos y sin tensión
+function conHoja(h, f) {
+  const antes = [ob, X, est, components, nodes, wires, activeLevel, circuitAnalysis];
+  try {
+    ob = h.abre(); X = MO.motor(ob); est = { ...X.nuevo(), ...MO.estadoDe(raiz, h.id), cerrados: Object.fromEntries(ob.comps.filter((c) => c.tipo.startsWith("red")).map((c) => [c.id, true])) };
+    components = ob.comps.map((q) => new EquipoObra(q)); nodes = components.flatMap((c) => c.nodes); activeLevel = { id: `lamina/${h.id}`, headline: ob.nombre }; circuitAnalysis = { culpable: null, culpables: new Set(), vivos: new Set(), cargas: new Map() }; wires = tenderDe(est.cables); return f();
+  } finally { [ob, X, est, components, nodes, wires, activeLevel, circuitAnalysis] = antes; trazado.clave = ""; }
+}
+const sinArticulo = (t) => J.mayus(t.replace(/^(el|la|los|las) /, ""));
+function tablasHoja() {
+  const borne = (n) => `${sinArticulo(X.quien(ob, n.dueno.id))}, ${n.label || (n.papel === "PE" ? "tierra" : n.papel)}${n.dueno.q.corta && /^[io]/.test(n.q.clave) ? (n.q.clave[0] === "i" ? " entrada" : " salida") : ""}`, material = (w) => { const t = J.textoMaterial({ c: w.c, s: w.s, k: w.type, n: w.n }); return t.replace(" de ", " ").replace("Pletina cobre", "Pletina"); };
+  const ajuste = (x) => x.campos.map((c) => { const v = (est.ajustes[x.id] || {})[c.k]; return c.si ? [c.t, v ? "sí" : "no"] : [c.t, c.numero ? num(+v) : (c.opciones.find(([o]) => String(o) === String(v)) || [])[1]]; }).map(([t, v]) => `${t}: ${v}`).join(". ");
+  const p = ob.H ? (ob.ajustes || []).map((x) => [x.nombre, ajuste(x)]) : ob.prots.map((x) => [sinArticulo(J.quien(ob, x.id)), J.textoProt(x, est.prot[x.id])]);
+  return [...(p.length ? [{ titulo: ob.H ? "Ajustes" : "Protecciones", cols: [["Aparato", 90], [ob.H ? "Ajuste" : "Protección", 114]], filas: p }] : []), { titulo: "Conductores, de borne a borne", cols: [["N°", 12, true], ["Desde", 70], ["Hasta", 70], ["Conductor", 52]], filas: wires.map((w, i) => [i + 1, borne(w.from), borne(w.to), material(w)]) }];
+}
+function proyectoA1() {
+  est.cables = cablesDe(); const hojas = [];
+  for (const h of plan) {
+    // Una parte marcada como lista pudo cambiar después: se revisa otra vez antes de exportar
+    const falta = conHoja(h, () => { const r = X.revisar(ob, est); if (r.pend.length || r.obs.some((o) => o.tipo !== "falta" || !["energia", "prueba"].includes(o.etapa))) return true; const tablas = tablasHoja(); hojas.push({ nombre: h.nombre, tablas, capa: (w) => CAPA_CABLE[w.type], dibujar: (L) => conHoja(h, () => dibujarPlano(L, ob.ancho, ob.alto)) }); return false; });
+    if (falta) return { falta: `${plan.length > 1 ? `La parte «${h.nombre}»` : "La obra"} cambió después de quedar lista. Corrige lo que indica la revisión y vuelve a exportar.` };
+  }
+  return { proyecto: `${plantilla.nombre}, ${plantilla.comuna}`, archivo: plantilla.id, fecha: Laminas.hoy(), hojas, capas: Object.fromEntries(Object.entries(CAPA_CABLE).map(([k, n]) => [n, [k === "blanco" ? "#8E9BB5" : k === "negro" ? "#000000" : TINTES[k], 0.5]])) };
+}
+const exporta = Laminas.conectar($("exporta"), proyectoA1);
 
 /* ---------- Las tres fases ---------- */
 

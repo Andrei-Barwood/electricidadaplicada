@@ -1,7 +1,7 @@
 /* Plano 2D de los simuladores de borne a borne (solar, eólico y ejecución): símbolos, recorrido de los cables y trazo en pantalla.
    Trabaja sobre las variables de cada simulador: components, nodes, wires, activeLevel, circuitAnalysis, COLORS y CABLES. */
 
-/* ---------- Símbolos: los mismos trazos sirven para la pantalla (p5) y para el PDF ---------- */
+/* ---------- Símbolos: los mismos trazos sirven para la pantalla (p5), el PDF y las láminas A1 ---------- */
 
 function simbolo(c, L) {
   const { x, y, w, h, tipo } = c, igual = (px, py) => { L.linea(px - 9, py - 3, px + 9, py - 3); L.linea(px - 9, py + 3, px + 9, py + 3); }, onda = (px, py) => L.curva([px - 10, py], [px - 4, py - 13], [px + 4, py + 13], [px + 10, py]);
@@ -53,11 +53,11 @@ function simbolo(c, L) {
 }
 // Recorrido ortogonal de cada cable, con el mismo trazador del tablero 3D. Se rehace solo si algo cambió.
 let trazado = { clave: "", mapa: new Map() }, ruteador = null;
-function rutas() {
+function rutas(ancho = width, alto = height) {
   if (movido && draggingComponent) return new Map(wires.map((w) => [w, [[w.from.x, w.from.y], [w.to.x, w.to.y]]]));
   const clave = `${activeLevel.id}|${components.map((c) => `${Math.round(c.x)},${Math.round(c.y)}`).join(";")}|${wires.map((w) => `${w.from.id}>${w.to.id}`).join(";")}`; if (clave === trazado.clave) return trazado.mapa;
-  const { PX } = Aparatos3D, u = (x, y) => [(x - width / 2) / PX, (height / 2 - y) / PX], p = ([x, y]) => [x * PX + width / 2, height / 2 - y * PX], mapa = new Map(), lejos = (w) => Math.hypot(w.from.x - w.to.x, w.from.y - w.to.y);
-  ruteador = ruteador || Tablero3D.crearRuteador(); ruteador.preparar(width / PX, height / PX, components.map((c) => [...u(c.x, c.y), c.w / PX + 0.4, c.h / PX + 0.4]));
+  const { PX } = Aparatos3D, u = (x, y) => [(x - ancho / 2) / PX, (alto / 2 - y) / PX], p = ([x, y]) => [x * PX + ancho / 2, alto / 2 - y * PX], mapa = new Map(), lejos = (w) => Math.hypot(w.from.x - w.to.x, w.from.y - w.to.y);
+  ruteador = ruteador || Tablero3D.crearRuteador(); ruteador.preparar(ancho / PX, alto / PX, components.map((c) => [...u(c.x, c.y), c.w / PX + 0.4, c.h / PX + 0.4]));
   const sale = (n) => { const s = n.dy < 0 ? 1 : -1, [x, y] = u(n.x, n.y); return [[x, y + s * 0.8], [0, s]]; };
   [...wires].sort((a, b) => lejos(a) - lejos(b)).forEach((w) => {
     const [a, da] = sale(w.from), [b, db] = sale(w.to), r = ruteador.trazar(a, da, b, db), l = [[w.from.x, w.from.y]]; const pasa = (q) => { const o = l[l.length - 1]; if (Math.abs(o[0] - q[0]) > 0.5 && Math.abs(o[1] - q[1]) > 0.5) l.push([o[0], q[1]]); l.push(q); };
@@ -67,12 +67,13 @@ function rutas() {
 }
 const largo = (l) => l.slice(1).reduce((s, q, i) => s + Math.hypot(q[0] - l[i][0], q[1] - l[i][1]), 0);
 function enRuta(l, d) { for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]], t = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d <= t) return [a[0] + ((b[0] - a[0]) * d) / (t || 1), a[1] + ((b[1] - a[1]) * d) / (t || 1)]; d -= t; } return l[l.length - 1]; }
-function dibujarPlano(L) {
+// ancho y alto, solo si se dibuja una hoja distinta de la que está en pantalla
+function dibujarPlano(L, ancho, alto) {
   components.forEach((c) => {
     L.cuerpo(c.x, c.y, c.w, c.h, c.on ? "vivo" : c.interactive && !c.closed ? "abierto" : ""); simbolo(c, L);
     const lados = c.tipo === "tierra" || c.tipo.startsWith("red") ? 0 : 1; L.texto(c.label, c.x, c.tipo.startsWith("panel") || !c.nodes.some((n) => n.dy > 0) ? c.y + c.h / 2 - 11 : c.tipo.startsWith("red") ? c.y - c.h / 2 + 11 : ["pulsador", "piloto", "origen", "generador", "alarma"].includes(c.tipo) ? c.y - c.h / 2 + 12 : c.tipo === "motor" ? c.y + c.h / 2 - 40 : ["contactor", "contactor4", "rele", "temporizador", "variador", "control", "ups", "barraE", "trafo", "vigilante", "controlador"].includes(c.tipo) ? c.y + c.h / 2 - 36 : ["repartidor", "tablero"].includes(c.tipo) ? c.y : c.tipo === "barras" ? c.y + 20 : c.y + c.h / 2 - (lados ? 40 : 24), 11, c.w - 8);
   });
-  const r = rutas(); wires.forEach((w) => L.cable(w, r.get(w)));
+  const r = rutas(ancho, alto); wires.forEach((w) => L.cable(w, r.get(w)));
   nodes.forEach((n) => { L.borne(n); if (n.q.letrero) L.texto(n.label, n.x, n.y + (n.dy < 0 ? 20 : -20), 10); });
 }
 

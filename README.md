@@ -37,6 +37,14 @@ Cada obra sale de su plantilla: si cambia la plantilla, cambia la práctica. Va 
 
 Las pruebas siguen el orden del RIC N°19. En [Mi avance](avance.html) están la ruta de las 48 obras, los errores que más se repiten, los exámenes, una constancia en PDF y el respaldo de la práctica.
 
+### Láminas A1 en DXF y PDF
+
+Al terminar una obra de Ejecución o un caso de Solar o Eólico aparece «Exportar láminas A1». Baja un ZIP con el mismo proyecto en dos archivos: un PDF de 841 × 594 mm por lámina y un DXF con cada lámina como presentación A1, lista para trazar en 1:1 con `DWG To PDF.pc3`. Se dibuja lo que montó la persona, con las protecciones y la lista de conductores numerados de borne a borne.
+
+Es un esquema de conexiones sin escala: no reemplaza la planta ni el diagrama unilineal del RIC N°18.
+
+El DXF lo escribe [ezdxf](https://ezdxf.mozman.at) dentro del navegador, con Python en WebAssembly ([Pyodide](https://pyodide.org)). Son unos 10 MB que se bajan solo al exportar.
+
 ---
 
 ## Proyecto eléctrico
@@ -71,7 +79,7 @@ Se giran, se desarman y se ven actuar.
 - El proyecto, la práctica y las fotos quedan solo en el navegador. Si se borran los datos del sitio, se pierden: conviene guardar una copia.
 - El proyecto se guarda y se abre como archivo JSON, con sus fotos. La práctica tiene su propio respaldo en «Mi avance» y nunca modifica el proyecto.
 - El tema día o noche sigue al sistema, o se elige a mano.
-- Las memorias en PDF, el diagrama industrial y los DXF de subestaciones llevan el crédito «Autor: Andres Barbudo Rodriguez - Snocomm».
+- Las memorias en PDF, las láminas A1, el diagrama industrial y los DXF de subestaciones llevan el crédito «Autor: Andres Barbudo Rodriguez - Snocomm».
 
 ---
 
@@ -146,7 +154,7 @@ Para publicar una versión se sube el número en `app/Info.plist`, se ajusta `ap
 
 ## App para Android
 
-Todo el sitio en una app de 2,3 MB, con su ícono, sin conexión y sin pedir ningún permiso. Sirve desde Android 8.
+Todo el sitio en una app de 12 MB, con su ícono, sin conexión y sin pedir ningún permiso. Sirve desde Android 8.
 
 **[Descargar el APK](https://github.com/Andrei-Barwood/electricidadaplicada/releases/latest/download/Electricidad-Aplicada.apk)**
 
@@ -236,6 +244,12 @@ node test_calculo_diagnostico.js 1/8
 node test_montaje.js 1/4
 ```
 
+La de las láminas A1 escribe un DXF con el mismo Python que se publica:
+
+```sh
+node test_laminas.js
+```
+
 Las del simulador de subestaciones:
 
 ```sh
@@ -257,6 +271,7 @@ ruby cms/build_site.rb
 ```
 
 - **Todo archivo nuevo de la raíz se agrega a `ROOT_FILES`** en `cms/build_site.rb`. Si no está ahí, no se publica.
+- `vendor/ezdxf/` se arma con `node planos/preparar_ezdxf_web.mjs`, que baja versiones fijas y deja solo los módulos que se usan. Hay que correrlo si `laminas.py` empieza a usar otra parte de ezdxf.
 - `index.html` es el original. El build lo copia a `electricidad-aplicada.html`, que nunca se edita a mano.
 - `wrangler.jsonc` configura Cloudflare y `netlify.toml`, Netlify. Ambos usan el mismo build.
 
