@@ -302,6 +302,40 @@ class Telefono(Base):
 
 
 class Partida(Base):
+    """Corrido con sh o bash, antes de que haya Python."""
+
+    def con_sh(self, shell, termux=True, tiene=False, llega=True):
+        bin_, real = self.t / "bin", Path(sys.executable).resolve()
+        shutil.rmtree(bin_, ignore_errors=True)
+        bin_.mkdir()
+        if tiene:
+            programa(bin_ / "python3", f'exec {real} "$@"')
+        listo = f"printf '#!/bin/sh\\nexec {real} \"$@\"\\n' > {bin_}/python3; /bin/chmod +x {bin_}/python3" if llega else "exit 100"
+        programa(bin_ / "pkg", f'echo "pkg $*"\n{listo}')
+        entorno = {"PATH": str(bin_), "HOME": str(self.t), "PREFIX": "/data/data/com.termux/files/usr" if termux else ""}
+        r = subprocess.run([shutil.which(shell), str(REPO / "update.py"), "--ayuda"], env=entorno, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        return r.returncode, r.stdout.decode()
+
+    def test_en_termux_sin_python_lo_instala_y_sigue(self):
+        for shell in ("sh", "bash"):
+            codigo, dijo = self.con_sh(shell)
+            self.assertEqual(codigo, 0, dijo)
+            self.assertEqual(dijo.splitlines()[:2], ["voy a instalar python3 y continuo", "pkg install -y python"])
+            self.assertIn("Actualiza Electricidad Aplicada", dijo)  # siguió, y con sus opciones
+
+    def test_en_termux_con_python_no_instala_nada(self):
+        codigo, dijo = self.con_sh("sh", tiene=True)
+        self.assertEqual((codigo, "instalar python3 y continuo" in dijo, "pkg" in dijo.split("update.py")[0]), (0, False, False), dijo)
+
+    def test_si_no_se_pudo_instalar_lo_dice(self):
+        codigo, dijo = self.con_sh("sh", llega=False)
+        self.assertEqual(codigo, 1)
+        self.assertIn("pkg upgrade -y", dijo)
+
+    def test_fuera_de_termux_no_instala_nada(self):
+        codigo, dijo = self.con_sh("sh", termux=False)
+        self.assertEqual((codigo, "Falta python3" in dijo, "pkg" in dijo), (1, True, False), dijo)
+
     def test_reconoce_el_sistema(self):
         with mock.patch.dict(os.environ, {"PREFIX": "/data/data/com.termux/files/usr"}):
             self.assertIs(u.sistema(), u.android)

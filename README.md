@@ -164,7 +164,7 @@ La app guarda sus datos aparte del navegador. Un proyecto se lleva de uno a otro
 Desde un clon del repositorio, sin bajar nada de Releases:
 
 ```sh
-python3 update.py
+bash update.py
 ```
 
 Trae los cambios, compila, cambia la app de Aplicaciones y el comando de la terminal, y si algo falla deja la versión anterior. Antes de reemplazar espera a que cierres la app y copia tus datos en `~/Library/Application Support/Electricidad Aplicada/`; al final compara archivo por archivo que sigan iguales.
@@ -172,7 +172,7 @@ Trae los cambios, compila, cambia la app de Aplicaciones y el comando de la term
 Para ver qué hay instalado, sin cambiar nada:
 
 ```sh
-python3 update.py --revisar
+bash update.py --revisar
 ```
 
 ### Compilarla
@@ -220,14 +220,10 @@ bash ~/electricidadaplicada/android/instalar.sh
 Al final se abre el instalador de Android, que pide permiso para instalar desde Termux. Para actualizarla sin perder los datos, con el mismo script que en la Mac:
 
 ```sh
-pkg install -y python
+cd ~/electricidadaplicada && bash update.py
 ```
 
-```sh
-cd ~/electricidadaplicada && python update.py
-```
-
-Antes de armar revisa que la app instalada tenga tu misma llave, porque con otra Android la rechaza. Termux no puede leer los datos de otra app: los compara la propia app al abrirse y muestra el resultado.
+Se corre con `bash` y no con `python`: así, si falta Python, el script lo instala y continúa. Antes de armar revisa que la app instalada tenga tu misma llave, porque con otra Android la rechaza. Termux no puede leer los datos de otra app: los compara la propia app al abrirse y muestra el resultado.
 
 La primera vez se crea una llave de firma en `~/.config/electricidad-aplicada/llave-android.pem`. Android solo actualiza una app firmada con la misma llave: para pasar de una armada con otra llave a la de Releases, o al revés, hay que desinstalarla, y eso borra sus datos.
 

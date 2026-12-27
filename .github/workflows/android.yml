@@ -6,7 +6,7 @@ name: Android
 on:
   push:
     branches: ["**"]
-    paths: ["android/**", "app/sitio.sh", "app/empaquetar.rb", "app/Gemfile*", ".github/workflows/android.yml"]
+    paths: ["android/**", "update.py", "app/sitio.sh", "app/empaquetar.rb", "app/Gemfile*", ".github/workflows/android.yml"]
   workflow_dispatch:
 
 concurrency:
@@ -73,7 +73,7 @@ jobs:
           S=$(date +%s); bash android/instalar.sh --solo-armar > /dev/null 2>&1; echo "segunda vez: $(( $(date +%s) - S )) s"
           [ "$H" = "$(sha256sum < ~/.config/electricidad-aplicada/llave-android.pem)" ] || { echo "✗ cambió la llave"; exit 1; }
           du -sh android/.cache | cut -f1
-          pkg install -y python > /dev/null 2>&1 && python update.py --revisar | grep "No veo la app instalada"
+          ! command -v python3 && bash update.py --revisar > ~/u.log 2>&1; grep -E "^voy a instalar python3 y continuo|^No veo la app instalada" ~/u.log | tee ~/v.log; [ "$(wc -l < ~/v.log)" = 2 ] || { tail -5 ~/u.log; exit 1; }
           cp android/salida/*.apk /salida/
           E
           sed -i 's/^ *//' "$RUNNER_TEMP/termux.sh"; chmod 644 "$RUNNER_TEMP/termux.sh"

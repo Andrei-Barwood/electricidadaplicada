@@ -1,12 +1,18 @@
-#!/usr/bin/env python3
-"""Actualiza Electricidad Aplicada desde este repositorio, sin bajar el APK ni el binario.
-
-  python3 update.py             trae los cambios, arma la app, reemplaza la instalada y revisa tus datos
-  python3 update.py --revisar   muestra qué hay instalado y dónde están tus datos, sin cambiar nada
-
-Reconoce el sistema solo. En una Mac reemplaza la app de Aplicaciones y el comando de la terminal.
-En Android se usa desde Termux: arma el APK en el teléfono y abre el instalador.
-"""
+#!/bin/sh
+""":"
+# Este archivo es dos programas a la vez. La terminal corre estas líneas hasta exec, y Python las toma como un texto suelto.
+# Hace falta porque sin Python instalado un programa en Python no alcanza ni a decir que falta Python.
+case "${PREFIX:-}" in
+  *com.termux*)
+    if ! python3 -c "" 2>/dev/null; then
+      echo "voy a instalar python3 y continuo"
+      pkg install -y python
+      python3 -c "" || { echo "✗ python3 no quedó funcionando. Pon Termux al día con: pkg upgrade -y  y vuelve a correr esto." >&2; exit 1; }
+    fi ;;
+  *) command -v python3 >/dev/null || { echo "✗ Falta python3. Instálalo y vuelve a correr esto." >&2; exit 1; } ;;
+esac
+exec python3 "$0" "$@"
+":"""
 import hashlib
 import os
 import plistlib
@@ -18,6 +24,14 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
+AYUDA = """Actualiza Electricidad Aplicada desde este repositorio, sin bajar el APK ni el binario.
+
+  bash update.py             trae los cambios, arma la app, reemplaza la instalada y revisa tus datos
+  bash update.py --revisar   muestra qué hay instalado y dónde están tus datos, sin cambiar nada
+
+Reconoce el sistema solo. En una Mac reemplaza la app de Aplicaciones y el comando de la terminal.
+En Android se usa desde Termux: instala python3 si falta, arma el APK en el teléfono y abre el instalador."""
 
 RAIZ = Path(__file__).resolve().parent
 CASA = Path.home()
@@ -419,7 +433,7 @@ def sistema():
 
 def main(args):
     if any(a in ("-h", "--ayuda", "--help") for a in args):
-        print(__doc__.strip())
+        print(AYUDA)
         return 0
     mal = [a for a in args if a not in ("--revisar", "--sin-traer")]
     try:
