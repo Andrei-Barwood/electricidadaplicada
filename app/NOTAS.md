@@ -1,6 +1,22 @@
 Todo el sitio en un solo ejecutable de Swift, sin conexión y sin instalar nada más: simuladores, pasos de proyecto, plantillas y componentes en 3D. Para macOS 12 o superior, Apple Silicon e Intel.
 
-**Cambios en 1.0.2:** ícono nuevo de Liquid Glass para macOS Tahoe, con versiones clara, oscura, teñida y transparente. También aparece en el Dock al usar el binario suelto. En Tahoe, la ventana toma el estilo nuevo del sistema.
+### Cambios en 1.1.0
+
+**Subestaciones en 3D.** El simulador ahora es un patio: el unifilar acostado en el suelo, con barras, interruptores, seccionadores, transformadores, fuentes y alimentadores en sus tres fases. El plano 2D queda a un botón.
+
+- Se arma y se maniobra con ratón o teclado, sobre las mismas 18 topologías.
+- Si un enclavamiento bloquea una maniobra, se marca el interruptor que hay que abrir primero. Con los enclavamientos desactivados se ve por qué existen: el seccionador que abre con carga dibuja su arco.
+- Al simular una falla, se apaga lo que pierde tensión y cada carga avisa que quedó sin servicio. «Equipos críticos» muestra cuáles la provocan si fallan solos.
+- Las medidas son ilustrativas: no es un plano de disposición.
+
+**Láminas A1.** Al completar un ejercicio de Hogar, Industrial, Solar, Eólico o Ejecución, el proyecto se exporta en DXF y en PDF, a tamaño A1. En Subestaciones se puede en cualquier momento.
+
+**Correcciones**
+
+- En nueve topologías de subestaciones había equipos con la tensión equivocada, y su inversión salía más alta de lo que corresponde.
+- El análisis N-1 ya no se recalcula con una falla puesta, y un equipo de reserva vuelve a quedar abierto al reponerla.
+- Agregar un equipo a una topología ya no falla por un identificador repetido.
+- Las prácticas 11 y 12 de PLC traen su paro de emergencia en la entrada I2. Antes faltaba, y la «Solución» no las completaba.
 
 ### Desde la terminal
 
