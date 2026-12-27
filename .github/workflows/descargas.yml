@@ -1,0 +1,41 @@
+# Copia el APK más nuevo a la última release, que es la de Mac. Así aparece en la portada del repositorio, y el enlace
+# releases/latest/download/Electricidad-Aplicada.apk del README siempre baja la versión vigente.
+name: Descargas
+
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/descargas.yml"]
+  workflow_run: # al terminar de publicar cualquiera de las dos apps
+    workflows: [App, Android]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency: descargas
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    name: APK en la última release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          set -o pipefail
+          APK=Electricidad-Aplicada.apk
+          ULTIMA=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
+          ANDROID=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[]|select(.draft|not)|.tag_name' | grep '^android-v' | sort -V | tail -1)
+          huella() { gh api "repos/$GH_REPO/releases/tags/$1" --jq ".assets[]|select(.name==\"$APK\")|.digest"; }
+          if [ "$(huella "$ANDROID")" = "$(huella "$ULTIMA")" ]; then
+            echo "::notice::$ULTIMA ya trae el APK de $ANDROID"; exit 0
+          fi
+          gh release download "$ANDROID" --pattern "$APK"
+          gh release upload "$ULTIMA" "$APK" --clobber
+          [ "$(huella "$ANDROID")" = "$(huella "$ULTIMA")" ] || { echo "::error::El APK de $ULTIMA no quedó igual al de $ANDROID"; exit 1; }
+          echo "::notice::APK de $ANDROID agregado a $ULTIMA"

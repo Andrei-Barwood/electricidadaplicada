@@ -4,6 +4,8 @@ Siete simuladores. Diecisiete pasos de proyecto. Siete aparatos en 3D.
 
 [electricidadaplicada.app](https://electricidadaplicada.app)
 
+**Descargar la app:** [Android (APK)](https://github.com/Andrei-Barwood/electricidadaplicada/releases/latest/download/Electricidad-Aplicada.apk) · [Mac (.app)](https://github.com/Andrei-Barwood/electricidadaplicada/releases/latest/download/Electricidad-Aplicada-macos.zip)
+
 Snocomm. Geometría de la corriente. Todo se calcula en el navegador: sin cuenta y sin servidor propio. El proyecto acompaña una instalación eléctrica chilena desde el cuadro de cargas hasta el mantenimiento, según los pliegos RIC de la SEC, y los simuladores enseñan a montarla con las manos.
 
 Material de apoyo académico. No sustituye los pliegos vigentes, los catálogos, los ensayos en terreno ni la licencia SEC.
@@ -146,7 +148,9 @@ Para publicar una versión se sube el número en `app/Info.plist`, se ajusta `ap
 
 Todo el sitio en una app de 2,3 MB, con su ícono, sin conexión y sin pedir ningún permiso. Sirve desde Android 8.
 
-Se descarga en [Releases](https://github.com/Andrei-Barwood/electricidadaplicada/releases?q=android&expanded=true): se abre `Electricidad-Aplicada.apk` en el teléfono y se acepta instalar desde el navegador. Si Play Protect avisa que no conoce la app, se elige instalar de todas formas. Para ponerla en la barra de abajo, se mantiene apretado su ícono y se arrastra.
+**[Descargar el APK](https://github.com/Andrei-Barwood/electricidadaplicada/releases/latest/download/Electricidad-Aplicada.apk)**
+
+Se abre el archivo en el teléfono y se acepta instalar desde el navegador. Si Play Protect avisa que no conoce la app, se elige instalar de todas formas. Para ponerla en la barra de abajo, se mantiene apretado su ícono y se arrastra.
 
 Los datos quedan solo en la app. Un proyecto se lleva a otro equipo con «Guardar proyecto» y «Abrir», y la práctica, con el respaldo de «Mi avance».
 
@@ -188,7 +192,7 @@ gh secret set ANDROID_LLAVE -R Andrei-Barwood/electricidadaplicada < ~/.config/e
 
 La llave no se comparte ni se sube al repositorio: quien la tenga puede publicar actualizaciones que los teléfonos aceptarían como propias.
 
-Para sacar una versión se suben `versionCode` y `versionName` en `android/AndroidManifest.xml`, se ajusta `android/NOTAS.md` y se lleva a `main`. GitHub la arma dentro de Termux, la prueba en Android 13, 15 y 16, y publica el APK.
+Para sacar una versión se suben `versionCode` y `versionName` en `android/AndroidManifest.xml`, se ajusta `android/NOTAS.md` y se lleva a `main`. GitHub la arma dentro de Termux, la prueba en Android 13, 15 y 16, y publica el APK. Después lo copia a la última release, para que el enlace de descarga sea siempre el mismo.
 
 El código está en `android/src/`. Al subir un cambio a una rama, GitHub lo compila con el SDK de Google y lo guarda en `android/compilado/`.
 
