@@ -84,9 +84,9 @@ jobs:
           # Termux baja los paquetes de un servidor al azar, y a veces toca uno que no responde: se intenta con otro
           for i in 1 2 3; do
             S=$(date +%s)
-            timeout 340 docker run --rm --name termux --privileged -v "$PWD:/repo:ro" -v "$PWD/salida:/salida" -v "$RUNNER_TEMP/termux.sh:/termux.sh:ro" \
+            timeout -k 10 340 docker run --rm --name termux --privileged -v "$PWD:/repo:ro" -v "$PWD/salida:/salida" -v "$RUNNER_TEMP/termux.sh:/termux.sh:ro" \
               termux/termux-docker:aarch64 bash /termux.sh 2>&1 | tee "$RUNNER_TEMP/t.log" && R=0 || R=$?
-            [ $R = 124 ] || break
+            [ $R = 124 ] || [ $R = 137 ] || break
             echo "::warning::Termux no terminó en el intento $i: $(tail -1 "$RUNNER_TEMP/t.log")"; docker rm -f termux > /dev/null 2>&1 || true
           done
           [ $R = 0 ] || { tail -12 "$RUNNER_TEMP/t.log" | sed 's/^/::error::/'; exit 1; }
