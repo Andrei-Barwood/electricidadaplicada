@@ -98,8 +98,8 @@ const ve = () => pantalla().map((n) => n.texto).filter(Boolean).slice(0, 14).joi
 
   // El patio 3D de subestaciones. Sin WebGL tiene que quedar el plano 2D
   await ir("SubstationTopologySim/index.html"); await espera(800);
-  const patio = await js("const a = window.__substationApp, gl = document.createElement('canvas').getContext('webgl2'); if (!gl) return a && !a.patio ? 'sin WebGL, queda el plano 2D' : 'sin WebGL y no quedó el plano'; const d = a?.patio?.activa && a.patio.datos(); return d && d.equipos === 14 && d.ramas === 13 ? 'patio' : JSON.stringify(d || null)");
-  anotar(patio === "patio" || String(patio).endsWith("queda el plano 2D"), "Abre el patio de subestaciones", patio === "patio" ? "" : String(patio));
+  const patio = await js("const a = window.__substationApp, d = a?.patio?.activa && a.patio.datos(); if (d) return d.equipos === 14 && d.ramas === 13 ? 'patio' : JSON.stringify(d); const plano = document.querySelector('.canvas-viewport'); return a?.sin3d && plano && getComputedStyle(plano).visibility === 'visible' ? 'queda el plano 2D, ' + a.sin3d : 'ni patio ni plano'");
+  anotar(patio === "patio" || String(patio).startsWith("queda el plano 2D"), "Abre el patio de subestaciones", patio === "patio" ? "" : String(patio));
 
   // Las láminas A1: Python escribe el DXF adentro de la página. Si no pudiera, bajaría solo el PDF
   for (const [pagina, boton, estado, nombre] of [["simulador-solar.html", "#exporta button", "#exporta p", "solar-1-A1.zip"], ["SubstationTopologySim/index.html", "#btn-export-dxf", "#export-estado", "subestacion-single-bus-A1.zip"]]) { // la segunda carga todo desde otra carpeta

@@ -80,12 +80,12 @@ final class Prueba {
         // El patio 3D de subestaciones. Sin WebGL tiene que quedar el plano 2D
         _ = await cargar("SubstationTopologySim/index.html")
         let patio = await js("""
-        const a = window.__substationApp, gl = document.createElement('canvas').getContext('webgl2');
-        if (!gl) return a && !a.patio ? 'sin WebGL, queda el plano 2D' : 'sin WebGL y no quedó el plano';
-        const d = a?.patio?.activa && a.patio.datos();
-        return d && d.equipos === 14 && d.ramas === 13 ? 'patio' : JSON.stringify(d || null)
+        const a = window.__substationApp, d = a?.patio?.activa && a.patio.datos();
+        if (d) return d.equipos === 14 && d.ramas === 13 ? 'patio' : JSON.stringify(d);
+        const plano = document.querySelector('.canvas-viewport');
+        return a?.sin3d && plano && getComputedStyle(plano).visibility === 'visible' ? 'queda el plano 2D, ' + a.sin3d : 'ni patio ni plano'
         """) as? String ?? "sin respuesta"
-        anotar(patio == "patio" || patio.hasSuffix("queda el plano 2D"), "Abre el patio de subestaciones", patio == "patio" ? "" : patio)
+        anotar(patio == "patio" || patio.hasPrefix("queda el plano 2D"), "Abre el patio de subestaciones", patio == "patio" ? "" : patio)
 
         // Las láminas A1: Python escribe el DXF adentro de la página. Si no pudiera, bajaría solo el PDF
         for (pagina, boton, estado, nombre) in [

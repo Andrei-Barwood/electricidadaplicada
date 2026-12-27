@@ -24,8 +24,7 @@ export const hay3D = () => typeof THREE !== 'undefined' && typeof Visor3D !== 'u
 
 export function crearPatio({ contenedor, boton, networkModel, stateStore, eventBus, selectionManager, svgEditor, interlockingEngine }) {
   const { clamp } = Visor3D, quieto = matchMedia('(prefers-reduced-motion: reduce)'), tactil = matchMedia('(pointer: coarse)');
-  let renderer;
-  try { renderer = new THREE.WebGLRenderer({ antialias: true }); } catch (e) { return null; }
+  const renderer = new THREE.WebGLRenderer({ antialias: true }); // sin WebGL lanza un error, y quien llama se queda con el plano 2D
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
   const caja = document.createElement('div');

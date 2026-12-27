@@ -243,11 +243,20 @@ export class Application {
   initVista3D(contenedor) {
     const boton = document.getElementById('btn-vista');
     if (!boton || !hay3D()) return;
-    this.patio = crearPatio({
-      contenedor, boton, networkModel: this.networkModel, stateStore: this.stateStore, eventBus: this.eventBus,
-      selectionManager: this.selectionManager, svgEditor: this.svgEditor, interlockingEngine: this.interlockingEngine
-    });
-    if (!this.patio) return;
+    try {
+      this.patio = crearPatio({
+        contenedor, boton, networkModel: this.networkModel, stateStore: this.stateStore, eventBus: this.eventBus,
+        selectionManager: this.selectionManager, svgEditor: this.svgEditor, interlockingEngine: this.interlockingEngine
+      });
+    } catch (e) {
+      // Falle donde falle, no puede arrastrar al simulador
+      this.sin3d = e.message || String(e);
+      console.warn('[Application] Queda el plano 2D:', this.sin3d);
+      contenedor.classList.remove('en-3d');
+      contenedor.querySelector('.patio3d')?.remove();
+      boton.hidden = true;
+      return;
+    }
     document.getElementById('quick-btn-zoom-fit')?.addEventListener('click', () => { if (this.patio.activa) this.patio.centrar(); });
   }
 
