@@ -6,8 +6,9 @@ case "${PREFIX:-}" in
   *com.termux*)
     if ! python3 -c "" 2>/dev/null; then
       echo "voy a instalar python3 y continuo"
-      pkg install -y python
-      python3 -c "" || { echo "✗ python3 no quedó funcionando. Pon Termux al día con: pkg upgrade -y  y vuelve a correr esto." >&2; exit 1; }
+      # Termux baja los paquetes de un servidor al azar, y a veces toca uno que no responde: se intenta con otro
+      pkg install -y python || pkg --check-mirror install -y python
+      python3 -c "" || { echo "✗ No se pudo instalar python3. Revisa tu conexión, pon Termux al día con: pkg upgrade -y  y vuelve a correr esto." >&2; exit 1; }
     fi ;;
   *) command -v python3 >/dev/null || { echo "✗ Falta python3. Instálalo y vuelve a correr esto." >&2; exit 1; } ;;
 esac

@@ -304,14 +304,15 @@ class Telefono(Base):
 class Partida(Base):
     """Corrido con sh o bash, antes de que haya Python."""
 
-    def con_sh(self, shell, termux=True, tiene=False, llega=True):
+    def con_sh(self, shell, termux=True, tiene=False, llega=True, primero=True):
         bin_, real = self.t / "bin", Path(sys.executable).resolve()
         shutil.rmtree(bin_, ignore_errors=True)
         bin_.mkdir()
         if tiene:
             programa(bin_ / "python3", f'exec {real} "$@"')
         listo = f"printf '#!/bin/sh\\nexec {real} \"$@\"\\n' > {bin_}/python3; /bin/chmod +x {bin_}/python3" if llega else "exit 100"
-        programa(bin_ / "pkg", f'echo "pkg $*"\n{listo}')
+        corte = "" if primero else 'case "$1" in --check-mirror) ;; *) echo "servidor caído"; exit 100;; esac\n'
+        programa(bin_ / "pkg", f'echo "pkg $*"\n{corte}{listo}')
         entorno = {"PATH": str(bin_), "HOME": str(self.t), "PREFIX": "/data/data/com.termux/files/usr" if termux else ""}
         r = subprocess.run([shutil.which(shell), str(REPO / "update.py"), "--ayuda"], env=entorno, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         return r.returncode, r.stdout.decode()
@@ -326,6 +327,11 @@ class Partida(Base):
     def test_en_termux_con_python_no_instala_nada(self):
         codigo, dijo = self.con_sh("sh", tiene=True)
         self.assertEqual((codigo, "instalar python3 y continuo" in dijo, "pkg" in dijo.split("update.py")[0]), (0, False, False), dijo)
+
+    def test_si_el_servidor_no_responde_prueba_con_otro(self):
+        codigo, dijo = self.con_sh("sh", primero=False)
+        self.assertEqual(codigo, 0, dijo)
+        self.assertIn("servidor caído\npkg --check-mirror install -y python\nActualiza", dijo)
 
     def test_si_no_se_pudo_instalar_lo_dice(self):
         codigo, dijo = self.con_sh("sh", llega=False)

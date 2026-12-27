@@ -69,7 +69,10 @@ jobs:
           set -e
           cp -r /repo ~/electricidadaplicada && cd ~/electricidadaplicada
           # Recién abierto, Termux no trae Python: update.py lo instala y continúa
-          ! command -v python3 && bash update.py --revisar > ~/u.log 2>&1; grep -E "^voy a instalar python3 y continuo|^No veo la app instalada" ~/u.log | tee ~/v.log; [ "$(wc -l < ~/v.log)" = 2 ] || { tail -5 ~/u.log; exit 1; }
+          if command -v python3; then echo "✗ esta imagen ya trae Python: la prueba no sirve"; exit 1; fi
+          pkg help 2>&1 | grep -m1 -e --check-mirror # con eso update.py cambia de servidor
+          bash update.py --revisar > ~/u.log 2>&1 || { tail -20 ~/u.log; exit 1; }
+          for x in "voy a instalar python3 y continuo" "No veo la app instalada"; do grep "^$x" ~/u.log || { tail -20 ~/u.log; exit 1; }; done
           bash android/instalar.sh --solo-armar
           H=$(sha256sum < ~/.config/electricidad-aplicada/llave-android.pem)
           S=$(date +%s); bash android/instalar.sh --solo-armar > /dev/null 2>&1; echo "segunda vez: $(( $(date +%s) - S )) s"
