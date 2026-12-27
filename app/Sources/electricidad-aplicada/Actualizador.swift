@@ -28,7 +28,7 @@ enum Actualizador {
         let assets: [Archivo]
     }
 
-    static let lista = URL(string: "https://api.github.com/repos/Andrei-Barwood/electricidadaplicada/releases?per_page=30")!
+    nonisolated static let lista = URL(string: "https://api.github.com/repos/Andrei-Barwood/electricidadaplicada/releases?per_page=30")!
     private static let nombre = "Electricidad Aplicada.app"
     private static var ocupado = false
 
