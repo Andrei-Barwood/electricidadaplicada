@@ -138,6 +138,7 @@ const ve = () => pantalla().map((n) => n.texto).filter(Boolean).slice(0, 14).joi
   if (apk) {
     aProposito = true;
     const partir = (mas = "") => sh(`am start -W -n ${APP}/.Principal --ez depurar true ${mas}`), dice = () => hasta(45, () => pantalla().map((n) => n.texto).find((t) => /^Versión .*datos/.test(t))), anotado = () => sh(`su 0 grep -o 'resultado">[^<]*' /data/data/${APP}/shared_prefs/registro.xml || true`).trim();
+    await espera(6000); // la app acaba de volver a abrirse: cerrarla mientras parte deja una caída que nadie vería usándola
     sh(`am force-stop ${APP}`); partir(); const a = await hasta(40, conectar); await a.ir("cargas.html");
     await a.js("localStorage.setItem('ea-prueba', 'otra vez'); await Proyecto.fotos('readwrite', (s) => s.put({ id: 1 }))"); await a.ir("tierra.html"); sh("input keyevent HOME"); await espera(4000);
     adb("install", "-r", apk); partir("--ez verificar true"); const bien = await dice(); anotar(/siguen intactos: \d+ registros? y 1 foto, iguales/.test(bien), "Actualizar conserva los datos, y la app lo comprueba", bien || `${ve()} | La app anotó: ${anotado()}`);
@@ -147,6 +148,6 @@ const ve = () => pantalla().map((n) => n.texto).filter(Boolean).slice(0, 14).joi
     const falta = await dice(); anotar(/faltan datos: \d+ registro/.test(falta), "Si faltan datos, la app avisa", `${falta || ve()} | La app anotó: ${anotado()}`); await tocar((n) => n.id === "android:id/button1", 10);
   }
 
-  const caidas = adb("logcat", "-d", "-s", "AndroidRuntime:E").toString(); anotar(!caidas.includes(APP), "Sin caídas", caidas.includes(APP) ? caidas.slice(-1500) : "");
+  const caidas = adb("logcat", "-d", "-s", "AndroidRuntime:E").toString(); anotar(!caidas.includes(APP), "Sin caídas", caidas.includes(APP) ? caidas.split(/(?=^.*FATAL EXCEPTION)/m).filter((c) => c.includes(APP)).map((c) => c.split("\n").slice(0, 14).join("\n")).join("\n…\n").slice(0, 3000) : "");
   console.log(fallas ? `${fallas} fallas.` : "Todo bien."); fin();
 })();
