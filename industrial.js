@@ -1305,10 +1305,11 @@ const LEVELS = [
 function generateLevelFallback(id) {
   const isPLC = id.startsWith("plc");
   const num = id.replace(/\D/g, "") || "1";
+  const conParo = id === "plc-11" || id === "plc-12"; // su programa detiene el motor con la entrada I2
   return {
     id: id,
     headline: isPLC ? `Automatización PLC Industrial ${num}` : `Control & Fuerza Industrial ${num}`,
-    objective: `Plantilla Industrial ${num}:\n1. Alimenta el Tablero con Termomagnético y Diferencial.\n2. Distribuye la energía mediante la Barra Tetrapolar.\n3. Cablea el circuito de mando y fuerza para activar el actuador motriz.`,
+    objective: conParo ? `Paro de emergencia por PLC:\n1. Alimenta el Tablero con Termomagnético y Diferencial, y distribuye con la Barra Tetrapolar.\n2. Cablea la Marcha, de contacto NO, a la entrada I1.\n3. Cablea el Paro, de contacto NC, a la entrada I2: si se pulsa o se corta su cable, el motor se detiene.\n4. Lleva la salida Q1 a la bobina de K1 y la fuerza al motor.\n5. Programa en Ladder la marcha con retención, en serie con I2.` : `Plantilla Industrial ${num}:\n1. Alimenta el Tablero con Termomagnético y Diferencial.\n2. Distribuye la energía mediante la Barra Tetrapolar.\n3. Cablea el circuito de mando y fuerza para activar el actuador motriz.`,
     build() {
       const src = new Source3Phase(180, 80);
       const tm = new TermomagneticoIndustrial("tm", 400, 80);
@@ -1316,7 +1317,9 @@ function generateLevelFallback(id) {
       const bus = new BarraTetrapolar("bus", 920, 110);
       
       if (isPLC) {
-        const s1 = new Pushbutton("s1", 200, 320, "Start", "NO");
+        // El paro va en NC: el PLC lo recibe cerrado, y un cable cortado también detiene
+        if (conParo) { new Pushbutton("pStop", 200, 260, "Paro (I2)", "NC"); new Pushbutton("pStart", 200, 420, "Marcha (I1)", "NO"); }
+        else new Pushbutton("s1", 200, 320, "Start", "NO");
         const plc = new PLCLogo("plc", 520, 340, "LOGO! Industrial");
         const k1 = new Contactor("k1", 820, 340, "Contactor K1");
         const m1 = new Motor3Phase("m1", 1080, 340, "Motor 3~");

@@ -7,7 +7,7 @@ function pagina(html, simulador) {
   // Cada archivo corre como un script de la página, en el mismo orden. Del tablero 3D se usa solo el trazador de cables
   const corre = (codigo, filename) => new vm.Script(codigo, { filename }).runInContext(dom.getInternalVMContext()); w.module = undefined;
   ["vendor/three.min.js", simulador, "visor3d.js", "aparatos3d.js", "tablero3d.js", "simbolos.js", "laminas.js", "laminas-tableros.js"].forEach((f) => corre(lee(f), f));
-  corre("window.estado = () => ({ nodes, wires, components, activeLevel, circuitAnalysis }); window.Laminas = Laminas; window.tiende = (a, b, t) => wires.push(new Wire(a, b, t));", "prueba"); return w;
+  corre("window.estado = () => ({ nodes, wires, components, activeLevel, circuitAnalysis }); window.Laminas = Laminas;", "prueba"); return w;
 }
 async function revisa(w, id) {
   const e = w.estado(), d = w.proyectoA1(); assert(!d.falta, `${id}: ${d.falta}`); const { laminas } = await w.Laminas.armar(d), todos = (l) => [...(l.modelo || []), ...l.papel], filas = d.hojas[0].tablas.find((t) => t.titulo.startsWith("Conductores")).filas;
@@ -22,12 +22,15 @@ const plantillas = (html) => [...lee(html).match(/<select id="level-select"[\s\S
   for (const id of casa) { h.loadLevel(id); assert(h.document.getElementById("exporta").hidden, `${id}: se ofrece sin cablear`); h.autoWireBoard(true); assert(!h.document.getElementById("exporta").hidden, `${id}: no se ofrece`); n += await revisa(h, id); }
   h.clearWires(); assert(h.document.getElementById("exporta").hidden && h.proyectoA1().falta, "Al borrar el cableado deja de ofrecerse");
 
-  // plc-11 y plc-12: el autocompletado no cablea la entrada I2 que pide su programa, así que aquí se agrega
   const g = pagina("industrial.html", "industrial.js"), fabrica = plantillas("industrial.html"), con = (k) => g.estado().components.filter((c) => c.constructor.name === k); let sin = []; assert.strictEqual(fabrica.length, 38);
   for (const id of fabrica) {
-    g.loadLevel(id); g.autocompleteCurrentLevel(); if (["plc-11", "plc-12"].includes(id)) { g.tiende(con("BarraTetrapolar")[0].bars[1][1], con("PLCLogo")[0].i2, "L1"); }
+    g.loadLevel(id); g.autocompleteCurrentLevel();
     const p = con("Pushbutton"), caja = g.document.getElementById("exporta"); for (let m = 0; m < 1 << p.length && caja.hidden; m++) { p.forEach((x, i) => { x.pressed = Boolean(m & (1 << i)); }); g.analizarCircuito(); if (caja.hidden) { p.forEach((x) => { x.pressed = false; }); g.analizarCircuito(); } }
     if (caja.hidden) { sin.push(id); continue; } p.forEach((x) => { x.pressed = false; }); g.analizarCircuito(); assert(!caja.hidden, `${id}: se deja de ofrecer al soltar los pulsadores`); n += await revisa(g, id);
+    if (["plc-3", "plc-11", "plc-12"].includes(id)) { // el paro NC corta la retención, y al soltarlo no vuelve a partir solo
+      const paro = p.find((x) => x.btnType === "NC"), k1 = con("Contactor")[0]; assert(k1.active, `${id}: queda en marcha`); paro.pressed = true; g.analizarCircuito(); assert(!k1.active, `${id}: el paro detiene`); paro.pressed = false; g.analizarCircuito(); assert(!k1.active, `${id}: no parte solo`);
+      const marcha = p.find((x) => x.btnType === "NO"); marcha.pressed = true; g.analizarCircuito(); marcha.pressed = false; g.analizarCircuito(); assert(k1.active, `${id}: vuelve a partir`);
+    }
     const plc = con("PLCLogo").find((c) => c.ladderGrid); assert.strictEqual(g.proyectoA1().hojas.length, plc ? 2 : 1, `${id}: programa del PLC`);
   }
   console.log(`Láminas de tableros: ${casa.length + fabrica.length - sin.length} plantillas, ${n} láminas.${sin.length ? ` Con temporizador, se prueban en el navegador: ${sin.join(", ")}.` : ""}`); process.exit(0); // quedan temporizadores del simulador andando
