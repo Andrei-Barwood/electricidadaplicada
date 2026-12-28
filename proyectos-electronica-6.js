@@ -48,7 +48,10 @@ int leerPerilla(int k) {
   return analogRead(A0);
 }
 
-void leerPerillas() {                      // una por vuelta: el pulso no espera
+void leerPerillas() {                      // una cada 4 ms: el pulso no espera
+  static unsigned long leido = 0;
+  if (millis() - leido < 4) return;
+  leido = millis();
   int v = leerPerilla(cual);
   if (abs(v - perilla[cual]) > 8) {        // solo si la movieron
     perilla[cual] = v;
