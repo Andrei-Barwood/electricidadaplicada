@@ -23,6 +23,10 @@ const ProyectosElectronica1 = (() => {
     return b.encendio.some(([p, l]) => b.encendio.some(([q, m]) => Math.abs(p - q) > 0.15 && Math.max(l, m) / Math.min(l, m) > 1.3));
   }
 
+  const hz = (f) => `${f.toLocaleString("es-CL", { maximumFractionDigits: 2 })} Hz`, unidos = (b, parte, x, y) => { const [i, j] = b.parte(parte).c.patas.map((k) => b.nodo(`${parte}.${k}`)), [u, v] = [b.nodo(x), b.nodo(y)]; return i !== undefined && u !== undefined && u !== v && ((i === u && j === v) || (i === v && j === u)); };
+  // Frecuencia del astable según sus valores, y la medida cuando ya pasó un ciclo completo sin mover la perilla
+  const formula555 = (b) => 1.44 / ((b.parte("r1").o.ohm + 2 * (b.parte("r2").o.ohm + b.parte("p1").o.ohm * (1 - b.parte("p1").o.pos))) * b.parte("c1").o.f), estable555 = (b) => { const s = b.senales && b.senales.sale; return s && s.version === b.version && s.veces > s.fija ? s : null; };
+
   return [
     {
       n: 1, id: "led-resistencia", t: "LED con resistencia limitadora", placa: 400,
@@ -204,6 +208,35 @@ const ProyectosElectronica1 = (() => {
         { t: "Deja la luz cerca del punto de encendido y muévela apenas: el LED queda a medio brillo.", hace: (b) => { b.ambientar("lux", 55); } },
         { t: "Intercambia la LDR y el potenciómetro: ahora enciende de día y se apaga de noche.", hace: (b) => { b.quitarParte("ldr"); b.quitarParte("p1"); b.mover("p1", 0.15); return b.colocar("ldr", "c8 c12") || b.colocar("p1", "e12") || b.unir("b14", "b15", "negro"); } },
         { t: "Saca la LDR. Sin nada que desvíe la corriente, el LED queda siempre encendido.", hace: (b) => { b.quitarParte("ldr"); } },
+      ],
+    },
+    {
+      n: 8, id: "555-astable", t: "555 astable", placa: 400,
+      o: "Haz parpadear un LED con un NE555 y calcula a qué frecuencia lo hará.",
+      partes: [["f1", "fuente", { volt: 5 }], ["u1", "ne555", {}], ["r1", "resistencia", { ohm: 10e3 }], ["r2", "resistencia", { ohm: 10e3 }], ["p1", "potenciometro", { ohm: 100e3, pos: 0.7, rotulo: "Velocidad" }], ["c1", "electrolitico", { f: 10e-6 }], ["c2", "ceramico", { f: 10e-9 }], ["r3", "resistencia", { ohm: 330 }], ["d1", "led", { color: "rojo" }]],
+      montaje: { u1: "e10", r1: "i8 i11", r2: "j11 j18", p1: "h22 r2", c1: "c16 c18", c2: "g13 g16", r3: "c7 c3", d1: "e3 e1" }, sondas: ["u1.1", "u1.3"],
+      cables: [["f1.+", "A+1", "rojo"], ["f1.-", "B-1", "negro"], ["B-25", "A-25", "negro"], ["a10", "B-8", "negro"], ["j10", "A+8", "rojo"], ["c13", "h10", "rojo"], ["c11", "h12", "verde"], ["j8", "A+6", "rojo"], ["h16", "A-13", "negro"], ["i20", "i12", "verde"], ["a11", "a16", "verde"], ["a18", "B-15", "negro"], ["d12", "d7", "amarillo"], ["a1", "B-2", "negro"]],
+      mide(b) { const s = b.pulsos("sale", b.v("u1.3", "u1.1"), 1.8), pos = b.parte("p1").o.pos, v = b.v("c1.+", "c1.-"); if (s.pos !== pos) { s.pos = pos; s.fija = s.veces + 1; } if (v !== null) { if (s.alto !== s.lado) { s.lado = s.alto; if (s.alto) { s.min = s.vmin; s.max = s.vmax; s.vmin = s.vmax = v; } } s.vmin = Math.min(s.vmin ?? v, v); s.vmax = Math.max(s.vmax ?? v, v); } },
+      revision: [
+        { t: "La salida oscila a la frecuencia de la fórmula", ve: (b) => { const s = estable555(b); return s && Math.abs(1 / s.periodo / formula555(b) - 1) < 0.05; }, d: (b) => { const s = estable555(b); return s ? `${hz(1 / s.periodo)}; fórmula, ${hz(formula555(b))}` : ""; } },
+        { t: "El condensador va y viene entre 1/3 y 2/3 de la alimentación", ve: (b) => { const s = estable555(b); return s && entre(s.min, 1.55, 1.8) && entre(s.max, 3.2, 3.5); }, d: (b) => { const s = estable555(b); return s && s.min ? `${volts(s.min)} a ${volts(s.max)}` : ""; } },
+        { t: "El LED parpadea con 3 a 10 mA", ve: (b) => entre(b.i("d1"), 0.003, 0.01) && Boolean(estable555(b)) },
+        { t: "Girar el potenciómetro cambia la frecuencia", ve: (b) => { const s = estable555(b); if (!s) return false; const k = 1 / s.periodo; s.lenta = Math.min(s.lenta || k, k); s.rapida = Math.max(s.rapida || k, k); return s.rapida / s.lenta > 1.4; } },
+        { t: "La pata 4 va al positivo, y la 5 lleva su condensador a tierra", ok: (b) => b.nodo("u1.4") !== undefined && b.nodo("u1.4") === b.nodo("u1.8") && unidos(b, "c2", "u1.5", "u1.1") },
+      ],
+      guion(b) { [0.95, 0.7].forEach((v) => { b.mover("p1", v); b.avanzar(v > 0.9 ? 1300 : 2600); }); },
+      onda: { titulo: "Osciloscopio", ventana: 4, rango: [0, 5], carriles: true, canales: [{ t: "Salida, pata 3", v: (b) => b.v("u1.3", "u1.1") }, { t: "Condensador, patas 2 y 6", v: (b) => b.v("c1.+", "c1.-") }], marcas: [{ y: 5 / 3, carril: 1, t: "1/3" }, { y: 10 / 3, carril: 1, t: "2/3" }] },
+      ideas: [
+        "Por dentro, tres resistencias iguales de 5 kΩ dividen la alimentación en tercios. Un comparador avisa cuando el condensador baja de 1/3 y otro cuando sube de 2/3.",
+        "Mientras la salida está alta, el condensador se carga por R1 y R2. Al llegar a 2/3, la salida baja y la pata 7 lo descarga, solo por R2. Al llegar a 1/3 empieza de nuevo.",
+        "f = 1,44 / ((R1 + 2·R2) · C). Aquí R2 es la resistencia de 10 kΩ más lo que quede del potenciómetro: entre 0,6 y 4,8 Hz.",
+        "Como carga por las dos resistencias y descarga por una, pasa más tiempo en alto que en bajo. Con R2 mucho mayor que R1, los tiempos casi se igualan.",
+        "La pata 5 lleva 10 nF a tierra para que el ruido de la alimentación no mueva los umbrales.",
+      ],
+      prueba: [
+        { t: "Cambia el condensador por uno de 100 µF. Todo va diez veces más lento.", hace: (b) => { b.mover("p1", 1); b.cambiarValor("c1", "f", 100e-6); } },
+        { t: "Quita el cable que une las patas 2 y 6. Nadie detecta los 2/3 y el LED queda encendido.", hace: (b) => { b.quitarCable(b.cables.find((w) => w.a === "c11")); } },
+        { t: "Lleva la pata 4 a tierra en vez de al positivo. El reset detiene todo.", hace: (b) => { b.quitarCable(b.cables.find((w) => w.a === "c13")); return b.unir("a13", "B-10", "negro"); } },
       ],
     },
   ];

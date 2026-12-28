@@ -103,7 +103,7 @@ const BancoElectronica = (() => {
     }
     avanzar(ms) { this.hasta(this.t + ms / 1000); return this; }
     // Puntos de la revisión que basta con ver una vez, como «al apretar, enciende»
-    mirar() { this.proyecto.revision.forEach((r, i) => { if (r.ve && !this.vistos.has(i) && r.ve(this)) this.vistos.add(i); }); }
+    mirar(dt) { if (this.proyecto.mide) this.proyecto.mide(this, dt); this.proyecto.revision.forEach((r, i) => { if (r.ve && !this.vistos.has(i) && r.ve(this)) this.vistos.add(i); }); }
 
     // Memoria del osciloscopio. Mientras una señal no cambia, solo se alarga su último tramo
     anotar(dt) {
@@ -122,6 +122,12 @@ const BancoElectronica = (() => {
     cambiarValor(id, clave, v) { const p = this.partes.get(id); p.o[clave] = v; p.dano = null; p.s = {}; this.rearmar(); }
 
     /* Medidas */
+
+    // Sigue una señal cuadrada: periodo, tiempo en alto y cuándo cambió por última vez. Se llama en cada paso desde mide(b)
+    pulsos(nombre, v, nivel) {
+      const m = this.senales || (this.senales = {}), q = m[nombre] && m[nombre].version === this.version ? m[nombre] : (m[nombre] = { version: this.version, alto: v > nivel, sube: null, baja: null, periodo: 0, enAlto: 0, veces: 0 }), alto = v !== null && v > nivel; if (alto === q.alto) return q; q.alto = alto;
+      if (alto) { if (q.sube !== null) { q.periodo = this.t - q.sube; q.veces++; } q.sube = this.t; } else { if (q.sube !== null) q.enAlto = this.t - q.sube; q.baja = this.t; } return q;
+    }
 
     nodo(punto) { const [id, pata] = partir(punto), p = this.partes.get(id), q = p && pata && !p.c.mesa ? p.agujeros && p.agujeros[pata] : punto; return q ? this.nodos.get(this.red(q)) : undefined; }
     // Tensión entre dos puntos, o null si no están en el mismo circuito

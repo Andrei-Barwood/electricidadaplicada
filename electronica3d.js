@@ -69,6 +69,12 @@ const Electronica3D = (() => {
       const s = new THREE.Shape(); s.moveTo(-0.92, 0.42); s.lineTo(0.92, 0.42); s.absarc(0, 0, 1.01, Math.asin(0.42), Math.PI - Math.asin(0.42), true); const geo = new THREE.ExtrudeGeometry(s, { depth: 1.8, bevelEnabled: false, curveSegments: 20 }); geo.rotateX(Math.PI / 2); const cuerpo = k.malla(geo, k.mat(p.dano ? "#3a2c26" : "#23242b", 0, 0.45), 0, 3.4, 0), g = k.grupo(cuerpo, [-1, 0, 1].map((x) => k.alambre([V(x, -1, 0), V(x, 0.7, 0), V(x * 0.5, 1.7, 0)], k.M.pata, 0.1))); g.position.set(b.x, CARA, b.z); g.rotation.y = -Math.atan2(c.z - e.z, c.x - e.x); return { grupo: g };
     },
     ldr(p, { k, q: [a, b] }) { const c = k.lamina(2.1, 2.1, -1.05, -1.05, D.DIBUJOS.ldr(p, [{ x: -0.5, y: 0 }, { x: 0.5, y: 0 }]), 48), g = k.grupo(k.cilindro(k.mat("#d9b8a0", 0, 0.5), 1.05, 0.7, 0, 0.35), c); c.position.y = 0.72; return { grupo: k.dosPatas(a, b, g, { alto: 1.6, dePie: true }) }; },
+    ceramico(p, { k, q: [a, b] }) { const g = k.grupo(k.esfera(k.mat("#d98a3a", 0, 0.5), 1, 0, 0.8)); g.children[0].scale.set(0.95, 0.85, 0.42); return { grupo: k.dosPatas(a, b, g, { alto: 0.7, dePie: true }) }; },
+    chip(p, { k, q, plano }) {
+      const n = q.length, m = n / 2, c = q[0].clone().add(q[m]).multiplyScalar(0.5), g = k.grupo(k.bloque(k.mat(p.dano ? "#4a3428" : "#26272e", 0, 0.5), m + 0.1, 1.25, 2.44, 0, 1.05), k.cilindro(k.M.negro, 0.42, 0.06, -m / 2 + 0.02, 1.67)), pl = Array.from({ length: n }, (_, i) => ({ x: i < m ? i - (m - 1) / 2 : n - 1 - i - (m - 1) / 2, y: i < m ? 1.5 : -1.5 })), cara = k.lamina(m + 0.1, 2.44, -m / 2 - 0.05, -1.22, plano(p, pl), 44); cara.position.y = 1.7; g.add(cara);
+      pl.forEach(({ x, y }) => g.add(k.bloque(k.M.pata, 0.42, 0.12, 0.42, x, 1.05, y * 0.94), k.bloque(k.M.pata, 0.3, 1.9, 0.12, x, 0.15, y))); g.position.set(c.x, CARA, c.z); g.rotation.y = -Math.atan2(q[m - 1].z - q[0].z, q[m - 1].x - q[0].x); return { grupo: g };
+    },
+    ne555(p, m) { return MODELOS.chip(p, m); },
   };
 
   /* ---------- Escena ---------- */

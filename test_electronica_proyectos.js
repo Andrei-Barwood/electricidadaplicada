@@ -50,6 +50,11 @@ const PROPIAS = {
     let b = armado(p); b.ambientar("lux", 1000); b.avanzar(50); assert(b.i("d1") < 1e-6, "de día"); b.ambientar("lux", 1); b.avanzar(50); entre(b.i("d1"), 0.01, 0.014, "de noche"); const umbral = (pos) => { const q = armado(p); q.mover("p1", pos); for (let l = 4; l > 0; l -= 0.02) { q.ambientar("lux", 10 ** l); q.avanzar(1); if (q.i("d1") > 0.005) return 10 ** l; } return 0; };
     const a = umbral(0.1), c = umbral(0.5), d = umbral(0.9); assert(a < c && c < d, `umbrales ${a} ${c} ${d}`); entre(c, 40, 110, "umbral al medio"); b = experimento(p, 0); entre(b.i("d1"), 0.0005, 0.0118, "zona intermedia"); b = experimento(p, 1); assert(b.i("d1") > 0.01, "invertido, de día"); b.ambientar("lux", 1); b.avanzar(50); assert(b.i("d1") < 1e-3, "invertido, de noche"); b = armado(p); b.mover("p1", 1); b.ambientar("lux", 1); b.avanzar(2000); assert.strictEqual(b.fallas().length, 0, "en el tope no se daña nada");
   },
+  8(p) {
+    const f = (b) => 1 / b.senales.sale.periodo; [0, 0.25, 0.5, 0.75, 1].forEach((pos) => { const b = armado(p); b.mover("p1", pos); const teo = 1.44 / ((10e3 + 2 * (10e3 + 100e3 * (1 - pos))) * 10e-6); b.avanzar(3400 / teo); entre(f(b) / teo, 0.95, 1.05, `frecuencia con ${pos}`); });
+    let b = experimento(p, 0, 9000); entre(f(b), 0.42, 0.52, "con 100 µF"); b = experimento(p, 1, 3000); assert(b.v("u1.3", "u1.1") > 3, "sin unir 2 y 6 queda alto"); assert(!b.completo); b = experimento(p, 2, 3000); dice(b, /reset/); assert(b.i("d1") < 1e-5);
+    b = armado(p); ["a10", "j10"].forEach((q) => b.quitarCable(b.cables.find((w) => w.a === q))); b.unir("a10", "A+8"); b.unir("j10", "B-8"); b.quitarCable(b.cables.find((w) => w.a === "c13")); b.avanzar(1500); dice(b, /NE555 se dañó/, "alimentación al revés"); b = armado(p); b.quitarParte("c1"); b.avanzar(300); dice(b, /sin control/, "sin condensador");
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

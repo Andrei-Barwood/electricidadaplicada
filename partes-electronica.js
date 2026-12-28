@@ -37,6 +37,9 @@ const PartesElectronica = (() => {
   function bandas(ohm) { let e = Math.floor(Math.log10(ohm)) - 1, m = Math.round(ohm / 10 ** e); if (m >= 100) { m = Math.round(m / 10); e++; } return [Math.floor(m / 10), m % 10, e, "oro"]; }
   const colorBanda = (b) => (b === "oro" || b === -1 ? "#c9a227" : b === -2 ? "#b8bcc4" : COLOR_BANDA[b]), nombreBanda = (b) => (b === "oro" || b === -1 ? "dorado" : b === -2 ? "plateado" : NOMBRE_BANDA[b]);
 
+  // Condensadores: 104 son 10 seguido de 4 ceros, en picofaradios
+  function codigoCeramico(f) { const p = Math.round(f * 1e12); if (p < 100) return String(p); const e = Math.floor(Math.log10(p)) - 1; return `${Math.round(p / 10 ** e)}${e}`; }
+
   /* ---------- LEDs ---------- */
 
   // Caída a 14 mA, tono apagado, tono encendido
@@ -143,8 +146,30 @@ const PartesElectronica = (() => {
       armar(p, n, C, b) { p.e = C.R(n[1], n[2], this.ohm(b.ambiente.lux)); }, ajustar(p, b) { p.e.ohm = this.ohm(b.ambiente.lux); }, tras(p) { p.m = { i: p.e.i, v: p.e.v }; },
       lecturas: (p) => [["Resistencia", cifra(p.e.ohm, "Ω")], ["Corriente", amps(Math.abs(p.m.i))]],
     },
+    ceramico: {
+      nombre: (o) => `condensador de ${cifra(o.f, "F")}`, patas: ["1", "2"], flexible: [1, 4], simetrica: true, marco: [0.9, 1],
+      armar(p, n, C) { p.e = C.C(n[1], n[2], p.o.f, { v0: p.s.vc || 0, esr: 0.05 }); }, tras(p) { p.m = { i: p.e.i, v: p.e.v }; p.s.vc = p.e.vc; }, lecturas: (p) => [["Tensión", volts(p.m.v)], ["Código", `${codigoCeramico(p.o.f)}`]],
+    },
+    ne555: {
+      nombre: () => "NE555", patas: ["1", "2", "3", "4", "5", "6", "7", "8"], textos: { 1: "GND", 2: "disparo", 3: "salida", 4: "reset", 5: "control", 6: "umbral", 7: "descarga", 8: "VCC" }, huella: DIP(8), marco: [0.7, 0.4],
+      armar(p, n, C) {
+        const m = C.nodo(), g = n[1], v = n[8]; p.medio = m; if (p.dano) { C.R(v, g, 1e6); C.R(n[5], m, 1e6); C.R(m, g, 1e6); p.i = null; return; }
+        // Divisor de tres resistencias de 5 kΩ: fija los umbrales en 2/3 y 1/3 de la alimentación
+        p.r = [C.R(v, n[5], 5e3), C.R(n[5], m, 5e3), C.R(m, g, 5e3)]; p.i = C.R(v, g, 1500); p.inv = C.D(g, v, { rs: 4 }); [2, 6].forEach((k) => C.R(n[k], g, 1e8)); C.R(n[4], v, 1e6); p.sube = C.V(n[3], v, -1.35, 12); p.baja = C.S(n[3], g, false, 12); p.des = C.S(n[7], g, false, 15); p.ref = g; this.salidas(p, null);
+      },
+      salidas(p, q) { const k = q === null ? "x" : q; if (p.nivel === k && p.puso === p.sube) return false; p.nivel = k; p.puso = p.sube; p.sube.on = q === 1; p.baja.on = q === 0; p.des.on = q === 0; return true; },
+      mirar(p, b) { const x = b.C.x, { n } = p, g = x[n[1]]; return { vcc: x[n[8]] - g, dispara: x[n[2]] - x[p.medio], umbral: x[n[6]] - x[n[5]], reset: x[n[4]] - g }; },
+      evaluar(p, b) { if (!p.i) return false; const l = this.mirar(p, b); if (l.vcc < 3) { p.s.q = 0; return this.salidas(p, null); } if (b.t < (p.s.espera || 0)) return false; const q = l.reset < 0.7 ? 0 : l.dispara < 0 ? 1 : l.umbral > 0 ? 0 : p.s.q || 0;
+        // Sin el condensador oscila a cientos de kHz, más de lo que tiene sentido seguir: cambia en ráfagas y lo avisa
+        if (q !== p.s.q) { const c = (p.s.cambios = p.s.cambios || []); c.push(b.t); if (c.length > 40) c.shift(); p.s.loco = c.length === 40 && b.t - c[0] < 0.004; if (p.s.loco) { p.s.espera = b.t + 0.02; c.length = 0; p.s.aviso = b.t; } } p.s.q = q; return this.salidas(p, q); },
+      cruce(p, b) { if (!p.i || !p.s.antes || b.t < (p.s.espera || 0)) return 1; const a = p.s.antes, l = this.mirar(p, b), f = (x, y) => Math.abs(x) / (Math.abs(x) + Math.abs(y) || 1); if (!p.s.q && a.dispara > 0 && l.dispara < 0) return f(a.dispara, l.dispara); if (p.s.q && a.umbral < 0 && l.umbral > 0 && l.dispara > 0) return f(a.umbral, l.umbral); return 1; },
+      tras(p, dt, b) { if (!p.i) { p.m = { i: 0, v: 0 }; return; } const l = (p.s.antes = this.mirar(p, b)); p.m = { i: p.i.i, v: l.vcc, q: p.s.q, reset: l.reset, sale: -p.sube.i - p.baja.i }; if (castigo(p, Math.max(p.inv.i / 0.1, Math.abs(p.m.sale) / 0.35, l.vcc / 17), dt, 0.3, { t: "El NE555 se dañó.", c: p.inv.i > 0.1 ? "La alimentación estaba al revés: la pata 8 va al positivo y la 1 al negativo. La muesca marca el lado de esas dos patas." : "Su salida entregaba más corriente de la que aguanta." })) b.rearmar(); },
+      porPata(p) { if (!p.i) return {}; const o = p.m.sale; return { 3: -o, 8: p.r[0].i + p.i.i - p.inv.i - p.sube.i, 7: p.des.i, 5: p.r[1].i - p.r[0].i, 1: -(p.r[2].i + p.i.i - p.inv.i + p.baja.i + p.des.i) }; },
+      falla: (p, b) => p.i && p.m.v > 3 && (b.t - (p.s.aviso ?? -9) < 0.5 ? { t: "El NE555 oscila sin control.", c: "Cambia cientos de miles de veces por segundo porque no hay un condensador que marque el tiempo en las patas 2 y 6.", suave: true } : p.m.reset < 0.7 && { t: "La pata 4 (reset) está en bajo.", c: "Con el reset a tierra el NE555 mantiene su salida en cero. Únela al positivo.", suave: true }),
+      lecturas: (p) => [["Salida", p.m.q ? "alta" : "baja"], ["Alimentación", volts(p.m.v)], ["Entrega", amps(p.m.sale || 0)]],
+    },
   };
 
-  return { CATALOGO, LEDS, OHMS, cifra, volts, amps, conArticulo, bandas, colorBanda, nombreBanda, suave, castigo, salida, poner, leer, curvaLed, F, DIP };
+  return { CATALOGO, LEDS, OHMS, cifra, volts, amps, conArticulo, bandas, colorBanda, nombreBanda, codigoCeramico, suave, castigo, salida, poner, leer, curvaLed, F, DIP };
 })();
 if (typeof module !== "undefined") module.exports = PartesElectronica;
