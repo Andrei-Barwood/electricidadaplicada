@@ -55,7 +55,7 @@ const CalculoCircuito = (() => {
       reactivo: true,
       sellar(c, e, dt) { if (dt === Infinity) { par(c, e.a, e.b, e.fuga, 0); return; } const g = 1 / (e.esr + dt / e.f); e.g = g; par(c, e.a, e.b, g + e.fuga, -g * e.vc); },
       medir(e, dt) { e.i = dt === Infinity ? 0 : e.g * (e.v - e.vc); },
-      error(e, dt) { return (0.5 * dt * Math.abs(e.i - e.i0)) / e.f; }, // en volts
+      error(e, dt) { return ((0.5 * dt * Math.abs(e.i - e.i0)) / e.f) * e.escala; }, // en volts
       aceptar(e, dt) { if (dt !== Infinity) { e.vc += (e.i * dt) / e.f; e.i0 = e.i; } },
     },
     L: {
@@ -87,6 +87,18 @@ const CalculoCircuito = (() => {
     },
   };
 
+  // Amplificador operacional de riel a riel: salida a, entradas b (+) y c (−), alimentación p y q. La salida sigue a la tangente
+  // hiperbólica de la diferencia: recta en el centro y aplanada en los rieles. En realimentación, la diferencia avanza de a poco para no oscilar
+  TIPOS.A = {
+    noLineal: true,
+    salida(e, x, d) { const h = Math.max(0.02, (x[e.p] - x[e.q]) / 2), t = Math.tanh((d * e.gana) / h); e.vo = (x[e.p] + x[e.q]) / 2 + h * t; e.dv = e.gana * (1 - t * t); return h / e.gana; },
+    sellar(c, e) {
+      const { G, z, n, x } = c, d = x[e.b] - x[e.c], w = Math.max(0.02, (x[e.p] - x[e.q]) / 2) / e.gana, j = Math.max(-6 * w, Math.min(6 * w, e.xj || 0)), dif = d - j; let u = d; if (Math.abs(dif) > 2 * w && !(Math.abs(j) > 5 * w && d * j > 0)) { u = j + Math.sign(dif) * w * (2 + Math.log(Math.abs(dif) / w)); c.recortado = true; } e.xj = u; this.salida(e, x, u);
+      const g = 1 / e.ro, k = g * (e.vo - e.dv * u), f = g * e.dv, r = (e.i || 0) < 0 ? e.p : e.q, pone = (m, s) => { if (!m) return; if (e.a) G[m * n + e.a] += s * g; z[m] += s * k; if (e.b) G[m * n + e.b] -= s * f; if (e.c) G[m * n + e.c] += s * f; }; pone(e.a, 1); pone(r, -1);
+    },
+    medir(e, dt, c) { this.salida(e, c.x, c.x[e.b] - c.x[e.c]); e.i = (c.x[e.a] - e.vo) / e.ro; },
+  };
+
   // MOSFET de canal N, modelo cuadrático. El diodo del cuerpo y la ruptura van aparte, con D
   TIPOS.M = {
     noLineal: true,
@@ -115,13 +127,15 @@ const CalculoCircuito = (() => {
     S(a, b, on = false, ron = 0.05, roff = 1e10) { return this.sumar("S", { a, b, on, ron, roff }); }
     V(a, b, volt, rs = 0.05) { return this.sumar("V", { a, b, volt, rs, on: true }); }
     I(a, b, amp) { return this.sumar("I", { a, b, amp }); }
-    C(a, b, f, { v0 = 0, esr = 0.01, fuga = 1e-12 } = {}) { return this.sumar("C", { a, b, f, esr, fuga, vc: v0, i0: 0 }); }
+    C(a, b, f, { v0 = 0, esr = 0.01, fuga = 1e-12, escala = 1 } = {}) { return this.sumar("C", { a, b, f, esr, fuga, vc: v0, i0: 0, escala }); }
     // escala lleva el error de corriente a la tolerancia en volts: 100 equivale a tolerar 20 µA
     L(a, b, h, { r = 0.1, i0 = 0, escala = 1 } = {}) { return this.sumar("L", { a, b, h, r, il: i0, v0: 0, escala }); }
     D(a, b, { is = 2.5e-9, n = 1.75, rs = 0.6, vz = 0 } = {}) { return this.sumar("D", { a, b, is, n, rs, vz }); } // por defecto, un 1N4148
     Q(colector, base, emisor, { s = 1, is = 1.4e-14, bf = 200, br = 3, va = 75, rb = 10 } = {}) { return this.sumar("Q", { a: colector, b: base, c: emisor, s, is, bf, br, va, rb, ic: 0, ib: 0, vbe: 0, vce: 0 }); }
 
     M(drenador, compuerta, surtidor, { vt = 1.5, kp = 13 } = {}) { return this.sumar("M", { a: drenador, b: compuerta, c: surtidor, vt, kp, id: 0, gm: 0, gds: 0, vgs: 0, vds: 0 }); }
+
+    A(sale, mas, menos, vdd, vss, { gana = 3000, ro = 80 } = {}) { return this.sumar("A", { a: sale, b: mas, c: menos, p: vdd, q: vss, gana, ro, i: 0 }); }
 
     /* Descomposición LU con pivote parcial, en el lugar */
     factorizar() {

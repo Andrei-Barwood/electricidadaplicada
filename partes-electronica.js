@@ -100,7 +100,7 @@ const PartesElectronica = (() => {
     },
     resistencia: {
       nombre: (o) => `resistencia de ${cifra(o.ohm, "Ω")}`, patas: ["1", "2"], flexible: [3, 12], simetrica: true,
-      armar(p, n, C) { p.e = C.R(n[1], n[2], p.dano ? 1e9 : p.o.ohm); },
+      armar(p, n, C) { p.e = C.R(n[1], n[2], p.dano ? 1e9 : p.o.ohm * (1 + (p.o.error || 0))); }, // error: lo que se aparta de su valor, dentro de la tolerancia
       tras(p, dt, b) { const w = p.e.v * p.e.i; p.m = { i: p.e.i, v: p.e.v, w }; p.s.w = suave(p.s.w || 0, w, dt, 0.05); if (castigo(p, p.s.w / 0.5, dt, 1.5, () => ({ t: `La resistencia de ${cifra(p.o.ohm, "Ω")} se quemó.`, c: `Disipaba ${cifra(p.s.w, "W")} y aguanta 1/4 W.` }))) b.rearmar(); },
       valores: () => ["ohm", OHMS, (v) => cifra(v, "Ω")],
       lecturas: (p) => [["Corriente", amps(Math.abs(p.m.i))], ["Tensión", volts(Math.abs(p.m.v))], ["Potencia", cifra(Math.abs(p.m.w), "W", 2)], ["Bandas", bandas(p.o.ohm).map(nombreBanda).join(", ")]],
@@ -177,7 +177,7 @@ const PartesElectronica = (() => {
     },
     ceramico: {
       nombre: (o) => `condensador de ${cifra(o.f, "F")}`, patas: ["1", "2"], flexible: [1, 4], simetrica: true, marco: [0.9, 1],
-      armar(p, n, C) { p.e = C.C(n[1], n[2], p.o.f, { v0: p.s.vc || 0, esr: 0.05 }); }, tras(p) { p.m = { i: p.e.i, v: p.e.v }; p.s.vc = p.e.vc; }, lecturas: (p) => [["Tensión", volts(p.m.v)], ["Código", `${codigoCeramico(p.o.f)}`]],
+      armar(p, n, C) { p.e = C.C(n[1], n[2], p.o.f, { v0: p.s.vc || 0, esr: 0.05, escala: p.o.escala || 1 }); }, tras(p) { p.m = { i: p.e.i, v: p.e.v }; p.s.vc = p.e.vc; }, lecturas: (p) => [["Tensión", volts(p.m.v)], ["Código", `${codigoCeramico(p.o.f)}`]],
     },
     ne555: {
       nombre: () => "NE555", patas: ["1", "2", "3", "4", "5", "6", "7", "8"], textos: { 1: "GND", 2: "disparo", 3: "salida", 4: "reset", 5: "control", 6: "umbral", 7: "descarga", 8: "VCC" }, huella: DIP(8), marco: [0.7, 0.4],
@@ -682,6 +682,27 @@ const PartesElectronica = (() => {
       nombre: () => "computador con MIDI", patas: [], mesa: { w: 30, h: 15, altura: 1, bornes: [] }, armar(p) { const { s } = p; s.log = s.log || []; s.notas = s.notas || {}; s.cc = s.cc || {}; s.n = s.n || 0; }, sonoro: true, tras(p) { p.m = { i: 0, v: 0 }; },
       midi(p, b, [, st, d1, d2], t) { const { s } = p, k = st >> 4; s.n++; s.log.push({ t, b: [st, d1, d2] }); if (s.log.length > 200) s.log.shift(); s.version = (s.version || 0) + 1; if (k === 9 && d2) { s.notas[d1] = d2; s.on = (s.on || 0) + 1; } else if (k === 8 || (k === 9 && !d2)) { if (s.notas[d1]) s.off = (s.off || 0) + 1; delete s.notas[d1]; } else if (k === 11) { if (d1 === 123 || d1 === 120) s.notas = {}; else s.cc[d1] = d2; } if (typeof Laboratorio !== "undefined" && Laboratorio.b === b && Laboratorio.alMidi) Laboratorio.alMidi([st, d1, d2]); },
       suena: (p) => Object.entries(p.s.notas || {}).map(([n, v]) => ({ k: n, f: 440 * 2 ** ((n - 69) / 12), vol: 0.5 * (v / 127) * ((p.s.cc[7] ?? 100) / 127), forma: "triangle" })), lecturas: (p) => [["Mensajes", String(p.s.n)], ["Notas encendidas", Object.keys(p.s.notas).join(", ") || "ninguna"]],
+    },
+    mcp6002: {
+      nombre: () => "MCP6002, dos operacionales", patas: Array.from({ length: 8 }, (_, i) => String(i + 1)), textos: { 1: "salida A", 2: "− de A", 3: "+ de A", 4: "VSS", 5: "+ de B", 6: "− de B", 7: "salida B", 8: "VDD" }, huella: DIP(8), marco: [0.7, 0.4],
+      armar(p, n, C, b) { const g = n[4], v = n[8]; p.ref = g; p.i = C.R(v, g, p.dano ? 200 : 25e3); p.inv = C.D(g, v, { rs: 4 }); p.a = [[1, 3, 2], [7, 5, 6]].map(([s, m, q]) => (!p.dano && conectada(b, p, s) ? C.A(n[s], n[m], n[q], v, g) : null)); [2, 3, 5, 6].forEach((k) => C.R(n[k], g, 1e10)); }, tras(p, dt, b) { p.m = { i: p.i.i, v: p.i.v }; if (!p.dano && castigo(p, Math.max(p.inv.i / 0.05, p.i.v > 6.6 ? 2 : 0), dt, 1.5, () => ({ t: "El MCP6002 se quemó.", c: p.i.v > 6 ? "Su máximo es 6 V." : "Tenía la alimentación al revés: la pata 8 va al positivo y la 4 a tierra." }))) b.rearmar(); },
+      porPata: (p) => ({ 8: p.i.i, 4: -p.i.i }), lecturas: (p) => [["Alimentación", volts(p.m.v)], ...["A", "B"].map((k, i) => [`Salida ${k}`, p.a[i] ? `${volts(p.a[i].vo)}, ${amps(Math.abs(p.a[i].i))}` : "sin usar"])],
+    },
+    // Micrófono con amplificador. En silencio entrega la mitad de la alimentación, y el sonido la mueve hacia arriba y hacia abajo
+    max4466: {
+      nombre: () => "micrófono MAX4466", patas: ["VCC", "GND", "OUT"], textos: { VCC: "alimentación", GND: "tierra", OUT: "salida" }, huella: F(0, 1, 2), marco: [1.8, 5], alto: 3, viva: (p) => Boolean(p.m && p.m.v > 2.4), siente: "nada",
+      armar(p, n, C) { p.ref = n.GND; p.i = C.R(n.VCC, n.GND, 2e4); p.e = C.V(n.OUT, n.GND, 0, 200); p.e.on = false; }, evaluar(p) { const on = p.i.v > 2.4, v = p.i.v / 2; if (on === p.e.on && Math.abs(v - p.e.volt) < 0.01) return false; p.e.on = on; p.e.volt = v; return true; }, tras(p) { p.m = { i: p.i.i, v: p.i.v }; },
+      // Valor en un instante dado. Se recorta en los rieles, como el de verdad cuando el sonido es muy fuerte
+      senal(p, b, t) { const v = p.i.v; if (v < 2.4) return 0; const s = b.puestas.find((q) => q.c.presion), x = v / 2 + (s ? s.c.presion(s, b, t) : 0) * (p.o.gana || 1.2); return Math.max(0.02, Math.min(v - 0.02, x)); }, porPata: (p) => ({ VCC: p.i.i, GND: -p.i.i - p.e.i, OUT: p.e.i }), lecturas: (p) => [["Alimentación", volts(p.m.v)], ["Punto de reposo", volts(p.m.v / 2)]],
+    },
+    // Un instrumento de cuerda. Cada cuerda suena con sus armónicos, que se apagan antes que la fundamental
+    cuerda: {
+      nombre: (o) => o.inst || "guitarra", patas: [], mesa: { w: 34, h: 12, altura: 0.8, bornes: [] }, COLUMNAS: 6, sonoro: true, armar() {}, AFINA: { guitarra: [40, 45, 50, 55, 59, 64], violín: [55, 62, 69, 76], ukelele: [67, 60, 64, 69] }, NOTAS: ["Do", "Do♯", "Re", "Re♯", "Mi", "Fa", "Fa♯", "Sol", "Sol♯", "La", "La♯", "Si"], nota(m) { return `${this.NOTAS[m % 12]}${Math.floor(m / 12) - 1}`; },
+      teclas(p) { return this.AFINA[p.o.inst || "guitarra"].map((m, i) => ({ id: String(i), t: this.nota(m), x: 17, y: 2.6 + i * (this.AFINA[p.o.inst || "guitarra"].length > 4 ? 1.5 : 2.2), w: 30, h: 1.4 })); }, tecla(p, b, id, on) { if (on) this.pulsar(p, b, 440 * 2 ** ((this.AFINA[p.o.inst || "guitarra"][id] - 69 + (p.o.cents || 0) / 100) / 12), Number(id)); },
+      pulsar(p, b, f, cual = -1) { Object.assign(p.s, { f, t0: b.t, cual, version: (p.s.version || 0) + 1 }); },
+      presion(p, b, t) { const { s, o } = p; if (o.real && s.real) return s.real(t); if (!s.f) return this.silbido(p, o.ruido || 0.01); const d = t - s.t0; if (d < 0) return 0; let v = 0; if (o.puro) v = Math.sin(2 * Math.PI * s.f * d) * 0.8; else for (let k = 1; k <= 8; k++) { if (k * s.f > 9000) break; v += (Math.sin(2 * Math.PI * k * s.f * d + k * k) * [0.55, 0.62, 0.4, 0.26, 0.2, 0.13, 0.1, 0.07][k - 1]) * Math.exp(-d * (0.25 + 0.3 * k)); } return Math.min(1, d * 200) * Math.exp(o.sostiene ? 0 : -d / 3) * v + this.silbido(p, o.ruido ?? 0.02); }, silbido(p, a) { const { s } = p; s.azar = ((s.azar || 5381) * 48271) % 2147483647; return (s.azar / 2147483647 - 0.5) * 2 * a; },
+      tras(p, dt, b) { p.m = { i: 0, v: 0 }; p.s.vibra = p.s.f && b.t - p.s.t0 < 4 ? Math.exp(-(b.t - p.s.t0) / 1.6) : 0; }, suena(p, b) { const { s } = p; return s.f && !p.o.real && b.t - s.t0 < 6 ? { k: s.version, f: s.f, vol: 0.7 * Math.exp(-(b.t - s.t0) / 1.5), forma: p.o.puro ? "sine" : "sawtooth" } : null; }, valores: () => ["inst", ["guitarra", "violín", "ukelele"], (v) => v],
+      giros: () => [{ clave: "cents", texto: "Desafinar todo", min: -60, max: 60, paso: 1, dice: (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v)} centésimas` }], ajustar(p) { const { s } = p; if (s.f && s.cual >= 0) { s.f = 440 * 2 ** ((this.AFINA[p.o.inst || "guitarra"][s.cual] - 69 + (p.o.cents || 0) / 100) / 12); } }, lecturas: (p) => [["Suena", p.s.f ? cifra(p.s.f, "Hz", 2) : "nada"]],
     },
   };
 

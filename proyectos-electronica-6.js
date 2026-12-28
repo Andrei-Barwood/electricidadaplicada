@@ -186,6 +186,144 @@ void loop() {
 }
 `;
 
+  // Sortea cuánto se aparta cada resistencia de la escalera, siempre igual para la misma tolerancia
+  const sortear = (b, e) => { let k = 20260; const azar = () => { k = (k * 48271) % 2147483647; return (k / 2147483647 - 0.5) * 2; }; for (let i = 1; i <= 9; i++) b.parte(`r${i}`).o.error = e * (e > 0.02 && i === 8 ? 0.95 : azar() * (e > 0.02 ? 1 : 0.6)); for (let i = 1; i <= 7; i++) b.parte(`s${i}`).o.error = e * azar() * (e > 0.02 ? 1 : 0.6); b.rearmar(); };
+  // La curva completa del convertidor, medida en una copia del banco. Se repite solo si cambia el montaje
+  const escalera = (b) => {
+    if (!b.parte("u2").puesta || b.sucio) return null; if (b.esc55 && b.esc55.v === b.version) return b.esc55; const c = b.copia(), m = c.micros[0]; m.cargar("void setup() { DDRD = 0xFF; }\nvoid loop() { delay(1000); }"); c.avanzar(3); if (!m.H || !m.encendida) return null; const l = []; for (let i = 0; i < 256; i++) { m.H.r.PORTD = i; c.fisica(c.t + 1e-6); c.C.resolver(); l.push(c.v("u2.3", "u2.4") ?? 0); }
+    return (b.esc55 = { v: b.version, l, atras: l.map((v, i) => i).filter((i) => i < 255 && l[i + 1] <= l[i]) });
+  };
+  const AFINADOR = `// Afinador cromático por autocorrelación
+// Por el monitor: escribe la frecuencia del La4, de 415 a 446
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+
+const int N = 256;
+const float MUESTREO = 16000000.0 / 128 / 13;   // 9615 por segundo
+const char* NOTAS[] = {"Do", "Do#", "Re", "Re#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si"};
+
+Adafruit_SSD1306 pantalla(128, 64, &Wire, -1);
+volatile char datos[N];
+volatile int lleva = N;
+float la4 = 440, frecuencia = 0, centesimas = 0;
+int cuenta = 0;
+
+ISR(ADC_vect) {                              // el conversor avisa en cada medida
+  int v = ADC;
+  if (lleva < N) datos[lleva++] = (v >> 2) - 128;
+}
+
+float parecido(int t) {                      // 1: idénticos; 0: nada que ver
+  long cruz = 0, suma = 0;
+  for (int i = 0; i < N - t; i++) {
+    int a = datos[i], b = datos[i + t];
+    cruz += a * b;
+    suma += a * a + b * b;
+  }
+  return suma == 0 ? 0 : 2.0 * cruz / suma;
+}
+
+float cima(int t) {                          // parábola por tres puntos
+  float a = parecido(t - 1), b = parecido(t), c = parecido(t + 1);
+  float d = a - 2 * b + c;
+  return d == 0 ? t : t + 0.5 * (a - c) / d;
+}
+
+float medir() {
+  int minimo = 127, maximo = -128;
+  for (int i = 0; i < N; i++) { minimo = min(minimo, datos[i]); maximo = max(maximo, datos[i]); }
+  if (maximo - minimo < 12) return 0;        // casi silencio
+  int centro = (minimo + maximo) / 2;
+  long suma = 0;
+  for (int i = 0; i < N; i++) suma += datos[i];
+  centro = suma / N;
+  for (int i = 0; i < N; i++) datos[i] = datos[i] - centro;
+
+  // primera cima alta, después de haber bajado
+  int periodo = 0;
+  float mejor = 0, antes = 1;
+  bool bajo = false, sube = false;
+  for (int t = 6; t < 130; t++) {
+    float p = parecido(t);
+    if (p < 0.3) bajo = true;
+    if (bajo && p > antes) sube = true;
+    if (sube && p < antes && antes > 0.82) { periodo = t - 1; break; }
+    if (p < antes) sube = false;
+    antes = p;
+  }
+  if (periodo == 0) return 0;
+
+  // varios períodos juntos reparten el error
+  float exacto = cima(periodo);
+  for (int k = 2; k * exacto < 128; k++) {
+    int t = round(k * exacto);
+    if (parecido(t) < 0.7) break;
+    exacto = cima(t) / k;
+  }
+  return MUESTREO / exacto;
+}
+
+float cruces() {                             // el método fácil, que se equivoca
+  long suma = 0;
+  for (int i = 0; i < N; i++) suma += datos[i];
+  int centro = suma / N, n = 0, primero = 0, ultimo = 0;
+  for (int i = 1; i < N; i++) {
+    if (datos[i - 1] >= centro || datos[i] < centro) continue;
+    if (n++ == 0) primero = i;
+    ultimo = i;
+  }
+  return n < 2 ? 0 : (n - 1) * MUESTREO / (ultimo - primero);
+}
+
+void mostrar() {
+  pantalla.clearDisplay();
+  if (frecuencia > 0) {
+    float s = 12 * log(frecuencia / la4) / log(2) + 69;   // número MIDI
+    int nota = round(s);
+    centesimas = 100 * (s - nota);
+    pantalla.setTextSize(3);
+    pantalla.setCursor(0, 0);
+    pantalla.print(NOTAS[nota % 12]);
+    pantalla.print(nota / 12 - 1);
+    pantalla.setTextSize(1);
+    pantalla.setCursor(0, 30);
+    pantalla.print(frecuencia, 1);
+    pantalla.print(" Hz  La4=");
+    pantalla.print((int)la4);
+    int x = 64 + constrain(centesimas, -50, 50) * 1.2;    // la aguja
+    pantalla.drawFastHLine(4, 60, 121, SSD1306_WHITE);
+    pantalla.drawFastVLine(64, 46, 14, SSD1306_WHITE);
+    pantalla.fillTriangle(x - 4, 44, x + 4, 44, x, 58, SSD1306_WHITE);
+  } else {
+    pantalla.setTextSize(1);
+    pantalla.setCursor(16, 28);
+    pantalla.print("Toca una cuerda");
+  }
+  pantalla.display();
+}
+
+void setup() {
+  Serial.begin(9600);
+  pantalla.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+  pantalla.setTextColor(SSD1306_WHITE);
+  ADMUX = bit(REFS0);                        // pin A0, contra los 5 V
+  ADCSRA = bit(ADEN) | bit(ADSC) | bit(ADATE) | bit(ADIE) | 7;   // mide sin parar
+}
+
+void loop() {
+  if (Serial.available()) {
+    int v = Serial.parseInt();
+    if (v >= 415 && v <= 446) la4 = v;
+  }
+  lleva = 0;
+  while (lleva < N) delay(1);                // 27 ms de sonido
+  frecuencia = medir();
+  mostrar();
+  cuenta++;
+}
+`;
+
   return [
     {
       n: 51, id: "teclado", t: "Teclado sintetizador", placa: 830,
@@ -427,6 +565,118 @@ void loop() {
       prueba: [
         { t: "Quita la histéresis. Aun quieto, el controlador manda mensajes sin parar.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("abs(v - previo[i]) >= 6 && ", "")); b.mover("p1", 0.5005); } },
         { t: "Borra el apagado de las notas y toca los pads.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("    else mandar(0x80, NOTAS[i], 0);           // y siempre su apagado\n", "")); b.avanzar(100); b.mover("s1", true); b.avanzar(60); b.mover("s1", false); } },
+      ],
+    },
+    {
+      n: 55, id: "r2r", t: "Generador de funciones R-2R", placa: 830,
+      o: "Convierte números en tensión con dieciséis resistencias, y dibuja cuatro ondas.",
+      partes: [["u1", "uno", {}], ...Array.from({ length: 9 }, (_, i) => [`r${i + 1}`, "resistencia", { ohm: 20e3 }]), ...Array.from({ length: 7 }, (_, i) => [`s${i + 1}`, "resistencia", { ohm: 10e3 }]), ["u2", "mcp6002", {}], ["f1", "resistencia", { ohm: 1000 }], ["c1", "ceramico", { f: 10e-9, escala: 0.04 }], ["p1", "potenciometro", { ohm: 10e3, pos: 0.67, rotulo: "Frecuencia" }], ["b1", "pulsador", { rotulo: "Forma", rebota: true }]],
+      montaje: { r9: "b3 B-1", ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`r${i + 1}`, `e${3 + 3 * i} f${3 + 3 * i}`])), ...Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`s${i + 1}`, `${i % 2 ? "d" : "c"}${3 + 3 * i} ${i % 2 ? "d" : "c"}${6 + 3 * i}`])), u2: "e28", f1: "c28 c33", c1: "a33 B-26", p1: "c40", b1: "e48" }, ritmos: [1, 0.1, 0.02], ritmo: 0.1,
+      cables: [["u1.5V", "B+1", "rojo"], ["u1.GND", "B-2", "negro"], ...Array.from({ length: 8 }, (_, i) => [`u1.${i}`, `j${3 + 3 * i}`, ["azul", "verde", "amarillo", "naranjo"][i % 4]]), ["a24", "a30", "violeta"], ["b28", "b29", "blanco"], ["a31", "B-25", "negro"], ["B+50", "A+50", "rojo"], ["A+22", "j28", "rojo"], ["a40", "B-32", "negro"], ["u1.A0", "a42", "naranjo"], ["a44", "B+35", "rojo"], ["u1.8", "a48", "blanco"], ["a50", "B-40", "negro"]],
+      repite: { partes: Array.from({ length: 7 }, (_, i) => [`r${i + 2}`, `s${i + 1}`]).flat(), cables: Array.from({ length: 7 }, (_, i) => i + 3), texto: "Armado el primer peldaño, monta los otros siete" },
+      sketch: `// Generador de funciones: 8 bits en el puerto D hacia una escalera R-2R
+// Los pines 0 y 1 también son del USB: desconéctalos al cargar el programa
+const int PERILLA = A0, BOTON = 8;
+const float MUESTREO = 20000;              // muestras por segundo
+
+byte seno[256];
+volatile unsigned long fase = 0, paso = 0;
+volatile byte forma = 0;                   // 0 seno, 1 triángulo, 2 sierra, 3 cuadrada
+float hz = 0;
+bool antes = HIGH;
+
+ISR(TIMER1_COMPA_vect) {
+  fase += paso;                            // acumulador de fase: 32 bits que dan la vuelta solos
+  byte i = fase >> 24;                     // los 8 de arriba dicen en qué parte del ciclo va
+  byte v;
+  switch (forma) {
+    case 0: v = seno[i]; break;
+    case 1: v = i < 128 ? i * 2 : 255 - (i - 128) * 2; break;
+    case 2: v = i; break;
+    default: v = i < 128 ? 0 : 255;
+  }
+  PORTD = v;                               // los ocho pines cambian juntos
+}
+
+void setup() {
+  for (int i = 0; i < 256; i++) seno[i] = round(127.5 + 127.5 * sin(2 * PI * i / 256));
+  DDRD = 0xFF;
+  pinMode(BOTON, INPUT_PULLUP);
+  noInterrupts();
+  TCCR1A = 0;
+  TCCR1B = bit(WGM12) | bit(CS10);         // cuenta hasta OCR1A y avisa
+  OCR1A = 16000000 / MUESTREO - 1;
+  TIMSK1 = bit(OCIE1A);
+  interrupts();
+}
+
+void loop() {
+  hz = 20 * pow(100, analogRead(PERILLA) / 1023.0);     // 20 a 2000 Hz
+  unsigned long nuevo = hz * 4294967296.0 / MUESTREO;
+  noInterrupts();                          // paso tiene 4 bytes: que nadie lo lea a medias
+  paso = nuevo;
+  interrupts();
+
+  bool ahora = digitalRead(BOTON);
+  if (ahora == LOW && antes == HIGH) forma = (forma + 1) % 4;
+  antes = ahora;
+  delay(20);
+}
+`,
+      acciones: [["Resistencias de 1 %", 0.01], ["Resistencias de 5 %", 0.05]].map(([t, e]) => ({ t, dice: `Todas las de la escalera se apartan hasta ${coma(e * 100)} % de su valor.`, hace: (b) => sortear(b, e) })),
+      dato(b) { const m = micro(b), c = escalera(b); return `${["Seno", "Triángulo", "Diente de sierra", "Cuadrada"][m.ver("forma") || 0]} de ${coma(m.ver("hz") || 0, 1)} Hz, a 20.000 muestras por segundo. ${c ? (c.atras.length ? `La escalera retrocede en ${c.atras.length} ${c.atras.length === 1 ? "lugar: de" : "lugares, como de"} ${c.atras[0]} a ${c.atras[0] + 1}` : "Los 256 niveles suben sin retroceder") : ""}`; },
+      mide(b) {
+        const m = micro(b), y = b.v("u2.1", "u2.4"), w = b.v("u2.3", "u2.4"); if (!corre(b) || y === null || w === null) return; const S = b.s55 && b.s55.v === b.version ? b.s55 : (b.s55 = { v: b.version, l: [] }), k = m.ver("forma"); if (S.k !== k) Object.assign(S, { k, l: [], n: 0, q: 0, x: 0, t: b.t }); const dt = b.t - (S.a ?? b.t); S.a = b.t; S.n += dt; S.q += y * y * dt; S.x += y * dt;
+        if (Math.abs(y - w) < 0.03) S.sigue = (S.sigue || 0) + dt; else S.sigue = 0; if (S.sigue > 0.01 && b.nodo("u2.1") !== b.nodo("u2.3")) vio(b, "sigue"); const alto = S.alto ? y > 2.3 : y > 2.7; if (alto && !S.alto) { S.l.push(b.t); if (S.l.length > 9) S.l.shift(); if (S.l.length === 9) { const f = 8 / (S.l[8] - S.l[0]); if (Math.abs(f / m.ver("hz") - 1) < 0.004) vio(b, "f"); } } S.alto = alto; if (S.n > 0.02 && b.t - S.t > 0.02) { const r = Math.sqrt(Math.max(0, S.q / S.n - (S.x / S.n) ** 2)) / 5, e = [0.3535, 0.2887, 0.2887, 0.5][k]; if (Math.abs(r / e - 1) < 0.06) vio(b, `o${k}`); if (S.n > 0.06) Object.assign(S, { n: 0, q: 0, x: 0 }); }
+      },
+      revision: [
+        { t: "Los 256 niveles suben sin retroceder, de 0 a casi 5 V", ok: (b) => { const c = escalera(b); return Boolean(c && !c.atras.length && c.l[255] > 4.8 && c.l[0] < 0.1); }, d: (b) => { const c = escalera(b); return c ? `cada paso, ${coma((c.l[255] - c.l[0]) / 0.255, 1)} mV` : ""; } },
+        { t: "La frecuencia es la que pide el programa, con menos de 0,4 % de error", ve: (b) => visto(b, "f"), d: (b) => (micro(b).ver("hz") ? `${coma(micro(b).ver("hz"), 1)} Hz` : "") },
+        { t: "El botón pasa por las cuatro ondas", ve: (b) => visto(b, "o0", "o1", "o2", "o3") },
+        { t: "El operacional repite la señal de la escalera sin cargarla", ve: (b) => visto(b, "sigue") },
+      ],
+      guion(b) { b.avanzar(78); for (let i = 0; i < 3; i++) { b.mover("b1", true); b.avanzar(25); b.mover("b1", false); b.avanzar(30); } },
+      onda: { titulo: "Osciloscopio: escalones y salida filtrada", ventana: 0.005, rango: [0, 5.2], u: "V", carriles: true, disparo: { nivel: 2.5, flanco: 1, antes: 0.05 }, canales: [{ t: "Salida del operacional", v: (b) => b.v("u2.1", "u2.4") }, { t: "Después del filtro", v: (b) => { const n = b.parte("f1").agujeros; return n && b.v(n[2], "u2.4"); } }] },
+      curva: { titulo: "Tensión para cada número de 0 a 255", x: { t: "Número en el puerto D", min: 0, max: 255 }, y: { t: "Salida, V", min: 0, max: 5 }, clave: (b) => Array.from({ length: 9 }, (_, i) => b.parte(`r${i + 1}`).o.error || 0).join(), series: (b) => { const c = escalera(b); return c ? [{ t: "Medida en la escalera", pts: c.l.map((v, i) => [i, v]) }] : []; }, punto: (b) => { const v = micro(b).H ? micro(b).H.r.PORTD : 0; const c = escalera(b); return c ? [v, c.l[v]] : null; }, pie: "Con resistencias de 5 % aparecen saltos hacia atrás cerca de 128" },
+      ideas: [
+        "Cada pin aporta la mitad que el siguiente. Las resistencias de 10 y 20 kΩ hacen que, vista desde cualquier peldaño, la escalera parezca siempre igual. De ahí salen los pesos 1/2, 1/4, 1/8…",
+        "Con 8 bits hay 256 niveles, de unos 19,5 mV cada uno.",
+        "De 127 a 128 cambian los ocho bits a la vez: se apagan siete y se enciende el mayor. Si el mayor pesa un poco menos de lo debido, la salida baja en vez de subir. Con 5 % de tolerancia pasa casi siempre; con 1 %, solo con mala suerte.",
+        "El acumulador de fase suma un paso en cada muestra y da la vuelta solo. Frecuencia = paso · 20 000 / 2³². Se afina en milésimas de Hz.",
+        "La escalera tiene 10 kΩ de salida: cualquier carga la deforma. El operacional copia la tensión sin pedirle corriente. Eso es un seguidor.",
+      ],
+      prueba: [
+        { t: "Pon resistencias de 5 % y mira la curva: retrocede en el cambio de 127 a 128.", hace: (b) => { sortear(b, 0.05); } },
+        { t: "Saca el operacional: une la escalera directo al filtro. La onda se achica y se redondea.", hace: (b) => { b.quitarParte("u2"); b.quitarCable(b.cables.find((w) => w.a === "a24")); return b.unir("a24", "a28", "violeta"); } },
+      ],
+    },
+    {
+      n: 56, id: "afinador", t: "Afinador cromático", placa: 400,
+      o: "Encuentra la frecuencia de una cuerda y muestra cuánto le falta.",
+      partes: [["u1", "uno", {}], ["m1", "cuerda", { inst: "guitarra", cents: 0 }], ["q1", "max4466", {}], ["w1", "oled", { dir: 0x3c }]],
+      montaje: { q1: "d6", w1: "f19" }, ritmos: [1],
+      cables: [["u1.5V", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["a6", "B+5", "rojo"], ["a7", "B-5", "negro"], ["u1.A0", "a8", "naranjo"], ["B+25", "A+25", "rojo"], ["B-25", "A-25", "negro"], ["A-15", "j19", "negro"], ["A+16", "j20", "rojo"], ["u1.SCL", "j21", "amarillo"], ["u1.SDA", "j22", "verde"]],
+      sketch: AFINADOR,
+      acciones: [...[415, 440, 442].map((f) => ({ t: `La4 en ${f} Hz`, dice: `Ahora el La4 vale ${f} Hz.`, hace: (b) => { micro(b).serie.recibir(`${f}\n`); } })), { t: "Tono puro o cuerda", dice: "Cambió el timbre.", hace: (b) => { const { o } = b.parte("m1"); o.puro = !o.puro; } }, { t: "Usar mi micrófono", hace: (b) => { if (typeof Laboratorio !== "undefined") Laboratorio.escuchar(b.parte("m1")); } }],
+      dato(b) { const m = micro(b), f = m.ver("frecuencia"), { s } = b.parte("m1"); return s.f ? `Suenan ${coma(s.f, 2)} Hz y la placa calcula ${f ? `${coma(f, 2)}: ${coma(cent(f, s.f), 1)} centésimas de error` : "…"}` : "Toca una cuerda en el dibujo"; },
+      mide(b) { const m = micro(b), f = m.ver("frecuencia"), { s, o } = b.parte("m1"), px = b.parte("w1").s; if (!corre(b) || !s.f || o.real) return; if (m.ver("cuenta") === b.c56) return; b.c56 = m.ver("cuenta"); const ok = f > 0 && b.t - s.t0 > 0.25 && Math.abs(cent(f, s.f)) < 3; if (ok && px.on && px.px.some(Boolean)) { b.r56 = (b.k56 === s.version ? b.r56 : 0) + 1; b.k56 = s.version; if (b.r56 >= 2) { vio(b, `c${s.cual}`); if (Math.abs(o.cents) > 15 && Math.abs(m.ver("centesimas") - o.cents) < 3.5) vio(b, "aguja"); } } if (m.ver("la4") === 442 && ok) vio(b, "la4"); },
+      revision: [
+        { t: "Reconoce las seis cuerdas con menos de 3 centésimas de error", ve: (b) => [0, 1, 2, 3, 4, 5].every((k) => visto(b, `c${k}`)) },
+        { t: "La aguja marca cuánto está desafinada", ve: (b) => visto(b, "aguja"), d: (b) => { const m = micro(b); return m.ver("frecuencia") ? `${coma(m.ver("centesimas"), 1)} centésimas` : ""; } },
+        { t: "El La4 se puede cambiar", ve: (b) => visto(b, "la4") },
+      ],
+      guion(b) { const p = b.parte("m1"); b.avanzar(150); for (let i = 0; i < 6; i++) { p.c.tecla(p, b, String(i), true); b.avanzar(850); } b.girar("m1", "cents", 30); p.c.tecla(p, b, "2", true); b.avanzar(900); micro(b).serie.recibir("442\n"); b.avanzar(700); },
+      ideas: [
+        "La autocorrelación compara el sonido consigo mismo, corrido un poco. Cuando el corrimiento calza con un período, los dos coinciden. Ese corrimiento es la nota.",
+        "Contar cruces por cero parece más fácil, pero una cuerda tiene armónicos fuertes. La onda cruza varias veces por ciclo, y el resultado sale al doble o al triple.",
+        "El período casi nunca es un número entero de muestras. Con una parábola por los tres puntos de la cima se encuentra el lugar exacto entre ellos.",
+        "En las notas agudas, el período dura solo unas pocas muestras. Midiendo varios períodos juntos, el error se reparte.",
+        "El conversor trabaja solo, a 9615 muestras por segundo. Son 256 bytes: más no caben, porque la pantalla ya ocupa la mitad de la memoria.",
+        "Si usas tu micrófono, el sonido se procesa en esta página y no sale de tu equipo.",
+      ],
+      prueba: [
+        { t: "Cambia la autocorrelación por contar cruces por cero, y toca la cuerda más grave.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("frecuencia = medir();", "frecuencia = cruces();")); b.avanzar(100); const p = b.parte("m1"); p.c.tecla(p, b, "0", true); } },
+        { t: "Con el tono puro, contar cruces sí funciona. Prueba con el mismo programa.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("frecuencia = medir();", "frecuencia = cruces();")); b.avanzar(100); const p = b.parte("m1"); p.o.puro = true; p.c.tecla(p, b, "0", true); } },
       ],
     },
   ];

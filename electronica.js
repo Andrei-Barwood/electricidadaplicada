@@ -189,6 +189,16 @@ const Laboratorio = (() => {
     voces.forEach((v, id) => { if (vivas.has(id)) return; v.g.gain.setTargetAtTime(0, t, 0.006); v.o.stop(t + 0.08); voces.delete(id); });
   }
 
+  // El micrófono del equipo, solo si la persona lo pide y lo permite. Se guarda el último segundo en memoria y no sale de la página
+  let micro = null;
+  async function escuchar(p) {
+    if (micro) { micro.getTracks().forEach((x) => x.stop()); micro = null; p.o.real = false; p.s.f = 0; decir("Micrófono apagado."); return; } if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { decir("Este navegador no da acceso al micrófono."); return; }
+    try {
+      micro = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); const A = window.AudioContext || window.webkitAudioContext, a = new A(), f = a.createMediaStreamSource(micro), n = a.createAnalyser(), l = new Float32Array(8192); n.fftSize = 8192; f.connect(n); let leido = -1, base = 0; p.o.real = true;
+      // Cada ráfaga del sketch lee un trozo continuo del sonido más reciente
+      p.s.real = (t) => { if (t < leido || t - leido > 0.02) { n.getFloatTimeDomainData(l); base = t; } leido = t; const i = 8192 - Math.round(0.045 * a.sampleRate) + Math.floor((t - base) * a.sampleRate); return i >= 0 && i < 8192 ? Math.max(-1, Math.min(1, l[i] * 6)) : 0; }; p.s.f = 1; decir("Escuchando tu micrófono. El sonido no sale de esta página.");
+    } catch (e) { micro = null; decir("No diste permiso para usar el micrófono."); }
+  }
   // Salida MIDI de verdad, solo si la persona la pide y el navegador le pregunta. Sale a todos los puertos que haya
   let puertos = null;
   async function salirMidi() {
@@ -276,7 +286,7 @@ const Laboratorio = (() => {
   document.addEventListener("visibilitychange", () => { if (audio) audio[document.hidden || !app.sonido ? "suspend" : "resume"](); });
   function abrir(id) {
     voces.forEach((v) => v.o.stop()); voces.clear();
-    const p = PROYECTOS.find((q) => q.id === id) || PROYECTOS.find((q) => q.id === guardado.ultimo) || PROYECTOS[0]; app.p = p; app.b = new Banco(p); app.b.mirado = Boolean(p.onda); historia = []; soltar(); app.elegida = null; app.sondas = { negra: null, roja: null }; app.sobre = app.cursor = null; app.modo = "montar"; app.propuesta = null; app.ritmo = 1; vista = null; const g = guardado.mesas[p.id]; if (g) try { app.b.revelar(g); } catch (e) { app.b = new Banco(p); }
+    const p = PROYECTOS.find((q) => q.id === id) || PROYECTOS.find((q) => q.id === guardado.ultimo) || PROYECTOS[0]; if (micro) { micro.getTracks().forEach((x) => x.stop()); micro = null; } app.p = p; app.b = new Banco(p); app.b.mirado = Boolean(p.onda); app.ritmo = p.ritmo || 1; historia = []; soltar(); app.elegida = null; app.sondas = { negra: null, roja: null }; app.sobre = app.cursor = null; app.modo = "montar"; app.propuesta = null; app.ritmo = 1; vista = null; const g = guardado.mesas[p.id]; if (g) try { app.b.revelar(g); } catch (e) { app.b = new Banco(p); }
     const bloque = Math.ceil(p.n / 10); document.querySelectorAll(".tier-tabs button").forEach((q) => q.setAttribute("aria-pressed", String(Number(q.dataset.bloque) === bloque))); $("proyecto").value = p.id; $("titulo").textContent = `${p.n}. ${p.t}`; $("objetivo").textContent = p.o; const lista = (c, l, e) => c.replaceChildren(...l.map((t) => { const n = document.createElement(e); n.textContent = t; return n; })); $("prueba").replaceChildren(...p.prueba.map((q) => { const n = document.createElement("li"); n.textContent = q.t || q; if (q.hace) n.append(" ", boton("Hazlo", () => { app.elegida = null; soltar(); if (cambiar(() => { app.b.resolver(); const e = q.hace(app.b); if (editor) editor.refrescar(); return typeof e === "string" ? e : null; })) { decir(q.t); $("banco").scrollIntoView({ block: "nearest", behavior: "smooth" }); } }, "hazlo")); return n; })); lista($("ideas"), p.ideas, "p"); $("proximo").hidden = p === PROYECTOS[PROYECTOS.length - 1];
     history.replaceState(null, "", `#${p.id}`); marcarModo(); $("mandos")._clave = ""; montarInstrumentos(); app.b.avanzar(20); pintar(); decir(pista());
   }
@@ -285,7 +295,7 @@ const Laboratorio = (() => {
     svg.toggleAttribute("hidden", si); $("tres").hidden = !si; $("ver-3d").setAttribute("aria-pressed", String(si)); $("ver-3d").textContent = si ? "Ver en 2D" : "Ver en 3D"; app.vista3d.activar(si); if (!si) { encuadrar(); pintarPlano(); }
   }
   const enPantalla = (punto) => { if (app.vista3d && app.vista3d.activa) return app.vista3d.enPantalla(punto); const r = svg.getBoundingClientRect(), l = lugar(punto); return { x: r.left + ((l.x - vista.x) / vista.w) * r.width, y: r.top + ((l.y - vista.y) / vista.h) * r.height }; };
-  Object.assign(app, { enPantalla, abrir, proyectos: PROYECTOS, quitarCable: (w) => cambiar(() => app.b.quitarCable(w)), lugar, tocarPunto, tocarParte, apretar, teclear, agarrar, arrastrar, fondo, tender, libreEn, puntoCerca, pintarEncima, decir, pista, CABLE });
+  Object.assign(app, { enPantalla, abrir, proyectos: PROYECTOS, quitarCable: (w) => cambiar(() => app.b.quitarCable(w)), lugar, tocarPunto, tocarParte, apretar, teclear, escuchar, agarrar, arrastrar, fondo, tender, libreEn, puntoCerca, pintarEncima, decir, pista, CABLE });
 
   BLOQUES.forEach((t, i) => { const l = PROYECTOS.filter((p) => Math.ceil(p.n / 10) === i + 1); if (!l.length) return; const q = document.createElement("button"), s = document.createElement("small"), og = document.createElement("optgroup"); q.type = "button"; q.dataset.bloque = i + 1; q.textContent = t; s.textContent = l.length === 1 ? "1 proyecto" : `${l.length} proyectos`; q.append(s); q.addEventListener("click", () => { if (Math.ceil(app.p.n / 10) !== i + 1) abrir((l.find((p) => !guardado.hechos.includes(p.id)) || l[0]).id); }); document.querySelector(".tier-tabs").append(q); og.label = t; l.forEach((p) => { const o = document.createElement("option"); o.value = p.id; og.append(o); }); $("proyecto").append(og); });
   $("proyecto").addEventListener("change", (e) => abrir(e.target.value)); addEventListener("hashchange", () => { if (app.p.id !== location.hash.slice(1)) abrir(location.hash.slice(1)); });

@@ -150,6 +150,9 @@ const Electronica3D = (() => {
     barra8(p, m) { return MODELOS.modulo(p, m, "#1f7a48"); },
     promicro(p, { k, q, plano }) { const a = q[0], z = q[11], g0 = q[12], c = a.clone().add(z).multiplyScalar(0.5), d = g0.clone().sub(a).multiplyScalar(0.5), pl = Array.from({ length: 24 }, (_, i) => ({ x: (i % 12) - 5.5, y: i < 12 ? 3 : -3 })), cara = k.lamina(14.2, 7.2, -7.6, -3.6, plano(p, pl), 44), g = k.grupo(k.bloque(k.mat("#a3271f", 0, 0.5), 13, 0.6, 7.2, 0.1, 2, 0), k.bloque(k.M.gris, 2.8, 1.1, 3, -6.2, 2.6, 0), k.bloque(k.M.negro, 3, 0.4, 3, 0.2, 2.5, 0), cara, pl.map(({ x, y }) => k.bloque(k.M.pata, 0.22, 2.6, 0.22, x, 0.6, y))); cara.position.set(-0.5, 2.34, 0); g.position.set(c.x + d.x, CARA, c.z + d.z); g.rotation.y = -Math.atan2(z.z - a.z, z.x - a.x); return { grupo: g }; },
     daw(p, m) { return MODELOS.modulo(p, m, "#12131c"); },
+    mcp6002(p, m) { return MODELOS.chip(p, m); },
+    max4466(p, { k, q: [a, g0, o] }) { const g = k.grupo(k.bloque(k.mat("#1f4f9e", 0, 0.5), 5.2, 6, 0.5, 0, 4.4, -0.4), k.cilindro(k.M.gris, 1.8, 1.4, 0, 5, 0.4), [-1, 0, 1].map((x) => k.bloque(k.M.pata, 0.2, 2.6, 0.2, x, 0.4, 0))); g.children[1].rotation.x = Math.PI / 2; g.position.set(g0.x, CARA, g0.z); g.rotation.y = -Math.atan2(o.z - a.z, o.x - a.x); return { grupo: g }; },
+    cuerda(p, m) { return MODELOS.modulo(p, m, "#8a5a2c"); },
   };
 
   /* ---------- Escena ---------- */

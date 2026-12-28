@@ -9,6 +9,9 @@ const armado = (p) => { const b = new Banco(p); b.resolver(); return b; }, proba
 
 /* ---------- Fallas y experimentos propios de cada proyecto ---------- */
 
+// La misma tolerancia sorteada que usa el proyecto 55 en sus acciones
+const sortear = (b, e) => b.proyecto.acciones[e > 0.02 ? 1 : 0].hace(b);
+
 const PROPIAS = {
   1(p) {
     let b = probar(p, armado(p)); entre(b.i("d1"), 0.0134, 0.0148, "corriente contra el cálculo a mano");
@@ -278,6 +281,15 @@ const PROPIAS = {
   54(p) {
     const s = (b) => b.parte("m1").s; let b = armado(p); b.avanzar(300); const n0 = s(b).n; b.avanzar(20000); assert.strictEqual(s(b).n, n0, "quieto 20 s sin un solo mensaje"); for (let i = 0; i < 40; i++) { b.mover("s1", true); b.avanzar(15 + (i % 7) * 9); b.mover("s1", false); b.avanzar(15 + (i % 5) * 9); } b.avanzar(100); assert.strictEqual(s(b).on, s(b).off, "cada encendido con su apagado"); assert(s(b).on >= 20 && !Object.keys(s(b).notas).length);
     b = experimento(p, 0, 2000); assert(s(b).n > 20, `sin histéresis ${s(b).n}`); b = experimento(p, 1, 500); assert.strictEqual(Object.keys(s(b).notas).length, 1, "nota pegada");
+  },
+  55(p) {
+    const esc = (b) => p.curva.series(b)[0].pts.map((q) => q[1]); let b = armado(p); let l = esc(b); assert.strictEqual(l.length, 256); l.forEach((v, i) => entre(v - (5 * i) / 256, -0.03, 0.03, `nivel ${i}`)); [0.01].forEach((e) => { sortear(b, e); l = esc(b); l.forEach((v, i) => { if (i) assert(v > l[i - 1], `1 %: retrocede en ${i}`); }); }); b = experimento(p, 0, 20); l = esc(b); assert(l.some((v, i) => i && v < l[i - 1]), "con 5 % retrocede"); assert(l[128] < l[127], "justo en 128");
+    // Frecuencia contra el acumulador de fase
+    b = armado(p); b.mover("p1", 0.8); b.avanzar(80); const m = b.parte("u1").micro; entre((m.ver("paso") * 20000) / 2 ** 32 / m.ver("hz"), 0.99999, 1.00001, "paso"); b = experimento(p, 1, 60); assert(!b.completo);
+  },
+  56(p) {
+    const m = (b) => b.parte("u1").micro, k = (b) => b.parte("m1"), mide = (b, f, puro) => { k(b).o.puro = puro; k(b).c.pulsar(k(b), b, f); b.avanzar(700); return 1200 * Math.log2(m(b).ver("frecuencia") / f); }; const b = armado(p); b.avanzar(150); let peor = 0; for (let f = 80; f <= 1000; f *= 2 ** (5.3 / 12)) [false, true].forEach((puro) => { const c = mide(b, f, puro); peor = Math.max(peor, Math.abs(c)); assert(Math.abs(c) < 3, `${f.toFixed(1)} Hz${puro ? " puro" : ""}: ${c}`); }); k(b).o.ruido = 0.06; [82.4, 196, 440, 880].forEach((f) => { const c = mide(b, f, false); assert(Math.abs(c) < 3, `con ruido ${f}: ${c}`); });
+    let q = experimento(p, 0, 900); assert(m(q).ver("frecuencia") > 1.6 * k(q).s.f, `cruces: ${m(q).ver("frecuencia")}`); q = experimento(p, 1, 900); entre(m(q).ver("frecuencia") / k(q).s.f, 0.97, 1.03, "tono puro");
   },
 };
 
