@@ -38,6 +38,7 @@ char leerTecla() {                            // barre las filas de a una
 
 char tecla() {                                // una sola vez por toque
   static char antes = 0;
+  delay(5);                                   // 200 barridos por segundo sobran
   char t = leerTecla();
   if (t == antes) return 0;
   delay(15);
@@ -781,15 +782,15 @@ void loop() {
       cables: [["u1.5V", "l1.VCC", "rojo"], ["u1.GND", "B-1", "negro"], ["l1.GND", "B-2", "negro"], ["l1.SDA", "u1.A4", "verde"], ["l1.SCL", "u1.A5", "amarillo"], ["f1.+", "m1.+", "rojo"], ["f1.-", "B-3", "negro"], ["m1.-", "B-4", "negro"], ["m1.S", "u1.9", "amarillo"], ["u1.10", "a6", "naranjo"], ["a14", "B-11", "negro"], ["u1.A0", "a20", "blanco"], ["a22", "B-18", "negro"], ["k1.F1", "u1.2", "azul"], ["k1.F2", "u1.3", "azul"], ["k1.F3", "u1.4", "azul"], ["k1.F4", "u1.5", "azul"], ["k1.C1", "u1.6", "violeta"], ["k1.C2", "u1.7", "violeta"], ["k1.C3", "u1.8", "violeta"], ["k1.C4", "u1.11", "violeta"]],
       sketch: CERRADURA,
       dato: (b) => { const { s } = b.parte("u1"), g = s.gasto ? Math.max(...s.gasto) : 0; return `Clave de fábrica: 1234 y #. Con la puerta abierta, A cambia la clave. Celda más escrita: ${g} de 100.000`; },
-      mide(b) { const m = micro(b), abre = b.parte("m2").s.abre > 0.8, t = b.parte("l1").c.texto(b.parte("l1")).join("|"), { s } = b.parte("u1"); if (!corre(b)) return; const luz = b.parte("l1").s.lcd.luz; if (abre && !b.abria) { if (/^Abierto/.test(t)) (b.tocoBoton && b.t - b.tocoBoton < 1.5 ? vioDe(b, "boton") : vioDe(b, "clave")); } b.abria = abre; if (b.parte("s1").o.apretado) b.tocoBoton = b.t; if (/^Clave mala/.test(t) && luz) vioDe(b, "mala"); if (/^Bloqueada/.test(t)) { vioDe(b, "bloqueo"); if (b.bloqT0 !== undefined && b.bloqT0 !== m.t0) vioDe(b, "persiste"); b.bloqT0 = m.t0; } if (/^Clave nueva/.test(t)) vioDe(b, "nueva"); if (s.eeprom && s.eeprom[0] === 0x5a && s.gasto[1] > 0) vioDe(b, "guarda"); },
+      mide(b) { const m = micro(b), abre = b.parte("m2").s.abre > 0.8, t = b.parte("l1").c.texto(b.parte("l1")).join("|"), { s } = b.parte("u1"); if (!corre(b)) return; const luz = b.parte("l1").s.lcd.luz; if (abre && !b.abria) { if (/^Abierto/.test(t)) (b.tocoBoton && b.t - b.tocoBoton < 1.5 ? vioDe(b, "boton") : vioDe(b, "clave")); } b.abria = abre; if (b.parte("s1").o.apretado) b.tocoBoton = b.t; if (/^Clave mala/.test(t) && luz && b.parte("z1").s.f > 200 && m.ver("largo") === 4) vioDe(b, "mala"); if (/^Bloqueada/.test(t)) { vioDe(b, "bloqueo"); if (b.bloqT0 !== undefined && b.bloqT0 !== m.t0) vioDe(b, "persiste"); b.bloqT0 = m.t0; } if (/^Clave nueva/.test(t)) vioDe(b, "nueva"); if (/^Clave guardada/.test(t) && s.eeprom && s.eeprom[1] === (m.ver("escrito") || [])[0]) vioDe(b, "guarda"); },
       revision: [
         { t: "Con la clave correcta el cerrojo abre", ve: (b) => deCerradura(b, "clave") },
-        { t: "Con una mala no abre, y avisa", ve: (b) => deCerradura(b, "mala") },
+        { t: "Con una mala no abre, y avisa en la pantalla y con sonido", ve: (b) => deCerradura(b, "mala") },
         { t: "Tres fallas seguidas la bloquean, y el bloqueo sigue después de reiniciar la placa", ve: (b) => deCerradura(b, "bloqueo", "persiste") },
         { t: "El botón interior abre siempre, también bloqueada", ve: (b) => deCerradura(b, "boton") },
-        { t: "La clave queda guardada en la EEPROM", ve: (b) => deCerradura(b, "guarda") },
+        { t: "Con la puerta abierta, A cambia la clave y queda guardada en la EEPROM", ve: (b) => deCerradura(b, "nueva", "guarda") },
       ],
-      guion(b) { const k = b.parte("k1"), escribe = (t) => [...t].forEach((c) => { k.c.tecla(k, b, c, true); b.avanzar(70); k.c.tecla(k, b, c, false); b.avanzar(70); }); b.avanzar(700); escribe("1234#"); b.avanzar(6000); for (let i = 0; i < 3; i++) { escribe("9999#"); b.avanzar(1600); } b.avanzar(500); micro(b).reiniciar(); b.avanzar(900); b.mover("s1", true); b.avanzar(200); b.mover("s1", false); b.avanzar(900); },
+      guion(b) { const k = b.parte("k1"), escribe = (t) => [...t].forEach((c) => { k.c.tecla(k, b, c, true); b.avanzar(70); k.c.tecla(k, b, c, false); b.avanzar(70); }); b.avanzar(700); escribe("1234#"); b.avanzar(700); escribe("A"); b.avanzar(100); escribe("5678#"); b.avanzar(1400); for (let i = 0; i < 3; i++) { escribe("9999#"); b.avanzar(1600); } b.avanzar(500); micro(b).reiniciar(); b.avanzar(900); b.mover("s1", true); b.avanzar(200); b.mover("s1", false); b.avanzar(900); },
       ideas: [
         "El teclado une una fila con una columna. El programa baja las filas de a una y mira qué columna baja también: así lee 16 teclas con 8 pines.",
         "La EEPROM guarda la clave aunque se corte la luz. Cada celda aguanta unas 100 000 escrituras, y por eso update() escribe solo si el valor cambió.",
