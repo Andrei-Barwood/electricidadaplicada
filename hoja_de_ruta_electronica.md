@@ -70,7 +70,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 46. Dos Arduinos por I2C | Entender maestro y esclavo. |
 | [x] | 47. Bus RS-485 | Comunicar equipos a distancia con ruido. |
 | [x] | 48. Telemetría LoRa | Cambiar velocidad por alcance. |
-| [ ] | 49. Red 1-Wire | Conectar varios sensores en un solo hilo. |
+| [x] | 49. Red 1-Wire | Conectar varios sensores en un solo hilo. |
 | [ ] | 50. ATmega328P en protoboard | Hacer un Arduino propio. |
 | | **Bloque 6: Audio, música y geometría** | |
 | [ ] | 51. Teclado sintetizador | Leer muchas teclas y afinar. |
@@ -2419,3 +2419,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 45 | Dos placas por radio con reintentos, caída de tensión al transmitir, distancia, WiFi vecino y posición segura | Nada |
 | 47 | Par trenzado como línea de transmisión con ecos y ruido, terminación, DE/RE y suma de verificación | La polarización del bus libre se supone puesta |
 | 48 | Tiempo en el aire según Semtech, alcance por factor, adaptador de nivel y antena | La norma de SUBTEL queda por confirmar |
+| 49 | Búsqueda por número de 64 bits, CRC-8, medición sin espera y un quinto sensor | Nada |
