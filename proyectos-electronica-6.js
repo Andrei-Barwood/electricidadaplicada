@@ -324,6 +324,195 @@ void loop() {
 }
 `;
 
+  const ESPECTRO = `// Analizador de espectro: FFT de 128 puntos en 8 columnas de LEDs
+#include <Adafruit_NeoPixel.h>
+
+const int N = 128;
+const int BRILLO = 40;                       // de 255: con esto, bajo 1 A
+Adafruit_NeoPixel matriz(64, 6, NEO_GRB + NEO_KHZ800);
+
+float re[N], im[N];
+volatile int lleva = N;
+float altura[8];
+const byte HASTA[] = {1, 2, 4, 7, 11, 19, 33, 63};     // última casilla de cada columna
+
+ISR(ADC_vect) {
+  int v = ADC;
+  if (lleva < N) re[lleva++] = v - 512;
+}
+
+void fft() {
+  for (int i = 1, j = 0; i < N; i++) {                // ordena con los bits al revés
+    int b = N / 2;
+    for (; j & b; b >>= 1) j ^= b;
+    j ^= b;
+    if (i < j) { float t = re[i]; re[i] = re[j]; re[j] = t; }
+  }
+  for (int largo = 2; largo <= N; largo *= 2) {       // y combina de a pares
+    float ang = -2 * PI / largo, wr = cos(ang), wi = sin(ang), cr = 1, ci = 0;
+    for (int k = 0; k < largo / 2; k++) {
+      for (int i = k; i < N; i += largo) {
+        int j = i + largo / 2;
+        float xr = re[j] * cr - im[j] * ci, xi = re[j] * ci + im[j] * cr;
+        re[j] = re[i] - xr;
+        im[j] = im[i] - xi;
+        re[i] += xr;
+        im[i] += xi;
+      }
+      float t = cr * wr - ci * wi;
+      ci = cr * wi + ci * wr;
+      cr = t;
+    }
+  }
+}
+
+void setup() {
+  matriz.begin();
+  matriz.setBrightness(BRILLO);
+  matriz.show();
+  ADMUX = bit(REFS0);
+  ADCSRA = bit(ADEN) | bit(ADSC) | bit(ADATE) | bit(ADIE) | 7;   // 9615 muestras por segundo
+}
+
+void loop() {
+  lleva = 0;
+  while (lleva < N) delay(1);                         // 13 ms de sonido
+
+  float media = 0;
+  for (int i = 0; i < N; i++) media += re[i] / N;
+  for (int i = 0; i < N; i++) {
+    re[i] = (re[i] - media) * (0.5 - 0.5 * cos(2 * PI * i / N));   // ventana de Hann
+    im[i] = 0;
+  }
+  fft();
+
+  int k = 1;
+  matriz.clear();
+  for (int c = 0; c < 8; c++) {
+    float mayor = 0;
+    for (; k <= HASTA[c]; k++) mayor = max(mayor, sqrt(re[k] * re[k] + im[k] * im[k]));
+    float db = 20 * log10(mayor / 10000 + 0.00001);   // 0 dB: el máximo que cabe
+    float leds = constrain((db + 32) / 4, 0, 8);      // un LED cada 4 dB
+    altura[c] = max(leds, altura[c] - 0.9);           // sube de golpe, cae suave
+    for (int y = 0; y < (int)altura[c]; y++)
+      matriz.setPixelColor((7 - y) * 8 + c, matriz.ColorHSV(21845 - y * 3000));   // de verde a rojo
+  }
+  matriz.show();
+}
+`, TANPURA = `// Tanpura electrónica: cuatro cuerdas en afinación justa
+// Botón corto: Pa, Ma o Ni. Mantenido: pausa. Con el botón apretado, la perilla de Sa afina fino
+const int SA = A0, TEMPO = A1, VOLUMEN = A2, BOTON = 2, SALIDA = 9;
+const float MUESTREO = 16000000.0 / 488 / 2;           // 16 393 por segundo
+const float DO3 = 130.8128;
+const float PRIMERA[] = {3.0 / 4, 2.0 / 3, 15.0 / 16};  // Pa, Ma y Ni, en la octava de abajo
+
+char dulce[256], brillante[256];                       // un ciclo de cada timbre
+volatile unsigned long fase[4], paso[4];
+volatile byte suave[4], brillo[4];                     // cuánto lleva cada cuerda de cada timbre
+float fuerza[4], abre[4];
+float sa = 0, volumen = 0, maestro = 0, fino = 0;
+int primera = 0, cual = 3, saAntes = -99;
+bool sonando = true, antes = HIGH, largo = false;
+unsigned long pulso = 0, tic = 0, apretado = 0;
+
+ISR(TIMER1_OVF_vect) {                                 // 32 787 veces por segundo
+  static bool par = false;
+  par = !par;
+  if (par) return;                                     // una muestra cada dos
+  int suma = 0;
+  for (byte i = 0; i < 4; i++) {
+    fase[i] += paso[i];
+    byte k = fase[i] >> 24;
+    suma += (dulce[k] * suave[i] + brillante[k] * brillo[i]) >> 8;
+  }
+  OCR1A = constrain(244 + suma, 1, 486);
+}
+
+void afinar() {
+  float f[] = {sa * PRIMERA[primera], sa, sa, sa / 2};
+  for (int i = 0; i < 4; i++) {
+    unsigned long p = f[i] * 4294967296.0 / MUESTREO;
+    noInterrupts();
+    paso[i] = p;
+    interrupts();
+  }
+  noInterrupts();                                      // razones exactas, sin redondeo de float
+  unsigned long base = paso[1] / 48 * 48;
+  paso[1] = paso[2] = base;
+  paso[3] = base / 2;
+  if (primera == 0) paso[0] = base / 4 * 3;
+  if (primera == 1) paso[0] = base / 3 * 2;
+  if (primera == 2) paso[0] = base / 16 * 15;
+  interrupts();
+}
+
+void leerBoton() {
+  bool ahora = digitalRead(BOTON);
+  if (ahora == LOW && antes == HIGH) { apretado = millis(); largo = false; }
+  if (ahora == LOW && !largo && millis() - apretado > 900) { largo = true; sonando = !sonando; }
+  if (ahora == HIGH && antes == LOW && !largo && millis() - apretado > 30) { primera = (primera + 1) % 3; afinar(); }
+  antes = ahora;
+}
+
+void leerPerillas() {
+  int v = analogRead(SA);
+  if (abs(v - saAntes) > 5) {
+    saAntes = v;
+    if (antes == LOW) { fino = map(v, 0, 1023, -50, 50); largo = true; }   // centésimas
+    int nota = constrain(v * 12L / 1024, 0, 11);
+    if (antes == HIGH || sa == 0) sa = DO3 * pow(2, nota / 12.0);
+    sa = DO3 * pow(2, (round(12 * log(sa / DO3) / log(2)) + fino / 100) / 12.0);
+    afinar();
+  }
+  volumen = analogRead(VOLUMEN) / 1023.0;
+}
+
+void setup() {
+  pinMode(BOTON, INPUT_PULLUP);
+  pinMode(SALIDA, OUTPUT);
+  for (int i = 0; i < 256; i++) {                      // timbres por suma de armónicos
+    float x = 2 * PI * i / 256, a = 0, b = 0;
+    for (int k = 1; k <= 3; k++) a += sin(k * x) / (k * k);
+    for (int k = 2; k <= 11; k++) b += sin(k * x + k) / sqrt(k);
+    dulce[i] = 82 * a;
+    brillante[i] = 26 * b;
+  }
+  leerPerillas();
+  noInterrupts();
+  TCCR1A = bit(COM1A1) | bit(WGM11);                   // PWM rápido con tope en ICR1
+  TCCR1B = bit(WGM13) | bit(WGM12) | bit(CS10);
+  ICR1 = 487;
+  OCR1A = 244;
+  TIMSK1 = bit(TOIE1);
+  interrupts();
+}
+
+void loop() {
+  if (millis() - tic < 8) return;                      // 125 veces por segundo
+  tic = millis();
+  leerBoton();
+  leerPerillas();
+
+  unsigned long entre = map(analogRead(TEMPO), 0, 1023, 1400, 400);
+  if (sonando && millis() - pulso >= entre) {          // pulsa la que sigue
+    pulso = millis();
+    cual = (cual + 1) % 4;
+    fuerza[cual] = 1;
+    abre[cual] = 0;
+  }
+  float meta = sonando ? volumen * volumen : 0;
+  maestro += (meta - maestro) * 0.03;                  // parte y termina suave
+
+  for (int i = 0; i < 4; i++) {
+    fuerza[i] *= 0.9965;                               // la cuerda se apaga en unos segundos
+    abre[i] += (1 - abre[i]) * 0.02;                   // y sus armónicos se abren: el jawari
+    float d = maestro * fuerza[i] * 150, b = maestro * fuerza[i] * abre[i] * 190;
+    suave[i] += constrain(d - suave[i], -6, 6);        // sin escalones: así no hay clics
+    brillo[i] += constrain(b - brillo[i], -6, 6);
+  }
+}
+`;
+
   return [
     {
       n: 51, id: "teclado", t: "Teclado sintetizador", placa: 830,
@@ -679,6 +868,73 @@ void loop() {
       prueba: [
         { t: "Cambia la autocorrelación por contar cruces por cero, y toca la cuerda más grave.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("frecuencia = medir();", "frecuencia = cruces();")); b.avanzar(100); const p = b.parte("m1"); p.c.tecla(p, b, "0", true); } },
         { t: "Con el tono puro, contar cruces sí funciona. Prueba con el mismo programa.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("frecuencia = medir();", "frecuencia = cruces();")); b.avanzar(100); const p = b.parte("m1"); p.o.puro = true; p.c.tecla(p, b, "0", true); } },
+      ],
+    },
+    {
+      n: 57, id: "espectro", t: "Analizador de espectro", placa: 400,
+      o: "Mira de qué frecuencias está hecho un sonido, en una matriz de 64 LEDs.",
+      partes: [["u1", "uno", {}], ["m1", "tono", { x: 0.561, vol: 0.7 }], ["w1", "ws2812", { lado: 8 }], ["f1", "fuente", { volt: 5, max: 4 }], ["q1", "max4466", {}], ["r1", "resistencia", { ohm: 330 }], ["c1", "electrolitico", { f: 1000e-6 }]],
+      montaje: { r1: "c4 c8", q1: "d16", c1: "A+11 A-11" }, ritmos: [1],
+      cables: [["f1.+", "A+1", "rojo"], ["f1.-", "A-1", "negro"], ["w1.5V", "A+3", "rojo"], ["w1.GND", "A-3", "negro"], ["u1.GND", "A-5", "negro"], ["u1.6", "a4", "verde"], ["a8", "w1.DIN", "verde"], ["u1.5V", "a16", "rojo"], ["u1.GND2", "a17", "negro"], ["u1.A0", "a18", "naranjo"]],
+      sketch: ESPECTRO,
+      acciones: [{ t: "Tono o acorde", dice: "Cambió el sonido.", hace: (b) => { const { o } = b.parte("m1"); o.acorde = !o.acorde; } }],
+      dato(b) { const p = b.parte("m1"), f = p.c.frec(p), fs = 9615.4, a = Math.abs(f - fs * Math.round(f / fs)); return `Suenan ${coma(f)} Hz. ${f > fs / 2 ? `Está sobre la mitad del muestreo, y aparece como si fueran ${coma(a)} Hz. ` : ""}La matriz pide ${amps(b.parte("w1").m ? b.parte("w1").m.i : 0)}`; },
+      mide(b) { const p = b.parte("m1"), w = b.parte("w1"), f = p.c.frec(p), q = estable(b, "tono57", `${p.o.x}|${p.o.vol}|${p.o.acorde}`); if (!corre(b) || !w.s.px || q < 0.45 || p.o.acorde || w.s.version === b.v57) return; b.v57 = w.s.version; const h = Array(8).fill(0); for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) if (w.s.px[(y * 8 + x) * 3] + w.s.px[(y * 8 + x) * 3 + 1] + w.s.px[(y * 8 + x) * 3 + 2]) h[x]++; const l = h.map((v, i) => (v ? i : -1)).filter((i) => i >= 0), k = f / 75.12, meta = [1.5, 2.5, 4.5, 7.5, 11.5, 19.5, 33.5, 64].findIndex((x) => k < x); if (f < 4800 && h.every((v, i) => i === meta || v < h[meta])) vio(b, `b${meta}`); if (l.length === 1 && l[0] === 5 && Math.abs(f - 1000) < 30) vio(b, "mil"); if (visto(b, "b5") && w.s.mayor < 1) vio(b, "corriente"); },
+      revision: [
+        { t: "Un tono de 1000 Hz enciende su columna, y ninguna otra", ve: (b) => visto(b, "mil") },
+        { t: "Al subir el tono, la columna más alta recorre las ocho en orden", ve: (b) => [0, 1, 2, 3, 4, 5, 6, 7].every((k) => visto(b, `b${k}`)), d: (b) => { const n = [0, 1, 2, 3, 4, 5, 6, 7].filter((k) => visto(b, `b${k}`)).length; return n ? `${n} de 8` : ""; } },
+        { t: "La matriz nunca pide más de 1 A", ve: (b) => visto(b, "corriente"), d: (b) => (b.parte("w1").s.mayor ? amps(b.parte("w1").s.mayor) : "") },
+        { t: "330 Ω en la línea de datos y 1000 µF en la alimentación", ok: (b) => { const w = [b.nodo("w1.5V"), b.nodo("w1.GND")], c = [b.nodo("c1.+"), b.nodo("c1.-")], r = [b.nodo("r1.1"), b.nodo("r1.2")]; return b.parte("c1").o.f >= 4.7e-4 && c[0] !== undefined && c[0] === w[0] && c[1] === w[1] && r.includes(b.nodo("u1.6")) && r.includes(b.nodo("w1.DIN")) && b.nodo("u1.6") !== b.nodo("w1.DIN"); } },
+      ],
+      guion(b) { [75, 150, 275, 450, 720, 1000, 2000, 3600].forEach((f) => { b.girar("m1", "x", Math.log(f / 60) / Math.log(150)); b.avanzar(720); }); },
+      onda: { titulo: "Lo que entra al micrófono", ventana: 0.013, rango: [0, 5.2], u: "V", canales: [{ t: "Salida del micrófono", v: (b) => { const q = b.parte("q1"); return q.i ? q.c.senal(q, b, b.t) : 0; } }] },
+      ideas: [
+        "La transformada de Fourier pregunta cuánto se parece el sonido a cada tono puro. La versión rápida, FFT, hace en 448 cuentas dobles lo que a mano pediría 16 384.",
+        "Con 128 muestras a 9615 por segundo, cada casilla cubre 75 Hz.",
+        "El trozo de sonido se corta en cualquier parte, y ese corte parece un ruido que no existe. La ventana de Hann apaga los bordes, y el tono queda en su lugar.",
+        "El oído agrupa por octavas. Por eso las columnas de la derecha juntan muchas más casillas.",
+        "Sobre la mitad del muestreo, el conversor se confunde: un tono de 8600 Hz se ve igual que uno de 1000. Se evita con un filtro antes del conversor.",
+        "64 LEDs en blanco pleno piden cerca de 3,8 A. Por eso llevan su propia fuente, y el programa limita el brillo.",
+      ],
+      prueba: [
+        { t: "Sube el tono a 8600 Hz. Se enciende la columna de los 1000.", hace: (b) => { b.avanzar(50); b.girar("m1", "x", Math.log(8615 / 60) / Math.log(150)); } },
+        { t: "Quita la ventana de Hann, con un tono entre dos casillas. Se ensucian las columnas vecinas.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("0.5 - 0.5 * cos(2 * PI * i / N)", "0.5")); b.girar("m1", "x", Math.log(1015 / 60) / Math.log(150)); b.girar("m1", "vol", 1); } },
+        { t: "Pon todo en blanco, con el brillo al máximo, y mira la corriente.", hace: (b) => { micro(b).cargar(`#include <Adafruit_NeoPixel.h>\nAdafruit_NeoPixel matriz(64, 6, NEO_GRB + NEO_KHZ800);\n\nvoid setup() {\n  matriz.begin();\n  matriz.fill(matriz.Color(255, 255, 255));\n  matriz.show();\n}\n\nvoid loop() {\n}\n`); } },
+      ],
+    },
+    {
+      n: 58, id: "tanpura", t: "Tanpura electrónica", placa: 400,
+      o: "Sostén un bordón en afinación justa, para cantar o meditar sobre él.",
+      partes: [["u1", "uno", {}], ["a1", "pam8403", {}], ["k1", "parlante", { watts: 3, gana: 0.3 }], ["p1", "potenciometro", { ohm: 10e3, pos: 0.04, rotulo: "Sa" }], ["p2", "potenciometro", { ohm: 10e3, pos: 0.5, rotulo: "Tempo" }], ["p3", "potenciometro", { ohm: 10e3, pos: 0.7, rotulo: "Volumen" }], ["s1", "pulsador", { rotulo: "Pa, Ma o Ni. Mantener: pausa", rebota: true }], ["r1", "resistencia", { ohm: 270 }], ["c1", "ceramico", { f: 100e-9, escala: 0.02 }]],
+      montaje: { p1: "c3", p2: "c9", p3: "c15", s1: "e22", r1: "g5 g9", c1: "h9 h12" }, ritmos: [1],
+      cables: [["u1.5V", "A+1", "rojo"], ["u1.GND", "A-1", "negro"], ["A+25", "B+25", "rojo"], ["A-25", "B-25", "negro"], ["u1.9", "j5", "verde"], ["j12", "A-10", "negro"], ["a1.IN", "j9", "verde"], ["a1.GND", "A-2", "negro"], ["a1.5V", "A+2", "rojo"], ["a1.OUT+", "k1.+", "rojo"], ["a1.OUT-", "k1.-", "negro"], ["a3", "B-2", "negro"], ["u1.A0", "a5", "naranjo"], ["a7", "B+5", "rojo"], ["a9", "B-7", "negro"], ["u1.A1", "a11", "naranjo"], ["a13", "B+11", "rojo"], ["a15", "B-12", "negro"], ["u1.A2", "a17", "naranjo"], ["a19", "B+16", "rojo"], ["u1.2", "a22", "blanco"], ["a24", "B-19", "negro"]],
+      sketch: TANPURA,
+      dato(b) { const m = micro(b), s = m.ver("sa"); return s ? `Sa en ${coma(s, 2)} Hz, ${nombre(s)}. Primera cuerda: ${["Pa, 3:2", "Ma, 4:3", "Ni, 15:8"][m.ver("primera")]}, ${coma(s * [3 / 4, 2 / 3, 15 / 16][m.ver("primera")], 2)} Hz. ${m.ver("sonando") ? "Sonando" : "En pausa"}` : ""; },
+      mide(b) {
+        const m = micro(b), k = b.parte("k1").s, P = m.ver("paso"), ps = [1, 2, 3].map((i) => b.parte(`p${i}`).o.pos), q = estable(b, "p58", ps.join()); if (!corre(b) || !P) return; const S = b.s58 && b.s58.v === b.version && b.s58.t0 === m.t0 ? b.s58 : (b.s58 = { v: b.version, t0: m.t0, orden: [] }), c = m.ver("cual"), rms = Math.sqrt(k.rms || 0);
+        if (c !== S.c) { S.c = c; S.orden.push([c, b.t]); if (S.orden.length > 6) S.orden.shift(); } const r = [0, 2, 3].map((i) => P[i] / P[1]), prim = [3 / 4, 2 / 3, 15 / 16][m.ver("primera")], justas = Math.abs(r[0] / prim - 1) < 1e-6 && Math.abs(r[1] - 1) < 1e-6 && Math.abs(r[2] - 0.5) < 1e-6; if (rms > 0.05 && q > 0.3) { if (justas && S.orden.length > 4 && S.orden.every((x, i) => !i || x[0] === (S.orden[i - 1][0] + 1) % 4)) vio(b, "cuerdas"); if (justas) vio(b, `f${m.ver("primera")}`); if (Math.abs(cent(m.ver("sa"), 130.8128 * 2 ** (Math.min(11, Math.floor(ps[0] * 12)) / 12))) < 1) vio(b, ps[0] < 0.3 ? "grave" : ps[0] > 0.6 ? "aguda" : "media"); }
+        if (S.orden.length > 2) { const d = S.orden[S.orden.length - 1][1] - S.orden[S.orden.length - 2][1]; if (q > d + 0.1) { if (ps[1] < 0.2 && d > 1) vio(b, "lento"); if (ps[1] > 0.45 && d < 0.95) vio(b, "rapido"); } } S.techo = Math.max((S.techo || 0) * 0.9995, rms); if (m.ver("sonando") === false && S.techo > 0.03 && rms < 0.004) vio(b, "fin"); if (visto(b, "cuerdas") && ps[2] < 0.05 && q > 0.8 && rms < 0.01) vio(b, "vol");
+      },
+      revision: [
+        { t: "Las cuatro cuerdas suenan en orden, con razones exactas: 3:2 y 2:1", ve: (b) => visto(b, "cuerdas") },
+        { t: "El botón cambia la primera cuerda: Pa, Ma o Ni", ve: (b) => visto(b, "f0", "f1", "f2") },
+        { t: "La perilla de Sa recorre de Do a Si", ve: (b) => visto(b, "grave", "aguda") },
+        { t: "El tempo y el volumen responden", ve: (b) => visto(b, "lento", "rapido", "vol") },
+        { t: "Al mantener el botón se apaga de a poco, hasta el silencio", ve: (b) => visto(b, "fin") },
+      ],
+      guion(b) { b.avanzar(4300); [0, 1].forEach(() => { b.mover("s1", true); b.avanzar(80); b.mover("s1", false); b.avanzar(500); }); b.mover("p1", 0.8); b.mover("p2", 0.1); b.avanzar(3400); b.mover("p3", 0); b.avanzar(1400); b.mover("p3", 0.7); b.avanzar(500); b.mover("s1", true); b.avanzar(1100); b.mover("s1", false); b.avanzar(2600); },
+      onda: { titulo: "Lo que recibe el parlante", ventana: 0.05, rango: [-3, 3], u: "V", canales: [{ t: "Entre OUT+ y OUT−", v: (b) => b.v("k1.+", "k1.-") ?? 0 }] },
+      ideas: [
+        "La tanpura no toca melodía: sostiene la tónica, Sa, para que la voz tenga dónde apoyarse. Se pulsa en el orden Pa, Sa, Sa y Sa grave, sin detenerse.",
+        "La quinta justa es 3:2 exacta. La del piano, con temperamento igual, queda 2 centésimas más baja. Suena parecida, pero contra el Sa bate lento, como si respirara.",
+        "Algunos ragas no usan Pa. Entonces la primera cuerda se afina en Ma, 4:3, o en Ni, 15:8.",
+        "El zumbido vivo sale del puente, el jawari: la cuerda lo roza y los armónicos agudos se abren después del pulso. Aquí cada cuerda mezcla dos timbres, y el brillante crece mientras el dulce se apaga.",
+        "El sonido se arma 16 393 veces por segundo dentro de una interrupción. El pin 9 entrega un PWM de 32 kHz, y el filtro de 270 Ω y 100 nF deja pasar solo el audio.",
+        "Cada cuerda lleva un contador de 32 bits que da la vuelta solo. No hay nada que se llene ni se corte: puede sonar mientras dure la práctica.",
+      ],
+      prueba: [
+        { t: "Afina la quinta temperada: cambia 3.0 / 4 por pow(2, -5 / 12.0). Escucha el batido.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("3.0 / 4", "pow(2, -5 / 12.0)")); } },
+        { t: "Saca el condensador de 100 nF. Vuelve el silbido del PWM.", hace: (b) => { b.quitarParte("c1"); } },
       ],
     },
   ];

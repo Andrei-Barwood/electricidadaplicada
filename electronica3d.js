@@ -153,6 +153,9 @@ const Electronica3D = (() => {
     mcp6002(p, m) { return MODELOS.chip(p, m); },
     max4466(p, { k, q: [a, g0, o] }) { const g = k.grupo(k.bloque(k.mat("#1f4f9e", 0, 0.5), 5.2, 6, 0.5, 0, 4.4, -0.4), k.cilindro(k.M.gris, 1.8, 1.4, 0, 5, 0.4), [-1, 0, 1].map((x) => k.bloque(k.M.pata, 0.2, 2.6, 0.2, x, 0.4, 0))); g.children[1].rotation.x = Math.PI / 2; g.position.set(g0.x, CARA, g0.z); g.rotation.y = -Math.atan2(o.z - a.z, o.x - a.x); return { grupo: g }; },
     cuerda(p, m) { return MODELOS.modulo(p, m, "#8a5a2c"); },
+    ws2812(p, m) { const r = MODELOS.modulo(p, m, "#101116"); return r; },
+    tono(p, m) { return MODELOS.modulo(p, m, "#23344a"); },
+    pam8403(p, m) { return MODELOS.modulo(p, m, "#1f7a48", [[3.8, 2.2, 6.5, 7.7]], 0.6); },
   };
 
   /* ---------- Escena ---------- */

@@ -291,6 +291,19 @@ const PROPIAS = {
     const m = (b) => b.parte("u1").micro, k = (b) => b.parte("m1"), mide = (b, f, puro) => { k(b).o.puro = puro; k(b).c.pulsar(k(b), b, f); b.avanzar(700); return 1200 * Math.log2(m(b).ver("frecuencia") / f); }; const b = armado(p); b.avanzar(150); let peor = 0; for (let f = 80; f <= 1000; f *= 2 ** (5.3 / 12)) [false, true].forEach((puro) => { const c = mide(b, f, puro); peor = Math.max(peor, Math.abs(c)); assert(Math.abs(c) < 3, `${f.toFixed(1)} Hz${puro ? " puro" : ""}: ${c}`); }); k(b).o.ruido = 0.06; [82.4, 196, 440, 880].forEach((f) => { const c = mide(b, f, false); assert(Math.abs(c) < 3, `con ruido ${f}: ${c}`); });
     let q = experimento(p, 0, 900); assert(m(q).ver("frecuencia") > 1.6 * k(q).s.f, `cruces: ${m(q).ver("frecuencia")}`); q = experimento(p, 1, 900); entre(m(q).ver("frecuencia") / k(q).s.f, 0.97, 1.03, "tono puro");
   },
+  57(p) {
+    const col = (b) => { const { px } = b.parte("w1").s, h = Array(8).fill(0); for (let i = 0; i < 64; i++) if (px[i * 3] + px[i * 3 + 1] + px[i * 3 + 2]) h[i % 8]++; return h; }, x = (f) => Math.log(f / 60) / Math.log(150); let b = armado(p); b.girar("m1", "x", x(1000)); b.avanzar(900); const c = col(b); assert(c[5] >= 5 && c.filter(Boolean).length === 1, `1 kHz: ${c}`); entre(b.parte("w1").m.i, 0.06, 1, "corriente");
+    b = experimento(p, 0, 900); const a = col(b); assert(a[5] >= 5, `el tono falso: ${a}`); b = experimento(p, 1, 900); assert(col(b).filter(Boolean).length > 1, `sin ventana: ${col(b)}`); b = experimento(p, 2, 300); entre(b.parte("w1").m.i, 3.5, 4, "blanco pleno");
+  },
+  58(p) {
+    // Energía del audio en una frecuencia, por Goertzel
+    const hay = (b, f) => { const { audio, n } = b.parte("k1").s, N = 16384; let s1 = 0, s2 = 0; const c = 2 * Math.cos((2 * Math.PI * f) / 22050); for (let i = 0; i < N; i++) { const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N), s = audio[(n + i) % N] * w + c * s1 - s2; s2 = s1; s1 = s; } return Math.sqrt(Math.max(0, s1 * s1 + s2 * s2 - c * s1 * s2)) / N; }; let b = armado(p); b.avanzar(4500); const sa = b.parte("u1").micro.ver("sa"), fuera = hay(b, sa * 1.13); [0.75, 1, 0.5].forEach((r) => assert(hay(b, sa * r) > 12 * fuera, `falta la cuerda ${r}: ${hay(b, sa * r)} contra ${fuera}`)); assert.strictEqual(b.parte("u1").micro.periodicas[0].perdidas, 0, "la interrupción alcanza");
+    // Sin clics: la señal nunca salta más de lo que permite su propio contenido
+    let salto = 0; for (let k = 0; k < 6; k++) { b.avanzar(700); const { audio, n } = b.parte("k1").s; for (let i = 1; i < 15000; i++) salto = Math.max(salto, Math.abs(audio[(n + i) % 16384] - audio[(n + i - 1) % 16384])); } assert(salto < 1.1, `salto de ${salto} V entre muestras`);
+    // Una hora después, y justo cuando millis() da la vuelta, sigue igual
+    [3.6e6, 4294967295 - 9e3 - 3.6e6].forEach((ms) => { b.parte("u1").micro.saltoMs += ms; const c0 = b.parte("u1").micro.ver("cual"); b.avanzar(2600); assert(Math.sqrt(b.parte("k1").s.rms) > 0.05, "sigue sonando"); assert.notStrictEqual(b.parte("u1").micro.ver("cual"), undefined); void c0; });
+    b = experimento(p, 0, 300); const P = b.parte("u1").micro.ver("paso"); entre(1200 * Math.log2(P[0] / P[1] / 0.75), 1.9, 2.0, "centésimas entre la justa y la temperada");
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */
