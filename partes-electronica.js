@@ -81,6 +81,8 @@ const PartesElectronica = (() => {
   // Los pines de un microcontrolador: dos interruptores para la salida y su resistencia interna hacia arriba
   function pinesDe(p, n, C, v, g) { const m = p.micro; m.pines.forEach((q) => { const k = n[m.d.pata(q.n)]; if (k === undefined) { q.e = null; return; } q.e = { sube: C.S(v, k, false, 25), baja: C.S(k, g, false, 25), pull: C.S(v, k, false, 36e3), fuga: C.R(k, g, 1e10), media: null }; if (n0Rapido(q.n)) { q.e.media = C.V(k, g, 0, 25); q.e.media.on = false; } if (p.s.rotos[q.n]) { q.e.sube.ron = q.e.baja.ron = 1e8; q.e.pull.ron = 1e8; } m.aplicar(q); }); }
 
+  function cuidarPines(p, dt, b) { const m = p.micro, { s } = p; for (const o of m.oidos) b.oye(o); for (const q of m.pines) if (q.e) { const i = Math.max(Math.abs(q.e.sube.i), Math.abs(q.e.baja.i)); q.i = suave(q.i || 0, i, dt, 0.02); if (q.i > 0.046 && !s.rotos[q.n]) { q.calor = (q.calor || 0) + dt * (q.i / 0.04) ** 2; if (q.calor > 1.2) { s.rotos[q.n] = q.i; q.e.sube.ron = q.e.baja.ron = 1e8; b.cambio(); } } } }
+
   /* ---------- Catálogo ---------- */
 
   const F = (...l) => l.map((x) => (typeof x === "number" ? [x, 0] : x)), DIP = (n) => { const m = n / 2; return Array.from({ length: n }, (_, i) => (i < m ? [i, 0] : [n - 1 - i, -3])); };
@@ -624,7 +626,7 @@ const PartesElectronica = (() => {
       entre(b, p, tipo, x, y, vale = () => true) { const r = (k) => (/\./.test(k) ? b.red(k) : b.red(b.dePata(p, k))), [u, v] = [r(x), r(y)]; return b.puestas.some((q) => { if (q.tipo !== tipo || !q.agujeros || !vale(q.o)) return false; const [a, z] = q.c.patas.map((k) => b.red(q.agujeros[k])); return (a === u && z === v) || (a === v && z === u); }); },
       cristal(p, b) { return this.entre(b, p, "cristal", "9", "10"); }, corre(p, b) { if (!p.o.cargado) return false; if (p.version !== b.version) { p.version = b.version; p.reloj = this.cristal(p, b); } return p.reloj && !(p.s.reinicia > b.t); },
       tras(p, dt, b) {
-        const { s } = p, m = p.micro; p.m = { i: p.e5.i, v: p.e5.v }; for (const o of m.oidos) b.oye(o); for (const q of m.pines) if (q.e) { const i = Math.max(Math.abs(q.e.sube.i), Math.abs(q.e.baja.i)); q.i = suave(q.i || 0, i, dt, 0.02); if (q.i > 0.046 && !s.rotos[q.n]) { q.calor = (q.calor || 0) + dt * (q.i / 0.04) ** 2; if (q.calor > 1.2) { s.rotos[q.n] = q.i; q.e.sube.ron = q.e.baja.ron = 1e8; b.cambio(); } } }
+        const { s } = p; p.m = { i: p.e5.i, v: p.e5.v }; cuidarPines(p, dt, b);
         // RESET trae solo 50 kΩ por dentro: sin su resistencia, cualquier ruido del cableado lo baja
         if (p.firme === undefined && !b.sucio) p.firme = p.n[1] !== undefined && this.entre(b, p, "resistencia", "1", "7", (o) => o.ohm <= 22e3); if (!p.firme && p.o.cargado && p.m.v > 3) { if (s.toca === undefined || b.t > s.toca) { if (s.toca !== undefined) { s.reinicia = b.t + 0.03; s.solo = (s.solo || 0) + 1; } s.azar = ((s.azar || 331) * 48271) % 2147483647; s.toca = b.t + 0.25 + (s.azar / 2147483647) * 0.9; } }
       },
@@ -653,6 +655,34 @@ const PartesElectronica = (() => {
     },
     // Dos manos sobre dos sensores de luz. 0 es la mano lejos y 1 tapando
     manos: { nombre: () => "tus manos", patas: [], mesa: { w: 30, h: 14, altura: 0.6, bornes: [] }, armar() {}, tras(p) { p.m = { i: 0, v: 0 }; }, lecturas: () => [], ajustar(p, b) { b.puestas.forEach((q) => { if (q.o.sombra && q.e) q.c.ajustar(q, b); }); }, giros: () => [{ clave: "a", texto: "Mano de la altura", min: 0, max: 1, paso: 0.01, dice: (v) => `${Math.round(30 - 28 * v)} cm` }, { clave: "b", texto: "Mano del volumen", min: 0, max: 1, paso: 0.01, dice: (v) => `${Math.round(30 - 28 * v)} cm` }], toma(p, x, y) { p.s.cual = x < 15 ? "a" : "b"; return y > 1; }, arrastra(p, b, x, y) { b.girar(p.id, p.s.cual, Math.max(0, Math.min(1, (y - 2.5) / 7.5))); } },
+    // Ocho potenciómetros de 10 kΩ en un panel, con sus extremos ya unidos a + y −
+    panel8: {
+      nombre: () => "panel de 8 perillas", patas: ["+", "-", ...Array.from({ length: 8 }, (_, i) => `W${i + 1}`)], mesa: { w: 34, h: 12, altura: 1.4, paso: 1, bornes: [[1.5, 10.8], [4, 10.8], ...Array.from({ length: 8 }, (_, i) => [7 + i * 3.4, 10.8])] },
+      armar(p, n, C) { p.ref = n["-"]; p.r = Array.from({ length: 8 }, (_, i) => [C.R(n["+"], n[`W${i + 1}`], 1), C.R(n[`W${i + 1}`], n["-"], 1)]); this.ajustar(p); }, ajustar(p) { p.r.forEach(([a, z], i) => { const v = p.o[`p${i + 1}`] ?? 0.5; a.ohm = Math.max(5, 1e4 * (1 - v)); z.ohm = Math.max(5, 1e4 * v); }); }, tras(p) { p.m = { i: p.r.reduce((s, [a]) => s + a.i, 0), v: p.r[0][0].v + p.r[0][1].v }; },
+      giros: (p) => Array.from({ length: 8 }, (_, i) => ({ clave: `p${i + 1}`, texto: `${p.o.rotulo || "Perilla"} ${i + 1}`, min: 0, max: 1, paso: 0.01, dice: (v) => `${Math.round(v * 100)} %` })), toma(p, x, y) { const k = Math.floor((x - 5.3) / 3.4); if (k < 0 || k > 7 || y > 8.6) return false; p.s.cual = k; return true; }, arrastra(p, b, x, y) { b.girar(p.id, `p${p.s.cual + 1}`, Math.max(0, Math.min(1, 1 - (y - 1) / 6.6))); }, lecturas: (p) => [["Alimentación", volts(p.m.v)]],
+    },
+    // Interruptor analógico de 8 a 1. A, B y C eligen cuál entrada queda unida a la común, con unos 120 Ω
+    cd4051: {
+      nombre: () => "CD4051", patas: Array.from({ length: 16 }, (_, i) => String(i + 1)), textos: { 1: "X4", 2: "X6", 3: "común", 4: "X7", 5: "X5", 6: "INH", 7: "VEE", 8: "VSS", 9: "C", 10: "B", 11: "A", 12: "X3", 13: "X0", 14: "X1", 15: "X2", 16: "VDD" }, huella: DIP(16), marco: [0.7, 0.4], X: [13, 14, 15, 12, 1, 5, 2, 4],
+      armar(p, n, C) { const g = n[8]; p.ref = g; p.i = C.R(n[16], g, p.dano ? 100 : 1e6); C.R(n[7], g, 1e9); p.x = this.X.map((k) => C.S(n[3], n[k], false, 120)); [6, 9, 10, 11].forEach((k) => C.R(n[k], g, 1e10)); },
+      evaluar(p, b) { const { n } = p, x = b.C.x, v = x[n[16]] - x[n[8]], l = (k) => leer(b, n[k], n[8], n[16]).nivel, viva = !p.dano && v > 3 && Math.abs(x[n[7]] - x[n[8]]) < 0.3 && !b.alAire(n[7]), cual = viva && !l(6) ? l(11) | (l(10) << 1) | (l(9) << 2) : -1; if (cual === p.s.cual && p.x[0].listo) return false; p.s.cual = cual; p.x.forEach((s, i) => { s.on = i === cual; s.listo = true; }); return true; },
+      tras(p) { p.m = { i: p.i.i, v: p.i.v }; }, porPata: () => ({}), lecturas: (p) => [["Alimentación", volts(p.m.v)], ["Unida a la común", p.s.cual >= 0 ? `X${p.s.cual}` : "ninguna"]],
+    },
+    barra8: {
+      nombre: () => "8 LEDs con 1 kΩ", patas: [...Array.from({ length: 8 }, (_, i) => String(i + 1)), "GND"], textos: { GND: "tierra" }, mesa: { w: 30, h: 6, altura: 1.2, paso: 1, bornes: [...Array.from({ length: 8 }, (_, i) => [3 + i * 3.1, 4.9]), [27.6, 4.9]] },
+      armar(p, n, C) { p.ref = n.GND; p.d = Array.from({ length: 8 }, (_, i) => { const m = C.nodo(); C.R(n[i + 1], m, 1000); return C.D(m, n.GND, curvaLed(LEDS.rojo[0])); }); }, tras(p, dt) { const { s } = p; s.luz = s.luz || Array(8).fill(0); let i = 0; p.d.forEach((d, k) => { i += d.i; s.luz[k] = suave(s.luz[k], Math.max(0, d.i) / 0.003, dt, 0.006); }); p.m = { i, v: 0 }; }, porPata: (p) => ({ ...Object.fromEntries(p.d.map((d, i) => [i + 1, d.i])), GND: -p.m.i }), lecturas: (p) => [["Corriente total", amps(p.m.i)]],
+    },
+    promicro: {
+      nombre: () => "Arduino Pro Micro", micro: "promicro", patas: ["TX", "RX", "GND", "GND2", "2", "3", "4", "5", "6", "7", "8", "9", "RAW", "GND3", "RST", "VCC", "A3", "A2", "A1", "A0", "15", "14", "16", "10"], textos: { TX: "pin 1", RX: "pin 0", VCC: "5 V", RAW: "5 V del USB" }, huella: Array.from({ length: 24 }, (_, i) => (i < 12 ? [i, 0] : [i - 12, -6])), marco: [0.8, 0.6], alto: 1, siempre: ["GND", "VCC"], unidas: [["GND", "GND2", "GND3"]],
+      armar(p, n, C) { const g = n.GND, v = n.VCC; n["5V"] = v; p.ref = g; p.s.rotos = p.s.rotos || {}; p.e5 = C.V(v, g, 5, 0.3); p.e5.on = !p.o.apagada; C.R(v, g, 250); if (n.RAW !== undefined) C.R(n.RAW, v, 0.5); pinesDe(p, n, C, v, g); }, evaluar(p) { if (p.micro.vigila.size) p.micro.vigilar(); return false; }, tras(p, dt, b) { p.m = { i: -p.e5.i, v: p.e5.v }; cuidarPines(p, dt, b); },
+      ajustar(p) { p.e5.on = !p.o.apagada; }, mando: { tipo: "llave", clave: "apagada", textos: ["USB conectado", "USB desconectado"] }, falla: (p) => (p.m.i > 0.5 ? { t: "El USB está en corto.", c: "Los 5 V llegan a tierra con muy poca resistencia." } : null), porPata: () => ({}), lecturas: (p) => [["Consumo", amps(p.m.i)], ["Salida de 5 V", volts(p.m.v)]],
+    },
+    // El computador al otro lado del USB: recibe los mensajes MIDI, los anota y suena con ellos
+    daw: {
+      nombre: () => "computador con MIDI", patas: [], mesa: { w: 30, h: 15, altura: 1, bornes: [] }, armar(p) { const { s } = p; s.log = s.log || []; s.notas = s.notas || {}; s.cc = s.cc || {}; s.n = s.n || 0; }, sonoro: true, tras(p) { p.m = { i: 0, v: 0 }; },
+      midi(p, b, [, st, d1, d2], t) { const { s } = p, k = st >> 4; s.n++; s.log.push({ t, b: [st, d1, d2] }); if (s.log.length > 200) s.log.shift(); s.version = (s.version || 0) + 1; if (k === 9 && d2) { s.notas[d1] = d2; s.on = (s.on || 0) + 1; } else if (k === 8 || (k === 9 && !d2)) { if (s.notas[d1]) s.off = (s.off || 0) + 1; delete s.notas[d1]; } else if (k === 11) { if (d1 === 123 || d1 === 120) s.notas = {}; else s.cc[d1] = d2; } if (typeof Laboratorio !== "undefined" && Laboratorio.b === b && Laboratorio.alMidi) Laboratorio.alMidi([st, d1, d2]); },
+      suena: (p) => Object.entries(p.s.notas || {}).map(([n, v]) => ({ k: n, f: 440 * 2 ** ((n - 69) / 12), vol: 0.5 * (v / 127) * ((p.s.cc[7] ?? 100) / 127), forma: "triangle" })), lecturas: (p) => [["Mensajes", String(p.s.n)], ["Notas encendidas", Object.keys(p.s.notas).join(", ") || "ninguna"]],
+    },
   };
 
   // El de cuatro dígitos comparte los segmentos: cambia solo la forma y qué pata es cada cosa

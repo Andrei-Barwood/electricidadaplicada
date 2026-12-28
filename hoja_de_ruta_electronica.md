@@ -76,7 +76,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 51. Teclado sintetizador | Leer muchas teclas y afinar. |
 | [x] | 52. Theremin óptico | Pasar de un sensor a una altura musical. |
 | [ ] | 53. Secuenciador de 8 pasos | Mantener un pulso firme. |
-| [ ] | 54. Controlador MIDI USB | Hablar con un DAW. |
+| [x] | 54. Controlador MIDI USB | Hablar con un DAW. |
 | [ ] | 55. Generador de funciones R-2R | Construir un convertidor digital a analógico. |
 | [ ] | 56. Afinador cromático | Encontrar la frecuencia de un sonido. |
 | [ ] | 57. Analizador de espectro | Ver un sonido por frecuencias. |
@@ -2423,3 +2423,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 50 | Integrado suelto con fusibles, bootloader por ISP, carga por serie con DTR y fallas por diagnosticar | El programa ArduinoISP va en versión corta |
 | 51 | Escalera de 13 teclas en un pin, temporizador 1 con menos de 2 centésimas de error, y se toca desde el computador | Nada |
 | 52 | Manos que se arrastran, altura exponencial, calibración, escalas y portamento | Nada |
+| 54 | Pro Micro con MIDIUSB, histéresis, pánico, monitor con bits y salida a un DAW con Web MIDI | La salida a un DAW real no se probó: aquí no hay puertos MIDI |

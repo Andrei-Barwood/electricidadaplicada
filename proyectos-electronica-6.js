@@ -7,6 +7,182 @@ const ProyectosElectronica6 = (() => {
 
   const TECLAS51 = ["Do", "Do♯", "Re", "Re♯", "Mi", "Fa", "Fa♯", "Sol", "Sol♯", "La", "La♯", "Si", "Do alto"], riel830 = (x) => x - 2 - Math.floor((x - 3) / 6);
 
+  const MODOS53 = [[0, 2, 4, 5, 7, 9, 11], [0, 2, 3, 5, 7, 8, 10], [0, 2, 3, 5, 7, 9, 10], [0, 1, 3, 5, 7, 8, 10], [0, 2, 4, 6, 7, 9, 11], [0, 2, 4, 5, 7, 9, 10]];
+  const SECUENCIADOR = `// Secuenciador de 8 pasos con pulso firme
+// Por el monitor: m cambia el modo, s cambia el swing
+#include <EEPROM.h>
+
+const int ELIGE[] = {2, 3, 4};             // A, B y C del CD4051
+const int BOTON = 5, DATO = 6, RETEN = 7, RELOJ = 8, SALIDA = 9;
+const float DO4 = 261.63;
+const byte MODOS[6][7] = {                 // semitonos desde la tónica
+  {0, 2, 4, 5, 7, 9, 11},                  // mayor
+  {0, 2, 3, 5, 7, 8, 10},                  // menor
+  {0, 2, 3, 5, 7, 9, 10},                  // dórico
+  {0, 1, 3, 5, 7, 8, 10},                  // frigio
+  {0, 2, 4, 6, 7, 9, 11},                  // lidio
+  {0, 2, 4, 5, 7, 9, 10}                   // mixolidio
+};
+
+int patron[8], perilla[8];                 // lo que suena, y dónde quedó cada perilla
+int modo = 0, swing = 50, paso = 7, cual = 0, tempo = -99;
+float bpm = 120;
+bool andando = true, larga = false, antes = HIGH;
+unsigned long proximo = 0, corte = 0, apretado = 0;
+int porGuardar = -1;                       // byte que toca escribir en la EEPROM
+
+void sonar(float f) {
+  OCR1A = round(16000000.0 / (2 * f)) - 1;
+  TCCR1B = bit(WGM12) | bit(CS10);
+  TCCR1A = bit(COM1A0);
+}
+
+void callar() {
+  TCCR1A = 0;
+  digitalWrite(SALIDA, LOW);
+}
+
+int leerPerilla(int k) {
+  for (int i = 0; i < 3; i++) digitalWrite(ELIGE[i], bitRead(k, i));
+  delayMicroseconds(10);                   // que la tensión se asiente
+  return analogRead(A0);
+}
+
+void leerPerillas() {                      // una por vuelta: el pulso no espera
+  int v = leerPerilla(cual);
+  if (abs(v - perilla[cual]) > 8) {        // solo si la movieron
+    perilla[cual] = v;
+    patron[cual] = v;
+  }
+  cual = (cual + 1) % 8;
+  int t = analogRead(A1);
+  if (abs(t - tempo) > 3) {
+    tempo = t;
+    bpm = 40 + t * 200.0 / 1023;
+  }
+}
+
+void tocar() {
+  int v = patron[paso];
+  if (v > 963) return;                     // ligadura: sigue la nota anterior
+  if (v < 60) { callar(); return; }        // silencio
+  int grado = (v - 60) * 15L / 903;        // dos octavas del modo
+  sonar(DO4 * pow(2, (MODOS[modo][grado % 7] + 12 * (grado / 7)) / 12.0));
+}
+
+void avanzar() {
+  paso = (paso + 1) % 8;
+  digitalWrite(RETEN, LOW);
+  shiftOut(DATO, RELOJ, MSBFIRST, 1 << paso);
+  digitalWrite(RETEN, HIGH);
+  tocar();
+  float par = 60000000.0 / bpm;            // dos corcheas, en microsegundos
+  unsigned long largo = paso % 2 == 0 ? par * swing / 100 : par * (100 - swing) / 100;
+  corte = proximo + largo * 7 / 8;
+  proximo += largo;                        // desde el anterior, no desde ahora: no se corre
+}
+
+void boton() {
+  bool ahora = digitalRead(BOTON);
+  if (ahora == LOW && antes == HIGH) { apretado = millis(); larga = false; }
+  if (ahora == LOW && !larga && millis() - apretado > 1000) { larga = true; porGuardar = 0; }
+  if (ahora == HIGH && antes == LOW && !larga && millis() - apretado > 30) {
+    andando = !andando;
+    if (andando) proximo = micros();
+    else callar();
+  }
+  antes = ahora;
+}
+
+void guardar() {                           // de a un byte: cada uno demora 3,3 ms
+  if (porGuardar < 0) return;
+  int i = porGuardar / 2;
+  if (porGuardar == 16) { EEPROM.update(0, 0x53); porGuardar = -1; return; }
+  EEPROM.update(1 + porGuardar, porGuardar % 2 == 0 ? highByte(patron[i]) : lowByte(patron[i]));
+  porGuardar++;
+}
+
+void setup() {
+  for (int i = 0; i < 3; i++) pinMode(ELIGE[i], OUTPUT);
+  pinMode(BOTON, INPUT_PULLUP);
+  pinMode(DATO, OUTPUT);
+  pinMode(RETEN, OUTPUT);
+  pinMode(RELOJ, OUTPUT);
+  pinMode(SALIDA, OUTPUT);
+  Serial.begin(9600);
+  bool guardado = EEPROM.read(0) == 0x53;
+  for (int i = 0; i < 8; i++) {
+    perilla[i] = leerPerilla(i);
+    patron[i] = guardado ? EEPROM.read(1 + 2 * i) << 8 | EEPROM.read(2 + 2 * i) : perilla[i];
+  }
+  leerPerillas();
+  proximo = micros();
+}
+
+void loop() {
+  if (andando && (long)(micros() - proximo) >= 0) avanzar();
+  bool sigueLigada = patron[(paso + 1) % 8] > 963;
+  if (andando && !sigueLigada && (long)(micros() - corte) >= 0) callar();   // respira entre notas
+  leerPerillas();
+  boton();
+  guardar();
+  if (Serial.available()) {
+    char c = Serial.read();
+    if (c == 'm') modo = (modo + 1) % 6;
+    if (c == 's') swing = swing >= 75 ? 50 : swing + 5;
+  }
+}
+`, MIDI54 = `// Controlador MIDI: tres pads, cuatro perillas y un botón de pánico
+#include <MIDIUSB.h>
+
+const int PADS[] = {2, 3, 4}, PANICO = 5;
+const byte NOTAS[] = {60, 64, 67};           // Do, Mi y Sol
+const int PERILLAS[] = {A0, A1, A2, A3};
+const byte CONTROLES[] = {7, 10, 74, 91};    // volumen, paneo, filtro y reverberación
+bool apretado[4];
+int previo[4] = {-99, -99, -99, -99};
+byte enviado[4] = {255, 255, 255, 255};
+
+void mandar(byte estado, byte a, byte b) {   // el encabezado USB repite el tipo
+  midiEventPacket_t e = {(byte)(estado >> 4), estado, a, b};
+  MidiUSB.sendMIDI(e);
+  MidiUSB.flush();
+}
+
+void setup() {
+  for (int i = 0; i < 3; i++) pinMode(PADS[i], INPUT_PULLUP);
+  pinMode(PANICO, INPUT_PULLUP);
+}
+
+void loop() {
+  for (int i = 0; i < 3; i++) {
+    bool ahora = digitalRead(PADS[i]) == LOW;
+    if (ahora == apretado[i]) continue;
+    apretado[i] = ahora;
+    if (ahora) mandar(0x90, NOTAS[i], 100);   // nota encendida, canal 1
+    else mandar(0x80, NOTAS[i], 0);           // y siempre su apagado
+  }
+
+  bool panico = digitalRead(PANICO) == LOW;
+  if (panico && !apretado[3]) {
+    for (int n = 0; n < 128; n++) mandar(0x80, n, 0);   // una por una
+    mandar(0xB0, 123, 0);                     // y el mensaje para apagar todo
+  }
+  apretado[3] = panico;
+
+  for (int i = 0; i < 4; i++) {
+    int v = analogRead(PERILLAS[i]);
+    byte valor = v >> 3;                      // de 0-1023 a 0-127
+    if (abs(v - previo[i]) >= 6 && valor != enviado[i]) {   // histéresis: un temblor no cuenta
+      previo[i] = v;
+      enviado[i] = valor;
+      mandar(0xB0, CONTROLES[i], valor);
+    }
+  }
+  delay(8);                                   // también filtra los rebotes
+}
+`;
+
   return [
     {
       n: 51, id: "teclado", t: "Teclado sintetizador", placa: 830,
@@ -181,6 +357,73 @@ void loop() {
       prueba: [
         { t: "Cambia la luz de la pieza sin reiniciar. El instrumento queda desafinado hasta que se vuelve a calibrar.", hace: (b) => { b.avanzar(20); b.ambientar("lux", 40); } },
         { t: "Usa una recta en Hz: 110 + 1650·x. El grave se hace enorme y el agudo se aprieta.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("GRAVE * pow(2, nota / 12)", "GRAVE + 1650 * nota / 48")); } },
+      ],
+    },
+    {
+      n: 53, id: "secuenciador", t: "Secuenciador de 8 pasos", placa: 830,
+      o: "Haz un secuenciador con pulso firme, que lea ocho perillas por un solo pin.",
+      partes: [["u1", "uno", {}], ["w1", "panel8", { rotulo: "Paso", p1: 0.3, p2: 0.55, p3: 0.02, p4: 0.62, p5: 0.99, p6: 0.45, p7: 0.75, p8: 0.2 }], ["l1", "barra8", {}], ["k1", "parlante", {}], ["u2", "cd4051", {}], ["u3", "hc595", {}], ["p9", "potenciometro", { ohm: 10e3, pos: 0.4, rotulo: "Tempo" }], ["s1", "pulsador", { rotulo: "Marcha. Mantener guarda", rebota: true }], ["r1", "resistencia", { ohm: 100 }]],
+      montaje: { u2: "e4", u3: "e16", p9: "c30", s1: "e40", r1: "c46 c49" }, ritmos: [1, 5],
+      cables: [["u1.5V", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["B+50", "A+50", "rojo"], ["B-50", "A-50", "negro"], ["j4", "A+2", "rojo"], ["a11", "B-8", "negro"], ["a10", "B-7", "negro"], ["a9", "B-6", "negro"], ["u1.2", "j9", "azul"], ["u1.3", "j10", "azul"], ["u1.4", "j11", "azul"], ["a6", "u1.A0", "naranjo"], ["w1.+", "B+2", "rojo"], ["w1.-", "B-2", "negro"], ["w1.W1", "j7", "amarillo"], ["w1.W2", "j6", "amarillo"], ["w1.W3", "j5", "amarillo"], ["w1.W4", "j8", "amarillo"], ["w1.W5", "a4", "amarillo"], ["w1.W6", "a8", "amarillo"], ["w1.W7", "a5", "amarillo"], ["w1.W8", "a7", "amarillo"], ["j16", "A+12", "rojo"], ["a23", "B-18", "negro"], ["j22", "A+17", "rojo"], ["j19", "A-15", "negro"], ["u1.6", "j18", "verde"], ["u1.7", "j20", "blanco"], ["u1.8", "j21", "violeta"], ["j17", "l1.1", "verde"], ["a16", "l1.2", "verde"], ["a17", "l1.3", "verde"], ["a18", "l1.4", "verde"], ["a19", "l1.5", "verde"], ["a20", "l1.6", "verde"], ["a21", "l1.7", "verde"], ["a22", "l1.8", "verde"], ["l1.GND", "B-3", "negro"], ["a30", "B-24", "negro"], ["u1.A1", "a32", "naranjo"], ["a34", "B+27", "rojo"], ["u1.5", "a40", "blanco"], ["a42", "B-34", "negro"], ["u1.9", "a46", "verde"], ["a49", "k1.+", "verde"], ["k1.-", "B-4", "negro"]],
+      sketch: SECUENCIADOR,
+      acciones: [{ t: "Cambiar de modo", dice: "Pasó al modo que sigue.", hace: (b) => { micro(b).serie.recibir("m"); } }, { t: "Más swing", dice: "Cambió el swing.", hace: (b) => { micro(b).serie.recibir("s"); } }],
+      dato(b) { const m = micro(b), k = m.ver("paso"); return k === undefined ? "" : `Paso ${k + 1} de 8, modo ${["mayor", "menor", "dórico", "frigio", "lidio", "mixolidio"][m.ver("modo")]}, ${coma(m.ver("bpm") || 0)} BPM, swing ${m.ver("swing")} %. ${b.parte("k1").s.f ? nombre(b.parte("k1").s.f) : "Silencio"}`; },
+      mide(b) {
+        const m = micro(b), l = b.parte("l1").s.luz, w = b.parte("w1").o, f = b.parte("k1").s.f || 0; if (!corre(b) || !l) return; const S = b.s53 && b.s53.v === b.version && b.s53.t0 === m.t0 ? b.s53 : (b.s53 = { v: b.version, t0: m.t0, l: [], k: -1 }), on = b.parte("l1").d.findIndex((d) => d.i > 0.001), pul = 30 / (40 + 200 * b.parte("p9").o.pos);
+        if (on >= 0 && on !== S.k) { if (S.k >= 0 && on !== (S.k + 1) % 8) S.l = []; S.k = on; S.desde = b.t; S.l.push(b.t); if (S.l.length > 17) S.l.shift(); if (S.l.length === 17 && m.ver("swing") === 50) { const d = S.l.map((t, i) => t - S.l[0] - i * pul); if (Math.max(...d.map(Math.abs)) < 0.006) vio(b, "pulso"); } }
+        if (on < 0 || b.t - S.desde < pul * 0.4 || S.hecho === S.desde) return; S.hecho = S.desde; S.bien = S.bien || Array(8).fill(0); // una medida por paso, y tiene que repetirse
+        const v = w[`p${on + 1}`] * 1023, tocada = estable(b, `w53${on}`, v) > 0.5, E = MODOS53[m.ver("modo")], g = Math.floor(((v - 60) * 15) / 903), meta = 261.63 * 2 ** ((E[g % 7] + 12 * Math.floor(g / 7)) / 12); if (!tocada) return;
+        if (v < 55 && !f) vio(b, "silencio"); if (v > 970 && f && b.f53 && Math.abs(cent(f, b.f53)) < 5) vio(b, "liga"); if (v > 70 && v < 955) { if (f && Math.abs(cent(f, meta)) < 8) { if (++S.bien[on] >= 2) vio(b, `p${on}`); b.f53 = f; } else S.bien[on] = 0; }
+        const e = b.parte("u1").s.eeprom; if (e && e[0] === 0x53) { const x = e[1] * 256 + e[2]; if (Math.abs(x - 818) < 12 && w.p1 < 0.2 && on === 0) { const h = Math.floor(((x - 60) * 15) / 903), q = 261.63 * 2 ** ((E[h % 7] + 12 * Math.floor(h / 7)) / 12); if (b.arr53 !== undefined && b.arr53 !== m.t0 && f && Math.abs(cent(f, q)) < 8) anota(b, "guarda"); } } if (b.arr53 === undefined) b.arr53 = m.t0;
+      },
+      revision: [
+        { t: "Cada paso toca la nota de su perilla, dentro del modo elegido", ve: (b) => [0, 1, 3, 5, 6, 7].every((k) => visto(b, `p${k}`)) },
+        { t: "La perilla abajo es silencio, y arriba liga con la nota anterior", ve: (b) => visto(b, "silencio", "liga") },
+        { t: "En 16 pasos seguidos, ninguno se corre más de 6 ms", ve: (b) => visto(b, "pulso") },
+        { t: "Manteniendo el botón guarda el patrón, y sigue ahí al reiniciar", ve: (b) => anotado(b, "guarda") },
+      ],
+      guion(b) { b.avanzar(3000); b.girar("w1", "p1", 0.8); b.avanzar(2600); b.mover("s1", true); b.avanzar(1300); b.mover("s1", false); b.avanzar(300); b.girar("w1", "p1", 0.12); b.avanzar(100); micro(b).reiniciar(); b.avanzar(2300); },
+      ideas: [
+        "El CD4051 es una llave de ocho posiciones que se elige con tres bits. Así, ocho perillas entran por un solo pin. Después de cambiar, espera unos microsegundos a que la tensión se asiente.",
+        "El 74HC595 hace lo contrario: con tres pines enciende ocho LEDs.",
+        "Si cada paso se cuenta desde «ahora», los atrasos se suman. Aquí se cuenta desde el paso anterior: un atraso corrige al siguiente y el pulso no se corre nunca.",
+        "Con swing, el primero de cada par dura más que el segundo. Al 66 % se siente en tresillo.",
+        "Cada modo es la misma escala mayor empezada en otra nota: dórico desde Re, frigio desde Mi, lidio desde Fa, mixolidio desde Sol, menor desde La.",
+        "Escribir en la EEPROM demora 3,3 ms por byte. Por eso el patrón se guarda de a un byte por vuelta: así no tropieza el pulso.",
+      ],
+      prueba: [
+        { t: "Cuenta cada paso desde ahora: proximo = micros() + largo. El desfase se acumula.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("proximo += largo;", "proximo = micros() + largo;").replace("  leerPerillas();", "  leerPerillas();\n  delay(3);")); } },
+        { t: "Suelta INH del CD4051. Al aire, a veces desconecta todo.", hace: (b) => { b.quitarCable(b.cables.find((w) => w.a === "a9")); } },
+      ],
+    },
+    {
+      n: 54, id: "midi", t: "Controlador MIDI USB", placa: 830,
+      o: "Haz un controlador que cualquier programa de música reconoce al enchufarlo.",
+      partes: [["u1", "promicro", {}], ["m1", "daw", {}], ...[1, 2, 3, 4].map((k) => [`p${k}`, "potenciometro", { ohm: 10e3, pos: [0.8, 0.2, 0.5, 0.35][k - 1], rotulo: ["Volumen", "Paneo", "Filtro", "Efecto"][k - 1] }]), ...[1, 2, 3, 4].map((k) => [`s${k}`, "pulsador", { rotulo: k < 4 ? `Pad ${k}` : "Pánico", rebota: true }])],
+      montaje: { u1: "c3", p1: "c18", p2: "c24", p3: "c30", p4: "c36", s1: "e44", s2: "e47", s3: "e51", s4: "e55" },
+      cables: [["a5", "B-3", "negro"], ["j6", "A+4", "rojo"], ["A+50", "B+50", "rojo"], ["a18", "B-14", "negro"], ["a22", "B+17", "rojo"], ["a24", "B-19", "negro"], ["a28", "B+22", "rojo"], ["a30", "B-24", "negro"], ["a34", "B+27", "rojo"], ["a36", "B-29", "negro"], ["a40", "B+32", "rojo"], ["j10", "a20", "naranjo"], ["j9", "a26", "naranjo"], ["j8", "a32", "naranjo"], ["j7", "a38", "naranjo"], ["a7", "a44", "blanco"], ["a46", "B-37", "negro"], ["a8", "a47", "azul"], ["a49", "B-40", "negro"], ["a9", "a51", "violeta"], ["a53", "B-43", "negro"], ["a10", "a55", "rojo"], ["a57", "B-46", "negro"]],
+      sketch: MIDI54,
+      teclado: { a: "s1", s: "s2", d: "s3", p: "s4" },
+      trama: { titulo: "Últimos mensajes MIDI", de(b) { const { s } = b.parte("m1"), l = (s.log || []).slice(-3); if (!l.length) return null; const x = (v) => v.toString(2).padStart(8, "0"); return { bloques: l.flatMap(({ b: [st, a, v] }) => { const k = st >> 4; return [{ t: `0x${st.toString(16).toUpperCase()}`, d: `${{ 8: "nota apagada", 9: v ? "nota encendida" : "nota apagada", 11: "control" }[k]}, canal ${(st & 15) + 1}`, k: k === 11 ? "marca" : k === 9 ? "ack" : "dir", bits: x(st) }, { t: String(a), d: k === 11 ? { 7: "volumen", 10: "paneo", 74: "filtro", 91: "reverberación", 123: "apagar todo" }[a] || "control" : nombre(440 * 2 ** ((a - 69) / 12)), bits: x(a) }, { t: String(v), d: k === 11 ? "valor" : "fuerza", bits: x(v) }]; }), nota: `${s.n} mensajes en total. El primer byte siempre parte con 1, y los datos con 0` }; } },
+      dato: (b) => { const { s } = b.parte("m1"); return `Notas encendidas: ${Object.keys(s.notas || {}).map((n) => nombre(440 * 2 ** ((n - 69) / 12))).join(", ") || "ninguna"}. Mensajes: ${s.n || 0}`; },
+      mide(b) { const { s } = b.parte("m1"), n = Object.keys(s.notas || {}).length; if (!corre(b)) return; if (s.n !== b.n54) { b.n54 = s.n; b.t54 = b.t; const u = s.log[s.log.length - 1]; if (u) { const [st, a, v] = u.b; if (st >> 4 === 9 && v) vio(b, `on${a}`); if (st >> 4 === 8 && visto(b, `on${a}`)) vio(b, `off${a}`); if (st >> 4 === 11 && a !== 123) { const c = [7, 10, 74, 91].indexOf(a); if (c >= 0 && Math.abs(v - b.parte(`p${c + 1}`).o.pos * 127) < 2) vio(b, `cc${a}`); if (v === 0) vio(b, "cero"); if (v === 127) vio(b, "tope"); } if (a === 123) vio(b, "panico"); } } if (visto(b, "panico") && !n) vio(b, "calla"); if (s.n > 3 && b.t - b.t54 > 1.5) vio(b, "quieto"); },
+      revision: [
+        { t: "Cada pad manda su nota al apretar, y la apaga al soltar", ve: (b) => visto(b, "on60", "off60", "on64", "off64", "on67", "off67") },
+        { t: "Las perillas mandan su control, de 0 a 127", ve: (b) => visto(b, "cc7", "cc10", "cc74", "cc91", "cero", "tope") },
+        { t: "Con todo quieto no sale ningún mensaje", ve: (b) => visto(b, "quieto") },
+        { t: "El pánico apaga todas las notas", ve: (b) => visto(b, "calla") },
+      ],
+      guion(b) { b.avanzar(200); [1, 2, 3].forEach((k) => { b.mover(`s${k}`, true); b.avanzar(60); b.mover(`s${k}`, false); b.avanzar(60); }); [["p1", 1], ["p2", 0], ["p3", 0.9], ["p4", 0.7]].forEach(([k, v]) => { b.mover(k, v); b.avanzar(60); }); b.mover("s1", true); b.avanzar(60); b.mover("s4", true); b.avanzar(80); b.mover("s4", false); b.mover("s1", false); b.avanzar(1800); },
+      ideas: [
+        "El ATmega32U4 del Pro Micro trae el USB adentro y puede decirle al computador «soy un instrumento». En el Uno, el USB lo maneja otro integrado, y el ATmega328P no puede hacerlo solo.",
+        "Un mensaje MIDI son tres bytes. El primero dice qué es y en qué canal; los otros dos, cuál nota y con qué fuerza. Do central es la 60.",
+        "Cada nota encendida necesita su apagado. Si se pierde uno, la nota queda sonando: para eso existe el botón de pánico.",
+        "Una perilla quieta siempre tiembla un poco. La histéresis exige un cambio claro antes de mandar algo, y el DAW no se llena de mensajes repetidos.",
+        "Con «Conectar con mi DAW», los mensajes salen de esta página a tu programa de música. El navegador te pide permiso antes.",
+      ],
+      prueba: [
+        { t: "Quita la histéresis. Aun quieto, el controlador manda mensajes sin parar.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("abs(v - previo[i]) >= 6 && ", "")); b.mover("p1", 0.5005); } },
+        { t: "Borra el apagado de las notas y toca los pads.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("    else mandar(0x80, NOTAS[i], 0);           // y siempre su apagado\n", "")); b.avanzar(100); b.mover("s1", true); b.avanzar(60); b.mover("s1", false); } },
       ],
     },
   ];

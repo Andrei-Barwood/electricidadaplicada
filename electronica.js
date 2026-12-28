@@ -153,6 +153,7 @@ const Laboratorio = (() => {
     const perilla = (t, m, v, cambia) => { const e = document.createElement("label"), r = document.createElement("input"), s = document.createElement("output"), dice = m.dice || ((x) => String(x)); r.type = "range"; Object.assign(r, { min: m.min, max: m.max, step: m.paso }); r.value = m.vuelta ? m.vuelta(v) : v; s.textContent = dice(v); r.addEventListener("input", () => { const x = m.ida ? m.ida(Number(r.value)) : Number(r.value); s.textContent = dice(x); cambia(x); }); r.addEventListener("change", guardar); e.append(t, r, s); caja.append(e); };
     if (p.ritmos) { const e = document.createElement("label"), x = document.createElement("select"); p.ritmos.forEach((r) => { const o = document.createElement("option"); o.value = r; o.textContent = r === 1 ? "Tiempo real" : r > 1 ? `${r} veces más rápido` : `${Math.round(1 / r)} veces más lento`; o.selected = r === app.ritmo; x.append(o); }); x.addEventListener("change", () => { app.ritmo = Number(x.value); }); e.append("Tiempo", x); caja.append(e); }
     (p.acciones || []).forEach((q) => caja.append(boton(q.t, () => { const r = q.hace(b); if (r && r.archivo) bajar(r); decir((r && r.dice) || q.dice || q.t); })));
+    if (b.puestas.some((q) => q.c.midi)) caja.append(boton("Conectar con mi DAW", salirMidi));
     amb.forEach((k) => perilla(AMBIENTE[k].t, AMBIENTE[k], b.ambiente[k], (v) => b.ambientar(k, v)));
     b.puestas.filter((q) => q.c.teclas).forEach((q) => { const f = document.createElement("div"), l2 = q.c.teclas(q); f.className = "teclas"; f.style.gridTemplateColumns = `repeat(${q.c.COLUMNAS || 4}, minmax(44px, 1fr))`; f.setAttribute("role", "group"); f.setAttribute("aria-label", mayus(q.c.nombre(q.o))); l2.forEach((k) => { const e = boton(k.t, null, "button apretar"); e.dataset.teclaDe = q.id; e.dataset.tecla = k.id; Visor3D.pulsador(e, (v) => teclear(q.id, k.id, v)); f.append(e); }); caja.append(f); });
     b.puestas.filter((q) => q.c.escribe).forEach((q) => { const f = document.createElement("form"), e = document.createElement("input"), s = document.createElement("button"); f.className = "escribir"; e.type = "text"; e.autocomplete = "off"; e.placeholder = q.c.escribe; e.setAttribute("aria-label", q.c.escribe); s.className = "button secondary"; s.textContent = "Enviar"; f.append(e, s); f.addEventListener("submit", (x) => { x.preventDefault(); if (!e.value.trim()) return; if (app.b.sucio) app.b.avanzar(0.01); q.c.manda(q, app.b, e.value.trim()); e.value = ""; }); caja.append(f); });
@@ -184,8 +185,15 @@ const Laboratorio = (() => {
   }
   function oir() {
     if (!audio || !app.sonido) return; const vivas = new Set(), t = audio.currentTime; app.b.puestas.forEach((p) => { if (p.c.flujo && p.s.audio) fluir(p, t); }); if (flujos.size > 8) flujos.clear();
-    app.b.puestas.forEach((p) => { const s = p.c.suena && p.c.suena(p, app.b); if (!s || s.f < 20 || s.f > 16000) return; vivas.add(p.id); let v = voces.get(p.id); if (!v) { const o = audio.createOscillator(), g = audio.createGain(); o.type = s.forma || "square"; g.gain.value = 0; o.connect(g); g.connect(audio.salida); o.start(); voces.set(p.id, (v = { o, g })); } if (v.f !== s.f) { v.f = s.f; v.o.frequency.setValueAtTime(s.f * app.ritmo, t); } v.g.gain.setTargetAtTime(s.vol, t, 0.004); });
+    app.b.puestas.forEach((p) => [].concat((p.c.suena && p.c.suena(p, app.b)) || []).forEach((s, i) => { if (!s || s.f < 20 || s.f > 16000) return; const k = `${p.id}:${s.k ?? i}`; vivas.add(k); let v = voces.get(k); if (!v) { const o = audio.createOscillator(), g = audio.createGain(); o.type = s.forma || "square"; g.gain.value = 0; o.connect(g); g.connect(audio.salida); o.start(); voces.set(k, (v = { o, g })); } if (v.f !== s.f) { v.f = s.f; v.o.frequency.setValueAtTime(s.f * app.ritmo, t); } v.g.gain.setTargetAtTime(s.vol, t, 0.004); }));
     voces.forEach((v, id) => { if (vivas.has(id)) return; v.g.gain.setTargetAtTime(0, t, 0.006); v.o.stop(t + 0.08); voces.delete(id); });
+  }
+
+  // Salida MIDI de verdad, solo si la persona la pide y el navegador le pregunta. Sale a todos los puertos que haya
+  let puertos = null;
+  async function salirMidi() {
+    if (puertos) { puertos = null; app.alMidi = null; decir("Salida MIDI desconectada."); return; } if (!navigator.requestMIDIAccess) { decir("Este navegador no tiene Web MIDI. Chrome y Edge sí."); return; }
+    try { const a = await navigator.requestMIDIAccess({ sysex: false }); puertos = [...a.outputs.values()]; app.alMidi = (l) => puertos && puertos.forEach((q) => { try { q.send(l); } catch (e) { /* puerto cerrado */ } }); decir(puertos.length ? `Saliendo por: ${puertos.map((q) => q.name).join(", ")}.` : "No hay puertos MIDI. Crea uno virtual, como IAC o loopMIDI, y vuelve a intentar."); if (!puertos.length) { puertos = null; app.alMidi = null; } } catch (e) { decir("No diste permiso para usar MIDI."); }
   }
 
   /* ---------- Osciloscopio y curvas de cada proyecto ---------- */

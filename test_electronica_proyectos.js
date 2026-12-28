@@ -270,6 +270,14 @@ const PROPIAS = {
     const s = (b) => b.parte("k1").s, calibra = (b) => { for (let i = 0; i <= 5; i++) { b.girar("m1", "a", i / 5); b.girar("m1", "b", i / 5); b.avanzar(450); } b.girar("m1", "a", 0); b.girar("m1", "b", 0); b.avanzar(2900); }; [20, 300, 3000].forEach((lux) => { const b = armado(p); b.ambientar("lux", lux); calibra(b); let antes = null; for (let i = 0; i <= 8; i++) { b.girar("m1", "a", i / 8); b.avanzar(900); const o = Math.log2(s(b).f / 110); entre(o, i / 2 - 0.1, i / 2 + 0.1, `${lux} lux, gesto ${i}`); if (antes !== null) entre(o - antes, 0.38, 0.62, "octavas por gesto"); antes = o; } });
     let b = armado(p); calibra(b); b.parte("u1").micro.serie.recibir("3"); for (let i = 0; i <= 12; i++) { b.girar("m1", "a", i / 12); b.avanzar(900); const g = (((12 * Math.log2(s(b).f / 110)) % 12) + 12.02) % 12; assert([0, 2, 4, 7, 9, 12].some((x) => Math.abs(x - g) < 0.08), `pentatónica: ${g}`); } b = experimento(p, 1, 100); calibra(b); b.girar("m1", "a", 0.5); b.avanzar(900); assert(Math.abs(Math.log2(s(b).f / 110) - 2) > 0.5, "la recta no es pareja");
   },
+  53(p) {
+    const P = (b) => b.s53, m = (b) => b.parte("u1").micro; let b = armado(p); b.avanzar(400); const t = [], k0 = []; let k = -1; const mira = b.contar.bind(b); b.contar = (dt) => { mira(dt); const on = b.parte("l1").d.findIndex((d) => d.i > 0.001); if (on >= 0 && on !== k) { k = on; t.push(b.t); k0.push(on); } }; for (let i = 0; i < 60; i++) { b.girar("w1", `p${1 + (i % 8)}`, ((i * 37) % 100) / 100); b.avanzar(1000); } entre(t.length, 238, 242, "pasos en un minuto a 120"); const d = t.map((x, i) => x - t[0] - i * ((t[t.length - 1] - t[0]) / (t.length - 1))); assert(Math.max(...d.map(Math.abs)) < 0.005, `desfase ${Math.max(...d.map(Math.abs))}`); entre(((t[t.length - 1] - t[0]) / (t.length - 1) / 0.25 - 1) * 300, -0.6, 0.6, "deriva en 5 minutos contra el tempo pedido"); assert(k0.every((x, i) => !i || x === (k0[i - 1] + 1) % 8)); void P;
+    b = armado(p); m(b).serie.recibir("s"); b.avanzar(300); assert(m(b).ver("swing") > 50); b = experimento(p, 0, 9000); assert(!b.revision()[2].ok, "se corre"); b = experimento(p, 1, 3000); assert(!b.completo);
+  },
+  54(p) {
+    const s = (b) => b.parte("m1").s; let b = armado(p); b.avanzar(300); const n0 = s(b).n; b.avanzar(20000); assert.strictEqual(s(b).n, n0, "quieto 20 s sin un solo mensaje"); for (let i = 0; i < 40; i++) { b.mover("s1", true); b.avanzar(15 + (i % 7) * 9); b.mover("s1", false); b.avanzar(15 + (i % 5) * 9); } b.avanzar(100); assert.strictEqual(s(b).on, s(b).off, "cada encendido con su apagado"); assert(s(b).on >= 20 && !Object.keys(s(b).notas).length);
+    b = experimento(p, 0, 2000); assert(s(b).n > 20, `sin histéresis ${s(b).n}`); b = experimento(p, 1, 500); assert.strictEqual(Object.keys(s(b).notas).length, 1, "nota pegada");
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

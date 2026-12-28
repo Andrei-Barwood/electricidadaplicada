@@ -172,7 +172,12 @@ const LibreriasArduino = (() => {
     };
   }
 
+  /* ---------- MIDI por USB: paquetes de 4 bytes. Salen al llamar a flush() ---------- */
+
+  const Midi = (m) => { let cola = []; return { sendMIDI(e) { m.R.t += 14; m.R.e = true; cola.push([e.header, e.byte1, e.byte2, e.byte3]); }, flush() { m.R.t += 60; m.R.e = true; const l = cola; cola = []; const d = m.b.puestas.find((p) => p.c.midi); if (d) l.forEach((x) => d.c.midi(d, m.b, x, m.R.t / 1e6)); }, read: () => ({ header: 0, byte1: 0, byte2: 0, byte3: 0 }) }; };
+
   const LISTA = [
+    { cabecera: "MIDIUSB.h", solo: "ATmega32U4", pasiva: true, clases: { midiEventPacket_t: { ram: 4, campos: { header: "byte", byte1: "byte", byte2: "byte", byte3: "byte" }, metodos: {} }, MIDI_: { ram: 0, metodos: { sendMIDI: "void", flush: "void", read: "midiEventPacket_t" } } }, objetos: { MidiUSB: "MIDI_" }, hace: { midiEventPacket_t: (m, header = 0, byte1 = 0, byte2 = 0, byte3 = 0) => ({ header, byte1, byte2, byte3 }) }, instala(H, m) { H.o.MidiUSB = Midi(m); } },
     { cabecera: "LoRa.h", necesita: ["SPI.h"], pasiva: true, ram: 30, clases: { LoRaClass: { ram: 0, imprime: true, metodos: { setPins: "void", begin: "int*", setSpreadingFactor: "void", setSignalBandwidth: "void", setCodingRate4: "void", enableCrc: "void", disableCrc: "void", setTxPower: "void", setSyncWord: "void", beginPacket: "int", endPacket: "int*", write: "unsigned int", parsePacket: "int", available: "int", read: "int", peek: "int", packetRssi: "int", packetSnr: "float" } } }, objetos: { LoRa: "LoRaClass" }, instala(H, m) { H.o.LoRa = LoRa(m); } },
     { cabecera: "OneWire.h", pasiva: true, clases: { OneWire: { ram: 13, metodos: { reset: "byte", reset_search: "void", search: "bool", select: "void", skip: "void", write: "void", read: "byte", depower: "void" } } }, hace: { OneWire } },
     { cabecera: "RF24.h", necesita: ["SPI.h"], pasiva: true, constantes: { RF24_PA_MIN: 0, RF24_PA_LOW: 1, RF24_PA_HIGH: 2, RF24_PA_MAX: 3, RF24_1MBPS: 0, RF24_2MBPS: 1, RF24_250KBPS: 2 }, clases: { RF24: { ram: 48, metodos: { begin: "bool*", isChipConnected: "bool", setPALevel: "void", setDataRate: "bool", setChannel: "void", setRetries: "void", setPayloadSize: "void", enableDynamicPayloads: "void", openWritingPipe: "void", openReadingPipe: "void", startListening: "void", stopListening: "void", flush_rx: "void", write: "bool*", available: "bool", read: "void" } } }, hace: { RF24 } },
