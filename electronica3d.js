@@ -237,7 +237,7 @@ const Electronica3D = (() => {
       cables.forEach(({ w, o }) => { const i = (app.corrientes && app.corrientes.get(w)) || 0, a = Math.abs(i), u = o.material.userData.u; u.fuerza.value = a < 2e-5 ? 0 : 1; if (!quieto.matches) u.fase.value += Math.sign(i) * clamp(1.2 + 1.1 * Math.log10(a / 1e-4 || 1e-9), 0.4, 6) * dt * 0.5; }); if (sucio) { renderer.shadowMap.needsUpdate = true; sucio = false; } renderer.render(scene, camera);
     }
     const ojoCaja = new ResizeObserver(() => { if (activa) medir(); }); ojoCaja.observe(caja);
-    return { get activa() { return activa; }, activar(si) { activa = si; if (si) { tema(); pintar(); iluminar(); medir(); } }, pintar() { if (!activa) return; pintar(); iluminar(); }, encima() { if (activa) encima(); }, medir() { if (activa) medir(); }, cuadro, zoom, centrar, tema, enPantalla(punto) { const r = renderer.domElement.getBoundingClientRect(), l = p3(punto).project(camera); return { x: r.left + ((l.x + 1) / 2) * r.width, y: r.top + ((1 - l.y) / 2) * r.height }; } };
+    return { get activa() { return activa; }, lugar3(x, y, z) { const r = renderer.domElement.getBoundingClientRect(), q = V(x, y, z).project(camera); return { x: r.left + ((q.x + 1) / 2) * r.width, y: r.top + ((1 - q.y) / 2) * r.height }; }, activar(si) { activa = si; if (si) { tema(); pintar(); iluminar(); medir(); } }, pintar() { if (!activa) return; pintar(); iluminar(); }, encima() { if (activa) encima(); }, medir() { if (activa) medir(); }, cuadro, zoom, centrar, tema, enPantalla(punto) { const r = renderer.domElement.getBoundingClientRect(), l = p3(punto).project(camera); return { x: r.left + ((l.x + 1) / 2) * r.width, y: r.top + ((1 - l.y) / 2) * r.height }; } };
   }
 
   return { crear, MODELOS, CARA };

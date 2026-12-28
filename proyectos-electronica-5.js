@@ -851,6 +851,7 @@ byte error = 0;
 void setup() {
   Wire.begin();                          // sin dirección: maestro
   Serial.begin(9600);
+  delay(100);                            // el esclavo también está partiendo
 }
 
 void loop() {
@@ -959,7 +960,7 @@ void loop() {
   if (bien) { buenas++; strcpy(ultima, recibida); }
   else malas++;
   vuelta++;
-  delay(25);
+  delay(60);
 }
 `, u2: RS485_ESCLAVO(1), u3: RS485_ESCLAVO(2) },
       acciones: [{ t: "Encender o apagar el motor vecino", dice: "Cambió el ruido junto al cable.", hace: (b) => { const { o } = b.parte("c1"); o.ruido = !o.ruido; } }],
@@ -972,7 +973,7 @@ void loop() {
         { t: "Hay 120 Ω en cada extremo, y nada al medio", ok: (b) => { const f = b.parte("c1").fin; return Boolean(f && entre(f[0], 100, 140) && entre(f[2], 100, 140) && f[1] > 1e4); } },
         { t: "Nunca hablan dos equipos a la vez", ve: (b) => visto(b, "orden") },
       ],
-      guion(b) { b.avanzar(1700); },
+      guion(b) { b.avanzar(3200); },
       onda: { titulo: "Osciloscopio en el extremo lejano", ventana: 0.0004, rango: [-4, 9], u: "V", disparo: { nivel: 1.5, flanco: -1, canal: 2, antes: 0.08 }, canales: [{ t: "Hilo A", v: (b) => { const c = b.parte("c1"); return c.c.hilo(c, b, 2, 1); } }, { t: "Hilo B", v: (b) => { const c = b.parte("c1"); return c.c.hilo(c, b, 2, -1); } }, { t: "A − B", v: (b) => { const c = b.parte("c1"); return c.c.hilo(c, b, 2, 1) - c.c.hilo(c, b, 2, -1); } }], marcas: [{ y: 0.2, t: "sobre 0,2 V es un 1" }] },
       ideas: [
         "Los dos hilos van trenzados, así que el motor les mete casi el mismo ruido. El receptor resta A menos B, y lo que es igual en los dos desaparece.",
