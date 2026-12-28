@@ -58,7 +58,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 35. Relé con carga de 12 V | Separar mando y potencia. |
 | [x] | 36. Riego automático | Cerrar un lazo con tiempos lentos. |
 | [x] | 37. Ventilador según temperatura | Configurar un temporizador a mano. |
-| [ ] | 38. Encoder rotatorio | Leer cuadratura por interrupciones. |
+| [x] | 38. Encoder rotatorio | Leer cuadratura por interrupciones. |
 | [ ] | 39. Mando infrarrojo | Decodificar un protocolo. |
 | [ ] | 40. Cerradura con teclado y clave | Guardar datos y pensar en seguridad. |
 | | **Bloque 5: Comunicación, memoria y microcontrolador** | |
@@ -2408,3 +2408,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 34 | Rotor que sigue a las bobinas, pasos perdidos y la reducción real de 63,68 a 1 | Nada |
 | 36 | Maceta con agua que demora en bajar, bomba, nivel y detección de sensor suelto | Nada |
 | 37 | Temporizador 1 por registros, PWM de 25 kHz, tacómetro y caja que se calienta | Los modos de comparación sin PWM se agregan cuando un proyecto los pida |
+| 38 | Cuadratura con rebotes, interrupciones y menú en la pantalla | La lectura de un long a medias se explica, pero el simulador no la reproduce |

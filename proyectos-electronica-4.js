@@ -443,6 +443,111 @@ void loop() {
         { t: "Quita la resistencia de 10 kΩ. El tacómetro solo sabe unir a tierra: al soltar, el cable queda al aire y la cuenta pierde el sentido.", hace: (b) => { b.quitarParte("r1"); } },
       ],
     },
+    {
+      n: 38, id: "encoder", t: "Encoder rotatorio", placa: 400,
+      o: "Lee una perilla sin fin por interrupciones y úsala para moverte por un menú.",
+      partes: [["u1", "uno", {}], ["k1", "encoder", { giro: 0, rotulo: "Girar la perilla" }], ["x1", "oled", { dir: 0x3c }]],
+      montaje: { k1: "a5", x1: "j19" },
+      cables: [["u1.2", "b5", "verde"], ["u1.3", "b6", "azul"], ["u1.4", "b7", "blanco"], ["u1.5V", "A+1", "rojo"], ["u1.GND", "A-1", "negro"], ["b8", "A+7", "rojo"], ["b9", "A-8", "negro"], ["A-16", "h19", "negro"], ["A+17", "h20", "rojo"], ["u1.SCL", "f21", "amarillo"], ["u1.SDA", "f22", "verde"]],
+      sketch: `// Perilla sin fin leída por interrupciones, con un menú en pantalla
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+
+const int CLK_ = 2, DT = 3, BOTON = 4;
+Adafruit_SSD1306 pantalla(128, 64, &Wire, -1);
+
+// Fila: estado anterior. Columna: estado nuevo. Lo imposible vale 0
+const int8_t TABLA[] = {0, -1, 1, 0,
+                        1, 0, 0, -1,
+                        -1, 0, 0, 1,
+                        0, 1, -1, 0};
+volatile long cuartos = 0;       // cuatro por clic
+volatile byte previo = 3;
+
+const char* NOMBRES[] = {"Brillo", "Volumen", "Tono"};
+int valores[] = {50, 20, 70};
+int elegido = 0;
+bool editando = false;
+long posicion = 0;
+bool antesBoton = HIGH;
+
+void girar() {                   // se llama en cada cambio de CLK o de DT
+  previo = ((previo << 2) | (digitalRead(CLK_) << 1) | digitalRead(DT)) & 15;
+  cuartos += TABLA[previo];
+}
+
+long leer() {                    // un long son 4 bytes: que nadie lo cambie a medias
+  noInterrupts();
+  long c = cuartos;
+  interrupts();
+  return (c + (c >= 0 ? 2 : -2)) / 4;
+}
+
+void dibujar() {
+  pantalla.clearDisplay();
+  for (int i = 0; i < 3; i++) {
+    int y = 6 + i * 20;
+    if (i == elegido) pantalla.drawRect(0, y - 5, 128, 18, SSD1306_WHITE);
+    pantalla.setCursor(8, y);
+    pantalla.print(NOMBRES[i]);
+    pantalla.setCursor(84, y);
+    pantalla.print(valores[i]);
+    if (i == elegido && editando) pantalla.print(" <");
+  }
+  pantalla.display();
+}
+
+void setup() {
+  pinMode(CLK_, INPUT);
+  pinMode(DT, INPUT);
+  pinMode(BOTON, INPUT_PULLUP);
+  attachInterrupt(digitalPinToInterrupt(CLK_), girar, CHANGE);
+  attachInterrupt(digitalPinToInterrupt(DT), girar, CHANGE);
+  pantalla.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+  pantalla.setTextColor(SSD1306_WHITE);
+  dibujar();
+}
+
+void loop() {
+  long ahora = leer();
+  int pasos = ahora - posicion;
+  posicion = ahora;
+  bool boton = digitalRead(BOTON);
+  bool toque = boton == LOW && antesBoton == HIGH;
+  antesBoton = boton;
+
+  if (toque) editando = !editando;
+  if (pasos != 0) {
+    if (editando) valores[elegido] = constrain(valores[elegido] + pasos, 0, 100);
+    else elegido = constrain(elegido + pasos, 0, 2);
+  }
+  if (pasos != 0 || toque) dibujar();
+  delay(20);
+}
+`,
+      acciones: [{ t: "Apretar la perilla", dice: "Apretaste la perilla.", hace: (b) => { const p = b.parte("k1"); p.o.apretado = true; if (b.sucio) return; p.c.ajustar(p, b); b.en(b.t + 0.15, () => { p.o.apretado = false; if (p.w) { p.w.on = false; b.cambio(); } }); } }],
+      dato: (b) => { const m = micro(b), s = b.parte("k1").s; return `La perilla va en el clic ${s.pos ?? 0}. El programa cuenta ${m.ver("posicion") ?? 0} y tiene elegido ${["Brillo", "Volumen", "Tono"][m.ver("elegido") || 0]}${m.ver("editando") ? ", editando" : ""}`; },
+      mide(b) { const m = micro(b), { s } = b.parte("k1"); if (b.perT0 !== m.t0) { b.perT0 = m.t0; b.per0 = s.pos || 0; b.perAlto = 0; } if (!corre(b) || s.pos === undefined) return; if (!s.anda) sostiene(b, "cuenta", s.pos !== b.per0 && m.ver("posicion") === s.pos - b.per0, 0.1); else b.desde && (b.desde.cuenta = null); if (s.pos - b.per0 >= 5 && m.ver("posicion") === s.pos - b.per0) vio(b, "ida"); if (visto(b, "ida") && s.pos - b.per0 <= 2 && m.ver("posicion") === s.pos - b.per0) vio(b, "vuelta"); if (m.ver("editando") && b.parte("x1").s.on && b.parte("x1").s.px.some(Boolean)) vio(b, "entra"); },
+      revision: [
+        { t: "Cada clic de la perilla cuenta uno, aunque los contactos reboten", ve: (b) => visto(b, "cuenta"), d: (b) => `clic ${b.parte("k1").s.pos ?? 0}, cuenta ${micro(b).ver("posicion") ?? 0}` },
+        { t: "También hacia atrás", ve: (b) => visto(b, "ida", "vuelta") },
+        { t: "Al apretar, el menú entra a cambiar el valor elegido", ve: (b) => visto(b, "entra") },
+      ],
+      guion(b) { b.avanzar(120); b.mover("k1", 8); b.avanzar(300); b.mover("k1", 1); b.avanzar(300); if (b.parte("k1").puesta) this.acciones[0].hace(b); b.avanzar(400); },
+      onda: { titulo: "Las dos señales, desfasadas un cuarto de vuelta", ventana: 0.06, rango: [0, 5.2], carriles: true, disparo: { nivel: 2.5, flanco: -1, antes: 0.1 }, canales: [{ t: "CLK", v: (b) => b.v("u1.2", "u1.GND") }, { t: "DT", v: (b) => b.v("u1.3", "u1.GND") }] },
+      ideas: [
+        "Dentro de la perilla hay dos contactos corridos un cuarto de paso. Según cuál cambia primero, se sabe hacia dónde gira.",
+        "Leídos juntos dan cuatro estados. Solo se puede pasar de uno a su vecino. La tabla suma 1 o resta 1 en los cambios posibles y 0 en los demás.",
+        "Un rebote va y vuelve entre dos estados vecinos: suma uno y resta uno. Se anula solo, sin esperar nada.",
+        "Una interrupción detiene el programa apenas cambia el pin, atiende y vuelve. Las variables que comparten llevan volatile, para que se lean siempre de la memoria.",
+        "El Uno copia un long de a un byte. Si la interrupción llegara a la mitad, se leería un número mezclado. Por eso leer() las detiene un instante. Ese caso es raro y aquí se explica, pero el simulador no lo reproduce.",
+      ],
+      prueba: [
+        { t: "Lee la perilla por sondeo, mirándola una vez por vuelta de loop(). Gira rápido: se pierden clics.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("  attachInterrupt(digitalPinToInterrupt(CLK_), girar, CHANGE);\n  attachInterrupt(digitalPinToInterrupt(DT), girar, CHANGE);\n", "").replace("void loop() {\n", "void loop() {\n  girar();\n")); } },
+        { t: "Cruza CLK y DT. Cuenta igual, pero al revés.", hace: (b) => { ["u1.2", "u1.3"].forEach((q) => b.quitarCable(b.cables.find((w) => w.a === q))); return b.unir("u1.2", "b6", "verde") || b.unir("u1.3", "b5", "azul"); } },
+      ],
+    },
   ];
 })();
 if (typeof module !== "undefined") module.exports = ProyectosElectronica4;

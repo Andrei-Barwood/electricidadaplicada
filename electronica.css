@@ -40,7 +40,8 @@
 #ficha strong { font-weight: 600; } #ficha dl { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; } #ficha dl div { display: flex; gap: 6px; } #ficha dt { color: var(--muted); } #ficha dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 500; }
 #ficha select { width: auto; min-height: 40px; padding: 6px 10px; }
 #mandos { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin: 12px 4px 0; } #mandos:empty { display: none; }
-#mandos label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; } #mandos input { width: min(240px, 52vw); min-height: 40px; accent-color: var(--cyan); } #mandos select { width: auto; min-height: 40px; padding: 6px 10px; } #mandos output { min-width: 5.5em; color: var(--muted); font-variant-numeric: tabular-nums; }
+#mandos label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; } #mandos input { width: min(240px, 52vw); min-height: 40px; accent-color: var(--cyan); } .teclas { display: grid; gap: 6px; width: 100%; max-width: 420px; } .teclas .apretar { min-width: 0; padding: 6px 4px; }
+#mandos select { width: auto; min-height: 40px; padding: 6px 10px; } #mandos output { min-width: 5.5em; color: var(--muted); font-variant-numeric: tabular-nums; }
 #ficha label { display: flex; align-items: center; gap: 8px; color: var(--muted); }
 .apretar { min-width: 110px; touch-action: none; user-select: none; -webkit-user-select: none; } .apretar.dentro { background: var(--cyan); color: #1c1c28; }
 .status-card .status-label { display: block; } .instructions .status-label:not(:first-child) { margin-top: 18px; }

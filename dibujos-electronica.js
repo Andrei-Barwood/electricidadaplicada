@@ -111,6 +111,7 @@ const DibujosElectronica = (() => {
         ${caja(18, 4, 8, 9.6, 0.4, "#1c2233", 'stroke="#ADBAD1" stroke-width=".18"')}${caja(18.2, 4.2 + 9.2 * (1 - nivel), 7.6, 9.2 * nivel, 0.2, "#3a86c8")}${caja(20.4, 11.4, 2.6, 1.8, 0.3, "#23242b")}<path d="M20.4 12.2H15.4V8.4H11.2" fill="none" stroke="${s.anda ? "#7fd1ff" : "#8a92a1"}" stroke-width=".55"/>${s.anda ? circulo(10.6, 8.7, 0.45, "#7fd1ff") : ""}${texto(`${Math.round(s.hum ?? 42)} %`, 6.5, 8.9, 1.3, "#fff", 'font-weight="600"')}</g>`;
     },
     ventilador(p, q) { const { w, h, bornes } = p.mesa, s = p.s, a = ((s.vuelta || 0) * 360) % 360, r = (s.rpm || 0) > 250, c = Math.max(0, Math.min(1, ((s.caja ?? 20) - 20) / 35)); return `<g transform="translate(${q.x} ${q.y})">${caja(0, 0, w, h, 0.5, `rgb(${Math.round(45 + 110 * c)},${Math.round(48 - 6 * c)},${Math.round(64 - 24 * c)})`)}${p.c.patas.map((t, i) => circulo(1, bornes[i][1], 0.36, ["#23232e", "#CEB143", "#3E9B4F", "#5A64BF"][i], 'stroke="#d9dee8" stroke-width=".12"') + `<text x="1.8" y="${bornes[i][1]}" font-size=".8" fill="#fff" dominant-baseline="central">${t}</text>`).join("")}${caja(5.6, 1, 13.6, 13.6, 0.9, "#23242b", 'stroke="#0d0d12" stroke-width=".15"')}${circulo(12.4, 7.8, 6.3, "#14151a")}<g transform="translate(12.4 7.8) rotate(${r ? 0 : r2(a)})">${r ? circulo(0, 0, 5.9, "#5b6070", 'opacity=".55"') : Array.from({ length: 7 }, (_, i) => `<path d="M0 -1.6C2 -2.6 2.6 -4.4 1.6 -5.9C.2 -5.6 -1 -4 -1 -1.8Z" fill="#5b6070" transform="rotate(${r2(i * 51.43)})"/>`).join("")}${circulo(0, 0, 1.9, "#3a3d48")}</g>${texto(`${Math.round(s.caja ?? 20)} °C`, 12.4, 15.3, 1, "#fff")}</g>`; },
+    encoder(p, q) { const c = q[2], ang = Math.atan2(q[4].y - q[0].y, q[4].x - q[0].x) * GRADO, a = ((p.s.fase || 0) / 4) * 18; return `<g transform="translate(${c.x} ${c.y}) rotate(${r2(ang)})">${[-2, -1, 0, 1, 2].map((k) => linea(k, 0, k, -0.6, PATA, 0.26)).join("")}${caja(-3.8, -10.4, 7.6, 10, 0.3, "#1b1c22", 'stroke="#000" stroke-width=".1"')}${["CLK", "DT", "SW", "+", "G"].map((t, i) => texto(t, i - 2, -1.1, 0.5, "#fff")).join("")}${circulo(0, -5.8, 3, p.o.apretado ? "#7d8594" : "#b9c0cc", 'stroke="#5b6070" stroke-width=".15"')}<g transform="translate(0 -5.8) rotate(${r2(a)})">${Array.from({ length: 20 }, (_, i) => `<path d="M0 -3V-2.5" stroke="#5b6070" stroke-width=".16" transform="rotate(${i * 18})"/>`).join("")}${linea(0, -2.3, 0, -1, "#ED4329", 0.4)}</g></g>`; },
   };
 
   const ESTADO = {
@@ -142,6 +143,7 @@ const DibujosElectronica = (() => {
     lampara: (p) => Math.round(p.c.luz(p) * 20),
     jardin: (p) => `${Math.round((p.s.hum ?? 0) * 2)}|${Math.round((p.s.agua ?? 0) / 20)}|${p.s.anda}|${p.o.fuera}`,
     ventilador: (p) => `${(p.s.rpm || 0) > 250 ? "r" : Math.round((p.s.vuelta || 0) * 40)}|${Math.round(p.s.caja ?? 20)}`,
+    encoder: (p) => `${p.s.fase}|${p.o.apretado}`,
   };
   // Defs compartidos: el resplandor de cada color
   const DEFS = Object.entries(LEDS).map(([n, [, , c]]) => `<radialGradient id="halo-${n}"><stop offset="0" stop-color="${c}" stop-opacity=".85"/><stop offset=".45" stop-color="${c}" stop-opacity=".32"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join("");

@@ -190,6 +190,10 @@ const PROPIAS = {
     // Los registros: algunos modos del temporizador contra la fórmula de la hoja de datos
     [["bit(COM1A1) | bit(WGM11)", "bit(WGM13) | bit(WGM12) | bit(CS11)", 199, 99, 16e6 / 8 / 200, 0.5], ["bit(COM1A1) | bit(WGM10)", "bit(CS10)", 0, 63, 16e6 / 510, 63 / 255], ["bit(COM1A1) | bit(WGM10) | bit(WGM11)", "bit(WGM12) | bit(CS10)", 0, 255, 16e6 / 1024, 0.25]].forEach(([a, z, icr, oc, f, t]) => { const q = armado(p); m(q).cargar(`void setup() { pinMode(9, OUTPUT); TCCR1A = ${a}; TCCR1B = ${z}; ICR1 = ${icr}; OCR1A = ${oc}; }\nvoid loop() {}`); q.avanzar(20); const r = q.rapida("u1.9"); entre(r.f / f, 0.9999, 1.0001, `${a} ${z}`); entre(r.trabajo, t - 0.002, t + 0.002, "ancho"); });
   },
+  38(p) {
+    const m = (b) => b.parte("u1").micro, k = (b) => b.parte("k1"); let b = armado(p); b.avanzar(100); for (let i = 0; i < 10; i++) { b.mover("k1", 100); b.avanzar(780); b.mover("k1", 0); b.avanzar(780); } b.mover("k1", 0); b.avanzar(100); assert.strictEqual(k(b).s.pos, 0); assert.strictEqual(m(b).ver("posicion"), 0, "2000 clics de ida y vuelta"); b.mover("k1", 1000); b.avanzar(7400); assert.strictEqual(k(b).s.pos, 1000); b.avanzar(60); assert.strictEqual(m(b).ver("posicion"), 1000, "1000 clics rápidos");
+    b = experimento(p, 0, 100); b.mover("k1", 40); b.avanzar(500); assert(Math.abs(m(b).ver("posicion")) < 35, `por sondeo cuenta ${m(b).ver("posicion")}`); b = experimento(p, 1, 100); b.mover("k1", 9); b.avanzar(300); assert.strictEqual(m(b).ver("posicion"), -9, "cruzados cuenta al revés");
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

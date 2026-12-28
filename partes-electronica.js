@@ -449,6 +449,15 @@ const PartesElectronica = (() => {
       porPata: (p) => ({ "12V": p.r.i, GND: -p.r.i - p.t.i, TACO: p.t.i, PWM: -p.pw.i }), mando: { tipo: "giro", clave: "carga", min: 0, max: 1, paso: 0.05, texto: "Calor", dice: (v) => `${Math.round(v * 100)} % de carga` }, falla: (p) => p.s.zumba && { t: "El ventilador zumba.", c: "Recibe un PWM de baja frecuencia. Los de 4 cables esperan 25 kHz, fuera de lo que se oye.", suave: true },
       lecturas: (p) => [["Velocidad", `${Math.round(p.s.rpm)} rpm`], ["Dentro de la caja", `${p.s.caja.toLocaleString("es-CL", { maximumFractionDigits: 1 })} °C`]],
     },
+    // Perilla KY-040. Cada clic pasa por cuatro estados; los contactos rebotan en cada flanco
+    encoder: {
+      nombre: () => "encoder KY-040", patas: ["CLK", "DT", "SW", "+", "GND"], huella: F(0, 1, 2, 3, 4), marco: [2, 9.6], alto: 2, CLIC: 0.0072,
+      armar(p, n, C) { const s = p.s; if (s.pos === undefined) { s.pos = 0; s.fase = 0; } p.ref = n.GND; ["CLK", "DT", "SW"].forEach((k) => C.R(n[k], n["+"], 10e3)); p.i = C.R(n["+"], n.GND, 1e5); p.a = C.S(n.CLK, n.GND, false, 1); p.b = C.S(n.DT, n.GND, false, 1); p.w = C.S(n.SW, n.GND, Boolean(p.o.apretado), 1); this.fase(p); }, fase(p) { const q = ((p.s.fase % 4) + 4) % 4; p.a.on = q === 1 || q === 2; p.b.on = q === 2 || q === 3; },
+      ajustar(p, b) { p.w.on = Boolean(p.o.apretado); b.cambio(); this.sigue(p, b); },
+      // Avanza de a un cuarto hasta la posición pedida
+      sigue(p, b) { const { s } = p, meta = Math.round(p.o.giro || 0) * 4; if (s.anda || s.fase === meta) return; s.anda = true; const paso = () => { if (!p.a) { s.anda = false; return; } const m = Math.round(p.o.giro || 0) * 4; if (s.fase === m) { s.anda = false; return; } const antes = [p.a.on, p.b.on]; s.fase += Math.sign(m - s.fase); this.fase(p); b.cambio(); const e = p.a.on !== antes[0] ? p.a : p.b, v = e.on; s.azar = ((s.azar || 91) * 16807) % 2147483647; if (s.azar % 3) { b.en(b.t + 9e-5, () => { e.on = !v; b.cambio(); }); b.en(b.t + 1.9e-4, () => { e.on = v; b.cambio(); }); } s.pos = Math.floor(s.fase / 4 + 0.5); b.en(b.t + this.CLIC / 4, paso); }; paso(); },
+      tras(p) { p.m = { i: p.i.i, v: p.i.v }; }, porPata: () => ({}), mando: { tipo: "giro", clave: "giro", min: 0, max: 60, paso: 1, dice: (v) => `clic ${v}` }, lecturas: (p) => [["Posición", `clic ${p.s.pos}`], ["CLK y DT", `${p.a.on ? 0 : 1} y ${p.b.on ? 0 : 1}`]],
+    },
   };
 
   // El de cuatro dígitos comparte los segmentos: cambia solo la forma y qué pata es cada cosa

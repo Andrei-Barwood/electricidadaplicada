@@ -83,7 +83,12 @@ const LibreriasArduino = (() => {
     return { setSpeed(rpm) { us = 60e6 / vuelta / rpm; }, *step(k) { prepara(); let faltan = Math.abs(k); while (faltan > 0) { const falta = antes + us - R.t; if (falta > 0) { R.t += falta; if (R.t >= R.h) yield; } antes = R.t; n = (n + (k > 0 ? 1 : vuelta - 1)) % vuelta; SEC[n % 4].forEach((v, i) => m.H.digitalWrite(pines[i], v)); faltan--; R.e = true; } } };
   }
 
+  /* ---------- EEPROM: sobrevive a un corte. Cada celda aguanta unas cien mil escrituras ---------- */
+
+  function Eeprom(m) { const mem = () => { const { s } = m.p; if (!s.eeprom) { s.eeprom = new Uint8Array(1024).fill(255); s.gasto = new Uint32Array(1024); } return s; }, w = { read(i) { m.R.t += 1; m.R.e = true; return mem().eeprom[i & 1023]; }, write(i, v) { const s = mem(); s.eeprom[i & 1023] = v; s.gasto[i & 1023]++; m.R.t += 3300; m.R.e = true; }, update(i, v) { if (w.read(i) !== (v & 255)) w.write(i, v); }, length: () => 1024 }; return w; }
+
   const LISTA = [
+    { cabecera: "EEPROM.h", pasiva: true, clases: { EEPROMClass: { ram: 0, metodos: { read: "byte", write: "void", update: "void", length: "unsigned int" } } }, objetos: { EEPROM: "EEPROMClass" }, instala(H, m) { H.o.EEPROM = Eeprom(m); } },
     { cabecera: "Stepper.h", pasiva: true, clases: { Stepper: { ram: 28, metodos: { setSpeed: "void", step: "void*" } } }, hace: { Stepper } },
     { cabecera: "Servo.h", pasiva: true, ram: 51, clases: { Servo: { ram: 3, metodos: { attach: "byte", detach: "void", write: "void", writeMicroseconds: "void", read: "int", readMicroseconds: "int", attached: "bool" } } }, hace: { Servo } },
     { cabecera: "Adafruit_GFX.h", pasiva: true, ram: 0 },
