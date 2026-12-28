@@ -368,6 +368,27 @@ const PartesElectronica = (() => {
       },
       porPata: (p) => ({ "+": p.r.i, "-": -p.r.i }), lecturas: (p) => [["Ángulo", `${Math.round(p.s.ang)}°`], ["Pulso", p.s.us ? `${Math.round(p.s.us)} µs` : "sin señal"], ["Corriente", amps(p.m.i)], ["Tensión", volts(p.m.v)]],
     },
+    diodo: {
+      nombre: (o) => `diodo ${o.modelo || "1N4007"}`, patas: ["A", "K"], textos: { A: "ánodo", K: "cátodo, el lado de la franja" }, flexible: [3, 10], alto: 0.5, MODELOS: { "1N4007": [{ is: 2.9e-9, n: 1.8, rs: 0.04 }, 1.5], "1N4148": [{ is: 2.5e-9, n: 1.75, rs: 0.6, vz: 100 }, 0.3], "1N5819": [{ is: 1.5e-6, n: 1.05, rs: 0.12, vz: 40 }, 1.5] },
+      armar(p, n, C) { p.e = p.dano ? C.R(n.A, n.K, 1e9) : C.D(n.A, n.K, this.MODELOS[p.o.modelo || "1N4007"][0]); }, tras(p, dt, b) { p.m = { i: p.e.i, v: p.e.v }; p.s.medio = suave(p.s.medio || 0, Math.abs(p.e.i), dt, 0.05); if (!p.dano && castigo(p, p.s.medio / this.MODELOS[p.o.modelo || "1N4007"][1], dt, 0.5, () => ({ t: `El ${this.nombre(p.o)} se quemó.`, c: `Pasaban ${amps(p.s.medio)}. Puede que esté al revés.` }))) b.rearmar(); },
+      valores: () => ["modelo", ["1N4007", "1N4148", "1N5819"], (v) => v], lecturas: (p) => [["Corriente", amps(p.m.i)], ["Tensión", volts(p.m.v)]],
+    },
+    mosfet: {
+      nombre: (o) => `MOSFET ${o.modelo || "IRLZ44N"}`, patas: ["G", "D", "S"], textos: { G: "compuerta", D: "drenador", S: "surtidor" }, huella: F(0, 1, 2), marco: [1.2, 1.6], alto: 2,
+      // El IRLZ44N conduce del todo con 5 V en la compuerta. El IRFZ44N está pensado para 10 V: aquí va en su peor caso, con umbral de 4 V
+      MODELOS: { IRLZ44N: { vt: 1.6, kp: 13 }, IRFZ44N: { vt: 4, kp: 1.45 } },
+      armar(p, n, C) { const q = p.dano; p.e = C.M(n.D, n.G, n.S, q ? { vt: 1e3 } : this.MODELOS[p.o.modelo || "IRLZ44N"]); p.y = q ? C.R(n.D, n.S, 0.3) : C.D(n.S, n.D, { is: 1e-11, n: 1.1, rs: 0.02, vz: 55 }); C.R(n.G, n.S, 1e9); }, // dañado queda en corto
+      tras(p, dt, b) { const { e, s } = p, w = Math.abs(e.i * e.vds); s.w = suave(s.w || 0, w, dt, 0.1); s.temp = suave(s.temp || b.ambiente.temp, b.ambiente.temp + s.w * 82, dt, 4); p.m = { i: e.i - p.y.i, v: e.vds, vgs: e.vgs, temp: s.temp }; if (p.dano) return; const pico = e.vds > 53 && p.y.i < -0.01; if (pico && !s.enPico) s.golpes = (s.golpes || 0) + 1; s.enPico = pico; s.vMax = Math.max((s.vMax || 0) * Math.exp(-dt / 0.5), e.vds);
+        const muere = (d) => { p.dano = d; b.rearmar(); }; if (s.golpes > 220) muere({ t: `El ${this.nombre(p.o)} se dañó.`, c: "Cada vez que corta, la bobina del motor levanta un pico de más de 55 V. Falta un diodo de rueda libre en paralelo con el motor, con el cátodo hacia el positivo." }); else if (s.temp > 175) muere({ t: `El ${this.nombre(p.o)} se quemó.`, c: `Disipaba ${cifra(s.w, "W")} y pasó los 175 °C. Con 5 V en la compuerta no conduce por completo.` }); },
+      porPata: (p) => ({ D: p.e.i - (p.dano ? -p.y.i : p.y.i), S: -p.e.i + (p.dano ? -p.y.i : p.y.i) }), valores: () => ["modelo", ["IRLZ44N", "IRFZ44N"], (v) => v], lecturas: (p) => [["Corriente", amps(p.m.i)], ["Vds", volts(p.m.v)], ["Vgs", volts(p.m.vgs)], ["Temperatura", `${Math.round(p.m.temp)} °C`]],
+    },
+    motor: {
+      nombre: () => "motor de 6 V", patas: ["1", "2"], mesa: { w: 14, h: 9, altura: 1, bornes: [[1, 3], [1, 6]] }, KE: 0.0055, J: 1.1e-6, R: 4, // V por rad/s, kg·m², Ω
+      armar(p, n, C) { const m = C.nodo(), s = p.s; p.l = C.L(n[1], m, 0.0015, { r: this.R, i0: s.il || 0, escala: 0.08 }); s.w = s.w || 0; p.fem = C.V(m, n[2], this.KE * s.w, 0.01); },
+      // Mientras gira genera su propia tensión, que se opone: por eso el arranque pide mucho más que la marcha
+      tras(p, dt, b) { const s = p.s, i = p.l.i, freno = (p.o.freno || 0) * 0.0035, roce = 0.00042 + Math.abs(s.w) * 1e-7 + freno, par = this.KE * i; s.il = p.l.il; let w = s.w + (dt * (par - (s.w ? Math.sign(s.w) * roce : Math.sign(par) * Math.min(Math.abs(par), roce)))) / this.J; if (s.w && Math.sign(w) !== Math.sign(s.w) && Math.abs(par) <= roce) w = 0; s.w = w; s.giro = ((s.giro || 0) + w * dt) % (Math.PI * 2); s.rpm = (w * 60) / (2 * Math.PI); s.medio = suave(s.medio || 0, Math.abs(i), dt, 0.05); p.m = { i, v: p.l.v + p.fem.v, rpm: s.rpm }; const f = this.KE * w; if (Math.abs(f - p.fem.volt) > 0.002) { p.fem.volt = f; b.C.quieto = false; } },
+      porPata: (p) => ({ 1: p.l.i, 2: -p.l.i }), mandoSi: (o) => (o.freno !== undefined ? { tipo: "giro", clave: "freno", min: 0, max: 1, paso: 0.05, dice: (v) => (v ? `frenado al ${Math.round(v * 100)} %` : "eje libre") } : null), lecturas: (p) => [["Velocidad", `${Math.round(Math.abs(p.s.rpm || 0)).toLocaleString("es-CL")} rpm`], ["Corriente media", amps(p.s.medio || 0)]],
+    },
   };
 
   // El de cuatro dígitos comparte los segmentos: cambia solo la forma y qué pata es cada cosa

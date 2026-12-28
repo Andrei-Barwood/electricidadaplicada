@@ -52,7 +52,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 30. Matriz LED 8x8 con texto | Manejar un integrado por SPI. |
 | | **Bloque 4: Actuadores y control básico** | |
 | [x] | 31. Servo con potenciómetro | Controlar una posición con pulsos. |
-| [ ] | 32. Motor DC con MOSFET | Mandar una carga inductiva. |
+| [x] | 32. Motor DC con MOSFET | Mandar una carga inductiva. |
 | [ ] | 33. Inversión de giro con puente H | Cambiar el sentido de un motor. |
 | [ ] | 34. Motor paso a paso | Posicionar sin sensor. |
 | [ ] | 35. Relé con carga de 12 V | Separar mando y potencia. |
@@ -2402,3 +2402,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 29 | Librería gráfica punto por punto, memoria del Uno y pantalla ampliada en la página | Nada |
 | 30 | MAX7219 por registros, de uno a cuatro módulos, con ñ y tildes | Nada |
 | 31 | Servo con velocidad real, picos de corriente, tierra común y tope mecánico | Nada |
+| 32 | Motor con inercia y fuerza contraelectromotriz, picos inductivos y MOSFET a medio abrir | Nada |

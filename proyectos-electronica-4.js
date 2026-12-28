@@ -54,6 +54,50 @@ void loop() {
         { t: "Pon ZONA en 0. El ruido de la perilla lo mantiene temblando y gastando corriente.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("ZONA = 2", "ZONA = 0")); } },
       ],
     },
+    {
+      n: 32, id: "motor-mosfet", t: "Motor DC con MOSFET", placa: 400,
+      o: "Regula la velocidad de un motor que pide mucho más de lo que da un pin.",
+      partes: [["u1", "uno", {}], ["f1", "fuente", { volt: 6, max: 3 }], ["m1", "motor", {}], ["q1", "mosfet", { modelo: "IRLZ44N" }], ["d1", "diodo", { modelo: "1N5819" }], ["r1", "resistencia", { ohm: 220 }], ["r2", "resistencia", { ohm: 10e3 }], ["p1", "potenciometro", { ohm: 10e3, pos: 0, rotulo: "Velocidad" }]],
+      montaje: { q1: "d15", d1: "c16 c22", r1: "c8 c14", r2: "b15 B-12", p1: "c25" },
+      cables: [["f1.+", "B+1", "rojo"], ["f1.-", "B-1", "negro"], ["u1.GND", "B-2", "negro"], ["u1.9", "a8", "amarillo"], ["a14", "a15", "amarillo"], ["a17", "B-14", "negro"], ["m1.1", "B+3", "rojo"], ["m1.2", "a16", "azul"], ["a22", "B+18", "rojo"], ["a25", "B-21", "negro"], ["u1.A0", "a27", "naranjo"], ["u1.5V", "a29", "rojo"]],
+      sketch: `// Velocidad de un motor con PWM
+const int PERILLA = A0, MOTOR = 9;
+const int MINIMO = 40;       // con menos no alcanza a partir
+
+void setup() {
+  pinMode(MOTOR, OUTPUT);
+}
+
+void loop() {
+  int valor = analogRead(PERILLA) / 4;
+  if (valor < MINIMO) valor = 0;
+  analogWrite(MOTOR, valor);
+  delay(20);
+}
+`,
+      dato: (b) => { const s = b.parte("m1").s, q = b.parte("q1"); return `${coma(Math.abs(s.rpm || 0))} rpm, ${amps(s.medio || 0)} en promedio${q.puesta && q.s.vMax ? `. Pico en el MOSFET: ${coma(q.s.vMax, 1)} V` : ""}`; },
+      mide(b) { const pos = b.parte("p1").o.pos, r = Math.abs(b.parte("m1").s.rpm || 0), q = b.parte("q1"); if (!corre(b) || estable(b, "pos", pos) < 0.5 || !q.m) return; sostiene(b, "quieto", pos < 0.05 && r < 20, 0.05); sostiene(b, "medio", entre(pos, 0.35, 0.65) && entre(r, 2500, 7500), 0.05); sostiene(b, "lleno", pos > 0.95 && r > 8500, 0.05); if (pos > 0.35 && pos < 0.65 && r > 2000) { b.picoV = q.s.vMax; sostiene(b, "sinpico", q.s.vMax < 9, 0.3); } },
+      revision: [
+        { t: "Con la perilla en cero el motor está quieto", ve: (b) => visto(b, "quieto") },
+        { t: "A media perilla gira a media velocidad", ve: (b) => visto(b, "medio"), d: (b) => `${coma(Math.abs(b.parte("m1").s.rpm || 0))} rpm` },
+        { t: "Al máximo pasa de 8500 rpm", ve: (b) => visto(b, "lleno") },
+        { t: "Al cortar no hay picos: el diodo recibe la corriente del motor", ve: (b) => visto(b, "sinpico"), d: (b) => (b.picoV ? `${coma(b.picoV, 1)} V` : "") },
+        { t: "Una resistencia de 10 kΩ deja la compuerta en cero mientras la placa enciende", ok: (b) => unidos(b, "r2", "q1.G", "q1.S") },
+      ],
+      guion(b) { [[0, 700], [0.5, 1100], [1, 1000]].forEach(([v, ms]) => { b.mover("p1", v); b.avanzar(ms); }); },
+      onda: { titulo: "Osciloscopio: el MOSFET al cortar", ventana: 0.006, rango: [0, 12], disparo: { nivel: 3, antes: 0.1 }, canales: [{ t: "Drenador", v: (b) => b.v("q1.D", "q1.S") }, { t: "Compuerta", v: (b) => b.v("q1.G", "q1.S") }] },
+      ideas: [
+        "Un pin entrega 20 mA cómodos y el motor pide 90 en vacío y más de 1 A al partir. El MOSFET hace de interruptor: la compuerta casi no consume y deja pasar varios amperes.",
+        "El motor es una bobina. Al cortar de golpe, la corriente sigue empujando y levanta la tensión hasta encontrar salida. El diodo en paralelo se la da, y por eso se llama de rueda libre.",
+        "La L de IRLZ44N significa nivel lógico: conduce del todo con 5 V. Su hermano IRFZ44N necesita 10 V, y con 5 queda a medio abrir y se calienta.",
+        "En marcha, el motor genera una tensión contraria proporcional a su velocidad. Al partir no la tiene, y por eso el arranque pide muchas veces la corriente de régimen.",
+      ],
+      prueba: [
+        { t: "Saca el diodo y deja la perilla al medio. Mira el pico en el osciloscopio: el MOSFET no dura.", hace: (b) => { b.quitarParte("d1"); b.mover("p1", 0.5); } },
+        { t: "Cambia el MOSFET por un IRFZ44N, frena el motor y mira su temperatura.", hace: (b) => { b.cambiarValor("q1", "modelo", "IRFZ44N"); b.cambiarValor("m1", "freno", 1); b.mover("p1", 1); } },
+        { t: "Conecta el diodo al revés. Con el motor en marcha es un cortocircuito.", hace: (b) => { const e = b.colocar("d1", "c22 c16"); b.mover("p1", 0.8); return e; } },
+      ],
+    },
   ];
 })();
 if (typeof module !== "undefined") module.exports = ProyectosElectronica4;

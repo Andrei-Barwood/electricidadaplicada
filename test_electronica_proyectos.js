@@ -160,6 +160,10 @@ const PROPIAS = {
     const a = (b) => b.parte("m1").s.ang; let b = armado(p); [0.03, 0.25, 0.5, 0.75, 0.97].forEach((v) => { b.mover("p1", v); b.avanzar(900); entre(a(b) - v * 180, -3, 3, `con la perilla en ${v}`); }); b.mover("p1", 0.1); b.avanzar(150); entre(a(b), 60, 170, "a medio camino: no salta");
     b = experimento(p, 0, 900); dice(b, /USB cortó/); assert(/su propia fuente/.test(b.fallas()[0].c)); b = experimento(p, 1, 300); b.mover("p1", 0.9); b.avanzar(900); assert(Math.abs(a(b) - 162) > 20, "sin tierra común"); assert(!b.completo); b = experimento(p, 2, 14000); dice(b, /servo se quemó/); b = armado(p); let n = 0, antes = null; b.avanzar(1000); for (let i = 0; i < 200; i++) { b.avanzar(20); const v = b.parte("m1").s.us; if (antes !== null && Math.abs(v - antes) > 4) n++; antes = v; } assert.strictEqual(n, 0, "quieto no tiembla");
   },
+  32(p) {
+    const m = (b) => b.parte("m1"); let b = armado(p); b.mover("p1", 1); let pico = 0; for (let i = 0; i < 100; i++) { b.avanzar(1); pico = Math.max(pico, m(b).m.i); } b.avanzar(1000); entre(m(b).s.rpm, 9000, 10200, "velocidad en vacío"); entre(m(b).s.medio, 0.07, 0.14, "corriente en vacío"); assert(pico / m(b).s.medio > 6, `arranque: ${pico} contra ${m(b).s.medio}`); entre(b.parte("q1").m.v, 0, 0.05, "Vds conduciendo");
+    b = experimento(p, 0, 2500); dice(b, /IRLZ44N se dañó/); assert(/rueda libre/.test(b.fallas()[0].c)); b = experimento(p, 1, 16000); dice(b, /IRFZ44N se quemó/, "a medio abrir"); b = experimento(p, 2, 1500); assert(b.fallas().some((f) => /cortocircuito|se quemó/.test(f.t)), JSON.stringify(b.fallas()));
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */
