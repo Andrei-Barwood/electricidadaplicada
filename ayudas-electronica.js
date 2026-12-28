@@ -10,6 +10,8 @@ const AyudasElectronica = (() => {
   // ¿Hace cuánto que un valor no cambia? Sirve para esperar que algo se asiente
   const estable = (b, clave, valor) => { const m = (b.quietos = b.quietos || {}), q = m[clave]; if (!q || q.valor !== valor) { m[clave] = { valor, t: b.t }; return 0; } return b.t - q.t; };
   const unidos = (b, parte, x, y) => { const [i, j] = b.parte(parte).c.patas.map((k) => b.nodo(`${parte}.${k}`)), [u, v] = [b.nodo(x), b.nodo(y)]; return i !== undefined && u !== undefined && u !== v && ((i === u && j === v) || (i === v && j === u)); };
-  return { entre, micro, coma, corre, vio, visto, sostiene, unidos, estable };
+  // Para lo que incluye reiniciar la placa: esto sobrevive a un corte y se borra solo si cambia el montaje o el programa
+  const cuaderno = (b) => { const k = b.version + b.micros.map((m) => m.codigo.length).join(); return b.cuaderno && b.cuaderno.k === k ? b.cuaderno : (b.cuaderno = { k }); }, anota = (b, c) => { cuaderno(b)[c] = true; }, anotado = (b, ...l) => l.every((c) => cuaderno(b)[c]);
+  return { anota, anotado, entre, micro, coma, corre, vio, visto, sostiene, unidos, estable };
 })();
 if (typeof module !== "undefined") module.exports = AyudasElectronica;

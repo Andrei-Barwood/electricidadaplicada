@@ -6,9 +6,9 @@ const PlacaArduino = (() => {
   const { compilar, ErrorSketch, AYUDA } = typeof require === "function" ? require("./traductor-arduino.js") : TraductorArduino, LIB = () => (typeof LibreriasArduino !== "undefined" ? LibreriasArduino.LISTA : typeof require === "function" ? require("./librerias-arduino.js").LISTA : []);
 
   const MODELOS = {
-    uno: { chip: "ATmega328P", volt: 5, digitales: 20, analogicos: { 14: 0, 15: 1, 16: 2, 17: 3, 18: 4, 19: 5 }, pwm: { 3: 490.2, 5: 976.6, 6: 976.6, 9: 490.2, 10: 490.2, 11: 490.2 }, bits: 10, pata: (n) => (n >= 14 ? `A${n - 14}` : String(n)), constantes: { LED_BUILTIN: 13, A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19, SDA: 18, SCL: 19, SS: 10, MOSI: 11, MISO: 12, SCK: 13 }, interrupcion: { 2: 0, 3: 1 }, ron: 25, max: 0.04, i2c: ["A4", "A5"] },
+    uno: { chip: "ATmega328P", volt: 5, digitales: 20, serie: 0, analogicos: { 14: 0, 15: 1, 16: 2, 17: 3, 18: 4, 19: 5 }, pwm: { 3: 490.2, 5: 976.6, 6: 976.6, 9: 490.2, 10: 490.2, 11: 490.2 }, bits: 10, pata: (n) => (n >= 14 ? `A${n - 14}` : String(n)), constantes: { LED_BUILTIN: 13, A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19, SDA: 18, SCL: 19, SS: 10, MOSI: 11, MISO: 12, SCK: 13 }, interrupcion: { 2: 0, 3: 1 }, ron: 25, max: 0.04, i2c: ["A4", "A5"] },
   };
-  const SERIE = { ram: 175, clases: { HardwareSerial: { ram: 0, imprime: true, metodos: { begin: "void", end: "void", available: "int", read: "int", peek: "int", write: "unsigned int", flush: "void", parseInt: "long*", parseFloat: "float*", readString: "String*", readStringUntil: "String*", setTimeout: "void", availableForWrite: "int" } } }, objetos: { Serial: "HardwareSerial" }, constantes: { SERIAL_8N1: 6 } };
+  const SERIE = { ram: 175, clases: { HardwareSerial: { ram: 0, imprime: true, metodos: { begin: "void", end: "void", available: "int", read: "int", peek: "int", write: "unsigned int", flush: "void*", parseInt: "long*", parseFloat: "float*", readString: "String*", readStringUntil: "String*", setTimeout: "void", availableForWrite: "int" } } }, objetos: { Serial: "HardwareSerial" }, constantes: { SERIAL_8N1: 6 } };
 
   /* ---------- Registros del temporizador 1, para configurarlo a mano ---------- */
 
@@ -29,14 +29,18 @@ const PlacaArduino = (() => {
 
   class Puerto {
     constructor(m) { this.m = m; this.baud = 0; this.entra = []; this.libre = 0; this.espera = 1000; this.sale = []; }
-    begin(b) { this.baud = b; } end() { this.baud = 0; } get us() { return 1e7 / (this.baud || 9600); } setTimeout(v) { this.espera = v; }
+    begin(b) { this.baud = b; this.enchufar(); } end() { this.baud = 0; } get us() { return 1e7 / (this.baud || 9600); } setTimeout(v) { this.espera = v; }
     // El búfer es de 64 bytes: si se llena, print() espera a que se vacíe
-    print(t) { const { R } = this.m, n = t.length; R.e = true; if (!this.baud) { this.m.avisar("Serial.begin() no se llamó: nada llega al monitor."); return n; } this.libre = Math.max(this.libre, R.t) + n * this.us; R.t += n * 2; const cola = this.libre - R.t - 64 * this.us; if (cola > 0) R.t += cola; this.emitir(t); return n; }
+    print(t) { const { R } = this.m, n = t.length; R.e = true; if (!this.baud) { this.m.avisar("Serial.begin() no se llamó: nada llega al monitor."); return n; } this.libre = Math.max(this.libre, R.t) + n * this.us; R.t += n * 2; const cola = this.libre - R.t - 64 * this.us; if (cola > 0) R.t += cola; this.emitir(t); if (this.cable(1)) this.b.habla((v) => { if (this.m.serie === this) this.m.poner(this.m.pines[1], v); }, this.bytes(t), this.us / 10, (this.libre - n * this.us) / 1e6); return n; }
+    get b() { return this.m.b; } cable(n) { const { p, d } = this.m; return Boolean(p.n && p.n[d.pata(n)] !== undefined && d.serie === 0); } bytes(t) { return Array.from(t, (c) => c.charCodeAt(0) & 255); }
+    // Con algo conectado en los pines 0 y 1, los bits salen y entran de verdad por ahí
+    enchufar() { const { m } = this; if (this.cable(1)) { const q = m.pines[1]; m.ahora(); q.modo = 1; q.nivel = 1; m.aplicar(q); } this.oido = { nivel: () => m.nivelDe(m.pines[0]), get us() { return m.serie.us / 10; }, recibe: (c) => this.llega(c) }; m.oidos = m.oidos.filter((o) => !o.usb).concat(Object.assign(this.oido, { usb: true, sordo: () => !this.cable(0) || !this.baud })); }
+    llega(c) { if (this.entra.length >= 64) { this.lleno = true; return; } this.entra.push({ c, t: this.b.t * 1e6 }); }
     emitir(t) { const { monitor } = this.m; monitor.texto += monitor.baud === this.baud ? t.replace(/\r/g, "") : basura(t, this.baud / monitor.baud); if (monitor.texto.length > 60000) monitor.texto = monitor.texto.slice(-40000); monitor.version++; }
     write(v, n) { if (typeof v === "string") return this.print(v); if (v && v.buffer) { const l = n || v.length; this.print(String.fromCharCode(...v.subarray(0, l))); return l; } return this.print(String.fromCharCode(v & 255)); }
     recibir(texto) { let t = Math.max(this.m.b.t * 1e6, this.ultimo || 0); for (const c of texto) { t += this.us; this.entra.push({ c: c.charCodeAt(0) & 255, t }); } this.ultimo = t; }
     available() { const { R } = this.m; let n = 0; while (n < this.entra.length && this.entra[n].t <= R.t) n++; if (n > 64) { this.entra.splice(64, n - 64); n = 64; } return n; }
-    peek() { return this.available() ? this.entra[0].c : -1; } read() { this.m.R.e = true; return this.available() ? this.entra.shift().c : -1; } flush() { const { R } = this.m; R.t = Math.max(R.t, this.libre); } availableForWrite() { return 63; }
+    peek() { return this.available() ? this.entra[0].c : -1; } read() { this.m.R.e = true; return this.available() ? this.entra.shift().c : -1; } *flush() { const { R } = this.m; R.e = true; R.t = Math.max(R.t, this.libre); while (R.t >= R.h) { yield; if (R.t < R.h) break; } } availableForWrite() { return 63; }
     // Las que leen con espera: terminan con el separador o cuando se acaba el tiempo
     *leerHasta(corta) { const { R } = this.m; let s = "", fin = R.t + this.espera * 1000; for (;;) { if (this.available()) { const c = this.peek(); if (corta(c, s)) return s; this.read(); s += String.fromCharCode(c); fin = R.t + this.espera * 1000; } else { if (R.t >= fin) return s; R.t = Math.min(fin, this.entra.length ? Math.max(R.t + 1, this.entra[0].t) : R.h > R.t ? R.h : R.t + 50); if (R.t >= R.h) yield; } } }
     *readString() { return yield* this.leerHasta(() => false); } *readStringUntil(f) { const s = yield* this.leerHasta((c) => c === f); if (this.peek() === f) this.read(); return s; }
@@ -55,7 +59,7 @@ const PlacaArduino = (() => {
     avisar(t, l) { if (!this.avisos.some((a) => a.t === t)) this.avisos.push({ t, l }); }
     // Como el botón reset: los pines quedan de entrada y el programa parte de cero
     reiniciar() {
-      const { R, b } = this; R.t = b.t * 1e6; R.h = R.t; this.t0 = R.t; this.saltoMs = 0; this.cola = []; this.vigila = new Map(); this.enISR = false; this.permite = true; this.azar = 1; this.referencia = this.d.volt; this.monitor.texto = ""; this.monitor.version++; this.objetos = []; this.i2cLento = false;
+      const { R, b } = this; R.t = b.t * 1e6; R.h = R.t; this.t0 = R.t; this.saltoMs = 0; this.cola = []; this.vigila = new Map(); this.enISR = false; this.permite = true; this.azar = 1; this.referencia = this.d.volt; this.monitor.texto = ""; this.monitor.version++; this.objetos = []; this.oidos = []; this.i2cLento = false;
       this.pines.forEach((q) => { q.modo = 0; q.nivel = 0; q.sinModo = 0; this.callar(q); this.aplicar(q); }); if (!this.obra) { this.it = null; return; } const H = (this.H = this.hardware()); try { this.programa = this.obra.crear(H, R); } catch (e) { this.caer(e); return; } const { programa } = this, m = this;
       // Si una vuelta de loop() no cambió nada, las siguientes darán lo mismo hasta que avance millis() o haya un evento: se salta hasta ahí
       const { estado } = programa, salta = estado && this.obra.incluye.every((h) => (LIB().find((q) => q.cabecera === h) || {}).pasiva), igual = (a, z) => { for (let i = 0; i < a.length; i++) if (a[i] !== z[i]) return false; return true; };
@@ -97,6 +101,7 @@ const PlacaArduino = (() => {
 
     red(pata) { return this.b.red(this.b.dePata(this.p, pata)); }
     comparte(p, pata, pin) { return this.b.red(this.b.dePata(p, pata)) === this.red(typeof pin === "number" ? this.d.pata(pin) : pin); }
+    modulo(tipo, lineas) { const { b } = this; this.R.e = true; if (b.sucio) b.fisica(b.t); return b.puestas.find((p) => p.tipo === tipo && !p.dano && Object.entries(lineas).every(([k, n]) => this.comparte(p, k, n)) && p.c.viva(p)) || null; }
     i2c(dir) { const { b, d } = this; this.R.e = true; if (b.sucio) b.fisica(b.t); return b.puestas.find((p) => p.c.i2c && p !== this.p && !p.dano && p.c.i2c.dir(p) === dir && this.comparte(p, "SDA", d.i2c[0]) && this.comparte(p, "SCL", d.i2c[1]) && p.c.viva(p)) || null; }
 
     /* Lo que el sketch puede llamar */
@@ -109,7 +114,7 @@ const PlacaArduino = (() => {
         digitalWrite(n, v) { const q = pin(n); costo(3.4); if (!q.onda && q.nivel === (v ? 1 : 0)) return; R.e = true; m.ahora(); m.callar(q); if (q.modo === 0 && v && (q.sinModo = (q.sinModo || 0) + 1) > 1) m.avisar(`Al pin ${d.pata(n)} le falta pinMode(${d.pata(n)}, OUTPUT). Sin eso apenas entrega corriente.`); m.poner(q, v); }, digitalRead(n) { const q = pin(n); costo(3.6); m.alDia(); return m.nivelDe(q); },
         analogRead(n) { R.e = true; if (n < 14 && d.analogicos[n] === undefined) n += 14; const q = pin(n); if (d.analogicos[n] === undefined) return 0; m.alDia(); costo(112); const k = m.nodo(q), N = 2 ** d.bits, x = b.C.x; let v = 0; if (k === undefined || b.alAire(k)) v = m.referencia * (0.3 + 0.12 * Math.sin(b.t * 314 + n) + 0.08 * m.ruido()); else v = x[k] - x[m.p.n.GND]; const ref = m.referencia === d.volt ? x[m.p.n["5V"]] - x[m.p.n.GND] : m.referencia, cuenta = Math.floor((v / ref) * N + (v <= 0.002 || v >= ref ? 0 : Math.round(m.ruido() * 1.2))); return Math.max(0, Math.min(N - 1, cuenta)); },
         analogReference(v) { m.referencia = v === 3 ? 1.1 : d.volt; }, analogWrite(n, v) { R.e = true; const q = pin(n); costo(8); v = Math.max(0, Math.min(255, v)); m.ahora(); if (q.modo !== 1) { q.modo = 1; m.aplicar(q); } const f = d.pwm[n]; if (!f || (m.tono && (n === 3 || n === 11))) { m.avisar(`El pin ${d.pata(n)} no tiene PWM: analogWrite() solo entrega 0 o ${d.volt} V, con el corte en 128. Los que sí tienen llevan ~: ${Object.keys(d.pwm).join(", ")}.`); m.callar(q); m.poner(q, v >= 128); return; } if (v === 0 || v === 255) { m.callar(q); m.poner(q, v); return; } const T = 1 / f; m.onda(q, T, (T * (f > 900 ? (v + 1) / 256 : v / 255))); },
-        *delay(ms) { R.t += ms * 1000; while (R.t >= R.h) { yield; if (R.t < R.h) break; } }, *delayMicroseconds(us) { R.t += us; if (R.t >= R.h) yield; }, *yield() { if (R.t >= R.h) yield; }, millis: () => (Math.floor((R.t - m.t0) / 1000) + m.saltoMs) >>> 0, micros: () => (R.e = true, ((Math.floor((R.t - m.t0) / 4) * 4) + m.saltoMs * 1000) >>> 0),
+        *delay(ms) { R.t += ms * 1000; while (R.t >= R.h) { yield; if (R.t < R.h) break; } }, *delayMicroseconds(us) { R.t += us; if (R.t >= R.h) yield; }, *yield() { if (R.t >= R.h) yield; }, millis: () => Math.floor(((R.t - m.t0) / 1000) * (1 + (m.p.o.deriva || 0)) + m.saltoMs) >>> 0, micros: () => (R.e = true, ((Math.floor((R.t - m.t0) / 4) * 4) + m.saltoMs * 1000) >>> 0),
         random(a, z) { R.e = true; if (z === undefined) { z = a; a = 0; } if (z <= a) return a; m.azar = Math.trunc((m.azar * 16807) % 2147483647); return a + (m.azar % (z - a)); }, randomSeed(s) { if (s) m.azar = (s >>> 0) % 2147483647 || 1; },
         tone(n, f, dur = 0) { R.e = true; const q = pin(n); costo(12); if (m.tono === q && q.onda && q.onda.viva && !dur && q.onda.fin === null && q.onda.periodo === 1 / f) return; m.ahora(); if (q.modo !== 1) { q.modo = 1; m.aplicar(q); } if (m.tono && m.tono !== q) { m.avisar("tone() usa un solo temporizador: no puede sonar en dos pines a la vez."); return; } if (f < 31) { H.noTone(n); return; } m.tono = q; m.callar(q); const T = 1 / f; m.onda(q, T, T / 2, { ya: true, fin: dur ? R.t / 1e6 + dur / 1000 : null }); if (dur) b.en(R.t / 1e6 + dur / 1000, () => { if (m.tono === q && (!q.onda || !q.onda.viva)) m.tono = null; }); }, noTone(n) { const q = pin(n); m.ahora(); m.callar(q); m.poner(q, 0); m.tono = null; },
         shiftOut(dato, reloj, orden, v) { for (let i = 0; i < 8; i++) { H.digitalWrite(dato, (v >> (orden ? 7 - i : i)) & 1); H.digitalWrite(reloj, 1); H.digitalWrite(reloj, 0); } }, shiftIn(dato, reloj, orden) { let v = 0; for (let i = 0; i < 8; i++) { H.digitalWrite(reloj, 1); v |= H.digitalRead(dato) << (orden ? 7 - i : i); H.digitalWrite(reloj, 0); } return v; },
@@ -123,6 +128,15 @@ const PlacaArduino = (() => {
     ver(nombre) { return this.programa && this.programa.ver[nombre] ? this.programa.ver[nombre]() : undefined; }
   }
 
-  return { Micro, Puerto, MODELOS, SERIE };
+    // Puerto serie por programa, en dos pines cualquiera. Mientras manda no puede escuchar
+  class PuertoSuave extends Puerto {
+    constructor(m, rx, tx) { super(m); this.rx = rx; this.tx = tx; }
+    enchufar() { const { m } = this, a = m.pines[this.tx], z = m.pines[this.rx]; m.ahora(); a.modo = 1; a.nivel = 1; m.aplicar(a); z.modo = 2; z.nivel = 0; m.aplicar(z); this.listen(); }
+    listen() { const { m } = this; m.oidos.forEach((o) => { if (o.suave) o.mudo = true; }); if (!this.oido) { const yo = this; this.oido = { suave: true, nivel: () => m.nivelDe(m.pines[this.rx]), get us() { return yo.us / 10; }, recibe: (c) => this.llega(c), sordo: () => !this.baud || this.oido.mudo || this.b.t * 1e6 < this.libre }; m.oidos.push(this.oido); } this.oido.mudo = false; return true; } isListening() { return Boolean(this.oido && !this.oido.mudo); } overflow() { const v = Boolean(this.lleno); this.lleno = false; return v; }
+    *print(t) { const { m, b } = this, { R } = m, n = t.length; R.e = true; if (!this.baud || !n) return n; const { t0 } = m, ini = R.t; this.libre = ini + n * this.us; b.habla((v) => { if (m.t0 === t0) m.poner(m.pines[this.tx], v); }, this.bytes(t), this.us / 10, ini / 1e6); R.t = this.libre; while (R.t >= R.h) { yield; if (R.t < R.h) break; } return n; }
+    *write(v, n) { if (typeof v === "string") return yield* this.print(v); if (v && v.buffer) return yield* this.print(String.fromCharCode(...v.subarray(0, n || v.length))); return yield* this.print(String.fromCharCode(v & 255)); }
+  }
+
+  return { Micro, Puerto, PuertoSuave, MODELOS, SERIE };
 })();
 if (typeof module !== "undefined") module.exports = PlacaArduino;

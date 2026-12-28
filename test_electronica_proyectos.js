@@ -206,6 +206,19 @@ const PROPIAS = {
     b = armado(p); b.avanzar(700); for (let i = 0; i < 3; i++) { escribe(b, "0000#"); b.avanzar(1700); } assert(/^Bloqueada/.test(tx(b)), tx(b)); b.avanzar(30000); m(b).reiniciar(); b.avanzar(35000); escribe(b, "1234#"); b.avanzar(400); assert(!abierta(b), "reiniciar no lo salta"); b.mover("s1", true); b.avanzar(400); b.mover("s1", false); assert(abierta(b), "por dentro abre igual"); b.avanzar(36000); escribe(b, "1234#"); b.avanzar(500); assert(abierta(b), `al minuto se libera: ${tx(b)}`);
     "0123456789".split("").forEach((c) => { const q = armado(p); q.avanzar(700); escribe(q, c); assert.strictEqual(m(q).ver("largo"), 1, `tecla ${c}`); }); b = experimento(p, 1, 900); m(b).reiniciar(); b.avanzar(900); const g = b.parte("u1").s.gasto; assert(!g || g[5] >= 1);
   },
+  41(p) {
+    const m = (b) => b.parte("u1").micro, k = (b) => b.parte("k1"), h = (b) => k(b).c.hora(k(b), b), f = (b) => { const l = b.parte("l1"); return l.c.texto(l); }; let b = armado(p); b.avanzar(500); p.acciones[3].hace(b); b.avanzar(6500); assert(/29\/02$/.test(f(b)[0].trim()), `bisiesto: ${f(b)[0]}`); k(b).c.poner(k(b), b, Date.UTC(2027, 1, 28, 23, 59, 58) / 1000, true); b.avanzar(3500); assert(/01\/03$/.test(f(b)[0].trim()), `común: ${f(b)[0]}`);
+    // Todos los minutos del día ida y vuelta por BCD, contra el calendario
+    for (let i = 0; i < 1440; i += 7) { const t = Date.UTC(2026, 11, 28, 0, i, i % 60) / 1000; k(b).c.poner(k(b), b, t, true); const r = k(b).c.registros(k(b), b), d = (v) => (v >> 4) * 10 + (v & 15); assert.strictEqual(d(r[2]) * 60 + d(r[1]), i); }
+    b = experimento(p, 0, 2500); assert(/^00:00:0/.test(f(b)[0]) && k(b).s.perdida, `sin pila: ${f(b)[0]}`); b = experimento(p, 1, 4000); assert(/^08:16/.test(f(b)[0]), `BCD sin convertir: ${f(b)[0]}`); b = experimento(p, 2, 1500); assert(/Sin reloj/.test(f(b)[0]) && b.parte("l1").c.viva(b.parte("l1")));
+    b = armado(p); b.avanzar(1500); p.acciones[2].hace(b); const base = Math.floor(h(b) / 86400) * 86400; k(b).s.base += 57 - (h(b) % 60); void base; b.avanzar(5000); assert(/: -2\d\d/.test(m(b).monitor.texto), `atraso de millis: ${m(b).monitor.texto.slice(-80)}`);
+  },
+  42(p) {
+    const sd = (b) => b.parte("m1"), filas = (b) => Object.values(sd(b).s.arch).join("").split("\r\n").filter((x) => /^\d{4}-\d\d-\d\d;\d\d:\d\d;-?\d+,\d$/.test(x)); let b = armado(p); const t0 = Date.now(); b.avanzar(361e3); const l = filas(b); entre(l.length, 1440, 1446, "un día completo"); assert.strictEqual(new Set(l.map((x) => x.slice(0, 16))).size, l.length, "sin filas repetidas"); assert.strictEqual(Object.keys(sd(b).s.arch).length, 2, "un archivo por día"); void t0;
+    // Cortes en momentos distintos: se pierde a lo más una
+    b = armado(p); b.avanzar(1000); for (let i = 0; i < 12; i++) { b.avanzar(400 + i * 23); const v = b.parte("u1").micro.ver("filas"), n0 = filas(b).length; b.mover("u1", true); b.avanzar(20); assert(filas(b).length >= n0, "no se borra nada"); b.mover("u1", false); void v; } const min = filas(b).map((x) => x.slice(11, 13) * 60 + +x.slice(14, 16)); min.forEach((v, i) => { if (i) assert(v - min[i - 1] >= 0 && v - min[i - 1] <= 2, `salto de ${v - min[i - 1]} minutos`); });
+    b = experimento(p, 0, 900); dice(b, /llena/); assert(b.i("d1") > 0.005); b = experimento(p, 1, 900); assert(b.i("d1") > 0.005 && !filas(b).length); assert(b.parte("u1").micro.avisos.some((a) => /no sirve como nombre/.test(a.t))); b = experimento(p, 2, 900); dice(b, /no alcanza/); assert(!filas(b).length);
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

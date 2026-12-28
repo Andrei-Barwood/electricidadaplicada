@@ -223,7 +223,7 @@ const PartesElectronica = (() => {
       evaluar(p) { if (p.micro.vigila.size) p.micro.vigilar(); return false; },
       tras(p, dt, b) {
         const m = p.micro, i5 = -p.e5.i; p.m = { i: i5, v: p.e5.v, pines: 0 }; p.s.pico = suave(p.s.pico || 0, i5, dt, 0.03); if (p.s.pico > 0.6 && !p.s.corte) { p.s.corte = true; p.s.vCorte = p.e5.v; p.s.pico = 0; p.e5.on = false; if (p.e3) p.e3.on = false; b.cambio(); }
-        let suma = 0; for (const q of m.pines) { if (!q.e) continue; const i = Math.max(Math.abs(q.e.sube.i), Math.abs(q.e.baja.i), q.e.media ? Math.abs(q.e.media.i) : 0); if (q.modo === 1) suma += q.e.sube.on ? i : 0; q.i = suave(q.i || 0, i, dt, 0.02); if (q.i > 0.046 && !p.s.rotos[q.n]) { q.calor = (q.calor || 0) + dt * (q.i / 0.04) ** 2; if (q.calor > 1.2) { p.s.rotos[q.n] = q.i; q.e.sube.ron = q.e.baja.ron = 1e8; b.cambio(); } } } p.m.pines = p.s.suma = suave(p.s.suma || 0, suma, dt, 0.05);
+        for (const o of m.oidos) b.oye(o); let suma = 0; for (const q of m.pines) { if (!q.e) continue; const i = Math.max(Math.abs(q.e.sube.i), Math.abs(q.e.baja.i), q.e.media ? Math.abs(q.e.media.i) : 0); if (q.modo === 1) suma += q.e.sube.on ? i : 0; q.i = suave(q.i || 0, i, dt, 0.02); if (q.i > 0.046 && !p.s.rotos[q.n]) { q.calor = (q.calor || 0) + dt * (q.i / 0.04) ** 2; if (q.calor > 1.2) { p.s.rotos[q.n] = q.i; q.e.sube.ron = q.e.baja.ron = 1e8; b.cambio(); } } } p.m.pines = p.s.suma = suave(p.s.suma || 0, suma, dt, 0.05);
       },
       ajustar(p) { p.e5.on = !p.o.apagada && !p.s.corte; if (p.e3) p.e3.on = p.e5.on; }, mando: { tipo: "llave", clave: "apagada", textos: ["USB conectado", "USB desconectado"] },
       porPata(p) { const r = {}, m = p.micro; let a = p.e5.i + p.r5.i, g = -p.e5.i - p.r5.i; m.pines.forEach((q) => { if (!q.e) return; const { sube, baja, pull } = q.e; r[m.d.pata(q.n)] = baja.i - sube.i - pull.i; a += sube.i + pull.i; g -= baja.i; }); if (p.e3) { r["3V3"] = p.e3.i; g -= p.e3.i; } r["5V"] = a; r.GND = g; return r; },
@@ -292,6 +292,7 @@ const PartesElectronica = (() => {
       nombre: () => "objeto", patas: [], mesa: { w: 34, h: 7, altura: 0.6, bornes: [] }, armar() {}, dinamica: false,
       tras(p, dt, b) { p.m = { i: 0, v: 0 }; const s = p.s, q = b.puestas.find((x) => x.c.objeto), u = q && q.s.ultimo; if (s.va === undefined) s.va = -1; if (u && s.va < 0 && u.t !== s.de) { s.de = u.t; s.va = 0; s.meta = Math.min(u.d, 450); } if (s.va >= 0) { s.va += dt * 380; if (s.va > 2 * s.meta + 20) s.va = -1; } }, lecturas: () => [],
       mando: { tipo: "giro", clave: "dist", min: 2, max: 450, paso: 1, dice: (v) => `${v} cm` },
+      toma: (p, x) => Math.abs(x - 3.05 - (Math.min(450, p.o.dist) / 450) * 30) < 3, arrastra(p, b, x) { b.mover(p.id, Math.max(2, Math.min(450, Math.round(((x - 3.05) / 30) * 450)))); },
     },
     hc595: {
       nombre: () => "registro 74HC595", patas: Array.from({ length: 16 }, (_, i) => String(i + 1)), textos: { 8: "GND", 9: "salida en serie", 10: "borrado", 11: "reloj", 12: "retención", 13: "habilitación", 14: "datos", 16: "VCC" }, huella: DIP(16), marco: [0.7, 0.4], SALIDAS: [15, 1, 2, 3, 4, 5, 6, 7],
@@ -480,6 +481,27 @@ const PartesElectronica = (() => {
     },
     // Una puerta con su cerrojo, movido por el servo que se le indique
     puerta: { nombre: () => "puerta", patas: [], mesa: { w: 12, h: 14, altura: 0.6, bornes: [] }, armar() {}, tras(p, dt, b) { p.m = { i: 0, v: 0 }; const s = b.parte(p.o.servo).s; p.s.abre = Math.max(0, Math.min(1, ((s.ang ?? 90) - 10) / 80)); }, lecturas: (p) => [["Cerrojo", p.s.abre > 0.7 ? "abierto" : "cerrado"]] },
+    // Reloj con cristal compensado y pila. Guarda la hora en BCD; sin pila y sin energía, la pierde
+    ds3231: {
+      nombre: () => "reloj DS3231", patas: ["GND", "VCC", "SDA", "SCL"], textos: { GND: "tierra", VCC: "alimentación" }, mesa: { w: 14, h: 13, altura: 1.4, paso: 1, bornes: [[1, 3], [1, 4.5], [1, 6], [1, 7.5]] }, viva: (p) => Boolean(p.m && p.m.v > 2.5), VACIA: 946684800,
+      hora(p, b, t = b.t) { return p.s.base + t * this.marcha(p); }, marcha: (p) => (p.o.rapido || 1) * 1.000002, poner(p, b, s, ajeno) { p.s.base = s - b.t * this.marcha(p); if (!ajeno) { p.s.perdida = false; p.s.escritas = (p.s.escritas || 0) + 1; } },
+      armar(p, n, C, b) { const { s } = p; if (s.base === undefined) { s.perdida = !p.o.fecha; this.poner(p, b, p.o.fecha ? Date.parse(p.o.fecha) / 1000 : this.VACIA, true); s.reg = 0; } p.ref = n.GND; p.i = C.R(n.VCC, n.GND, 1500); C.R(n.VCC, n.SDA, 4700); C.R(n.VCC, n.SCL, 4700); },
+      tras(p, dt, b) { const { s } = p; p.m = { i: p.i.i, v: p.i.v }; if (!this.viva(p)) { if (p.o.sinPila) s.apagado = true; } else if (s.apagado) { s.apagado = false; s.perdida = true; this.poner(p, b, this.VACIA, true); } },
+      registros(p, b, t) { const d = new Date(Math.floor(this.hora(p, b, t)) * 1000), h = (n) => (Math.floor(n / 10) << 4) | n % 10, T = Math.round(b.ambiente.temp * 4); return [h(d.getUTCSeconds()), h(d.getUTCMinutes()), h(d.getUTCHours()), d.getUTCDay() + 1, h(d.getUTCDate()), h(d.getUTCMonth() + 1), h(d.getUTCFullYear() % 100), 0, 0, 0, 0, 0, 0, 0, 0x1c, p.s.perdida ? 0x88 : 0x08, 0, (T >> 2) & 255, (T & 3) << 6]; },
+      i2c: {
+        dir: () => 0x68, recibe(p, l, b, m) { const { c, s } = p; if (!l.length) return; s.reg = l[0]; if (l.length < 2) return; const t = Math.max(b.t, m.R.t / 1e6), r = c.registros(p, b, t), n = (v) => (v >> 4) * 10 + (v & 15); let toca = false; l.slice(1).forEach((v, i) => { const k = l[0] + i; r[k] = v; if (k < 7) toca = true; if (k === 15 && !(v & 128)) s.perdida = false; }); if (toca) { const v = Date.UTC(2000 + n(r[6]), n(r[5] & 31) - 1, n(r[4]), n(r[2] & 63), n(r[1]), n(r[0])) / 1000; s.perdida = false; c.poner(p, b, v - (t - b.t)); } },
+        entrega(p, n, b, m) { const r = p.c.registros(p, b, Math.max(b.t, m.R.t / 1e6)), l = Array.from({ length: n }, (_, i) => r[(p.s.reg + i) % 19]); p.s.reg = (p.s.reg + n) % 19; return l; },
+      },
+      falla: (p) => p.o.sinPila && { t: "El reloj no tiene pila.", c: "Mientras haya energía da la hora. En el primer corte la pierde.", suave: true }, valores: () => ["sinPila", [false, true], (v) => (v ? "sin pila" : "con pila CR2032")], porPata: (p) => ({ VCC: p.i.i, GND: -p.i.i }),
+      lecturas(p, b) { const r = this.registros(p, b), x = (v) => `0x${v.toString(16).toUpperCase().padStart(2, "0")}`; return [["Fecha", new Date(this.hora(p, b) * 1000).toISOString().slice(0, 10)], ["Registro de horas", `${x(r[2])} → ${r[2] >> 4} y ${r[2] & 15}`], ["Registro de minutos", `${x(r[1])} → ${r[1] >> 4} y ${r[1] & 15}`], ["Registro de segundos", `${x(r[0])} → ${r[0] >> 4} y ${r[0] & 15}`]]; },
+    },
+    // Lector de microSD con regulador y adaptador de nivel propios
+    sd: {
+      nombre: () => "lector de microSD", patas: ["GND", "VCC", "MISO", "MOSI", "SCK", "CS"], textos: { GND: "tierra", VCC: "alimentación" }, mesa: { w: 18, h: 11, altura: 1.4, paso: 1, bornes: [[1, 1.75], [1, 3.25], [1, 4.75], [1, 6.25], [1, 7.75], [1, 9.25]] }, viva: (p) => Boolean(p.m && p.m.v > 4.3),
+      armar(p, n, C) { const { s } = p; if (!s.arch) { s.arch = {}; s.version = 1; } p.ref = n.GND; p.i = C.R(n.VCC, n.GND, 250); ["MOSI", "SCK", "CS"].forEach((k) => C.R(n[k], n.GND, 1e5)); p.q = C.S(n.MISO, n.GND, false, 1e3); }, ajustar(p) { if (p.o.fuera) p.s.sesion = null; }, tras(p) { p.m = { i: p.i.i, v: p.i.v }; if (!this.viva(p) || p.o.fuera) p.s.sesion = null; },
+      mando: { tipo: "llave", clave: "fuera", textos: ["tarjeta puesta", "tarjeta fuera"] }, porPata: (p) => ({ VCC: p.i.i, GND: -p.i.i }), falla: (p) => (p.m.v > 1 && p.m.v < 4.3 ? { t: "El lector no alcanza a funcionar.", c: "Trae un regulador que baja de 5 V a 3,3 V. Alimentado con 3,3 V no le queda margen: va a 5 V." } : p.s.llena ? { t: "La tarjeta está llena.", c: "print() devuelve 0 cuando no pudo escribir. Un buen programa lo revisa.", suave: true } : null),
+      lecturas: (p) => [["Archivos", String(Object.keys(p.s.arch).length)], ...Object.entries(p.s.arch).slice(-3).map(([n, t]) => [n, `${(t.match(/\n/g) || []).length} líneas, ${t.length.toLocaleString("es-CL")} bytes`])],
+    },
   };
 
   // El de cuatro dígitos comparte los segmentos: cambia solo la forma y qué pata es cada cosa

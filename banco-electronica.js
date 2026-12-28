@@ -144,6 +144,12 @@ const BancoElectronica = (() => {
 
     /* Medidas */
 
+    // Puerto serie de verdad: cada bit dura lo suyo en el cable. habla() cambia una salida; oye() arma los bytes como un UART, mirando a la mitad de cada bit
+    habla(pone, bytes, us, t0) { const T = us / 1e6; bytes.forEach((c, i) => { let antes = 1; for (let k = 0; k < 10; k++) { const v = k === 0 ? 0 : k === 9 ? 1 : (c >> (k - 1)) & 1; if (v !== antes || k === 0) this.en(t0 + (i * 10 + k) * T, () => { pone(v); this.pendiente = true; }); antes = v; } }); return t0 + bytes.length * 10 * T; }
+    oye(o) {
+      if (o.leyendo) return; const v = o.nivel(), a = o.antes; o.antes = v; if (v || a !== 1 || (o.sordo && o.sordo())) return; o.leyendo = true; const T = o.us / 1e6, t0 = this.t; let c = 0;
+      this.en(t0 + T / 2, () => { if (o.nivel()) { o.leyendo = false; o.antes = 1; return; } for (let i = 0; i < 8; i++) this.en(t0 + T * (1.5 + i), () => { if (o.nivel()) c |= 1 << i; }); this.en(t0 + T * 9.5, () => { const alto = o.nivel(); o.leyendo = false; o.antes = alto; o.recibe(c, Boolean(alto)); }); });
+    }
     receptores(f) { this.puestas.filter((p) => p.tipo === "irx").forEach(f); }
     // Señal rápida (más de 5 kHz) que llega a un punto: { f, trabajo } o null
     rapida(punto) { const r = this.red(punto); for (const m of this.micros) for (const q of m.pines) if (q.onda && q.onda.rapida && this.red(this.dePata(m.p, m.d.pata(q.n))) === r) return q.onda.rapida; return null; }

@@ -7,6 +7,9 @@ const LibreriasArduino = (() => {
   const { AYUDA } = typeof require === "function" ? require("./traductor-arduino.js") : TraductorArduino, { suave, letra } = typeof require === "function" ? require("./partes-electronica.js") : PartesElectronica;
   const bytesDe = (v, n) => (typeof v === "string" ? [...new TextEncoder().encode(v)] : v && v.buffer ? Array.from(v.subarray(0, n)) : [v & 255]);
 
+  // Un texto de C llega como arreglo terminado en cero
+  const deC = (v) => { if (!v || !v.buffer) return String(v); let s = ""; for (const c of v) { if (!c) break; s += String.fromCharCode(c & 255); } return s; };
+
   /* ---------- Wire: el bus I2C, byte por byte ---------- */
 
   function Wire(m) {
@@ -87,7 +90,33 @@ const LibreriasArduino = (() => {
 
   function Eeprom(m) { const mem = () => { const { s } = m.p; if (!s.eeprom) { s.eeprom = new Uint8Array(1024).fill(255); s.gasto = new Uint32Array(1024); } return s; }, w = { read(i) { m.R.t += 1; m.R.e = true; return mem().eeprom[i & 1023]; }, write(i, v) { const s = mem(); s.eeprom[i & 1023] = v; s.gasto[i & 1023]++; m.R.t += 3300; m.R.e = true; }, update(i, v) { if (w.read(i) !== (v & 255)) w.write(i, v); }, length: () => 1024 }; return w; }
 
+  /* ---------- Hora: DateTime y el DS3231, con las funciones de RTClib ---------- */
+
+  const UTC = (s) => new Date(s * 1000), DOS = (n) => String(n).padStart(2, "0");
+  class Fecha {
+    constructor(m, a = 2000, me = 1, d = 1, h = 0, mi = 0, s = 0) { this.s = Date.UTC(a < 100 ? 2000 + a : a, me - 1, d, h, mi, s) / 1000; } static de(s) { const f = new Fecha(null); f.s = s; return f; }
+    year() { return UTC(this.s).getUTCFullYear(); } month() { return UTC(this.s).getUTCMonth() + 1; } day() { return UTC(this.s).getUTCDate(); } hour() { return UTC(this.s).getUTCHours(); } minute() { return UTC(this.s).getUTCMinutes(); } second() { return UTC(this.s).getUTCSeconds(); } dayOfTheWeek() { return UTC(this.s).getUTCDay(); } unixtime() { return this.s; } secondstime() { return this.s - 946684800; } isValid() { return true; }
+  }
+  function RTC(m) { const { R } = m, chip = (n) => { R.t += n * 100; R.e = true; return m.i2c(0x68); }; return { begin: () => Boolean(chip(2)), now() { const p = chip(11); return Fecha.de(p ? Math.floor(p.c.hora(p, m.b)) : 946684800); }, adjust(f) { const p = chip(9); if (p) p.c.poner(p, m.b, f.s); }, lostPower() { const p = chip(4); return p ? Boolean(p.s.perdida) : true; }, getTemperature() { const p = chip(5); return p ? Math.round(m.b.ambiente.temp * 4) / 4 : 0; } }; }
+
+  /* ---------- Tarjeta SD: archivos con nombre de 8 más 3. Lo escrito queda al cerrar ---------- */
+
+  const NOMBRE83 = /^[A-Z0-9_~!#$%&'()@^`{}-]{1,8}(\.[A-Z0-9_~!#$%&'()@^`{}-]{0,3})?$/;
+  function SD(m) {
+    const { R } = m, yo = {}; let cs = 10; const tarjeta = (us) => { R.t += us; R.e = true; const p = m.modulo("sd", { CS: cs, SCK: 13, MOSI: 11, MISO: 12 }); return p && !p.o.fuera ? p : null; }, activa = (us) => { const p = tarjeta(us); return p && p.s.sesion === yo ? p : null; }, limpio = (n) => { const x = deC(n).replace(/^\//, "").toUpperCase(); if (NOMBRE83.test(x)) return x; m.avisar(`«${x}» no sirve como nombre en la tarjeta: hasta 8 caracteres, un punto y 3 más.`); return null; };
+    class Archivo {
+      constructor(p, n, escribe) { this.p = p; this.n = n; this.escribe = escribe; this.pend = ""; this.pos = 0; this.abierto = Boolean(p); } listo() { return this.abierto; } vale() { return this.abierto && activa(1) === this.p; } name() { return this.n || ""; } size() { return this.abierto ? this.p.s.arch[this.n].length + this.pend.length : 0; } position() { return this.pos; } seek(k) { this.pos = k; return true; }
+      print(t) { if (!this.escribe || !this.vale() || this.p.s.llena) return 0; R.t += t.length * 9; this.pend += t; this.p.s.ocupada = m.b.t + 0.05; return t.length; } write(v, n) { return this.print(String.fromCharCode(...bytesDe(v, n))); } flush() { if (!this.vale()) return; R.t += 9000; this.p.s.arch[this.n] += this.pend; this.pend = ""; this.p.s.version++; } close() { if (this.escribe) this.flush(); this.abierto = false; }
+      available() { return this.vale() ? Math.min(32767, this.p.s.arch[this.n].length - this.pos) : 0; } read() { R.t += 6; return this.available() ? this.p.s.arch[this.n].charCodeAt(this.pos++) : -1; } peek() { return this.available() ? this.p.s.arch[this.n].charCodeAt(this.pos) : -1; }
+    }
+    return { begin(n = 10) { cs = n; const p = tarjeta(60000); if (!p) return false; p.s.sesion = yo; return true; }, exists(n) { const p = activa(1500), x = limpio(n); return Boolean(p && x && p.s.arch[x] !== undefined); }, remove(n) { const p = activa(8000), x = limpio(n); if (!p || !x || p.s.arch[x] === undefined) return false; delete p.s.arch[x]; p.s.version++; return true; }, open(n, modo = 1) { const p = activa(2500), x = limpio(n); if (!p || !x || (modo === 1 && p.s.arch[x] === undefined)) return new Archivo(null); if (p.s.arch[x] === undefined) { p.s.arch[x] = ""; p.s.version++; } return new Archivo(p, x, modo !== 1); } };
+  }
+
   const LISTA = [
+    { cabecera: "SPI.h", pasiva: true, clases: { SPIClass: { ram: 0, metodos: { begin: "void", end: "void", setClockDivider: "void", transfer: "byte" } } }, objetos: { SPI: "SPIClass" }, instala(H, m) { H.o.SPI = { begin() { m.R.e = true; [10, 11, 13].forEach((n) => { if (m.pines[n].modo !== 1) H.pinMode(n, 1); }); }, end() {}, setClockDivider() {}, transfer: () => 0 }; } },
+    { cabecera: "SD.h", necesita: ["SPI.h"], pasiva: true, ram: 760, constantes: { FILE_READ: 1, FILE_WRITE: 23 }, clases: { SDClass: { ram: 0, metodos: { begin: "bool", exists: "bool", remove: "bool", open: "File" } }, File: { ram: 27, imprime: true, metodos: { available: "int", read: "int", peek: "int", write: "unsigned int", close: "void", flush: "void", size: "unsigned long", position: "unsigned long", seek: "bool", name: "const char*" } } }, objetos: { SD: "SDClass" }, hace: { File: () => ({ listo: () => false }) }, instala(H, m) { H.o.SD = SD(m); } },
+    { cabecera: "RTClib.h", necesita: ["Wire.h"], pasiva: true, clases: { DateTime: { ram: 6, metodos: { year: "unsigned int", month: "byte", day: "byte", hour: "byte", minute: "byte", second: "byte", dayOfTheWeek: "byte", unixtime: "unsigned long", secondstime: "long", isValid: "bool" } }, RTC_DS3231: { ram: 1, metodos: { begin: "bool", now: "DateTime", adjust: "void", lostPower: "bool", getTemperature: "float" } } }, hace: { DateTime: (m, ...a) => new Fecha(m, ...a), RTC_DS3231: RTC } },
+    { cabecera: "SoftwareSerial.h", pasiva: true, ram: 100, clases: { SoftwareSerial: { ram: 35, imprime: true, espera: true, metodos: { begin: "void", end: "void", available: "int", read: "int", peek: "int", write: "unsigned int*", flush: "void*", listen: "bool", isListening: "bool", overflow: "bool", parseInt: "long*", parseFloat: "float*", readString: "String*", readStringUntil: "String*", setTimeout: "void" } } }, hace: { SoftwareSerial: (m, rx, tx) => new ((typeof PlacaArduino !== "undefined" ? PlacaArduino : require("./placa-arduino.js")).PuertoSuave)(m, rx, tx) } },
     { cabecera: "EEPROM.h", pasiva: true, clases: { EEPROMClass: { ram: 0, metodos: { read: "byte", write: "void", update: "void", length: "unsigned int" } } }, objetos: { EEPROM: "EEPROMClass" }, instala(H, m) { H.o.EEPROM = Eeprom(m); } },
     { cabecera: "Stepper.h", pasiva: true, clases: { Stepper: { ram: 28, metodos: { setSpeed: "void", step: "void*" } } }, hace: { Stepper } },
     { cabecera: "Servo.h", pasiva: true, ram: 51, clases: { Servo: { ram: 3, metodos: { attach: "byte", detach: "void", write: "void", writeMicroseconds: "void", read: "int", readMicroseconds: "int", attached: "bool" } } }, hace: { Servo } },

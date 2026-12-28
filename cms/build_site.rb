@@ -190,6 +190,7 @@ module SubestacionesCMS
       proyectos-electronica-3.js
       ayudas-electronica.js
       proyectos-electronica-4.js
+      proyectos-electronica-5.js
       _headers
       favicon.jpeg
       vista-previa.jpg
