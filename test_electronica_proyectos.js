@@ -4,6 +4,7 @@ const assert = require("assert"), fs = require("fs"), { Banco, placa } = require
 const BLOQUES = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((n) => fs.existsSync(`${__dirname}/proyectos-electronica-${n}.js`)).map((n) => require(`./proyectos-electronica-${n}.js`)), TODOS = BLOQUES.flat();
 const [desde, hasta] = (process.argv[2] || "1-90").split("-").map(Number), elegidos = TODOS.filter((p) => p.n >= desde && p.n <= (hasta || desde));
 const entre = (v, a, b, que) => assert(v >= a && v <= b, `${que}: ${v}, se esperaba entre ${a} y ${b}`), dice = (b, r, que) => assert(b.fallas().some((f) => r.test(f.t)), `${que || r}: ${JSON.stringify(b.fallas())}`);
+const experimento = (p, k, ms = 1500) => { const b = armado(p), q = p.prueba[k]; b.avanzar(50); const e = q.hace(b); assert(!e, e); return b.avanzar(ms); };
 const armado = (p) => { const b = new Banco(p); b.resolver(); return b; }, probar = (p, b) => { if (p.guion) p.guion(b); else b.avanzar(300); return b; };
 
 /* ---------- Fallas y experimentos propios de cada proyecto ---------- */
@@ -18,6 +19,13 @@ const PROPIAS = {
     b = armado(p); b.unir("A+3", "A-3"); b.avanzar(500); dice(b, /cortocircuito/); b.quitarCable(b.cables[b.cables.length - 1]); b.avanzar(200); assert(b.completo, "la fuente vuelve al quitar el corto");
     b = armado(p); b.quitarParte("d1"); b.colocar("d1", "d14 e14"); b.avanzar(100); dice(b, /misma columna/);
     assert(/ocupado/.test(b.colocar("r1", "d14 d20")), "agujero ocupado"); assert(/alcanzan/.test(b.colocar("r1", "c1 c30")), "patas cortas");
+  },
+  2(p) {
+    let b = probar(p, armado(p)); const v = (id) => Math.abs(b.parte(id).m.v); entre(v("r1") + v("d1") + v("d2"), 4.99, 5.001, "la serie suma 5 V"); entre(b.i("d1") / b.i("d2"), 0.999, 1.001, "misma corriente"); entre(b.i("r1"), 0.0135, 0.0155, "serie");
+    b = experimento(p, 0); entre(b.i("d5"), 1e-6, 1.5e-3, "tres en serie apenas encienden"); b = experimento(p, 1); assert(b.i("d5") > 0.012 && b.i("d6") < 1e-6, `rojo ${b.i("d5")}, azul ${b.i("d6")}`);
+    b = experimento(p, 2); assert(b.i("d1") < 1e-6, "sin d2 se apaga d1"); entre(b.i("d3"), 0.013, 0.015, "d3 sigue");
+    // Los LEDs iguales se pueden intercambiar
+    b = new Banco(p); const m = p.montaje; Object.entries({ ...m, d1: m.d4, d4: m.d1 }).forEach(([id, l]) => b.colocar(id, l)); p.cables.forEach((c) => b.unir(...c)); assert(probar(p, b).completo, "LEDs intercambiados");
   },
 };
 
@@ -35,6 +43,7 @@ elegidos.forEach((p) => {
   // Paso a paso se llega al final, también si la persona puso algo en otro lugar
   const s = new Banco(p); for (let k = 0, q; (q = s.siguiente()); k++) { assert(k < 200, `${n}: los pasos no terminan`); const e = s.hacerPaso(q); assert(!e, `${n}: ${e}`); } assert(probar(p, s).completo, `${n}: paso a paso no termina bien`);
   const f = armado(p).foto(), r = new Banco(p); r.revelar(JSON.parse(JSON.stringify(f))); assert(probar(p, r).completo, `${n}: no se recupera lo guardado`);
+  p.prueba.filter((q) => q.hace).forEach((q) => { const e = armado(p); e.avanzar(50); const cables = e.cables.length; assert(!(typeof q.hace(e) === "string"), `${n}: no se pudo hacer «${q.t}»`); e.avanzar(200); assert(Number.isFinite(e.C.x[1]) && e.C.converge, `${n}: «${q.t}» no se resuelve (${cables})`); });
   if (PROPIAS[p.n]) PROPIAS[p.n](p); else assert.fail(`${n}: sin pruebas propias`); console.log(`  ${n}: bien (${Date.now() - t0} ms)`);
 });
 console.log(`Proyectos de electrónica: ${elegidos.length} correctos, ${cables} cables probados uno por uno.`);

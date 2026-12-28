@@ -45,7 +45,9 @@
 #revision li { position: relative; display: flex; justify-content: space-between; gap: 14px; padding: 8px 0 8px 26px; border-top: 1px solid var(--line); }
 #revision li::before { content: ""; position: absolute; left: 2px; top: 13px; width: 11px; height: 11px; border: 2px solid var(--muted); border-radius: 50%; }
 #revision li.ok::before { border-color: var(--green); background: var(--green); } #revision span { flex: none; max-width: 45%; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
-#prueba { margin: 6px 0 0; padding: 0 0 0 18px; } #prueba li { margin-top: 6px; }
+#prueba { margin: 6px 0 0; padding: 0 0 0 18px; } #prueba li { margin-top: 8px; }
+.hazlo { min-height: 32px; padding: 2px 12px; border: 1px solid var(--cyan); border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: .9rem; cursor: pointer; } .hazlo:hover { background: var(--micro-bg); } .hazlo:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+#bandeja .extra { border-style: dashed; color: var(--muted); }
 .ancha { margin-top: 14px; } #ideas p { max-width: 72ch; margin: 10px 0 0; color: var(--text); }
-@media (pointer: coarse) { .wire-tool, .button, .vista button { min-height: 44px; } }
+@media (pointer: coarse) { .hazlo { min-height: 44px; } .wire-tool, .button, .vista button { min-height: 44px; } }
 @media (max-width: 680px) { #tres { height: 60vh; height: 60svh; } #indicacion { font-size: 1rem; } .guia { flex-direction: column; gap: 8px; } }

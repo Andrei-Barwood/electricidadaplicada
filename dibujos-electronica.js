@@ -53,7 +53,7 @@ const DibujosElectronica = (() => {
   // Cable: recto si va derecho; si no, con una curva suave
   function trazoCable(a, b, k = 0) {
     const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy); if ((Math.abs(dx) < 0.2 || Math.abs(dy) < 0.2) && l < 12) return `M${r2(a.x)} ${r2(a.y)}L${r2(b.x)} ${r2(b.y)}`;
-    const lado = k % 2 ? -1 : 1, f = Math.min(2.4, l * 0.14) * lado * (1 + (k % 3) * 0.25), nx = (-dy / l) * f, ny = (dx / l) * f; return `M${r2(a.x)} ${r2(a.y)}C${r2(a.x + dx * 0.25 + nx)} ${r2(a.y + dy * 0.25 + ny)} ${r2(a.x + dx * 0.75 + nx)} ${r2(a.y + dy * 0.75 + ny)} ${r2(b.x)} ${r2(b.y)}`;
+    const lado = k % 2 ? -1 : 1, f = Math.min(1.5, l * 0.08) * lado * (1 + (k % 3) * 0.25), nx = (-dy / l) * f, ny = (dx / l) * f; return `M${r2(a.x)} ${r2(a.y)}C${r2(a.x + dx * 0.25 + nx)} ${r2(a.y + dy * 0.25 + ny)} ${r2(a.x + dx * 0.75 + nx)} ${r2(a.y + dy * 0.75 + ny)} ${r2(b.x)} ${r2(b.y)}`;
   }
 
   return { DIBUJOS, ESTADO, DEFS, placa, uniones, trazoCable, caja, circulo, texto, linea, entre, danada, PATA, TINTA, CLARA };

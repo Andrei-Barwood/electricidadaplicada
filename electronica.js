@@ -38,7 +38,7 @@ const Laboratorio = (() => {
   function pista() {
     const { mano, modo, b } = app; if (modo === "borrar") return "Toca un cable o una parte para quitarla."; if (modo === "medir") return app.sondas.negra ? (app.sondas.roja ? "" : "Ahora toca el punto que quieres medir.") : "Toca el punto de referencia. Normalmente es el negativo.";
     if (mano && mano.id) { const p = b.parte(mano.id), n = p.c.nombre(p.o), k = p.c.patas; if (!p.c.flexible) return `${mayus(n)}: toca el agujero de la pata ${k[0]}.`; const q = mano.primera ? k[1] : k[0]; return `${mayus(n)}: toca dónde va ${p.c.simetrica ? (mano.primera ? "la otra pata" : "una pata") : `el ${p.c.textos[q]}`}.`; }
-    if (mano) return `Cable desde ${nombrePunto(b, mano.a)}. Toca el otro extremo.`; const faltan = [...b.partes.values()].some((p) => !p.puesta); return faltan ? "Elige una parte y toca los agujeros donde va. Para un cable, toca un punto y después el otro." : b.completo ? "Circuito completo. Prueba los experimentos." : "Para un cable, toca un punto y después el otro.";
+    if (mano) return `Cable desde ${nombrePunto(b, mano.a)}. Toca el otro extremo.`; const faltan = Object.keys(app.p.montaje).some((id) => !b.parte(id).puesta); return faltan ? "Elige una parte y toca los agujeros donde va. Para un cable, toca un punto y después el otro." : b.completo ? "Circuito completo. Prueba los experimentos." : "Para un cable, toca un punto y después el otro.";
   }
   function anotar() { historia.push(app.b.foto()); if (historia.length > 100) historia.shift(); }
   // Hace un cambio en el banco; si no se puede, dice por qué y no queda anotado
@@ -113,9 +113,9 @@ const Laboratorio = (() => {
   /* ---------- Bandeja, ficha y textos ---------- */
 
   function pintarBandeja() {
-    const { b, mano } = app, l = [...b.partes.values()].filter((p) => !p.puesta); $("bandeja").replaceChildren(...l.map((p) => {
+    const { b, mano } = app, extra = (p) => (app.p.extras || []).includes(p.id), l = [...b.partes.values()].filter((p) => !p.puesta).sort((p, q) => extra(p) - extra(q)); $("bandeja").replaceChildren(...l.map((p) => {
       const q = document.createElement("button"), f = p.c.flexible, h = f ? null : typeof p.c.huella === "function" ? p.c.huella(p.o) : p.c.huella, pts = f ? [{ x: 0, y: 0 }, { x: Math.max(f[0], Math.min(4, f[1])), y: 0 }] : h.map(([x, y]) => ({ x, y })), xs = pts.map((r) => r.x), ys = pts.map((r) => r.y), x0 = Math.min(...xs) - 1.2, y0 = Math.min(...ys) - 1.3;
-      q.type = "button"; q.setAttribute("aria-pressed", String(Boolean(mano && mano.id === p.id))); q.innerHTML = `<svg aria-hidden="true" viewBox="${x0} ${y0} ${Math.max(...xs) + 1.2 - x0} ${Math.max(...ys) + 1.3 - y0}">${D.DIBUJOS[p.tipo]({ ...p, s: p.s }, pts, b)}</svg>`; q.append(mayus(p.c.nombre(p.o)));
+      q.type = "button"; q.classList.toggle("extra", extra(p)); q.setAttribute("aria-pressed", String(Boolean(mano && mano.id === p.id))); q.innerHTML = `<svg aria-hidden="true" viewBox="${x0} ${y0} ${Math.max(...xs) + 1.2 - x0} ${Math.max(...ys) + 1.3 - y0}">${D.DIBUJOS[p.tipo]({ ...p, s: p.s }, pts, b)}</svg>`; q.append(mayus(p.c.nombre(p.o)) + (extra(p) ? ", para experimentar" : ""));
       q.addEventListener("click", () => { app.modo = "montar"; marcarModo(); const misma = mano && mano.id === p.id; soltar(); app.elegida = null; if (!misma) app.mano = { id: p.id, giro: 0 }; pintarBandeja(); pintarEncima(); pintarFicha(); decir(pista()); }); return q;
     }));
   }
@@ -202,7 +202,7 @@ const Laboratorio = (() => {
   function marcarModo() { document.querySelectorAll("[data-modo]").forEach((q) => { const si = q.dataset.modo === app.modo; q.classList.toggle("active", si); q.setAttribute("aria-pressed", String(si)); }); svg.classList.toggle("borrando", app.modo === "borrar"); }
   function abrir(id) {
     const p = PROYECTOS.find((q) => q.id === id) || PROYECTOS.find((q) => q.id === guardado.ultimo) || PROYECTOS[0]; app.p = p; app.b = new Banco(p); historia = []; soltar(); app.elegida = null; app.sondas = { negra: null, roja: null }; app.sobre = app.cursor = null; app.modo = "montar"; app.propuesta = null; vista = null; const g = guardado.mesas[p.id]; if (g) try { app.b.revelar(g); } catch (e) { app.b = new Banco(p); }
-    const bloque = Math.ceil(p.n / 10); document.querySelectorAll(".tier-tabs button").forEach((q) => q.setAttribute("aria-pressed", String(Number(q.dataset.bloque) === bloque))); $("proyecto").value = p.id; $("titulo").textContent = `${p.n}. ${p.t}`; $("objetivo").textContent = p.o; const lista = (c, l, e) => c.replaceChildren(...l.map((t) => { const n = document.createElement(e); n.textContent = t; return n; })); lista($("prueba"), p.prueba, "li"); lista($("ideas"), p.ideas, "p"); $("proximo").hidden = p === PROYECTOS[PROYECTOS.length - 1];
+    const bloque = Math.ceil(p.n / 10); document.querySelectorAll(".tier-tabs button").forEach((q) => q.setAttribute("aria-pressed", String(Number(q.dataset.bloque) === bloque))); $("proyecto").value = p.id; $("titulo").textContent = `${p.n}. ${p.t}`; $("objetivo").textContent = p.o; const lista = (c, l, e) => c.replaceChildren(...l.map((t) => { const n = document.createElement(e); n.textContent = t; return n; })); $("prueba").replaceChildren(...p.prueba.map((q) => { const n = document.createElement("li"); n.textContent = q.t || q; if (q.hace) n.append(" ", boton("Hazlo", () => { app.elegida = null; soltar(); if (cambiar(() => { app.b.resolver(); q.hace(app.b); })) { decir(q.t); $("banco").scrollIntoView({ block: "nearest", behavior: "smooth" }); } }, "hazlo")); return n; })); lista($("ideas"), p.ideas, "p"); $("proximo").hidden = p === PROYECTOS[PROYECTOS.length - 1];
     history.replaceState(null, "", `#${p.id}`); marcarModo(); app.b.avanzar(20); pintar(); decir(pista());
   }
   function ver3d(si) {
