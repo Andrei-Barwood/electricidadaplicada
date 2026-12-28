@@ -18,7 +18,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | Listo | Proyecto | Qué practicas |
 |---|---|---|
 | | **Bloque 1: Protoboard pura, sin Arduino** | |
-| [ ] | 1. LED con resistencia limitadora | Calcular la resistencia de un LED y montarla en la protoboard. |
+| [x] | 1. LED con resistencia limitadora | Calcular la resistencia de un LED y montarla en la protoboard. |
 | [ ] | 2. LEDs en serie y en paralelo | Ver cómo se reparten la tensión y la corriente. |
 | [ ] | 3. Divisor de tensión con potenciómetro | Obtener una tensión intermedia y entender el efecto de carga. |
 | [ ] | 4. Pulsador con pull-up y pull-down | Dejar una entrada lógica siempre definida. |
@@ -2368,3 +2368,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 
 | Proyecto | Qué quedó | Pendiente |
 |---|---|---|
+| 1 | Motor de circuitos, banco, página, plano 2D, vista 3D y sus pruebas | Enlazar el laboratorio desde la portada cuando se decida publicar |

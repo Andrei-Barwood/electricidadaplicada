@@ -1,0 +1,98 @@
+/* Catálogo de partes del laboratorio de electrónica: patas, huella en la protoboard, modelo eléctrico, daño y mandos.
+   No dibuja: eso lo hacen dibujos-electronica.js en 2D y electronica3d.js en 3D.
+
+   Cada tipo tiene:
+     nombre(o)      texto que ve la persona; o son las opciones de la parte (valor, color)
+     patas          nombres de sus patas, en orden
+     flexible       [mínimo, máximo] de columnas entre sus dos patas, si son alambres que se doblan
+     huella         [[dx, dy]] de cada pata respecto de la primera, en pasos de 2,54 mm (y hacia abajo), si es rígida
+     mesa           [ancho, alto] y bornes [[x, y]], si va fuera de la protoboard
+     armar(p,n,C,b) crea sus elementos en el circuito C; n[pata] es el número de nodo; p.s guarda lo que sobrevive a un cambio
+     tras(p,dt,b)   después de cada paso: mide en p.m, calienta y daña
+     evaluar(p,b)   partes lógicas: revisa sus entradas y devuelve true si cambió una salida
+     cruce(p)       fracción del paso en que una entrada cruzó su umbral
+     ajustar(p,b)   aplica un cambio de mando sin rearmar el circuito
+     mando          qué mueve la persona; valores(o): alternativas que se pueden elegir; lecturas(p): qué se mide */
+const PartesElectronica = (() => {
+  "use strict";
+
+  /* ---------- Cifras ---------- */
+
+  const PREF = [[1e9, "G"], [1e6, "M"], [1e3, "k"], [1, ""], [1e-3, "m"], [1e-6, "µ"], [1e-9, "n"], [1e-12, "p"]];
+  function cifra(v, unidad, digitos = 3) {
+    const a = Math.abs(v); if (!Number.isFinite(v)) return "—"; if (a < 1e-12) return `0 ${unidad}`;
+    const [k, p] = PREF.find(([q]) => a >= q * 0.9995) || PREF[PREF.length - 1], x = v / k, d = Math.max(0, digitos - 1 - Math.floor(Math.log10(Math.abs(x)) + 1e-9));
+    return `${x.toLocaleString("es-CL", { maximumFractionDigits: d })} ${p}${unidad}`;
+  }
+  const volts = (v) => `${(Math.abs(v) < 0.005 ? 0 : v).toLocaleString("es-CL", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} V`;
+  const amps = (i) => (Math.abs(i) < 5e-8 ? "0 mA" : cifra(i, "A"));
+
+  /* ---------- Resistencias: código de colores ---------- */
+
+  const COLOR_BANDA = ["#1a1a1a", "#7a4a25", "#d8362a", "#e8862a", "#e8c92a", "#3e9b4f", "#3a62c4", "#8a4fb0", "#8a8f98", "#f4f4f0"], NOMBRE_BANDA = ["negro", "café", "rojo", "naranjo", "amarillo", "verde", "azul", "violeta", "gris", "blanco"];
+  // Dos cifras, multiplicador y tolerancia. El dorado es 5 %; en el multiplicador, 0,1.
+  function bandas(ohm) { let e = Math.floor(Math.log10(ohm)) - 1, m = Math.round(ohm / 10 ** e); if (m >= 100) { m = Math.round(m / 10); e++; } return [Math.floor(m / 10), m % 10, e, "oro"]; }
+  const colorBanda = (b) => (b === "oro" || b === -1 ? "#c9a227" : b === -2 ? "#b8bcc4" : COLOR_BANDA[b]), nombreBanda = (b) => (b === "oro" || b === -1 ? "dorado" : b === -2 ? "plateado" : NOMBRE_BANDA[b]);
+
+  /* ---------- LEDs ---------- */
+
+  // Caída a 14 mA, tono apagado, tono encendido
+  const LEDS = { rojo: [1.9, "#8c1f16", "#ff3b25"], amarillo: [2.0, "#8a6a10", "#ffcf2e"], verde: [2.1, "#1f6b2c", "#4dff6a"], azul: [3.1, "#1c2f7a", "#3f7bff"], blanco: [3.1, "#b9bec8", "#f6f9ff"] };
+  const NV = 2 * 0.02585, RS_LED = 5, I_LED = 0.0141, curvaLed = (vf) => ({ is: I_LED / Math.exp((vf - I_LED * RS_LED) / NV), n: 2, rs: RS_LED });
+  const LED_MAX = 0.03;
+
+  /* ---------- Ayudas ---------- */
+
+  const suave = (viejo, nuevo, dt, tau) => nuevo + (viejo - nuevo) * Math.exp(-dt / tau);
+  // Se calienta mientras se pasa del máximo y se enfría si no. Al llegar a 1, se daña.
+  function castigo(p, exceso, dt, tau, dano) { const s = p.s; s.calor = Math.max(0, (s.calor || 0) + (exceso > 1 ? ((exceso * exceso - 1) * dt) / tau : -dt / 2)); if (s.calor >= 1 && !p.dano) { p.dano = dano; return true; } return false; }
+
+  // Salida lógica CMOS: un interruptor hacia la alimentación y otro hacia tierra
+  function salida(C, nodo, vcc, gnd, ron = 50) { return { sube: C.S(vcc, nodo, false, ron), baja: C.S(nodo, gnd, false, ron), nivel: null }; }
+  function poner(q, nivel) { if (q.nivel === nivel) return false; q.nivel = nivel; q.sube.on = nivel === 1; q.baja.on = nivel === 0; return true; }
+  // Lee una entrada respecto de su tierra. Al aire, la lectura baila.
+  function leer(b, nodo, gnd, vcc) {
+    const { C } = b, v = C.x[nodo] - C.x[gnd], flota = C.impedancia(nodo) > 3e6; if (flota) return { v, flota, nivel: Math.sin(b.t * 377 + nodo * 1.7) + Math.sin(b.t * 91) > 0.4 ? 1 : 0 };
+    return { v, flota, nivel: v > (C.x[vcc] - C.x[gnd]) / 2 ? 1 : 0 };
+  }
+
+  /* ---------- Catálogo ---------- */
+
+  const F = (...l) => l.map((x) => (typeof x === "number" ? [x, 0] : x)), DIP = (n) => { const m = n / 2; return Array.from({ length: n }, (_, i) => (i < m ? [i, 0] : [n - 1 - i, -3])); };
+  const OHMS = [47, 82, 100, 150, 220, 330, 470, 1e3, 2.2e3, 4.7e3, 10e3, 22e3, 47e3, 100e3, 470e3, 1e6];
+
+  const CATALOGO = {
+    fuente: {
+      nombre: (o) => `Fuente de ${o.volt} V`, patas: ["+", "-"], mesa: { w: 8, h: 6, bornes: [[2.5, 5], [5.5, 5]] },
+      armar(p, n, C) { p.s.corte = false; p.e = C.V(n["+"], n["-"], p.o.volt, 0.05); p.ref = n["-"]; p.e.on = !p.o.apagada; },
+      tras(p, dt, b) { const i = -p.e.i; p.m = { i, v: p.e.v }; p.s.pico = suave(p.s.pico || 0, i, dt, 0.03); const max = p.o.max || 1; if (p.s.pico > max && !p.s.corte) { p.s.corte = true; p.s.pico = 0; p.e.on = false; b.cambio(); } },
+      ajustar(p) { p.e.on = !p.o.apagada && !p.s.corte; },
+      mando: { tipo: "llave", clave: "apagada", textos: ["Encendida", "Apagada"] },
+      falla: (p) => p.s.corte && { t: "La fuente cortó por cortocircuito.", c: "El positivo llega al negativo sin nada que limite la corriente. Quita el último cable y revisa." },
+      lecturas: (p) => [["Entrega", amps(p.m.i)], ["Tensión", volts(p.m.v)]],
+    },
+    resistencia: {
+      nombre: (o) => `Resistencia de ${cifra(o.ohm, "Ω")}`, patas: ["1", "2"], flexible: [3, 12], simetrica: true,
+      armar(p, n, C) { p.e = C.R(n[1], n[2], p.dano ? 1e9 : p.o.ohm); },
+      tras(p, dt, b) { const w = p.e.v * p.e.i; p.m = { i: p.e.i, v: p.e.v, w }; p.s.w = suave(p.s.w || 0, w, dt, 0.05); if (castigo(p, p.s.w / 0.5, dt, 1.5, { t: `La resistencia de ${cifra(p.o.ohm, "Ω")} se quemó.`, c: `Disipaba ${cifra(p.s.w, "W")} y aguanta 1/4 W.` })) b.rearmar(); },
+      valores: () => ["ohm", OHMS, (v) => cifra(v, "Ω")],
+      lecturas: (p) => [["Corriente", amps(Math.abs(p.m.i))], ["Tensión", volts(Math.abs(p.m.v))], ["Potencia", cifra(Math.abs(p.m.w), "W", 2)], ["Bandas", bandas(p.o.ohm).map(nombreBanda).join(", ")]],
+    },
+    led: {
+      nombre: (o) => `LED ${o.color}`, patas: ["A", "K"], textos: { A: "ánodo, la pata larga", K: "cátodo, la pata corta" }, flexible: [1, 5],
+      armar(p, n, C) { p.e = p.dano ? C.R(n.A, n.K, 1e9) : C.D(n.A, n.K, curvaLed(LEDS[p.o.color][0])); },
+      tras(p, dt, b) {
+        const i = p.e.i; p.m = { i, v: p.e.v }; p.s.medio = suave(p.s.medio || 0, Math.max(0, p.dano ? 0 : i), dt, 0.02); if (p.dano) return;
+        if (castigo(p, Math.max(p.s.medio / LED_MAX, i / 0.3), dt, 0.8, { t: `El LED ${p.o.color} se quemó.`, c: `Pasaban ${amps(Math.max(p.s.medio, i))} y su máximo es 30 mA. Le falta resistencia en serie.` })) b.rearmar();
+      },
+      // Brillo percibido de 0 a 1
+      brillo: (p) => (p.dano ? 0 : Math.min(1, (p.s.medio || 0) / 0.02) ** 0.45 * ((p.s.medio || 0) > 5e-6 ? 1 : 0)),
+      falla: (p) => !p.dano && p.m && p.m.v < -1 && { t: `El LED ${p.o.color} está al revés.`, c: "La corriente entra por el ánodo, la pata larga. El cátodo es la corta y va hacia el negativo.", suave: true },
+      valores: () => ["color", Object.keys(LEDS), (v) => v],
+      lecturas: (p) => [["Corriente", amps(p.m.i)], ["Caída", volts(p.m.v)]],
+    },
+  };
+
+  return { CATALOGO, LEDS, OHMS, cifra, volts, amps, bandas, colorBanda, nombreBanda, suave, castigo, salida, poner, leer, curvaLed, F, DIP };
+})();
+if (typeof module !== "undefined") module.exports = PartesElectronica;

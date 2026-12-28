@@ -1,0 +1,60 @@
+/* Dibujos 2D del laboratorio de electrónica, en SVG y vistos desde arriba. 1 unidad = 2,54 mm.
+   DIBUJOS[tipo](p, q) devuelve el SVG de una parte; q[pata] es el lugar de cada pata, y para las partes de mesa, q.x y q.y
+   son su esquina. ESTADO[tipo](p) resume lo que cambia en marcha: solo se vuelve a dibujar cuando cambia. */
+const DibujosElectronica = (() => {
+  "use strict";
+  const { LEDS, bandas, colorBanda } = PartesElectronica, GRADO = 180 / Math.PI, r2 = (v) => Math.round(v * 100) / 100;
+  const caja = (x, y, w, h, r, color, extra = "") => `<rect x="${r2(x)}" y="${r2(y)}" width="${r2(w)}" height="${r2(h)}" rx="${r}" fill="${color}" ${extra}/>`;
+  const circulo = (x, y, r, color, extra = "") => `<circle cx="${r2(x)}" cy="${r2(y)}" r="${r2(r)}" fill="${color}" ${extra}/>`;
+  const texto = (t, x, y, alto, color, extra = "") => `<text x="${r2(x)}" y="${r2(y)}" font-size="${alto}" fill="${color}" text-anchor="middle" dominant-baseline="central" ${extra}>${t}</text>`;
+  const linea = (x1, y1, x2, y2, color, ancho, extra = "") => `<path d="M${r2(x1)} ${r2(y1)}L${r2(x2)} ${r2(y2)}" stroke="${color}" stroke-width="${ancho}" stroke-linecap="round" fill="none" ${extra}/>`;
+  const PATA = "#a7adb8", TINTA = "#23232e", CLARA = "#EAEEF4";
+
+  // Cuerpo entre dos patas: patas de alambre y lo del medio dibujado acostado, con el origen al centro
+  function entre(a, b, medio) { const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, ang = Math.atan2(b.y - a.y, b.x - a.x) * GRADO; return `${linea(a.x, a.y, b.x, b.y, PATA, 0.2)}<g transform="translate(${r2(x)} ${r2(y)}) rotate(${r2(ang)})">${medio}</g>`; }
+  const danada = (p, x, y) => (p.dano ? `<g class="dano"><circle cx="${r2(x)}" cy="${r2(y)}" r="1" fill="#1c1c28"/><path d="M${r2(x - 0.4)} ${r2(y - 0.4)}l.8 .8m0 -.8l-.8 .8" stroke="#ED4329" stroke-width=".28" stroke-linecap="round"/></g>` : "");
+
+  const DIBUJOS = {
+    fuente(p, q) {
+      const { w, h } = p.c.mesa, on = !p.o.apagada && !p.s.corte;
+      return `<g transform="translate(${q.x} ${q.y})">${caja(0, 0, w, h, 0.6, "#3a3f5c", 'stroke="#23263a" stroke-width=".15"')}${caja(0.7, 0.7, w - 1.4, 2, 0.25, "#12131c")}${texto(p.s.corte ? "CORTE" : on ? `${p.o.volt.toFixed(1).replace(".", ",")} V` : "—", w / 2, 1.75, 1.4, p.s.corte ? "#ED4329" : "#7dfca0", 'font-weight="600"')}
+        ${[["+", "#ED4329", 2.5], ["−", "#14141c", 5.5]].map(([t, c, x]) => `${texto(t, x, 3.6, 1.2, CLARA, 'font-weight="600"')}${circulo(x, 5, 0.62, c, 'stroke="#d9dee8" stroke-width=".14"')}${circulo(x, 5, 0.24, "#c9a227")}`).join("")}</g>`;
+    },
+    resistencia(p, [a, b]) {
+      const k = bandas(p.o.ohm).map(colorBanda), xs = [-0.95, -0.45, 0.05, 0.92];
+      return entre(a, b, `${caja(-1.35, -0.42, 2.7, 0.84, 0.36, p.dano ? "#4a3a2c" : "#e3cfa4", 'stroke="#9c8558" stroke-width=".07"')}${k.map((c, i) => caja(xs[i] - 0.14, -0.42, 0.28, 0.84, 0, c)).join("")}`) + danada(p, (a.x + b.x) / 2, (a.y + b.y) / 2);
+    },
+    led(p, [a, k]) {
+      const [, apagado, vivo] = LEDS[p.o.color], x = (a.x + k.x) / 2, y = (a.y + k.y) / 2, ang = Math.atan2(k.y - a.y, k.x - a.x) * GRADO, luz = p.c.brillo(p), r = 1.02, c = r2(r * 0.8), s = r2(r * 0.6);
+      return `${luz ? `<circle class="halo" cx="${r2(x)}" cy="${r2(y)}" r="${r2(1.4 + luz * 2.6)}" fill="url(#halo-${p.o.color})" opacity="${r2(0.35 + luz * 0.65)}"/>` : ""}${linea(a.x, a.y, k.x, k.y, PATA, 0.2)}<g transform="translate(${r2(x)} ${r2(y)}) rotate(${r2(ang)})">
+        <path d="M${c} ${-s}A${r} ${r} 0 1 0 ${c} ${s}Z" fill="${p.dano ? "#2b2622" : apagado}" stroke="#00000055" stroke-width=".08"/>${luz ? `<path d="M${c} ${-s}A${r} ${r} 0 1 0 ${c} ${s}Z" fill="${vivo}" opacity="${r2(0.25 + luz * 0.75)}"/>${circulo(0, 0, 0.42, "#fff", `opacity="${r2(luz * 0.75)}"`)}` : circulo(-0.3, -0.3, 0.22, "#fff", 'opacity=".28"')}</g>
+        ${texto("+", a.x + (a.x - x) * 0.55 + (a.y - y) * 0.6, a.y + (a.y - y) * 0.55 - (a.x - x) * 0.6 - 0.35, 0.85, TINTA, 'font-weight="600"')}${danada(p, x, y)}`;
+    },
+  };
+
+  const ESTADO = {
+    fuente: (p) => `${p.s.corte}${p.o.apagada}${p.o.volt}`,
+    led: (p) => Math.round(p.c.brillo(p) * 24),
+  };
+  // Defs compartidos: el resplandor de cada color
+  const DEFS = Object.entries(LEDS).map(([n, [, , c]]) => `<radialGradient id="halo-${n}"><stop offset="0" stop-color="${c}" stop-opacity=".85"/><stop offset=".45" stop-color="${c}" stop-opacity=".32"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join("");
+
+  function placa(P) {
+    const { ancho: w, alto: h, columnas } = P, hoyos = [...P.agujeros.values()].map(({ x, y }) => `M${r2(x - 0.17)} ${r2(y - 0.17)}h.34v.34h-.34z`).join(""), t = (s, x, y, c = "#8a8f98") => texto(s, x, y, 0.72, c), numeros = Array.from({ length: columnas }, (_, i) => i + 1).filter((c) => c === 1 || c % 5 === 0);
+    const riel = (y, c) => linea(1.4, y, w - 1.4, y, c, 0.1);
+    return `${caja(-0.6, -1.3, w + 1.2, h + 2.6, 0.5, "#f1f0ea", 'stroke="#c9c8c0" stroke-width=".12"')}${caja(-0.6, 8, w + 1.2, 1, 0, "#dcdbd3")}
+      ${riel(-0.72, "#ED4329")}${riel(1.72, "#4a68c8")}${riel(15.28, "#ED4329")}${riel(17.72, "#4a68c8")}
+      ${numeros.map((c) => t(c, c, 2.28) + t(c, c, 14.72)).join("")}${Object.entries({ j: 3, i: 4, h: 5, g: 6, f: 7, e: 10, d: 11, c: 12, b: 13, a: 14 }).map(([f, y]) => t(f, 0.05, y) + t(f, w - 0.05, y)).join("")}
+      ${[[0, "+", "#ED4329"], [1, "−", "#4a68c8"], [16, "+", "#ED4329"], [17, "−", "#4a68c8"]].map(([y, s, c]) => t(s, 0.35, y, c) + t(s, w - 0.35, y, c)).join("")}<path d="${hoyos}" fill="#3b3d45"/>`;
+  }
+  // Las uniones internas, como si la placa fuera transparente
+  function uniones(P) { const m = new Map(); P.agujeros.forEach((h) => { const q = m.get(h.tira); if (!q) m.set(h.tira, [h, h]); else { if (h.x < q[0].x || h.y < q[0].y) q[0] = h; if (h.x > q[1].x || h.y > q[1].y) q[1] = h; } }); return [...m].map(([t, [a, b]]) => linea(a.x, a.y, b.x, b.y, t[1] === "+" ? "#ED4329" : t[1] === "-" ? "#4a68c8" : "#CEB143", 0.62)).join(""); }
+
+  // Cable: recto si va derecho; si no, con una curva suave
+  function trazoCable(a, b, k = 0) {
+    const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy); if ((Math.abs(dx) < 0.2 || Math.abs(dy) < 0.2) && l < 12) return `M${r2(a.x)} ${r2(a.y)}L${r2(b.x)} ${r2(b.y)}`;
+    const lado = k % 2 ? -1 : 1, f = Math.min(2.4, l * 0.14) * lado * (1 + (k % 3) * 0.25), nx = (-dy / l) * f, ny = (dx / l) * f; return `M${r2(a.x)} ${r2(a.y)}C${r2(a.x + dx * 0.25 + nx)} ${r2(a.y + dy * 0.25 + ny)} ${r2(a.x + dx * 0.75 + nx)} ${r2(a.y + dy * 0.75 + ny)} ${r2(b.x)} ${r2(b.y)}`;
+  }
+
+  return { DIBUJOS, ESTADO, DEFS, placa, uniones, trazoCable, caja, circulo, texto, linea, entre, danada, PATA, TINTA, CLARA };
+})();

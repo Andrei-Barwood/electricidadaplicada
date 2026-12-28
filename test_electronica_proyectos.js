@@ -1,0 +1,40 @@
+// Prueba los proyectos del laboratorio de electrónica sin página: la solución cumple, nada sobra y cada falla aparece.
+// Uso: node test_electronica_proyectos.js [número o rango, por ejemplo 7 o 1-10]
+const assert = require("assert"), fs = require("fs"), { Banco, placa } = require("./banco-electronica.js");
+const BLOQUES = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((n) => fs.existsSync(`${__dirname}/proyectos-electronica-${n}.js`)).map((n) => require(`./proyectos-electronica-${n}.js`)), TODOS = BLOQUES.flat();
+const [desde, hasta] = (process.argv[2] || "1-90").split("-").map(Number), elegidos = TODOS.filter((p) => p.n >= desde && p.n <= (hasta || desde));
+const entre = (v, a, b, que) => assert(v >= a && v <= b, `${que}: ${v}, se esperaba entre ${a} y ${b}`), dice = (b, r, que) => assert(b.fallas().some((f) => r.test(f.t)), `${que || r}: ${JSON.stringify(b.fallas())}`);
+const armado = (p) => { const b = new Banco(p); b.resolver(); return b; }, probar = (p, b) => { if (p.guion) p.guion(b); else b.avanzar(300); return b; };
+
+/* ---------- Fallas y experimentos propios de cada proyecto ---------- */
+
+const PROPIAS = {
+  1(p) {
+    let b = probar(p, armado(p)); entre(b.i("d1"), 0.0134, 0.0148, "corriente contra el cálculo a mano");
+    b.cambiarValor("r1", "ohm", 1000); b.avanzar(300); entre(b.i("d1"), 0.0028, 0.0034, "con 1 kΩ");
+    b.cambiarValor("r1", "ohm", 47); b.avanzar(3000); dice(b, /se quemó/, "47 Ω"); assert(!b.completo); b.reponer("d1"); b.cambiarValor("r1", "ohm", 220); b.avanzar(100); assert(b.completo, "LED nuevo");
+    b = armado(p); b.quitarParte("d1"); assert.strictEqual(b.colocar("d1", "d16 d14"), null); b.avanzar(300); dice(b, /al revés/); assert(b.i("d1") < 1e-6 && !b.parte("d1").dano, "al revés no se daña");
+    b = armado(p); b.unir("b8", "b14"); b.avanzar(500); dice(b, /se quemó/, "sin resistencia");
+    b = armado(p); b.unir("A+3", "A-3"); b.avanzar(500); dice(b, /cortocircuito/); b.quitarCable(b.cables[b.cables.length - 1]); b.avanzar(200); assert(b.completo, "la fuente vuelve al quitar el corto");
+    b = armado(p); b.quitarParte("d1"); b.colocar("d1", "d14 e14"); b.avanzar(100); dice(b, /misma columna/);
+    assert(/ocupado/.test(b.colocar("r1", "d14 d20")), "agujero ocupado"); assert(/alcanzan/.test(b.colocar("r1", "c1 c30")), "patas cortas");
+  },
+};
+
+/* ---------- Lo que se exige a todos ---------- */
+
+const ruta = fs.readFileSync(`${__dirname}/hoja_de_ruta_electronica.md`, "utf8"), fichas = new Map([...ruta.matchAll(/Construye el proyecto (\d+) del laboratorio de electrónica: (.+?)\. Su identificador es ([\w-]+), en el bloque (\d)/g)].map((m) => [Number(m[1]), { t: m[2], id: m[3], bloque: Number(m[4]) }]));
+assert.strictEqual(fichas.size, 90); BLOQUES.forEach((l, k) => l.forEach((p, i) => { assert.strictEqual(p.n, k * 10 + i + 1, `orden de ${p.id}`); const f = fichas.get(p.n); assert.strictEqual(p.id, f.id); assert.strictEqual(p.t, f.t); }));
+[400, 830].forEach((q) => { const P = placa(q); assert.strictEqual(P.agujeros.size, q === 400 ? 400 : 830); assert.strictEqual(P.agujeros.size, P.lugar.size); });
+let cables = 0;
+elegidos.forEach((p) => {
+  const n = `${p.n}. ${p.t}`, t0 = Date.now(), b = probar(p, armado(p)); assert(b.completo, `${n}: la solución no cumple → ${JSON.stringify([b.fallas(), b.revision().filter((r) => !r.ok)])}`); assert(p.o && p.ideas.length >= 2 && p.prueba.length >= 2 && p.revision.length >= 2, `${n}: faltan textos`);
+  assert(!probar(p, new Banco(p)).completo, `${n}: completo sin montar nada`);
+  p.cables.forEach((w, i) => { if ((p.sobran || []).includes(i)) return; cables++; const q = armado(p); q.quitarCable(q.cables[i]); assert(!probar(p, q).completo, `${n}: sobra el cable ${w[0]} – ${w[1]}`); });
+  Object.keys(p.montaje).forEach((id) => { if ((p.opcionales || []).includes(id)) return; const q = armado(p); q.quitarParte(id); assert(!probar(p, q).completo, `${n}: sobra la parte ${id}`); });
+  // Paso a paso se llega al final, también si la persona puso algo en otro lugar
+  const s = new Banco(p); for (let k = 0, q; (q = s.siguiente()); k++) { assert(k < 200, `${n}: los pasos no terminan`); const e = s.hacerPaso(q); assert(!e, `${n}: ${e}`); } assert(probar(p, s).completo, `${n}: paso a paso no termina bien`);
+  const f = armado(p).foto(), r = new Banco(p); r.revelar(JSON.parse(JSON.stringify(f))); assert(probar(p, r).completo, `${n}: no se recupera lo guardado`);
+  if (PROPIAS[p.n]) PROPIAS[p.n](p); else assert.fail(`${n}: sin pruebas propias`); console.log(`  ${n}: bien (${Date.now() - t0} ms)`);
+});
+console.log(`Proyectos de electrónica: ${elegidos.length} correctos, ${cables} cables probados uno por uno.`);

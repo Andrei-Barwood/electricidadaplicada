@@ -1,0 +1,40 @@
+// Usa el laboratorio de electrónica en un navegador de verdad: arma a mano con mouse, dedo y teclado, en 2D y en 3D, y abre
+// cada proyecto en ambas vistas. Necesita playwright.
+// Uso: node test_electronica_pagina.js [mano2d | mano3d | número o rango]. Sin nada, corre todo; las partes se pueden repartir en varias terminales.
+const assert = require("assert"), http = require("http"), fs = require("fs"), path = require("path"), { chromium } = require("playwright");
+const TIPOS = { html: "text/html", js: "text/javascript", css: "text/css", jpeg: "image/jpeg" }, servidor = http.createServer((q, r) => { const f = path.join(__dirname, decodeURIComponent(q.url.split(/[?#]/)[0])); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { "content-type": `${TIPOS[f.split(".").pop()] || "application/octet-stream"}; charset=utf-8` }); r.end(d); }); });
+const QUE = process.argv[2] || "todo", mano = (k) => QUE === "todo" || QUE === k, [desde, hasta] = (QUE === "todo" ? "1-90" : /^\d/.test(QUE) ? QUE : "0-0").split("-").map(Number);
+(async () => {
+  await new Promise((r) => servidor.listen(0, "127.0.0.1", r)); const url = `http://127.0.0.1:${servidor.address().port}/electronica.html`, nav = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"] }), errores = [];
+  const abrir = async (ancho, alto, tactil, id = "") => { const c = await nav.newContext({ viewport: { width: ancho, height: alto }, hasTouch: tactil, isMobile: tactil }), p = await c.newPage(); p.on("pageerror", (e) => errores.push(e.stack.slice(0, 500))); p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|ERR_/.test(m.text())) errores.push(m.text()); }); await p.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort()); await p.goto(`${url}#${id}`, { waitUntil: "domcontentloaded" }); await p.waitForFunction(() => typeof Laboratorio !== "undefined" && Laboratorio.b); await p.waitForTimeout(150); return p; };
+  const completo = (p) => p.waitForFunction(() => document.getElementById("tarjeta").dataset.estado === "listo", null, { timeout: 8000 }), decir = (p) => p.evaluate(() => `${document.getElementById("indicacion").textContent} | ${JSON.stringify(Laboratorio.b.foto())}`);
+  // Arma el primer proyecto a mano, siguiendo la solución
+  async function aMano(p, tocar, nombre) {
+    const s = await p.evaluate(() => ({ montaje: Laboratorio.p.montaje, cables: Laboratorio.p.cables, nombres: Object.fromEntries([...Laboratorio.b.partes.values()].map((q) => [q.id, q.c.nombre(q.o)])) })), punto = async (q) => { const l = await p.evaluate((x) => Laboratorio.enPantalla(x), q); await tocar(l); await p.waitForTimeout(60); };
+    await p.evaluate(() => document.getElementById("banco").scrollIntoView({ block: "center" })); await p.waitForTimeout(500);
+    for (const [id, l] of Object.entries(s.montaje)) { const chip = p.locator("#bandeja button", { hasText: new RegExp(s.nombres[id], "i") }).first(); if (tocar.tactil) await chip.tap(); else await chip.click(); await p.evaluate(() => document.getElementById("banco").scrollIntoView({ block: "center" })); await p.waitForTimeout(250); for (const q of l.split(" ")) if (!/^r\d$/.test(q)) await punto(q); assert(await p.evaluate((x) => Laboratorio.b.parte(x).puesta, id), `${nombre}: no quedó puesta ${id}. ${await decir(p)}`); }
+    for (const [a, b] of s.cables) { const n = await p.evaluate(() => Laboratorio.b.cables.length); await punto(a); await punto(b); assert.strictEqual(await p.evaluate(() => Laboratorio.b.cables.length), n + 1, `${nombre}: cable ${a} – ${b}. ${await decir(p)}`); }
+    await completo(p).catch(async () => assert.fail(`${nombre}: no se completa. ${await decir(p)}`)); console.log(`  ${nombre}: armado a mano`);
+  }
+  const raton = (p) => (l) => p.mouse.click(l.x, l.y), conDedo = (p) => Object.assign((l) => p.touchscreen.tap(l.x, l.y), { tactil: true });
+  const armar = async (ancho, alto, tactil, en3d, nombre) => { const p = await abrir(ancho, alto, tactil, "led-resistencia"); if (en3d) { await (tactil ? p.tap("#ver-3d") : p.click("#ver-3d")); await p.waitForTimeout(500); } await aMano(p, tactil ? conDedo(p) : raton(p), nombre); return p; };
+  if (mano("mano3d")) await Promise.all([armar(1280, 900, false, true, "Mouse en 3D"), armar(390, 800, true, true, "Dedo en 3D")]);
+  if (mano("mano2d")) await Promise.all([armar(390, 800, true, false, "Dedo en 2D"), armar(1280, 900, false, false, "Mouse en 2D").then(async (p) => {
+    // Arrastrar tiende un cable, borrar lo quita y deshacer lo devuelve
+    const n = await p.evaluate(() => Laboratorio.b.cables.length), l = (q) => p.evaluate((x) => Laboratorio.enPantalla(x), q); let a = await l("j20"), b = await l("j25"); await p.mouse.move(a.x, a.y); await p.mouse.down(); await p.mouse.move((a.x + b.x) / 2, a.y - 20, { steps: 4 }); await p.mouse.move(b.x, b.y, { steps: 4 }); await p.mouse.up(); assert.strictEqual(await p.evaluate(() => Laboratorio.b.cables.length), n + 1, "arrastrar");
+    await p.click("[data-modo=borrar]"); a = await l("j20"); b = await l("j25"); await p.mouse.click((a.x + b.x) / 2, (a.y + b.y) / 2); assert.strictEqual(await p.evaluate(() => Laboratorio.b.cables.length), n, `borrar. ${await decir(p)}`); await p.click("#deshacer"); assert.strictEqual(await p.evaluate(() => Laboratorio.b.cables.length), n + 1, "deshacer"); await p.click("#deshacer");
+    await p.click("[data-modo=medir]"); for (const q of ["e16", "e14"]) { const m = await l(q); await p.mouse.click(m.x, m.y); } assert(/1,9\d? V/.test(await p.textContent("#lectura")), `multímetro: ${await p.textContent("#lectura")}`);
+    await p.reload({ waitUntil: "domcontentloaded" }); await completo(p); await p.click("#limpiar"); await p.focus("#plano"); await p.keyboard.press("ArrowRight"); await p.keyboard.press("Enter"); await p.keyboard.press("ArrowUp"); await p.keyboard.press("ArrowRight"); await p.keyboard.press("ArrowRight"); await p.keyboard.press("Enter"); assert.strictEqual(await p.evaluate(() => Laboratorio.b.cables.length), 1, `teclado. ${await decir(p)}`); console.log("  Arrastre, borrar, deshacer, multímetro, guardado y teclado: bien");
+  })]);
+  // Cada proyecto abre, se resuelve y se dibuja en ambas vistas, sin errores y sin salirse de la pantalla
+  if (desde) await Promise.all([[1280, 900, false, "ancho"], [390, 800, true, "teléfono"]].map(async ([w, h, tactil, donde]) => {
+    const q = await abrir(w, h, tactil), ids = (await q.evaluate(() => Laboratorio.proyectos.map((x) => [x.n, x.id]))).filter(([n]) => n >= desde && n <= (hasta || desde));
+    for (const [n, id] of ids) {
+      await q.evaluate((x) => { Laboratorio.abrir(x); document.getElementById("solucion").click(); }, id); await q.waitForTimeout(150); const r = await q.evaluate(() => ({ partes: document.querySelectorAll("#plano .parte").length, puestas: Laboratorio.b.puestas.length, vacias: [...document.querySelectorAll("#plano .parte")].filter((g) => !g.childElementCount || /NaN|undefined/.test(g.innerHTML)).map((g) => g.dataset.parte), ancho: document.documentElement.scrollWidth - innerWidth, faltas: Laboratorio.b.fallas().filter((f) => !f.suave) }));
+      assert.strictEqual(r.partes, r.puestas, `${id}, ${donde}: partes dibujadas`); assert.deepStrictEqual(r.vacias, [], `${id}: dibujo con error`); assert(r.ancho <= 0, `${id}, ${donde}: se sale ${r.ancho} px`); assert.deepStrictEqual(r.faltas, [], id);
+      if (!tactil) { await q.click("#ver-3d"); await q.waitForTimeout(200); const faltan = await q.evaluate(() => Laboratorio.b.puestas.map((x) => x.tipo).filter((t) => !Electronica3D.MODELOS[t])); assert.deepStrictEqual(faltan, [], `${id}: sin modelo 3D`); await q.click("#ver-3d"); }
+      assert.deepStrictEqual(errores, [], `${id}, ${donde}`); if (!tactil) console.log(`  ${n}. ${id}: 2D y 3D`);
+    }
+  }));
+  assert.deepStrictEqual(errores, []); await nav.close(); servidor.close(); console.log("Página del laboratorio de electrónica: todo correcto.");
+})().catch((e) => { console.error(e.message || e); process.exit(1); });

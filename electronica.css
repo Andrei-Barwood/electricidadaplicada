@@ -1,0 +1,51 @@
+/* Laboratorio de electrónica: solo lo que agrega a simulador.css */
+.eyebrow a { color: inherit; display: inline-block; padding: 10px 0; }
+.avance { margin: 0; color: var(--muted); font-size: .9rem; }
+.tier-tabs button[aria-pressed="true"] { border-color: var(--amber); box-shadow: inset 0 -3px 0 var(--amber); }
+#banco { position: relative; border-radius: 12px; overflow: hidden; background: var(--panel-2); }
+#plano { display: block; width: 100%; touch-action: none; user-select: none; -webkit-user-select: none; font-family: "IBM Plex Sans", system-ui, sans-serif; outline-offset: -3px; }
+#plano[hidden], #tres[hidden], #ficha[hidden], #ritmo[hidden] { display: none; }
+#plano:focus-visible { outline: 2px solid var(--cyan); }
+#plano .parte { cursor: pointer; }
+#plano .cable { fill: none; stroke-linecap: round; stroke-width: .42; pointer-events: none; }
+#plano .cable.borde { stroke-width: .62; stroke: #00000050; }
+#plano .flujo { fill: none; stroke: #fff; stroke-width: .16; stroke-linecap: round; stroke-dasharray: .01 1.2; pointer-events: none; opacity: .9; }
+#plano .toque { fill: none; stroke: transparent; stroke-width: 1.3; pointer-events: none; }
+#plano.borrando .toque { pointer-events: stroke; cursor: pointer; } #plano.borrando .toque:hover { stroke: #ED432966; }
+#plano .elegida { fill: none; stroke: var(--cyan); stroke-width: .16; pointer-events: none; }
+#plano .meta { fill: #0ED1FF44; stroke: #0a8fb0; stroke-width: .16; pointer-events: none; animation: latir 1.2s ease-in-out infinite; }
+#plano .tira { stroke: #0ED1FF; stroke-width: .8; stroke-linecap: round; opacity: .35; pointer-events: none; }
+#plano .uniones { opacity: .55; pointer-events: none; }
+#plano .sonda { pointer-events: none; stroke: #fff; stroke-width: .12; }
+#plano .fantasma { opacity: .55; pointer-events: none; }
+@keyframes latir { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { #plano .meta { animation: none; } }
+.guia { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin: 12px 4px 0; }
+.vista { flex: none; display: flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+.vista button { min-width: 40px; min-height: 40px; padding: 0 12px; border: 0; background: var(--panel-2); color: var(--text); font: 500 14px/1 "IBM Plex Sans", system-ui, sans-serif; cursor: pointer; }
+.vista button + button { border-left: 1px solid var(--line); } .vista button:hover { color: var(--cyan); } .vista button:focus-visible { outline: 2px solid var(--cyan); outline-offset: -3px; }
+#ritmo { position: absolute; left: 10px; bottom: 10px; margin: 0; padding: 4px 10px; border-radius: 8px; background: var(--panel-2); color: var(--muted); font-size: .85rem; }
+#tres { position: relative; width: 100%; height: clamp(380px, 68vh, 720px); touch-action: none; cursor: grab; }
+#tres canvas { display: block; width: 100%; height: 100%; }
+#indicacion { min-height: 3em; margin: 0; font-size: 1.02rem; }
+#bandeja { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; } #bandeja:empty { display: none; }
+#bandeja button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 14px 4px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); font: inherit; font-size: .95rem; cursor: pointer; }
+#bandeja button:hover, #bandeja button[aria-pressed="true"] { border-color: var(--cyan); } #bandeja button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--cyan); }
+#bandeja button:focus-visible, #ficha button:focus-visible, #ficha select:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+#bandeja svg { width: 38px; height: 30px; flex: none; }
+#ficha { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 12px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
+#ficha strong { font-weight: 600; } #ficha dl { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; } #ficha dl div { display: flex; gap: 6px; } #ficha dt { color: var(--muted); } #ficha dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 500; }
+#ficha select { width: auto; min-height: 40px; padding: 6px 10px; } #ficha input[type="range"] { width: min(260px, 60vw); min-height: 40px; accent-color: var(--cyan); }
+#ficha label { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+#ficha .apretar { min-width: 110px; touch-action: none; user-select: none; -webkit-user-select: none; } #ficha .apretar.dentro { background: var(--cyan); color: #1c1c28; }
+.status-card .status-label { display: block; } .instructions .status-label:not(:first-child) { margin-top: 18px; }
+#tarjeta[data-estado="falla"] { background: var(--hot-bg); border-color: var(--red); } #tarjeta[data-estado="listo"] { background: var(--ok-bg); border-color: var(--green); }
+#fallas p { margin: 8px 0 0; color: var(--text); } #fallas b { font-weight: 600; }
+#revision { list-style: none; margin: 14px 0 0; padding: 0; }
+#revision li { position: relative; display: flex; justify-content: space-between; gap: 14px; padding: 8px 0 8px 26px; border-top: 1px solid var(--line); }
+#revision li::before { content: ""; position: absolute; left: 2px; top: 13px; width: 11px; height: 11px; border: 2px solid var(--muted); border-radius: 50%; }
+#revision li.ok::before { border-color: var(--green); background: var(--green); } #revision span { flex: none; max-width: 45%; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+#prueba { margin: 6px 0 0; padding: 0 0 0 18px; } #prueba li { margin-top: 6px; }
+.ancha { margin-top: 14px; } #ideas p { max-width: 72ch; margin: 10px 0 0; color: var(--text); }
+@media (pointer: coarse) { .wire-tool, .button, .vista button { min-height: 44px; } }
+@media (max-width: 680px) { #tres { height: 60vh; height: 60svh; } #indicacion { font-size: 1rem; } .guia { flex-direction: column; gap: 8px; } }

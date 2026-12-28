@@ -171,6 +171,15 @@ module SubestacionesCMS
       interruptor-912.js
       conmutador-924.html
       conmutador-924.js
+      electronica.html
+      electronica.css
+      electronica.js
+      electronica3d.js
+      calculo-circuito.js
+      partes-electronica.js
+      banco-electronica.js
+      dibujos-electronica.js
+      proyectos-electronica-1.js
       _headers
       favicon.jpeg
       vista-previa.jpg

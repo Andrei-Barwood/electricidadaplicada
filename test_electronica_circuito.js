@@ -1,0 +1,30 @@
+// Prueba el motor de circuitos contra cálculos a mano. Uso: node test_electronica_circuito.js
+const assert = require("assert"), { Circuito, zona } = require("./calculo-circuito.js");
+const cerca = (v, meta, tol, que) => assert(Math.abs(v - meta) <= Math.abs(meta) * tol + 1e-9, `${que}: ${v} y se esperaba ${meta}`);
+let n = 0; const caso = (t, f) => { f(); n++; };
+const ROJO = { is: 0.0141 / Math.exp((1.9 - 0.0141 * 5) / (2 * 0.02585)), n: 2, rs: 5 };
+
+caso("divisor con y sin carga", () => { let c = new Circuito(3); c.V(1, 0, 5, 0.001); c.R(1, 2, 5e3); c.R(2, 0, 5e3); c.resolver(); cerca(c.x[2], 2.5, 1e-4, "sin carga"); c.R(2, 0, 10e3); c.resolver(); cerca(c.x[2], 2, 1e-4, "con carga"); });
+caso("puente de Wheatstone", () => { const c = new Circuito(4); c.V(1, 0, 10, 0.001); c.R(1, 2, 100); c.R(2, 0, 200); c.R(1, 3, 300); c.R(3, 0, 600); const g = c.R(2, 3, 50); c.resolver(); assert(Math.abs(g.i) < 1e-9, "equilibrado"); });
+caso("corrientes de Kirchhoff", () => { const c = new Circuito(3), f = c.V(1, 0, 9, 0.5), a = c.R(1, 2, 330), b = c.R(2, 0, 470), d = c.R(2, 0, 680); c.resolver(); cerca(a.i, b.i + d.i, 1e-6, "nodo"); cerca(-f.i, a.i, 1e-6, "fuente"); });
+caso("LED rojo con 220 Ω", () => { const c = new Circuito(3); c.V(1, 0, 5); c.R(1, 2, 220); const d = c.D(2, 0, ROJO); c.resolver(); assert(c.converge); cerca(d.i, 0.0141, 0.02, "corriente"); cerca(d.v, 1.9, 0.02, "caída"); });
+caso("LED sin resistencia y al revés", () => { const c = new Circuito(2); c.V(1, 0, 5); const d = c.D(1, 0, ROJO); c.resolver(); assert(c.converge && d.i > 0.3, `sin resistencia ${d.i}`); const r = new Circuito(3); r.V(1, 0, 5); r.R(1, 2, 220); const q = r.D(0, 2, ROJO); r.resolver(); assert(r.converge && Math.abs(q.i) < 1e-9); });
+caso("Zener", () => { const c = new Circuito(3); c.V(1, 0, 12); c.R(1, 2, 470); c.D(0, 2, { vz: 5.1 }); c.resolver(); assert(c.converge); cerca(c.x[2], 5.1, 0.03, "regulación"); });
+caso("NPN: corte, activa y saturación", () => {
+  const arma = (rb) => { const c = new Circuito(5); c.V(1, 0, 5); if (rb) c.R(1, 2, rb); c.R(1, 3, 220); c.D(3, 4, ROJO); const q = c.Q(4, 2, 0); c.resolver(); assert(c.converge, `rb ${rb}`); return q; };
+  const s = arma(10e3); assert(s.vce < 0.3 && zona(s) === "saturación", `vce ${s.vce}`); cerca(s.ib, 0.43e-3, 0.03, "base"); cerca(s.ic, 0.0138, 0.03, "colector");
+  const a = arma(470e3); assert(zona(a) === "activa" && a.vce > 1, `activa ${a.vce}`); cerca(a.ic / a.ib, 200, 0.05, "ganancia"); assert(zona(arma(0)) === "corte");
+});
+caso("PNP", () => { const c = new Circuito(4); c.V(1, 0, 5); c.R(2, 0, 10e3); c.R(3, 0, 220); const q = c.Q(3, 2, 1, { s: -1 }); c.resolver(); assert(c.converge); assert(c.x[3] > 4.7, `carga a ${c.x[3]}`); });
+caso("carga RC contra la exponencial", () => {
+  const c = new Circuito(3); c.V(1, 0, 5, 0.001); c.R(1, 2, 10e3); c.C(2, 0, 470e-6); let peor = 0, pasos = 0; while (c.t < 25) { c.paso(0.05); pasos++; peor = Math.max(peor, Math.abs(c.x[2] - 5 * (1 - Math.exp(-c.t / 4.7)))); }
+  assert(peor < 0.05, `error ${peor}`); assert(pasos < 5000, `pasos ${pasos}`);
+});
+caso("RC rápido con paso variable", () => { const c = new Circuito(3); c.V(1, 0, 5, 1); c.R(1, 2, 1e3); c.C(2, 0, 100e-9); while (c.t < 1e-4) c.paso(1e-4 - c.t); cerca(c.x[2], 5 * (1 - Math.exp(-1e-4 / 1.001e-4)), 0.02, "τ de 100 µs"); });
+caso("RL y RLC", () => {
+  const c = new Circuito(2); c.V(1, 0, 10, 1); const l = c.L(1, 0, 0.1, { r: 9, escala: 1 }); while (c.t < 0.01) c.paso(Math.min(1e-4, 0.01 - c.t)); cerca(l.i, 1 - Math.exp(-1), 0.02, "RL en τ");
+  const r = new Circuito(2); r.C(1, 0, 1e-6, { v0: 5 }); r.L(1, 0, 1e-3, { r: 0.5 }); let cruces = 0, antes = 5, ini = 0, fin = 0; while (r.t < 2e-3) { r.paso(5e-7); if (antes > 0 && r.x[1] <= 0) { cruces++; if (cruces === 1) ini = r.t; fin = r.t; } antes = r.x[1]; } cerca((cruces - 1) / (fin - ini), 1 / (2 * Math.PI * Math.sqrt(1e-9)), 0.01, "resonancia");
+});
+caso("nodo al aire", () => { const c = new Circuito(4); c.V(1, 0, 5); c.R(1, 2, 10e3); c.S(3, 0); c.resolver(); assert(c.impedancia(2) < 2e4); assert(c.impedancia(3) > 1e8); });
+caso("velocidad", () => { const c = new Circuito(30); c.V(1, 0, 5); for (let i = 2; i < 30; i += 2) { c.R(1, i, 220); if (i + 1 < 30) { c.D(i, i + 1, ROJO); c.S(i + 1, 0, true); } } const t = process.hrtime.bigint(); for (let i = 0; i < 1000; i++) { c.elementos[3].on = i % 2 === 0; c.resolver(); } const ms = Number(process.hrtime.bigint() - t) / 1e6; assert(ms < 1500, `${ms} ms`); console.log(`  1000 soluciones de 30 nodos: ${ms.toFixed(0)} ms`); });
+console.log(`Motor de circuitos: ${n} casos correctos.`);
