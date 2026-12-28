@@ -291,6 +291,27 @@ const PartesElectronica = (() => {
       tras(p, dt, b) { p.m = { i: 0, v: 0 }; const s = p.s, q = b.puestas.find((x) => x.c.objeto), u = q && q.s.ultimo; if (s.va === undefined) s.va = -1; if (u && s.va < 0 && u.t !== s.de) { s.de = u.t; s.va = 0; s.meta = Math.min(u.d, 450); } if (s.va >= 0) { s.va += dt * 380; if (s.va > 2 * s.meta + 20) s.va = -1; } }, lecturas: () => [],
       mando: { tipo: "giro", clave: "dist", min: 2, max: 450, paso: 1, dice: (v) => `${v} cm` },
     },
+    hc595: {
+      nombre: () => "registro 74HC595", patas: Array.from({ length: 16 }, (_, i) => String(i + 1)), textos: { 8: "GND", 9: "salida en serie", 10: "borrado", 11: "reloj", 12: "retención", 13: "habilitación", 14: "datos", 16: "VCC" }, huella: DIP(16), marco: [0.7, 0.4], SALIDAS: [15, 1, 2, 3, 4, 5, 6, 7],
+      armar(p, n, C) { const g = n[8], v = n[16]; p.ref = g; p.i = C.R(v, g, p.dano ? 1e6 : 1e5); p.q = this.SALIDAS.map((k) => salida(C, n[k], v, g, 55)); p.serie = salida(C, n[9], v, g, 55); [10, 11, 12, 13, 14].forEach((k) => C.R(n[k], g, 1e10)); if (p.s.reg === undefined) { p.s.reg = 0b10110010; p.s.sal = 0b01100101; } p.antes = null; p.aire = []; }, // al encender trae cualquier cosa
+      evaluar(p, b) {
+        const { n, s } = p, x = b.C.x, vcc = x[n[16]] - x[n[8]]; if (p.dano || vcc < 1.8) { p.antes = null; return [...p.q, p.serie].map((q) => poner(q, null)).some(Boolean); } const aire = [], lee = (k) => { const l = leer(b, n[k], n[8], n[16]); if (l.flota) aire.push(k); return l.nivel; }, [borra, reloj, reten, oculta, dato] = [10, 11, 12, 13, 14].map(lee), a = p.antes; p.aire = aire;
+        if (a && reloj && !a.reloj && borra) s.reg = ((s.reg << 1) | a.dato) & 255; if (!borra) s.reg = 0; if (a && reten && !a.reten) s.sal = s.reg; p.antes = { reloj, reten, dato }; return [...p.q.map((q, i) => poner(q, oculta ? null : (s.sal >> i) & 1)), poner(p.serie, s.reg >> 7)].some(Boolean);
+      },
+      tras(p, dt, b) { let suma = 0, mayor = 0; p.q.forEach((q) => { const i = Math.max(Math.abs(q.sube.i), Math.abs(q.baja.i)); suma += i; mayor = Math.max(mayor, i); }); p.s.suma = suave(p.s.suma || 0, suma, dt, 0.03); p.m = { i: p.i.i, v: p.i.v, suma: p.s.suma }; if (!p.dano && castigo(p, Math.max(p.s.suma / 0.085, mayor / 0.045), dt, 1.5, () => ({ t: "El 74HC595 se dañó.", c: `Entre todas sus salidas pasaban ${amps(p.s.suma)}, y el integrado aguanta 70 mA en total. Sube las resistencias.` }))) b.rearmar(); },
+      porPata(p) { const r = { 16: p.i.i, 8: -p.i.i }; [...p.q.map((q, i) => [this.SALIDAS[i], q]), [9, p.serie]].forEach(([k, q]) => { r[k] = q.baja.i - q.sube.i; r[16] += q.sube.i; r[8] -= q.baja.i; }); return r; },
+      falla(p) { if (!p.m || p.m.v < 1.8 || !p.aire.length) return null; const k = p.aire[0]; return { t: `74HC595: la pata ${k}, ${this.textos[k]}, está al aire.`, c: k === 13 ? "La habilitación va a tierra. Al aire, las salidas aparecen y desaparecen solas." : k === 10 ? "El borrado va a 5 V. Al aire, el registro se borra cuando quiere." : "Llega de un pin de la placa. Sin conexión toma cualquier valor." }; },
+      lecturas: (p) => [["Registro", (p.s.reg | 256).toString(2).slice(1)], ["Salidas", (p.s.sal | 256).toString(2).slice(1)], ["Corriente total", amps(p.m.suma)]],
+    },
+    // Uno o cuatro dígitos de 7 segmentos, de cátodo común. MAPA: qué pata es cada segmento, de a hasta g y el punto
+    seg7: {
+      nombre: () => "display de 7 segmentos", patas: Array.from({ length: 10 }, (_, i) => String(i + 1)), textos: { 3: "común", 8: "común" }, huella: [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [4, -6], [3, -6], [2, -6], [1, -6], [0, -6]], marco: [0.6, 0.8], alto: 1.5, MAPA: [7, 6, 4, 2, 1, 9, 10, 5], COMUN: [3],
+      armar(p, n, C) { if (this.COMUN[0] === 3) p.u = C.R(n[3], n[8], 0.05); p.d = this.COMUN.map((k) => this.MAPA.map((q) => (p.dano ? C.R(n[q], n[k], 1e9) : C.D(n[q], n[k], curvaLed(1.9))))); },
+      tras(p, dt, b) { const s = p.s; s.medios = s.medios || this.COMUN.map(() => Array(8).fill(0)); let mayor = 0, total = 0; p.d.forEach((l, j) => l.forEach((d, i) => { const x = Math.max(0, p.dano ? 0 : d.i); s.medios[j][i] = suave(s.medios[j][i], x, dt, 0.02); mayor = Math.max(mayor, s.medios[j][i]); total += x; })); p.m = { i: total, v: 0 }; if (!p.dano && castigo(p, mayor / LED_MAX, dt, 0.8, () => ({ t: `El ${this.nombre(p.o)} se quemó.`, c: `Por un segmento pasaban ${amps(mayor)} y aguanta 30 mA. Cada segmento lleva su propia resistencia.` }))) b.rearmar(); },
+      // Qué segmentos se ven encendidos en el dígito j, como un byte
+      ve(p, j = 0) { const l = (p.s.medios || [])[j]; if (!l) return 0; const tope = Math.max(...l); return tope < 3e-4 ? 0 : l.reduce((s, i, k) => s | (i > tope * 0.4 ? 1 << k : 0), 0); }, porPata(p) { const r = {}; p.d.forEach((l, j) => l.forEach((d, i) => { const q = this.MAPA[i], k = this.COMUN[j]; r[q] = (r[q] || 0) + d.i; r[k] = (r[k] || 0) - d.i; })); if (p.u) { r[3] = (r[3] || 0) + p.u.i; r[8] = -p.u.i; } return r; },
+      lecturas: (p) => [["Corriente", amps(p.m.i)]],
+    },
   };
 
   return { CATALOGO, HC, LEDS, OHMS, cifra, volts, amps, conArticulo, bandas, colorBanda, nombreBanda, codigoCeramico, letra, suave, castigo, salida, poner, leer, curvaLed, F, DIP };

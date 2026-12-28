@@ -126,6 +126,12 @@ const PROPIAS = {
     const mide = (b, d) => { b.mover("m1", d); b.avanzar(400); return b.parte("u1").micro.ver("distancia"); }; const b0 = armado(p); [2, 5, 12, 33, 77, 150, 299, 398].forEach((d) => entre(mide(b0, d) - d, -1, 1, `a ${d} cm`)); assert.strictEqual(mide(b0, 440), 0, "sin eco");
     let b = experimento(p, 0, 500); entre(b.parte("u1").micro.ver("distancia") - 300, 14, 18, "con frío y sin corregir"); b = experimento(p, 1, 500); entre(b.parte("u1").micro.ver("distancia") - 300, -1, 1, "corregido"); b = experimento(p, 2, 500); assert(!b.parte("q1").s.ultimo || b.t - b.parte("q1").s.ultimo.t > 0.4, "pulso corto"); assert(!b.completo);
   },
+  25(p) {
+    const toca = (b, s) => { b.mover(s, true); b.avanzar(80); b.mover(s, false); b.avanzar(170); }, x = (b) => b.parte("x1").c.ve(b.parte("x1")), HEXA = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f, 0x77, 0x7c, 0x39, 0x5e, 0x79, 0x71]; let b = armado(p); b.avanzar(300); HEXA.forEach((h, i) => { assert.strictEqual(x(b), h | (i > 9 ? 128 : 0), `símbolo ${i}: ${x(b).toString(16)}`); if (i === 8) entre(b.parte("u2").m.suma, 0.036, 0.046, "corriente del 8"); toca(b, "s1"); }); toca(b, "s2"); assert.strictEqual(x(b), 0xf1, "baja de 0 a F");
+    b = experimento(p, 1, 400); assert.notStrictEqual(x(b), 0x3f, "orden invertido"); b = experimento(p, 2, 400); dice(b, /pata 13/); b = armado(p); b.quitarCable(b.cables.find((w) => w.a === "j11")); b.avanzar(300); dice(b, /pata 10/); b = experimento(p, 0, 3000); assert(!b.parte("u1").micro.error);
+    // El modelo contra la tabla del integrado: 200 bytes al azar
+    b = armado(p); b.parte("u1").micro.cargar("byte v = 7;\nvoid setup() { pinMode(4, OUTPUT); pinMode(5, OUTPUT); pinMode(6, OUTPUT); }\nvoid loop() { v = v * 13 + 5; digitalWrite(6, LOW); shiftOut(4, 5, MSBFIRST, v); digitalWrite(6, HIGH); delay(2); }"); let v = 7; for (let i = 0; i < 200; i++) { b.avanzar(1); const w = b.parte("u1").micro.ver("v"); if (w !== v && b.parte("u2").s.sal === b.parte("u2").s.reg) { v = w; assert.strictEqual(b.parte("u2").s.sal, w, "registro"); } }
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

@@ -9,6 +9,29 @@ const ProyectosElectronica3 = (() => {
   const sostiene = (b, clave, cumple, seg = 0.4) => { const m = (b.desde = b.desde || {}); if (!cumple) { m[clave] = null; return; } if (m[clave] === null || m[clave] === undefined) m[clave] = b.t; if (b.t - m[clave] >= seg) vio(b, clave); };
   const unidos = (b, parte, x, y) => { const [i, j] = b.parte(parte).c.patas.map((k) => b.nodo(`${parte}.${k}`)), [u, v] = [b.nodo(x), b.nodo(y)]; return i !== undefined && u !== undefined && u !== v && ((i === u && j === v) || (i === v && j === u)); };
 
+  const HEXA = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f, 0x77, 0x7c, 0x39, 0x5e, 0x79, 0x71], LENTO = `// El 5 entra al registro bit por bit, muy despacio
+const int DATOS = 4, RELOJ = 5, RETEN = 6;
+const byte CINCO = 0x6D;
+
+void setup() {
+  pinMode(DATOS, OUTPUT);
+  pinMode(RELOJ, OUTPUT);
+  pinMode(RETEN, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(RETEN, LOW);
+  for (int i = 7; i >= 0; i--) {
+    digitalWrite(DATOS, bitRead(CINCO, i));
+    digitalWrite(RELOJ, HIGH);     // en este flanco entra el bit
+    delay(300);
+    digitalWrite(RELOJ, LOW);
+    delay(300);
+  }
+  digitalWrite(RETEN, HIGH);       // ahora pasa a las salidas
+  delay(3000);
+}
+`;
   const BUSCADOR = `// ¿Quién está en el bus I2C?
 #include <Wire.h>
 
@@ -300,6 +323,78 @@ void loop() {
         { t: "Baja la temperatura a −10 °C sin tocar el código, con el objeto a 3 metros. La medida se pasa por unos 16 cm.", hace: (b) => { b.ambientar("temp", -10); b.mover("m1", 300); } },
         { t: "Corrige GRADOS a −10 en el código y vuelve a medir.", hace: (b) => { b.ambientar("temp", -10); b.mover("m1", 300); micro(b).cargar(b.sketch("u1").replace("GRADOS = 20", "GRADOS = -10")); } },
         { t: "Acorta el pulso de disparo a 2 µs. El sensor lo ignora.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("delayMicroseconds(10)", "delayMicroseconds(2)")); } },
+      ],
+    },
+    {
+      n: 25, id: "siete-segmentos", t: "Contador de 7 segmentos con 74HC595", placa: 830,
+      o: "Muestra de 0 a F en un display usando solo tres pines de la placa.",
+      partes: [["u1", "uno", {}], ["u2", "hc595", {}], ["x1", "seg7", {}], ...Array.from({ length: 8 }, (_, i) => [`r${i + 1}`, "resistencia", { ohm: 470 }]), ["s1", "pulsador", { rotulo: "Subir", rebota: true }], ["s2", "pulsador", { rotulo: "Bajar", rebota: true }]],
+      montaje: { u2: "e5", x1: "d28", ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`r${i + 1}`, `d${16 + i} g${16 + i}`])), s1: "e40", s2: "e46" },
+      cables: [["u1.5V", "A+1", "rojo"], ["u1.GND", "B-1", "negro"], ["A-50", "B-50", "negro"], ["j5", "A+3", "rojo"], ["a12", "B-9", "negro"], ["j11", "A+8", "rojo"], ["j8", "A-6", "negro"], ["u1.4", "i7", "blanco"], ["u1.5", "i10", "amarillo"], ["u1.6", "i9", "verde"],
+        ["g6", "a16", "azul"], ["a5", "a17", "amarillo"], ["b6", "b18", "verde"], ["a7", "a19", "naranjo"], ["b8", "b20", "violeta"], ["a9", "a21", "azul"], ["b10", "b22", "amarillo"], ["a11", "a23", "verde"], ["j16", "j31", "azul"], ["i17", "j32", "amarillo"], ["j18", "a31", "verde"], ["j19", "a29", "naranjo"], ["j20", "a28", "violeta"], ["i21", "j29", "azul"], ["h22", "j28", "amarillo"], ["j23", "a32", "verde"], ["a30", "B-24", "negro"], ["u1.2", "a40", "blanco"], ["a42", "B-34", "negro"], ["u1.3", "a46", "naranjo"], ["a48", "B-39", "negro"]],
+      repite: { partes: ["u2", "x1", "r1"], cables: [10, 18], texto: "Repetir en los demás segmentos" },
+      sketch: `// Contador hexadecimal: tres pines mandan ocho segmentos
+const int DATOS = 4, RELOJ = 5, RETEN = 6;
+const int SUBIR = 2, BAJAR = 3;
+
+// Bit 0: segmento a ... bit 6: segmento g, bit 7: punto
+const byte SIMBOLOS[] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07,
+                         0x7F, 0x6F, 0x77, 0x7C, 0x39, 0x5E, 0x79, 0x71};
+int valor = 0;
+
+void mostrar(int n) {
+  byte segmentos = SIMBOLOS[n];
+  if (n > 9) bitSet(segmentos, 7);               // el punto avisa que es una letra
+  digitalWrite(RETEN, LOW);
+  shiftOut(DATOS, RELOJ, MSBFIRST, segmentos);   // entran uno por uno
+  digitalWrite(RETEN, HIGH);                     // y salen los ocho juntos
+}
+
+bool tocado(int boton) {
+  if (digitalRead(boton) == HIGH) return false;
+  delay(30);                                     // pasa el rebote
+  if (digitalRead(boton) == HIGH) return false;
+  while (digitalRead(boton) == LOW) delay(5);    // espera que lo suelten
+  delay(30);
+  return true;
+}
+
+void setup() {
+  pinMode(DATOS, OUTPUT);
+  pinMode(RELOJ, OUTPUT);
+  pinMode(RETEN, OUTPUT);
+  pinMode(SUBIR, INPUT_PULLUP);
+  pinMode(BAJAR, INPUT_PULLUP);
+  mostrar(valor);
+}
+
+void loop() {
+  int antes = valor;
+  if (tocado(SUBIR)) valor = (valor + 1) % 16;
+  if (tocado(BAJAR)) valor = (valor + 15) % 16;  // sumar 15 es restar 1
+  if (valor != antes) mostrar(valor);
+}
+`,
+      dato: (b) => { const { s } = b.parte("u2"); return b.parte("u2").puesta && s.reg !== undefined ? `Registro ${(s.reg | 256).toString(2).slice(1)} · Salidas ${(s.sal | 256).toString(2).slice(1)}` : ""; },
+      mide(b) { const v = micro(b).ver("valor"), x = b.parte("x1"), ve = x.puesta ? x.c.ve(x) : 0; if (v !== b.valAntes) { b.valDesde = b.t; if (b.valAntes !== undefined && corre(b)) vio(b, v === (b.valAntes + 1) % 16 ? "sube" : "baja"); b.valAntes = v; } if (b.t - b.valDesde > 0.15 && ve === (HEXA[v] | (v > 9 ? 128 : 0)) && corre(b)) vio(b, `n${v}`); },
+      revision: [
+        { t: "El 8 se ve entero, con sus siete segmentos", ve: (b) => visto(b, "n8") },
+        { t: "Las letras de A a F llevan el punto encendido", ve: (b) => [10, 11, 12, 13, 14, 15].some((i) => visto(b, `n${i}`)), d: (b) => `${HEXA.filter((_, i) => visto(b, `n${i}`)).length} de 16` },
+        { t: "Un botón sube y el otro baja", ve: (b) => visto(b, "sube", "baja") },
+        { t: "El integrado entrega menos de 70 mA en total", ok: (b) => { const m = b.parte("u2").m; return Boolean(m) && m.suma > 0.003 && m.suma < 0.07; }, d: (b) => (b.parte("u2").m ? amps(b.parte("u2").m.suma) : "") },
+        { t: "La habilitación va a tierra y el borrado a 5 V", ok: (b) => b.nodo("u2.13") !== undefined && b.nodo("u2.13") === b.nodo("u1.GND") && b.nodo("u2.10") === b.nodo("u1.5V") },
+      ],
+      guion(b) { const toca = (s) => { b.mover(s, true); b.avanzar(90); b.mover(s, false); b.avanzar(190); }; b.avanzar(250); for (let i = 0; i < 10; i++) toca("s1"); toca("s2"); },
+      ideas: [
+        "El 74HC595 recibe los bits de a uno, por un solo hilo. En cada pulso del reloj, todos se corren un lugar y entra el nuevo.",
+        "Tiene dos memorias: una donde van entrando los bits y otra que manda las salidas. El pulso de retención copia la primera en la segunda, así no se ve el corrimiento.",
+        "shiftOut() con MSBFIRST manda primero el bit 7. Al terminar, ese bit quedó en la última salida, Q7, y el bit 0 en Q0, que es el segmento a.",
+        "Con 470 Ω pasan unos 6 mA por segmento. Los siete encendidos suman cerca de 42 mA: bajo los 70 que aguanta el integrado completo.",
+      ],
+      prueba: [
+        { t: "Mira entrar los bits en cámara lenta. Fíjate en el registro y en las salidas, arriba de los botones.", hace: (b) => { micro(b).cargar(LENTO); } },
+        { t: "Cambia MSBFIRST por LSBFIRST. Los segmentos salen en orden inverso y nada se entiende.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("MSBFIRST", "LSBFIRST")); } },
+        { t: "Quita el cable de la pata 13, que habilita las salidas.", hace: (b) => { b.quitarCable(b.cables.find((w) => w.a === "j8")); } },
       ],
     },
   ];

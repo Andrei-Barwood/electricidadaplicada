@@ -81,7 +81,7 @@ const BancoElectronica = (() => {
     cambio() { this.pendiente = true; }
 
     armar() {
-      this.sucio = false; this.pendiente = true; this.sello = -1; const nodos = new Map(), partes = this.puestas, uso = (p) => (pata) => { const r = this.red(this.dePata(p, pata)); if (!nodos.has(r)) nodos.set(r, nodos.size + 1); return nodos.get(r); };
+      this.sucio = false; this.pendiente = true; const nodos = new Map(), partes = this.puestas, uso = (p) => (pata) => { const r = this.red(this.dePata(p, pata)); if (!nodos.has(r)) nodos.set(r, nodos.size + 1); return nodos.get(r); };
       // El nodo 0 es la referencia del motor; cada circuito separado se le une después en un solo punto
       const cuantas = new Map(); partes.forEach((p) => { const mias = new Set(); p.c.patas.forEach((k) => mias.add(this.red(this.dePata(p, k)))); mias.forEach((r) => cuantas.set(r, (cuantas.get(r) || 0) + 1)); });
       // Una placa tiene muchos pines: solo gastan nodo los que llegan a otra parte
@@ -108,7 +108,7 @@ const BancoElectronica = (() => {
     get proximo() { const l = this.agenda; return l.length ? l[l.length - 1].t : Infinity; }
     // ¿Se puede leer un pin sin mover el circuito? Sí, si nada cambia de aquí a t
     reposo(t) { return !this.sucio && !this.pendiente && this.proximo > t && !this.dinamicas && !this.aire && (this.C.reactivos.length ? this.C.quieto || t - this.t < 2e-5 : true); }
-    alAire(nodo) { const { C } = this; if (this.sello !== C.solves) { this.sello = C.solves; this.aires = new Map(); } if (!this.aires.has(nodo)) this.aires.set(nodo, C.impedancia(nodo) > 3e6); return this.aires.get(nodo); }
+    alAire(nodo) { return this.C.alAire(nodo); }
     fisica(fin) {
       const revisar = (dt) => { let f = 1; for (const p of this.conCruce) f = Math.min(f, p.c.cruce(p, this)); return f; }; if (this.sucio) { this.armar(); this.estabilizar(); }
       for (;;) {
