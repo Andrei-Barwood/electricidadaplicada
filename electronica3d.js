@@ -129,6 +129,9 @@ const Electronica3D = (() => {
     puerta(p, m) { return MODELOS.modulo(p, m, "#8a92a1"); },
     ds3231(p, m) { const { k } = m, r = MODELOS.modulo(p, m, "#1f4f9e"), pila = k.cilindro(k.mat("#d5dbe6", 0.6, 0.3), 3.9, 0.9, 9, 1.5, 5, 3.9, 32), viva = r.vivo; r.grupo.add(pila, k.bloque(k.M.negro, 4, 0.8, 2, 5.5, 1.5, 1.6)); return { grupo: r.grupo, vivo(q, dt) { pila.visible = !q.o.sinPila; return viva(q, dt); } }; },
     sd(p, m) { const { k } = m, r = MODELOS.modulo(p, m, "#1f4f9e"), t = k.bloque(k.M.negro, 9.4, 0.4, 6.4, 13.5, 1.3, 5.5), viva = r.vivo; r.grupo.add(t); return { grupo: r.grupo, vivo(q, dt) { t.position.x = q.o.fuera ? 19 : 13.5; t.visible = Boolean(q.o.fuera); return viva(q, dt); } }; },
+    rfid(p, m) { return MODELOS.modulo(p, m, "#2d3040"); },
+    hc05(p, m) { return MODELOS.modulo(p, m, "#1f4f9e", [[10.2, 6, 11.1, 4, "verde"]], 0.5); },
+    telefono(p, m) { return MODELOS.modulo(p, m, "#12131c"); },
   };
 
   /* ---------- Escena ---------- */
