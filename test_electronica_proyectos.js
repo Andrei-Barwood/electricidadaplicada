@@ -27,6 +27,10 @@ const PROPIAS = {
     // Los LEDs iguales se pueden intercambiar
     b = new Banco(p); const m = p.montaje; Object.entries({ ...m, d1: m.d4, d4: m.d1 }).forEach(([id, l]) => b.colocar(id, l)); p.cables.forEach((c) => b.unir(...c)); assert(probar(p, b).completo, "LEDs intercambiados");
   },
+  3(p) {
+    let b = probar(p, armado(p)); entre(b.v("p1.C", "p1.1"), 1.98, 2.02, "al medio con carga"); b = experimento(p, 0); entre(b.v("p1.C", "p1.1"), 2.475, 2.525, "al medio sin carga"); b = experimento(p, 1); entre(b.v("p1.C", "p1.1"), 0.68, 0.74, "con 1 kΩ");
+    b = experimento(p, 2); assert.strictEqual(b.fallas().length, 0); b.mover("p1", 0); b.avanzar(1500); dice(b, /cortocircuito|se quemó/, "cursor en el tope"); const [sin, con] = p.curva.series(armado(p)); assert.strictEqual(sin.pts.length, 21); entre(sin.pts[10][1] - con.pts[10][1], 0.48, 0.52, "diferencia entre curvas");
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

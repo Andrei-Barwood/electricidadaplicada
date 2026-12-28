@@ -35,9 +35,11 @@
 #bandeja svg { width: 38px; height: 30px; flex: none; }
 #ficha { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 12px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
 #ficha strong { font-weight: 600; } #ficha dl { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; } #ficha dl div { display: flex; gap: 6px; } #ficha dt { color: var(--muted); } #ficha dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 500; }
-#ficha select { width: auto; min-height: 40px; padding: 6px 10px; } #ficha input[type="range"] { width: min(260px, 60vw); min-height: 40px; accent-color: var(--cyan); }
+#ficha select { width: auto; min-height: 40px; padding: 6px 10px; }
+#mandos { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin: 12px 4px 0; } #mandos:empty { display: none; }
+#mandos label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; } #mandos input { width: min(240px, 52vw); min-height: 40px; accent-color: var(--cyan); } #mandos output { min-width: 5.5em; color: var(--muted); font-variant-numeric: tabular-nums; }
 #ficha label { display: flex; align-items: center; gap: 8px; color: var(--muted); }
-#ficha .apretar { min-width: 110px; touch-action: none; user-select: none; -webkit-user-select: none; } #ficha .apretar.dentro { background: var(--cyan); color: #1c1c28; }
+.apretar { min-width: 110px; touch-action: none; user-select: none; -webkit-user-select: none; } .apretar.dentro { background: var(--cyan); color: #1c1c28; }
 .status-card .status-label { display: block; } .instructions .status-label:not(:first-child) { margin-top: 18px; }
 #tarjeta[data-estado="falla"] { background: var(--hot-bg); border-color: var(--red); } #tarjeta[data-estado="listo"] { background: var(--ok-bg); border-color: var(--green); }
 #fallas p { margin: 8px 0 0; color: var(--text); } #fallas b { font-weight: 600; }
@@ -51,3 +53,9 @@
 .ancha { margin-top: 14px; } #ideas p { max-width: 72ch; margin: 10px 0 0; color: var(--text); }
 @media (pointer: coarse) { .hazlo { min-height: 44px; } .wire-tool, .button, .vista button { min-height: 44px; } }
 @media (max-width: 680px) { #tres { height: 60vh; height: 60svh; } #indicacion { font-size: 1rem; } .guia { flex-direction: column; gap: 8px; } }
+/* Osciloscopio y curvas */
+#instrumentos { display: grid; gap: 14px; margin-top: 14px; } #instrumentos[hidden] { display: none; }
+.instrumento h3 { margin: 0 0 6px; font-size: 1.1rem; font-weight: 600; } .instrumento canvas { display: block; width: 100%; height: 260px; border-radius: 10px; touch-action: pan-y; } .instrumento canvas:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.leyenda { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 8px; padding: 0; list-style: none; } .leyenda:empty { display: none; } .leyenda i { display: inline-block; width: 18px; height: 4px; margin-right: 7px; border-radius: 2px; vertical-align: 4px; }
+.instrumento .dato { min-height: 1.5em; margin: 8px 0 0; color: var(--text); font-variant-numeric: tabular-nums; } .mandos-onda { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.instrumento details { margin-top: 8px; color: var(--muted); } .instrumento summary { cursor: pointer; padding: 6px 0; } .instrumento .tabla { overflow-x: auto; } .instrumento table { border-collapse: collapse; font-variant-numeric: tabular-nums; } .instrumento th, .instrumento td { padding: 5px 16px 5px 0; border-bottom: 1px solid var(--line); text-align: left; } .instrumento th { font-weight: 500; }

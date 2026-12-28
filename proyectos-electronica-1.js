@@ -8,7 +8,7 @@
 const ProyectosElectronica1 = (() => {
   "use strict";
   const { amps, volts } = typeof require === "function" ? require("./partes-electronica.js") : PartesElectronica;
-  const entre = (v, a, b) => v >= a && v <= b, tension = (b, id) => Math.abs(b.parte(id).m?.v || 0), encendidos = (b) => b.puestas.filter((p) => p.tipo === "led" && b.i(p.id) > 1e-3).length;
+  const entre = (v, a, b) => v >= a && v <= b, tension = (b, id) => Math.abs(b.parte(id).m?.v || 0), salidaPot = (b) => b.v("p1.C", "p1.1"), encendidos = (b) => b.puestas.filter((p) => p.tipo === "led" && b.i(p.id) > 1e-3).length;
 
   return [
     {
@@ -55,6 +55,35 @@ const ProyectosElectronica1 = (() => {
         { t: "Agrega un tercer LED a la serie. Necesitan 5,7 V entre los tres y solo hay 5: apenas se nota que encienden.", hace: (b) => { b.quitarCable(b.cables.find((w) => w.b === "a11")); return b.colocar("d5", "d11 d13") || b.unir("A-10", "a13", "negro"); } },
         { t: "Un LED rojo y uno azul comparten una sola resistencia. El rojo fija la tensión en 1,9 V y al azul no le alcanza.", hace: (b) => b.colocar("r4", "h3 h7") || b.colocar("d5", "g7 g9") || b.colocar("d6", "j7 j9") || b.unir("A+3", "j3", "rojo") || b.unir("A-7", "f9", "negro") },
         { t: "Saca un LED de la serie: se apaga la rama entera. Saca uno del paralelo: el otro sigue igual.", hace: (b) => { b.quitarParte("d2"); b.quitarParte("d4"); } },
+      ],
+    },
+    {
+      n: 3, id: "divisor", t: "Divisor de tensión con potenciómetro", placa: 400,
+      o: "Obtén una tensión entre 0 y 5 V, y mira qué le pasa al conectar una carga.",
+      partes: [["f1", "fuente", { volt: 5 }], ["p1", "potenciometro", { ohm: 10e3, pos: 0.5 }], ["r1", "resistencia", { ohm: 10e3 }]],
+      montaje: { p1: "c6", r1: "c16 c21" }, sondas: ["p1.1", "p1.C"],
+      cables: [["f1.+", "A+1", "rojo"], ["f1.-", "A-1", "negro"], ["A-5", "a6", "negro"], ["A+8", "a10", "rojo"], ["a8", "a16", "amarillo"], ["A-17", "a21", "negro"]],
+      revision: [
+        { t: "La perilla recorre desde 0 hasta 5 V", ve: (b) => { const v = salidaPot(b); if (v !== null) { if (v < 0.1) b.abajo = b.version; if (v > 4.9) b.arriba = b.version; } return b.abajo === b.version && b.arriba === b.version; }, d: (b) => (salidaPot(b) === null ? "" : volts(salidaPot(b))) },
+        { t: "Con la carga y la perilla al medio, bajo 2,1 V", ve: (b) => entre(b.parte("p1").o.pos, 0.49, 0.51) && entre(tension(b, "r1"), 1.95, 2.1) },
+        { t: "La carga queda entre la salida y el negativo", ok: (b) => { const v = salidaPot(b); return v !== null && (v < 0.05 ? b.nodo("r1.1") !== b.nodo("r1.2") && [b.nodo("r1.1"), b.nodo("r1.2")].includes(b.nodo("p1.C")) : Math.abs(tension(b, "r1") - v) < 0.01); } },
+      ],
+      guion(b) { if (!b.parte("p1").puesta) return; [0, 1, 0.5].forEach((v) => { b.mover("p1", v); b.avanzar(50); }); },
+      curva: {
+        titulo: "Salida según el giro", x: { t: "Giro", u: "%", min: 0, max: 100 }, y: { t: "Salida", u: "V", min: 0, max: 5 }, pie: "Con carga la línea se hunde: al medio falta medio volt.",
+        series(b) { const p = b.parte("p1"); if (!p.puesta) return []; const pos = Array.from({ length: 21 }, (_, i) => i / 20), linea = (q) => q.barrer("p1", pos, salidaPot).filter(([, v]) => v !== null).map(([x, v]) => [x * 100, v]), con = b.copia(), sin = b.copia(); sin.quitarParte("r1"); return [{ t: "Sin carga", pts: linea(sin), guiones: [6, 5] }, { t: "Como está montado", pts: linea(con) }]; },
+        punto: (b) => { const v = b.parte("p1").puesta ? salidaPot(b) : null; return [b.parte("p1").o.pos * 100, v]; },
+      },
+      ideas: [
+        "Dos resistencias en serie se reparten la tensión en proporción a su valor. El potenciómetro son esas dos en una sola pista, y el cursor elige dónde se corta.",
+        "Sin carga, al medio hay 5 kΩ a cada lado y salen 2,5 V.",
+        "Al conectar 10 kΩ, los 5 kΩ de abajo quedan en paralelo con la carga y pasan a ser 3,33 kΩ. La salida baja a 5 · 3,33 / 8,33 = 2,0 V.",
+        "Por eso un divisor sirve para dar una referencia o una señal, no para alimentar algo.",
+      ],
+      prueba: [
+        { t: "Saca el cable de la carga con la perilla al medio: la salida vuelve a 2,5 V. Mídela con el multímetro.", hace: (b) => { b.mover("p1", 0.5); b.quitarCable(b.cables.find((w) => w.a === "a8")); } },
+        { t: "Cambia la carga a 1 kΩ. Al medio quedan 0,7 V.", hace: (b) => { b.mover("p1", 0.5); b.cambiarValor("r1", "ohm", 1000); } },
+        { t: "Une el cursor con el borne de 5 V y gira hacia 0 %. En el tope no queda resistencia entre 5 V y tierra.", hace: (b) => { b.mover("p1", 0.5); return b.unir("b8", "b10", "naranjo"); } },
       ],
     },
   ];

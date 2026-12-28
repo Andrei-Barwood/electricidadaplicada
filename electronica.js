@@ -3,7 +3,7 @@
    dibujos-electronica.js, y la vista 3D, en electronica3d.js, que usa las acciones de Laboratorio. */
 const Laboratorio = (() => {
   "use strict";
-  const { Banco, nombrePunto, partir, mayus, CABLE } = BancoElectronica, { cifra, volts } = PartesElectronica, D = DibujosElectronica, $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const { Banco, nombrePunto, partir, mayus, CABLE } = BancoElectronica, { volts, conArticulo } = PartesElectronica, D = DibujosElectronica, $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const BLOQUES = ["Protoboard pura", "Primeros pasos con Arduino", "Sensores y pantallas", "Actuadores y control", "Comunicación y memoria", "Audio, música y geometría", "Medición eléctrica", "IoT y redes", "Avanzado"];
   const PROYECTOS = [typeof ProyectosElectronica1 !== "undefined" && ProyectosElectronica1].filter(Boolean).flat(), CLAVE = "ea-electronica", dedo = matchMedia("(pointer: coarse)"), svg = $("plano");
 
@@ -25,7 +25,7 @@ const Laboratorio = (() => {
     app.marco = { x: x0 - 0.9, y: y0 - 0.9, w: x1 - x0 + 1.8, h: y1 - y0 + 1.8 };
   }
   // Lugar de un agujero o de un borne de mesa
-  function lugar(punto) { const h = app.b.placa.agujeros.get(punto); if (h) return h; const [id, pata] = partir(punto), p = app.b.parte(id), l = app.lugares.get(id), [x, y] = p.c.mesa.bornes[p.c.patas.indexOf(pata)]; return { id: punto, x: l.x + x, y: l.y + y }; }
+  function lugar(punto) { const h = app.b.placa.agujeros.get(punto); if (h) return h; const [id, pata] = partir(punto), p = app.b.parte(id); if (p.agujeros) return app.b.placa.agujeros.get(p.agujeros[pata]); const l = app.lugares.get(id), [x, y] = p.c.mesa.bornes[p.c.patas.indexOf(pata)]; return { id: punto, x: l.x + x, y: l.y + y }; }
   function puntoCerca(x, y, radio = dedo.matches ? 1.15 : 0.62) {
     const meta = app.metas.map((m) => [Math.hypot(lugar(m).x - x, lugar(m).y - y), m]).sort((a, b) => a[0] - b[0])[0]; if (meta && meta[0] < Math.max(radio, 1.3)) return meta[1];
     let mejor = null, d = radio; const ver = (id, px, py, extra = 0) => { const q = Math.hypot(px - x, py - y) - extra; if (q < d) { d = q; mejor = id; } };
@@ -62,10 +62,10 @@ const Laboratorio = (() => {
   }
   function tocarParte(id) {
     const { b } = app, p = b.parte(id); if (app.modo === "borrar") { if (p.c.mesa) { decir("Esa parte es fija en este proyecto."); return; } if (app.elegida === id) app.elegida = null; cambiar(() => b.quitarParte(id)); return; }
-    soltar(); app.elegida = app.elegida === id && !(p.c.mando && p.c.mando.tipo === "llave") ? null : id; if (p.c.mando && p.c.mando.tipo === "llave") { mandar(id, !p.o[p.c.mando.clave]); return; } pintarBandeja(); pintarEncima(); pintarFicha(); decir(pista());
+    soltar(); app.elegida = app.elegida === id && !(p.c.mando && p.c.mando.tipo === "llave" && !p.c.mesa) ? null : id; if (p.c.mando && p.c.mando.tipo === "llave" && !p.c.mesa) { mandar(id, !p.o[p.c.mando.clave]); return; } pintarBandeja(); pintarEncima(); pintarFicha(); decir(pista());
   }
-  function mandar(id, valor) { app.b.mover(id, valor); app.elegida = id; guardar(); app.b.avanzar(1); pintar(); }
-  function apretar(id, si) { const p = app.b.parte(id); if (p.o[p.c.mando.clave] === si) return; app.b.mover(id, si); const f = $("ficha").querySelector(".apretar"); if (f) f.classList.toggle("dentro", si); }
+  function mandar(id, valor) { app.b.mover(id, valor); if (!app.b.parte(id).c.mesa) app.elegida = id; guardar(); app.b.avanzar(1); pintar(); }
+  function apretar(id, si) { const p = app.b.parte(id); if (p.o[p.c.mando.clave] === si) return; app.b.mover(id, si); const f = $("mandos").querySelector(`[data-de="${id}"]`); if (f) f.classList.toggle("dentro", si); }
   function fondo() { soltar(); app.elegida = null; pintarBandeja(); pintarEncima(); pintarFicha(); decir(pista()); }
 
   function pasoSiguiente() {
@@ -73,7 +73,7 @@ const Laboratorio = (() => {
     const mismo = app.propuesta && JSON.stringify([s.tipo, s.id, s.lugar, s.a, s.b]) === app.propuesta && (app.metas.length || app.cableMalo); app.modo = "montar"; marcarModo();
     if (mismo) { app.propuesta = null; soltar(); cambiar(() => b.hacerPaso(s)); return; } soltar(); app.propuesta = JSON.stringify([s.tipo, s.id, s.lugar, s.a, s.b]); const luego = " Hazlo tú, o toca de nuevo «Siguiente paso»."; let t;
     if (s.tipo === "sobra") { app.cableMalo = s.cable; t = "El cable marcado junta dos puntos que van separados. Quítalo."; }
-    else if (s.tipo === "parte") { const p = b.parte(s.id), l = Object.entries(s.agujeros), nombre = p.c.nombre(p.o); app.mano = { id: s.id, giro: Number((s.lugar.split(" r")[1] || 0)) }; app.metas = p.c.flexible ? l.map(([, h]) => h) : [l[0][1]]; t = p.c.flexible ? (p.c.simetrica ? `Pon la ${nombre.replace(/^R/, "r")} entre ${l[0][1]} y ${l[1][1]}.` : `Pon el ${nombre}: ${p.c.textos[l[0][0]]}, en ${l[0][1]}; ${p.c.textos[l[1][0]]}, en ${l[1][1]}.`) : `Pon ${nombre} con su pata ${l[0][0]} en ${l[0][1]}.`; }
+    else if (s.tipo === "parte") { const p = b.parte(s.id), l = Object.entries(s.agujeros), nombre = p.c.nombre(p.o); app.mano = { id: s.id, giro: Number((s.lugar.split(" r")[1] || 0)) }; app.metas = p.c.flexible ? l.map(([, h]) => h) : [l[0][1]]; t = `Pon ${conArticulo(nombre)}` + (!p.c.flexible ? ` con su pata ${l[0][0]} en ${l[0][1]}.` : p.c.simetrica ? ` entre ${l[0][1]} y ${l[1][1]}.` : `: ${p.c.textos[l[0][0]]}, en ${l[0][1]}; ${p.c.textos[l[1][0]]}, en ${l[1][1]}.`); }
     else { app.metas = [s.a, s.b]; t = `Une ${nombrePunto(b, s.a)} con ${nombrePunto(b, s.b)}.`; }
     pintar(); decir(t + luego);
   }
@@ -108,7 +108,7 @@ const Laboratorio = (() => {
     g.innerHTML = s; svg.querySelector(".tiras").innerHTML = [...tiras].map((q) => { const t = b.tira(q), l = [...b.placa.agujeros.values()].filter((h) => h.tira === t); return l.length ? `<path class="tira" d="M${l[0].x} ${l[0].y}L${l[l.length - 1].x} ${l[l.length - 1].y}"/>` : ""; }).join(""); if (app.vista3d) app.vista3d.encima();
   }
   function cajaDe(p) { const l = puntosDe(p), xs = l.map((h) => h.x), ys = l.map((h) => h.y), m = p.c.marco || [0.9, 0.9], x = Math.min(...xs) - m[0], y = Math.min(...ys) - m[1]; return { x, y, width: Math.max(...xs) - x + m[0], height: Math.max(...ys) - y + m[1] }; }
-  function pintar() { disponer(); if (!vista) encuadrar(); pintarPlano(); pintarBandeja(); pintarFicha(); pintarTextos(); if (app.vista3d) app.vista3d.pintar(); }
+  function pintar() { disponer(); if (!vista) encuadrar(); pintarPlano(); pintarBandeja(); pintarFicha(); pintarMandos(); pintarTextos(); if (app.vista3d) app.vista3d.pintar(); }
 
   /* ---------- Bandeja, ficha y textos ---------- */
 
@@ -127,15 +127,20 @@ const Laboratorio = (() => {
     if (!p || !p.puesta) return; f.hidden = false; const n = document.createElement("strong"); n.textContent = mayus(p.c.nombre(p.o)); f.append(n);
     if (p.c.lecturas) { const dl = document.createElement("dl"); dl.id = "lecturas"; f.append(dl); }
     if (p.c.valores) { const [clave, lista, dice] = p.c.valores(p.o), l = document.createElement("label"), s = document.createElement("select"); l.append("Cambiar por", s); lista.forEach((v, i) => { const o = document.createElement("option"); o.value = i; o.textContent = dice(v); o.selected = v === p.o[clave]; s.append(o); }); s.addEventListener("change", () => cambiar(() => { b.cambiarValor(p.id, clave, lista[s.value]); })); f.append(l); }
-    const m = p.c.mando; if (m && m.tipo === "giro") { const l = document.createElement("label"), r = document.createElement("input"); r.type = "range"; r.min = m.min; r.max = m.max; r.step = m.paso; r.value = p.o[m.clave]; l.append(m.texto, r); r.addEventListener("input", () => { b.mover(p.id, Number(r.value)); guardar(); }); f.append(l); }
-    if (m && m.tipo === "llave") f.append(boton(p.o[m.clave] ? m.textos[0].replace(/ida$/, "er").replace(/ado$/, "ar") : m.textos[1].replace(/ada$/, "ar").replace(/ido$/, "er"), () => mandar(p.id, !p.o[m.clave])));
-    if (m && m.tipo === "boton") { const q = boton("Apretar", null, "button apretar"); Visor3D.pulsador(q, (v) => apretar(p.id, v)); f.append(q); }
     if (p.dano) f.append(boton("Poner una nueva", () => cambiar(() => { b.reponer(p.id); }), "button ready")); if (!p.c.mesa) f.append(boton("Quitar", () => { app.elegida = null; cambiar(() => { b.quitarParte(p.id); }); })); refrescarFicha();
+  }
+  // Todo lo que se mueve con la mano queda siempre a la vista: perillas, pulsadores, llaves y el ambiente
+  const AMBIENTE = { lux: { t: "Luz ambiente", min: 0, max: 4, paso: 0.02, ida: (v) => 10 ** v, vuelta: Math.log10, dice: (v) => `${Math.round(v).toLocaleString("es-CL")} lux` } };
+  function pintarMandos() {
+    const { b, p } = app, caja = $("mandos"), l = b.puestas.filter((q) => q.c.mando), amb = p.controles || [], clave = `${p.id}|${l.map((q) => q.id + (q.c.mando.tipo === "llave" ? q.o[q.c.mando.clave] : "")).join()}`; if (caja._clave === clave) return; caja._clave = clave; caja.replaceChildren(); let cuantos = {}; l.forEach((q) => { const n = q.c.nombre(q.o); cuantos[n] = (cuantos[n] || 0) + 1; }); const van = {}, titulo = (q) => { const n = q.c.nombre(q.o); van[n] = (van[n] || 0) + 1; return q.o.rotulo || mayus(n) + (cuantos[n] > 1 ? ` ${van[n]}` : ""); };
+    const perilla = (t, m, v, cambia) => { const e = document.createElement("label"), r = document.createElement("input"), s = document.createElement("output"), dice = m.dice || ((x) => String(x)); r.type = "range"; Object.assign(r, { min: m.min, max: m.max, step: m.paso }); r.value = m.vuelta ? m.vuelta(v) : v; s.textContent = dice(v); r.addEventListener("input", () => { const x = m.ida ? m.ida(Number(r.value)) : Number(r.value); s.textContent = dice(x); cambia(x); }); r.addEventListener("change", guardar); e.append(t, r, s); caja.append(e); };
+    amb.forEach((k) => perilla(AMBIENTE[k].t, AMBIENTE[k], b.ambiente[k], (v) => b.ambientar(k, v)));
+    l.forEach((q) => { const m = q.c.mando, t = titulo(q); if (m.tipo === "giro") perilla(t, m, q.o[m.clave], (v) => b.mover(q.id, v)); else if (m.tipo === "boton") { const e = boton(t, null, "button apretar"); Visor3D.pulsador(e, (v) => apretar(q.id, v)); e.dataset.de = q.id; caja.append(e); } else { const e = boton(`${t}: ${q.o[m.clave] ? m.textos[1] : m.textos[0]}`, () => mandar(q.id, !q.o[m.clave])); e.setAttribute("aria-pressed", String(!q.o[m.clave])); caja.append(e); } });
   }
   function refrescarFicha() { const dl = $("lecturas"), p = app.elegida && app.b.parte(app.elegida); if (!dl || !p || !p.m) return; const t = p.c.lecturas(p, app.b).map(([a, v]) => `<div><dt>${a}</dt><dd>${v}</dd></div>`).join(""); if (dl._t !== t) { dl._t = t; dl.innerHTML = t; } }
   function medir() {
     const s = $("lectura"); if (!s) return; const { negra, roja } = app.sondas, { b } = app; decir(pista()); if (!negra || !roja) { s.textContent = "Multímetro en V CC"; return; }
-    const v = b.v(roja, negra); s.textContent = v === null ? "Sin conexión entre esos puntos" : `${volts(v)} en ${nombrePunto(b, roja)}, respecto de ${nombrePunto(b, negra)}`;
+    const v = b.v(roja, negra); s.textContent = v === null ? "Sin conexión entre esos puntos" : `${volts(v)}, con la roja en ${nombrePunto(b, roja).replace(/^agujero /, "")} y la negra en ${nombrePunto(b, negra).replace(/^agujero /, "")}`;
   }
   function pintarTextos() {
     const { b } = app, r = b.revision(), fallas = b.fallas(), graves = fallas.filter((f) => !f.suave), listo = b.completo, n = r.filter((q) => q.ok).length, t = $("tarjeta"); t.dataset.estado = graves.length ? "falla" : listo ? "listo" : "";
@@ -145,6 +150,16 @@ const Laboratorio = (() => {
   }
   function rotular() { document.querySelectorAll("#proyecto option").forEach((o) => { const p = PROYECTOS.find((q) => q.id === o.value); o.textContent = `${p.n}. ${p.t}${guardado.hechos.includes(p.id) ? " ✓" : ""}`; }); $("avance").textContent = `${guardado.hechos.filter((id) => PROYECTOS.some((p) => p.id === id)).length} de ${PROYECTOS.length} proyectos completos`; }
 
+  /* ---------- Osciloscopio y curvas de cada proyecto ---------- */
+
+  let onda = null, curva = null, curvaDe = "";
+  function montarInstrumentos() {
+    const c = $("instrumentos"), { p } = app; c.replaceChildren(); onda = curva = null; curvaDe = ""; const marco = () => { const d = document.createElement("section"); d.className = "status-card instrumento"; c.append(d); return d; }; if (p.onda) onda = InstrumentosElectronica.osciloscopio(marco(), p); if (p.curva) curva = InstrumentosElectronica.crear(marco(), p.curva.titulo); c.hidden = !c.childElementCount;
+  }
+  function pintarInstrumentos() {
+    const { p, b } = app; if (onda) onda.latir(b); if (!curva) return; const k = `${p.id}${b.version}${p.curva.clave ? p.curva.clave(b) : ""}`; if (k !== curvaDe) { curvaDe = k; app.series = p.curva.series(b); } curva.mostrar({ x: p.curva.x, y: p.curva.y, series: app.series, punto: p.curva.punto(b), pie: p.curva.pie, marcas: p.curva.marcas });
+  }
+
   /* ---------- Reloj ---------- */
 
   let previo = 0, ultimoTexto = 0, ritmo = 1;
@@ -153,7 +168,7 @@ const Laboratorio = (() => {
     // Si el equipo no alcanza, avanza lo que puede y lo dice
     const meta = b.t + dt * (app.p.velocidad || 1), tope = performance.now() + 14; while (b.t < meta - 1e-9 && performance.now() < tope) b.hasta(Math.min(meta, b.t + 0.002)); if (b.t < meta) ritmo += ((1 - (meta - b.t) / dt) - ritmo) * 0.1; else ritmo += (1 - ritmo) * 0.1;
     if (!app.vista3d || !app.vista3d.activa) svg.querySelectorAll(".partes > g").forEach((n) => { const p = b.parte(n.dataset.parte), e = estadoDe(p); if (e !== n._estado) { n._estado = e; n.innerHTML = D.DIBUJOS[p.tipo](p, puntosDe(p), b); } });
-    if (ahora - ultimoTexto > 160) { ultimoTexto = ahora; pintarTextos(); refrescarFicha(); if (app.modo === "medir") medir(); correr(); $("ritmo").hidden = ritmo > 0.9; if (ritmo <= 0.9) $("ritmo").textContent = `Va a ${Math.round(ritmo * 100)} % de la velocidad real`; }
+    if (ahora - ultimoTexto > 160) { ultimoTexto = ahora; pintarTextos(); refrescarFicha(); pintarInstrumentos(); if (app.modo === "medir") medir(); correr(); $("ritmo").hidden = ritmo > 0.9; if (ritmo <= 0.9) $("ritmo").textContent = `Va a ${Math.round(ritmo * 100)} % de la velocidad real`; }
     if (app.vista3d && app.vista3d.activa) app.vista3d.cuadro(dt);
   }
   // Puntos que avanzan por cada cable en el sentido de la corriente
@@ -203,7 +218,7 @@ const Laboratorio = (() => {
   function abrir(id) {
     const p = PROYECTOS.find((q) => q.id === id) || PROYECTOS.find((q) => q.id === guardado.ultimo) || PROYECTOS[0]; app.p = p; app.b = new Banco(p); historia = []; soltar(); app.elegida = null; app.sondas = { negra: null, roja: null }; app.sobre = app.cursor = null; app.modo = "montar"; app.propuesta = null; vista = null; const g = guardado.mesas[p.id]; if (g) try { app.b.revelar(g); } catch (e) { app.b = new Banco(p); }
     const bloque = Math.ceil(p.n / 10); document.querySelectorAll(".tier-tabs button").forEach((q) => q.setAttribute("aria-pressed", String(Number(q.dataset.bloque) === bloque))); $("proyecto").value = p.id; $("titulo").textContent = `${p.n}. ${p.t}`; $("objetivo").textContent = p.o; const lista = (c, l, e) => c.replaceChildren(...l.map((t) => { const n = document.createElement(e); n.textContent = t; return n; })); $("prueba").replaceChildren(...p.prueba.map((q) => { const n = document.createElement("li"); n.textContent = q.t || q; if (q.hace) n.append(" ", boton("Hazlo", () => { app.elegida = null; soltar(); if (cambiar(() => { app.b.resolver(); q.hace(app.b); })) { decir(q.t); $("banco").scrollIntoView({ block: "nearest", behavior: "smooth" }); } }, "hazlo")); return n; })); lista($("ideas"), p.ideas, "p"); $("proximo").hidden = p === PROYECTOS[PROYECTOS.length - 1];
-    history.replaceState(null, "", `#${p.id}`); marcarModo(); app.b.avanzar(20); pintar(); decir(pista());
+    history.replaceState(null, "", `#${p.id}`); marcarModo(); $("mandos")._clave = ""; montarInstrumentos(); app.b.avanzar(20); pintar(); decir(pista());
   }
   function ver3d(si) {
     if (si && !app.vista3d) { app.vista3d = Electronica3D.crear($("tres"), app); if (!app.vista3d) { decir("Este navegador no puede mostrar la vista 3D."); return; } }
@@ -214,12 +229,12 @@ const Laboratorio = (() => {
 
   BLOQUES.forEach((t, i) => { const l = PROYECTOS.filter((p) => Math.ceil(p.n / 10) === i + 1); if (!l.length) return; const q = document.createElement("button"), s = document.createElement("small"), og = document.createElement("optgroup"); q.type = "button"; q.dataset.bloque = i + 1; q.textContent = t; s.textContent = l.length === 1 ? "1 proyecto" : `${l.length} proyectos`; q.append(s); q.addEventListener("click", () => { if (Math.ceil(app.p.n / 10) !== i + 1) abrir((l.find((p) => !guardado.hechos.includes(p.id)) || l[0]).id); }); document.querySelector(".tier-tabs").append(q); og.label = t; l.forEach((p) => { const o = document.createElement("option"); o.value = p.id; og.append(o); }); $("proyecto").append(og); });
   $("proyecto").addEventListener("change", (e) => abrir(e.target.value)); addEventListener("hashchange", () => { if (app.p.id !== location.hash.slice(1)) abrir(location.hash.slice(1)); });
-  document.querySelectorAll("[data-modo]").forEach((q) => q.addEventListener("click", () => { app.modo = q.dataset.modo; soltar(); marcarModo(); pintarBandeja(); pintarEncima(); pintarFicha(); decir(pista()); }));
+  document.querySelectorAll("[data-modo]").forEach((q) => q.addEventListener("click", () => { app.modo = q.dataset.modo; soltar(); marcarModo(); if (app.modo === "medir" && !app.sondas.negra && app.p.sondas) { const [n, r] = app.p.sondas.map((x) => { const [id, k] = partir(x), h = app.b.parte(id); return h.puesta ? app.b.dePata(h, k) : null; }); if (n && r) app.sondas = { negra: n, roja: r }; } pintarBandeja(); pintarEncima(); pintarFicha(); decir(pista()); }));
   $("deshacer").addEventListener("click", () => { if (!historia.length) return; app.b.revelar(historia.pop()); soltar(); app.elegida = null; app.b.avanzar(1); guardar(); pintar(); decir(pista()); });
   $("limpiar").addEventListener("click", () => { app.elegida = null; soltar(); cambiar(() => { app.b.limpiar(); }); }); $("solucion").addEventListener("click", () => { soltar(); cambiar(() => { app.b.resolver(); }); }); $("paso").addEventListener("click", pasoSiguiente);
   $("proximo").addEventListener("click", () => { const i = PROYECTOS.indexOf(app.p); abrir(PROYECTOS[i + 1].id); $("proyecto").focus(); $("banco").scrollIntoView({ block: "nearest" }); });
   $("por-dentro").addEventListener("click", (e) => { const si = e.target.getAttribute("aria-pressed") !== "true"; e.target.setAttribute("aria-pressed", String(si)); pintarPlano(); if (app.vista3d) app.vista3d.pintar(); }); $("ver-3d").addEventListener("click", () => ver3d(!svg.hasAttribute("hidden")));
-  $("tema").addEventListener("click", () => { const d = document.documentElement, t = d.getAttribute("data-theme") === "day" ? "night" : "day"; d.setAttribute("data-theme", t); try { localStorage.setItem("ea-theme", t); } catch (e) { /* sin almacenamiento */ } if (app.vista3d) app.vista3d.tema(); });
+  $("tema").addEventListener("click", () => { const d = document.documentElement, t = d.getAttribute("data-theme") === "day" ? "night" : "day"; d.setAttribute("data-theme", t); try { localStorage.setItem("ea-theme", t); } catch (e) { /* sin almacenamiento */ } if (app.vista3d) app.vista3d.tema(); if (onda) onda.pintar(); if (curva) curva.pintar(); });
   $("acercar").addEventListener("click", () => (app.vista3d && app.vista3d.activa ? app.vista3d.zoom(0.8) : acercar(0.75))); $("alejar").addEventListener("click", () => (app.vista3d && app.vista3d.activa ? app.vista3d.zoom(1.25) : acercar(1.33))); $("centrar").addEventListener("click", () => (app.vista3d && app.vista3d.activa ? app.vista3d.centrar() : encuadrar()));
   let ancho = 0; new ResizeObserver(() => { const w = $("banco").clientWidth; if (!app.b || w === ancho) return; ancho = w; vista = null; pintar(); if (app.vista3d) app.vista3d.medir(); }).observe($("banco"));
   rotular(); abrir(location.hash.slice(1)); requestAnimationFrame(latir); return app;

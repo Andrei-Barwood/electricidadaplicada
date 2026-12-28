@@ -49,6 +49,10 @@ const Electronica3D = (() => {
       g.add(luz); luz.position.y = 1.5; const todo = k.dosPatas(a, c, g, { alto: 1.5, dePie: true }); suelo.position.set((a.x + c.x) / 2, CARA + 0.05, (a.z + c.z) / 2); todo.add(suelo);
       return { grupo: todo, vivo(r) { const l = r.c.brillo(r); m.emissiveIntensity = l * 1.1; luz.material.opacity = l * 0.6; suelo.material.opacity = l * 0.5; } };
     },
+    potenciometro(p, { k, q: [a, c, b] }) {
+      const ang = -Math.atan2(b.z - a.z, b.x - a.x), azul = k.mat("#2f6fb5", 0, 0.5), eje = k.grupo(k.cilindro(k.M.blanco, 1.35, 2.2, 0, 1.1), k.cilindro(k.M.blanco, 1.35, 0.1, 0, 2.2), k.bloque(k.M.negro, 0.28, 0.12, 1.1, 0, 2.24, -0.65)), g = k.grupo(k.bloque(azul, 5.2, 2.1, 4.2, 0, 1.25, -2.5), k.cilindro(k.M.gris, 1.6, 0.3, 0, 2.4, -2.5), eje, ...[-2, 0, 2].map((x) => k.alambre([V(x, -1.2, 0), V(x, 0.7, 0), V(x, 0.7, -0.6)], k.M.pata, 0.13)));
+      eje.position.set(0, 2.4, -2.5); g.position.set(c.x, CARA, c.z); g.rotation.y = ang; let antes = null; return { grupo: g, vivo(r) { if (r.o.pos === antes) return false; antes = r.o.pos; eje.rotation.y = ((135 - 270 * antes) * Math.PI) / 180; return true; } };
+    },
   };
 
   /* ---------- Escena ---------- */

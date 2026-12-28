@@ -25,7 +25,7 @@ const BancoElectronica = (() => {
 
   class Banco {
     constructor(proyecto) {
-      this.proyecto = proyecto; this.placa = placa(proyecto.placa); this.partes = new Map(); this.cables = []; this.t = 0; this.ambiente = { lux: 300, temp: 20, ...proyecto.ambiente }; this.vistos = new Set(); this.ondas = [];
+      this.proyecto = proyecto; this.placa = placa(proyecto.placa); this.partes = new Map(); this.cables = []; this.t = 0; this.ambiente = { lux: 300, temp: 20, ...proyecto.ambiente }; this.vistos = new Set(); this.ondas = ((proyecto.onda && proyecto.onda.canales) || []).map(() => []);
       proyecto.partes.forEach(([id, tipo, o]) => { const c = CATALOGO[tipo]; if (!c) throw new Error(`No existe la parte ${tipo}`); this.partes.set(id, { id, tipo, c, o: { ...o }, o0: { ...o }, s: {}, m: null, puesta: Boolean(c.mesa), agujeros: null, giro: 0, dano: null }); });
       this.rearmar();
     }
@@ -73,7 +73,7 @@ const BancoElectronica = (() => {
     raiz(k) { const R = this.redes; while (R.has(k) && R.get(k) !== k) k = R.get(k); return k; }
     red(punto) { return this.raiz(this.tira(punto)); }
     dePata(p, pata) { return p.agujeros ? p.agujeros[pata] : `${p.id}.${pata}`; }
-    rearmar() { this.sucio = true; this.vistos.clear(); this.redes = new Map(); this.cables.forEach((w) => { const a = this.red(w.a), b = this.red(w.b); if (a !== b) this.redes.set(a, b); }); }
+    rearmar() { this.sucio = true; this.version = (this.version || 0) + 1; this.proyecto.revision.forEach((r, i) => { if (!r.queda) this.vistos.delete(i); }); this.redes = new Map(); this.cables.forEach((w) => { const a = this.red(w.a), b = this.red(w.b); if (a !== b) this.redes.set(a, b); }); }
     cambio() { this.pendiente = true; }
 
     armar() {
@@ -98,12 +98,22 @@ const BancoElectronica = (() => {
         if (this.sucio) this.armar(); const { C } = this, tope = Math.min(fin - this.t, 0.01); let dt;
         if (!C.reactivos.length) { if (this.pendiente) this.estabilizar(); dt = tope; }
         else { if (this.pendiente) { C.salto = true; this.pendiente = false; } dt = C.paso(tope, this.conCruce.length ? revisar : null); if (this.evaluar()) this.pendiente = true; }
-        this.t += dt; for (const p of this.puestas) if (p.c.tras) p.c.tras(p, dt, this); this.mirar(dt);
+        this.t += dt; for (const p of this.puestas) if (p.c.tras) p.c.tras(p, dt, this); this.anotar(dt); this.mirar(dt);
       }
     }
     avanzar(ms) { this.hasta(this.t + ms / 1000); return this; }
     // Puntos de la revisión que basta con ver una vez, como «al apretar, enciende»
     mirar() { this.proyecto.revision.forEach((r, i) => { if (r.ve && !this.vistos.has(i) && r.ve(this)) this.vistos.add(i); }); }
+
+    // Memoria del osciloscopio. Mientras una señal no cambia, solo se alarga su último tramo
+    anotar(dt) {
+      const o = this.proyecto.onda; if (!o) return; const fijo = !this.C.reactivos.length, limite = this.t - o.ventana * 4.5;
+      o.canales.forEach((c, i) => { const l = this.ondas[i], v = c.v(this), n = l.length, u = l[n - 1]; if (n > 1 && u[1] === v && l[n - 2][1] === v) u[0] = this.t; else { if (fijo && (!u || u[1] !== v)) l.push([this.t - dt, v]); l.push([this.t, v]); } if (l.length > 6000 || (l.length > 400 && l[200][0] < limite)) l.splice(0, l[200] && l[200][0] < limite ? 200 : 1000); });
+    }
+    // Copia del banco para hacer cuentas sin tocar el que se ve
+    copia() { const b = new Banco(this.proyecto); b.revelar(this.foto()); b.ambiente = { ...this.ambiente }; return b; }
+    // Mueve un mando por varios valores y mide en cada uno
+    barrer(id, valores, medir) { return valores.map((v) => { this.mover(id, v); this.avanzar(1); return [v, medir(this)]; }); }
 
     /* Mandos de la persona */
 

@@ -30,11 +30,13 @@ const DibujosElectronica = (() => {
         <path d="M${c} ${-s}A${r} ${r} 0 1 0 ${c} ${s}Z" fill="${p.dano ? "#2b2622" : apagado}" stroke="#00000055" stroke-width=".08"/>${luz ? `<path d="M${c} ${-s}A${r} ${r} 0 1 0 ${c} ${s}Z" fill="${vivo}" opacity="${r2(0.25 + luz * 0.75)}"/>${circulo(0, 0, 0.42, "#fff", `opacity="${r2(luz * 0.75)}"`)}` : circulo(-0.3, -0.3, 0.22, "#fff", 'opacity=".28"')}</g>
         ${texto("+", a.x + (a.x - x) * 0.55 + (a.y - y) * 0.6, a.y + (a.y - y) * 0.55 - (a.x - x) * 0.6 - 0.35, 0.85, TINTA, 'font-weight="600"')}${danada(p, x, y)}`;
     },
+    potenciometro(p, [a, c, b]) { const x = c.x, y = c.y, dx = Math.sign(b.x - a.x), dy = Math.sign(b.y - a.y), ang = Math.atan2(dy, dx) * GRADO, giro = -135 + 270 * p.o.pos; return `<g transform="translate(${x} ${y}) rotate(${r2(ang)})">${[-2, 0, 2].map((q) => linea(q, 0, q, -0.6, PATA, 0.3)).join("")}${caja(-2.6, -4.6, 5.2, 4.2, 0.4, "#2f6fb5", 'stroke="#1f4c80" stroke-width=".1"')}${circulo(0, -2.5, 1.7, "#e9ecf2", 'stroke="#9aa2b1" stroke-width=".1"')}<g transform="rotate(${r2(giro)} 0 -2.5)">${linea(0, -2.5, 0, -3.85, "#23232e", 0.34)}</g></g>` + danada(p, x, y); },
   };
 
   const ESTADO = {
     fuente: (p) => `${p.s.corte}${p.o.apagada}${p.o.volt}`,
     led: (p) => Math.round(p.c.brillo(p) * 24),
+    potenciometro: (p) => Math.round(p.o.pos * 100),
   };
   // Defs compartidos: el resplandor de cada color
   const DEFS = Object.entries(LEDS).map(([n, [, , c]]) => `<radialGradient id="halo-${n}"><stop offset="0" stop-color="${c}" stop-opacity=".85"/><stop offset=".45" stop-color="${c}" stop-opacity=".32"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join("");

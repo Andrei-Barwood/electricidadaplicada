@@ -179,6 +179,7 @@ module SubestacionesCMS
       partes-electronica.js
       banco-electronica.js
       dibujos-electronica.js
+      instrumentos-electronica.js
       proyectos-electronica-1.js
       _headers
       favicon.jpeg

@@ -24,6 +24,8 @@ const PartesElectronica = (() => {
     const [k, p] = PREF.find(([q]) => a >= q * 0.9995) || PREF[PREF.length - 1], x = v / k, d = Math.max(0, digitos - 1 - Math.floor(Math.log10(Math.abs(x)) + 1e-9));
     return `${x.toLocaleString("es-CL", { maximumFractionDigits: d })} ${p}${unidad}`;
   }
+  // «la resistencia», «el LED»: para armar frases con el nombre de una parte
+  const conArticulo = (n) => `${/^(resistencia|fuente|pantalla|lámpara|bomba|batería|matriz|tarjeta|sonda|LDR|bobina|placa|tira|celda|antena|pinza|carga|perilla|compuerta)/.test(n) ? "la" : "el"} ${n}`;
   const volts = (v) => `${(Math.abs(v) < 0.005 ? 0 : v).toLocaleString("es-CL", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} V`;
   const amps = (i) => (Math.abs(i) < 5e-8 ? "0 mA" : cifra(i, "A"));
 
@@ -63,7 +65,7 @@ const PartesElectronica = (() => {
 
   const CATALOGO = {
     fuente: {
-      nombre: (o) => `Fuente de ${o.volt} V`, patas: ["+", "-"], mesa: { w: 8, h: 6, bornes: [[2.5, 5], [5.5, 5]] },
+      nombre: (o) => `fuente de ${o.volt} V`, patas: ["+", "-"], mesa: { w: 8, h: 6, bornes: [[2.5, 5], [5.5, 5]] },
       armar(p, n, C) { p.s.corte = false; p.e = C.V(n["+"], n["-"], p.o.volt, 0.05); p.ref = n["-"]; p.e.on = !p.o.apagada; },
       tras(p, dt, b) { const i = -p.e.i; p.m = { i, v: p.e.v }; p.s.pico = suave(p.s.pico || 0, i, dt, 0.03); const max = p.o.max || 1; if (p.s.pico > max && !p.s.corte) { p.s.corte = true; p.s.pico = 0; p.e.on = false; b.cambio(); } },
       ajustar(p) { p.e.on = !p.o.apagada && !p.s.corte; },
@@ -72,7 +74,7 @@ const PartesElectronica = (() => {
       lecturas: (p) => [["Entrega", amps(p.m.i)], ["Tensión", volts(p.m.v)]],
     },
     resistencia: {
-      nombre: (o) => `Resistencia de ${cifra(o.ohm, "Ω")}`, patas: ["1", "2"], flexible: [3, 12], simetrica: true,
+      nombre: (o) => `resistencia de ${cifra(o.ohm, "Ω")}`, patas: ["1", "2"], flexible: [3, 12], simetrica: true,
       armar(p, n, C) { p.e = C.R(n[1], n[2], p.dano ? 1e9 : p.o.ohm); },
       tras(p, dt, b) { const w = p.e.v * p.e.i; p.m = { i: p.e.i, v: p.e.v, w }; p.s.w = suave(p.s.w || 0, w, dt, 0.05); if (castigo(p, p.s.w / 0.5, dt, 1.5, { t: `La resistencia de ${cifra(p.o.ohm, "Ω")} se quemó.`, c: `Disipaba ${cifra(p.s.w, "W")} y aguanta 1/4 W.` })) b.rearmar(); },
       valores: () => ["ohm", OHMS, (v) => cifra(v, "Ω")],
@@ -91,8 +93,17 @@ const PartesElectronica = (() => {
       valores: () => ["color", Object.keys(LEDS), (v) => v],
       lecturas: (p) => [["Corriente", amps(p.m.i)], ["Caída", volts(p.m.v)]],
     },
+    potenciometro: {
+      nombre: (o) => `potenciómetro de ${cifra(o.ohm, "Ω")}`, patas: ["1", "C", "3"], huella: F(0, 2, 4), marco: [1, 2.4], alto: 1,
+      armar(p, n, C) { const k = p.dano ? 1e6 : 1; p.a = C.R(n[1], n.C, 1); p.b = C.R(n.C, n[3], 1); p.k = k; this.ajustar(p); },
+      ajustar(p) { const { ohm, pos } = p.o; p.a.ohm = Math.max(1, ohm * pos) * p.k; p.b.ohm = Math.max(1, ohm * (1 - pos)) * p.k; },
+      tras(p, dt, b) { const i = Math.max(Math.abs(p.a.i), Math.abs(p.b.i)); p.m = { i, v: p.b.v }; if (castigo(p, i / 0.03, dt, 1.2, { t: `El ${this.nombre(p.o)} se quemó.`, c: `Por su pista pasaban ${amps(i)}. Cerca de un tope queda muy poca resistencia.` })) b.rearmar(); },
+      porPata: (p) => ({ 1: p.a.i, C: p.b.i - p.a.i, 3: -p.b.i }),
+      mando: { tipo: "giro", clave: "pos", min: 0, max: 1, paso: 0.01, dice: (v) => `${Math.round(v * 100)} %` },
+      lecturas: (p) => [["Giro", `${Math.round(p.o.pos * 100)} %`], ["De 1 al cursor", cifra(p.a.ohm, "Ω")], ["Del cursor a 3", cifra(p.b.ohm, "Ω")]],
+    },
   };
 
-  return { CATALOGO, LEDS, OHMS, cifra, volts, amps, bandas, colorBanda, nombreBanda, suave, castigo, salida, poner, leer, curvaLed, F, DIP };
+  return { CATALOGO, LEDS, OHMS, cifra, volts, amps, conArticulo, bandas, colorBanda, nombreBanda, suave, castigo, salida, poner, leer, curvaLed, F, DIP };
 })();
 if (typeof module !== "undefined") module.exports = PartesElectronica;

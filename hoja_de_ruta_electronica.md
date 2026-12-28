@@ -20,7 +20,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | | **Bloque 1: Protoboard pura, sin Arduino** | |
 | [x] | 1. LED con resistencia limitadora | Calcular la resistencia de un LED y montarla en la protoboard. |
 | [x] | 2. LEDs en serie y en paralelo | Ver cómo se reparten la tensión y la corriente. |
-| [ ] | 3. Divisor de tensión con potenciómetro | Obtener una tensión intermedia y entender el efecto de carga. |
+| [x] | 3. Divisor de tensión con potenciómetro | Obtener una tensión intermedia y entender el efecto de carga. |
 | [ ] | 4. Pulsador con pull-up y pull-down | Dejar una entrada lógica siempre definida. |
 | [ ] | 5. Carga y descarga RC | Ver la constante de tiempo τ = RC. |
 | [ ] | 6. Transistor NPN como interruptor | Distinguir corte, zona activa y saturación. |
@@ -2370,3 +2370,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 |---|---|---|
 | 1 | Motor de circuitos, banco, página, plano 2D, vista 3D y sus pruebas | Enlazar el laboratorio desde la portada cuando se decida publicar |
 | 2 | Ramas serie y paralelo; experimentos con botón «Hazlo» y partes extra | Nada |
+| 3 | Potenciómetro, graficador con tabla y panel de mandos | Nada |
