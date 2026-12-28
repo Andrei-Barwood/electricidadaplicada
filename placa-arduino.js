@@ -76,6 +76,12 @@ const PlacaArduino = (() => {
       const sube = () => { if (!o.viva) return; if (fin !== null && b.t >= fin - 1e-9) { this.callar(q); this.poner(q, 0); return; } const a = o.alto; if (a > 0) this.poner(q, 1); if (a < periodo) b.en(t + a, () => { if (o.viva) this.poner(q, 0); }); t += periodo; b.en(t, sube); }; const pasado = ini - t; if (alto > 0 && pasado < alto) { this.poner(q, 1); b.en(t + alto, () => { if (o.viva) this.poner(q, 0); }); } else this.poner(q, 0); t += periodo; b.en(t, sube);
     }
 
+    /* Buses: qué hay conectado de verdad en esas líneas. Un módulo responde si comparte las líneas y tiene alimentación */
+
+    red(pata) { return this.b.red(this.b.dePata(this.p, pata)); }
+    comparte(p, pata, pin) { return this.b.red(this.b.dePata(p, pata)) === this.red(typeof pin === "number" ? this.d.pata(pin) : pin); }
+    i2c(dir) { const { b, d } = this; this.R.e = true; if (b.sucio) b.fisica(b.t); return b.puestas.find((p) => p.c.i2c && p !== this.p && !p.dano && p.c.i2c.dir(p) === dir && this.comparte(p, "SDA", d.i2c[0]) && this.comparte(p, "SCL", d.i2c[1]) && p.c.viva(p)) || null; }
+
     /* Lo que el sketch puede llamar */
 
     hardware() {

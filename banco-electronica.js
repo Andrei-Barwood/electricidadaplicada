@@ -25,7 +25,7 @@ const BancoElectronica = (() => {
 
   class Banco {
     constructor(proyecto) {
-      this.proyecto = proyecto; this.placa = placa(proyecto.placa); this.partes = new Map(); this.cables = []; this.t = 0; this.ambiente = { lux: 300, temp: 20, ...proyecto.ambiente }; this.vistos = new Set(); this.ondas = ((proyecto.onda && proyecto.onda.canales) || []).map(() => []);
+      this.proyecto = proyecto; this.placa = placa(proyecto.placa); this.partes = new Map(); this.cables = []; this.t = 0; this.ambiente = { lux: 300, temp: 20, hum: 50, ...proyecto.ambiente }; this.vistos = new Set(); this.ondas = ((proyecto.onda && proyecto.onda.canales) || []).map(() => []);
       proyecto.partes.forEach(([id, tipo, o]) => { const c = CATALOGO[tipo]; if (!c) throw new Error(`No existe la parte ${tipo}`); this.partes.set(id, { id, tipo, c, o: { ...o }, o0: { ...o }, s: {}, m: null, puesta: Boolean(c.mesa), agujeros: null, giro: 0, dano: null }); });
       this.agenda = []; this.micros = this.partesMicro(); this.micros.forEach((m) => m.cargar(this.inicial(m.id))); this.rearmar();
     }

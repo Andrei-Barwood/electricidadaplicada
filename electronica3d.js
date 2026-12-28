@@ -91,6 +91,7 @@ const Electronica3D = (() => {
       const patas = q.map((h, i) => k.alambre([h.clone().setY(CARA - 1), h.clone().setY(CARA + 0.6), V(c.x + (h.x - c.x) * 0.5, CARA + 1.5, c.z + (h.z - c.z) * 0.5)])); return { grupo: k.grupo(g, patas, suelo), vivo(r) { const l = r.c.luz(r), on = Math.max(...l); m.emissive.setRGB(...l); m.emissiveIntensity = on ? 1 : 0; if (on) { luz.material.color.setRGB(...l.map((v) => v / on)); suelo.material.color.copy(luz.material.color); } luz.material.opacity = on * 0.55; suelo.material.opacity = on * 0.45; } };
     },
     buzzer(p, { k, q: [a, b] }) { const g = k.grupo(k.cilindro(k.M.negro, 2.35, 3.2, 0, 1.6), k.cilindro(k.mat("#0a0a0d", 0, 0.9), 0.5, 0.06, 0, 3.22)); const onda = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 0.08, 40, 1, true), new THREE.MeshBasicMaterial({ color: "#0ED1FF", transparent: true, opacity: 0, side: THREE.DoubleSide })); onda.userData.nada = true; onda.position.y = 3.6; g.add(onda); let f = 0; return { grupo: k.dosPatas(a, b, g, { alto: 0.2, dePie: true }), vivo(r, dt) { f = r.s.f ? (f + dt * 2.5) % 1 : 0; onda.scale.setScalar(0.4 + f); onda.material.opacity = r.s.f ? 0.7 * (1 - f) : 0; } }; },
+    termo(p, m) { return MODELOS.npn(p, m); },
   };
 
   /* ---------- Escena ---------- */

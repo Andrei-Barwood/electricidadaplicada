@@ -57,6 +57,7 @@ const DibujosElectronica = (() => {
     },
     rgb(p, q) { const l = p.c.luz(p), c = l.map((v) => Math.round(40 + 215 * v)), on = Math.max(...l), color = `rgb(${c})`, x = (q[0].x + q[3].x) / 2, y = (q[0].y + q[3].y) / 2; return `${on ? `<circle cx="${r2(x)}" cy="${r2(y)}" r="${r2(1.6 + on * 2.6)}" fill="rgb(${l.map((v) => Math.round((v / on) * 255))})" opacity="${r2(on * 0.4)}"/>` : ""}${q.map((h) => circulo(h.x, h.y, 0.2, PATA)).join("")}${circulo(x, y, 1.12, p.dano ? "#2b2622" : on ? color : "#d9dde6", 'stroke="#00000055" stroke-width=".08"')}${on ? circulo(x, y, 0.42, "#fff", `opacity="${r2(on * 0.6)}"`) : circulo(x - 0.3, y - 0.3, 0.24, "#fff", 'opacity=".6"')}${danada(p, x, y)}`; },
     buzzer(p, [a, b]) { const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, on = p.s.f; return `${linea(a.x, a.y, b.x, b.y, PATA, 0.25)}${on ? [3, 3.8].map((r) => `<circle cx="${r2(x)}" cy="${r2(y)}" r="${r}" fill="none" stroke="#0ED1FF" stroke-width=".18" opacity=".6"/>`).join("") : ""}${circulo(x, y, 2.35, "#1d1e24", 'stroke="#0c0c10" stroke-width=".1"')}${circulo(x, y, 0.5, "#0a0a0d", 'stroke="#4a4d5a" stroke-width=".12"')}${texto("+", x + (a.x - x) * 0.8, y + (a.y - y) * 0.8 - 1, 1, "#c3c9d4", 'font-weight="600"')}`; },
+    termo(p, q) { return DIBUJOS.npn(p, q).replace(/>E</, ">V<").replace(/>B</, ">S<").replace(/>C</, ">G<"); },
   };
 
   const ESTADO = {

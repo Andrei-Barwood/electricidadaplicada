@@ -110,6 +110,10 @@ const PROPIAS = {
     b = experimento(p, 1, 9000); assert(m(b).H.millis() < 1e4, "dio la vuelta"); [300, 700, 1100].forEach((T, i) => entre(per(b, i + 1), T * 0.98, T * 1.02, `LED ${i + 1} tras el desborde`)); b = experimento(p, 2, 9000); assert(per(b, 1) < 100 || b.senales.l1.veces < 25 || per(b, 1) > 320, `mal escrita: ${per(b, 1)} ms`);
     b = experimento(p, 0, 400); b.mover("s1", true); b.avanzar(2500); assert(b.respuesta > 0.3, `con delay ${b.respuesta}`); assert(!b.completo);
   },
+  21(p) {
+    const m = (b) => b.parte("u1").micro; for (const t of [5, 21.5, 48]) for (const fina of [true, false]) { const b = armado(p); if (!fina) m(b).cargar(p.sketch.replace("FINA = true", "FINA = false")); b.ambientar("temp", t); b.avanzar(700); const tol = fina ? 0.25 : 0.7; entre(m(b).ver("gradosLM") - t, -tol, tol, `LM35 a ${t}, fina ${fina}`); entre(m(b).ver("gradosTMP") - t, -tol, tol, `TMP36 a ${t}, fina ${fina}`); }
+    let b = experimento(p, 1, 4000); dice(b, /LM35 se quemó/); b = experimento(p, 2, 900); entre(m(b).ver("gradosTMP"), -10.3, -9.7, "TMP36 bajo cero"); entre(m(b).ver("gradosLM"), 0, 1, "LM35 bajo cero");
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

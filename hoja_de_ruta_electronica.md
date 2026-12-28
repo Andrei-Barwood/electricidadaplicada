@@ -40,7 +40,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 19. Dado electrónico | Usar azar y agrupar salidas. |
 | [x] | 20. Varias tareas con millis() | Dejar de usar delay(). |
 | | **Bloque 3: Sensores y pantallas** | |
-| [ ] | 21. Termómetro con LM35 o TMP36 | Convertir una tensión en temperatura. |
+| [x] | 21. Termómetro con LM35 o TMP36 | Convertir una tensión en temperatura. |
 | [ ] | 22. Temperatura y humedad en LCD | Usar una librería y el bus I2C. |
 | [ ] | 23. Luz nocturna con histéresis | Evitar que una salida oscile cerca del umbral. |
 | [ ] | 24. Medidor de distancia | Medir por tiempo de vuelo. |
@@ -2391,3 +2391,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 18 | Tonos con Web Audio, buzzer activo y pasivo, y afinación medida nota por nota | Nada |
 | 19 | Siete LEDs en forma de dado, azar con semilla y conteo de tiradas | Nada |
 | 20 | Tres ritmos a la vez, botón al instante y desborde a los 49,7 días | Nada |
+| 21 | Sensores analógicos, mando de temperatura y referencia interna de 1,1 V | Nada |

@@ -47,6 +47,12 @@ const PartesElectronica = (() => {
   const NV = 2 * 0.02585, RS_LED = 5, I_LED = 0.0141, curvaLed = (vf) => ({ is: I_LED / Math.exp((vf - I_LED * RS_LED) / NV), n: 2, rs: RS_LED });
   const LED_MAX = 0.03;
 
+  /* ---------- Letras de 5 x 7 puntos, para las pantallas ---------- */
+
+  // Una letra son cinco columnas, con el bit 0 arriba. Del espacio a la tilde de la ñ, en el orden de ASCII
+  const LETRAS = "000000000000005F00000007000700147F147F14242A7F2A12231308646236495620500005030000001C2241000041221C002A1C7F1C2A08083E080800503000000808080808006060000020100804023E5149453E00427F400072494949462141494D331814127F1027454545393C4A49493141211109073649494936464949291E0000140000004034000000081422411414141414004122140802015909063E415D594E7C1211127C7F494949363E414141227F4141413E7F494949417F090909013E414151737F0808087F00417F41002040413F017F081422417F404040407F021C027F7F0408107F3E4141413E7F090909063E4151215E7F09192946264949493203017F01033F4040403F1F2040201F3F4038403F631408146303047804036159494D43007F4141410204081020004141417F04020102044040404040000307080020545478407F284444383844444428384444287F385454541800087E090218A4A49C787F0804047800447D40002040403D007F1028440000417F40007C047804787C080404783844444438FC1824241818242418FC7C08040408485454542404043F44243C4040207C1C2040201C3C4030403C44281028444C9090907C4464544C440008364100000077000000413608000201020402", OTRAS = { "°": [0, 6, 9, 9, 6], "ñ": [0x7c, 0x0a, 5, 6, 0x79], "Ñ": [0x7e, 9, 0x12, 0x21, 0x7e], "á": [0x20, 0x54, 0x56, 0x79, 0x40], "é": [0x38, 0x54, 0x56, 0x55, 0x18], "í": [0, 0x44, 0x7e, 0x41, 0], "ó": [0x38, 0x44, 0x46, 0x45, 0x38], "ú": [0x3c, 0x40, 0x42, 0x21, 0x7c], "¿": [0x30, 0x48, 0x4d, 0x40, 0x20], "¡": [0, 0, 0x7d, 0, 0], "█": [127, 127, 127, 127, 127] };
+  const letra = (c) => { if (OTRAS[c]) return OTRAS[c]; const k = c.charCodeAt(0) - 32; if (k < 0 || k > 94) return [0, 0, 0, 0, 0]; return [0, 1, 2, 3, 4].map((i) => parseInt(LETRAS.substr(k * 10 + i * 2, 2), 16)); };
+
   /* ---------- Ayudas ---------- */
 
   const suave = (viejo, nuevo, dt, tau) => nuevo + (viejo - nuevo) * Math.exp(-dt / tau);
@@ -243,8 +249,15 @@ const PartesElectronica = (() => {
       tras(p, dt, b) { const s = p.s, v = p.e.v; p.m = { i: p.e.i, v }; if (p.o.activo) { s.nivel = suave(s.nivel || 0, Math.max(0, v), dt, 0.004); s.f = s.nivel > 2 ? 2300 : 0; return; } const alto = v > 1.5; if (alto && !s.alto) { if (s.sube !== undefined && b.t - s.sube < 0.034) s.f = 1 / (b.t - s.sube); s.sube = b.t; } s.alto = alto; if (s.f && b.t - s.sube > Math.max(0.004, 1.6 / s.f)) { s.f = 0; s.sube = undefined; } },
       suena: (p) => (p.s.f ? { f: p.s.f, vol: 0.5 } : null), valores: () => ["activo", [false, true], (v) => (v ? "buzzer activo" : "buzzer pasivo")], lecturas: (p) => [["Tono", p.s.f ? `${Math.round(p.s.f).toLocaleString("es-CL")} Hz` : "en silencio"], ["Corriente", amps(Math.abs(p.m.i))]],
     },
+    termo: {
+      nombre: (o) => `sensor ${o.modelo}`, patas: ["V", "OUT", "GND"], textos: { V: "alimentación", OUT: "salida", GND: "tierra" }, huella: F(0, 1, 2), marco: [0.8, 1.3], alto: 2, siente: "temp",
+      volt: (p, t) => (p.o.modelo === "TMP36" ? Math.max(0.1, 0.5 + t * 0.01) : Math.max(0.005, t * 0.01)),
+      armar(p, n, C, b) { p.ref = n.GND; p.i = C.R(n.V, n.GND, p.dano ? 1e6 : 9e4); p.inv = p.dano ? null : C.D(n.GND, n.V, { rs: 14 }); p.e = C.V(n.OUT, n.GND, this.volt(p, b.ambiente.temp), 60); p.e.on = false; }, ajustar(p, b) { p.e.volt = this.volt(p, b.ambiente.temp); },
+      evaluar(p) { const on = !p.dano && p.i.v > (p.o.modelo === "TMP36" ? 2.6 : 3.8); if (on === p.e.on) return false; p.e.on = on; return true; },
+      tras(p, dt, b) { p.m = { i: p.i.i, v: p.e.v }; if (p.inv && castigo(p, p.inv.i / 0.05, dt, 3, () => ({ t: `El ${p.o.modelo} se quemó.`, c: "Estaba al revés y se calentó. Con la cara plana hacia ti, las patas son alimentación, salida y tierra." }))) b.rearmar(); }, porPata: (p) => ({ V: p.i.i - (p.inv ? p.inv.i : 0), OUT: p.e.i, GND: -p.i.i + (p.inv ? p.inv.i : 0) - p.e.i }), lecturas: (p) => [["Salida", volts(p.m.v)], ["Alimentación", volts(p.i.v)]],
+    },
   };
 
-  return { CATALOGO, HC, LEDS, OHMS, cifra, volts, amps, conArticulo, bandas, colorBanda, nombreBanda, codigoCeramico, suave, castigo, salida, poner, leer, curvaLed, F, DIP };
+  return { CATALOGO, HC, LEDS, OHMS, cifra, volts, amps, conArticulo, bandas, colorBanda, nombreBanda, codigoCeramico, letra, suave, castigo, salida, poner, leer, curvaLed, F, DIP };
 })();
 if (typeof module !== "undefined") module.exports = PartesElectronica;
