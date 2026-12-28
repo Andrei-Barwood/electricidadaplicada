@@ -8,6 +8,8 @@ const PlacaArduino = (() => {
   const MODELOS = {
     uno: { chip: "ATmega328P", volt: 5, digitales: 20, serie: 0, analogicos: { 14: 0, 15: 1, 16: 2, 17: 3, 18: 4, 19: 5 }, pwm: { 3: 490.2, 5: 976.6, 6: 976.6, 9: 490.2, 10: 490.2, 11: 490.2 }, bits: 10, pata: (n) => (n >= 14 ? `A${n - 14}` : String(n)), constantes: { LED_BUILTIN: 13, A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19, SDA: 18, SCL: 19, SS: 10, MOSI: 11, MISO: 12, SCK: 13 }, interrupcion: { 2: 0, 3: 1 }, ron: 25, max: 0.04, i2c: ["A4", "A5"] },
   };
+  // El mismo integrado, suelto: cada pin de Arduino tiene su pata
+  const PATAS28 = [2, 3, 4, 5, 6, 11, 12, 13, 14, 15, 16, 17, 18, 19, 23, 24, 25, 26, 27, 28]; MODELOS.atmega = { ...MODELOS.uno, pata: (n) => String(PATAS28[n]), i2c: ["27", "28"] };
   const SERIE = { ram: 175, clases: { HardwareSerial: { ram: 0, imprime: true, metodos: { begin: "void", end: "void", available: "int", read: "int", peek: "int", write: "unsigned int", flush: "void*", parseInt: "long*", parseFloat: "float*", readString: "String*", readStringUntil: "String*", setTimeout: "void", availableForWrite: "int" } } }, objetos: { Serial: "HardwareSerial" }, constantes: { SERIAL_8N1: 6 } };
 
   /* ---------- Registros del temporizador 1, para configurarlo a mano ---------- */
@@ -54,7 +56,7 @@ const PlacaArduino = (() => {
   class Micro {
     constructor(p, b) { this.p = p; this.b = b; this.id = p.id; this.d = MODELOS[p.c.micro]; this.monitor = { texto: "", baud: 9600, version: 0 }; this.codigo = ""; this.error = null; this.avisos = []; this.pines = Array.from({ length: this.d.digitales }, (_, n) => ({ n, modo: 0, nivel: 0, onda: null, lee: 0, e: null })); this.R = { t: 0, h: 0 }; this.semilla = typeof document === "undefined" ? 1 : 1 + Math.floor(Math.random() * 2e9); }
     cargar(codigo) {
-      this.codigo = codigo; this.error = null; this.avisos = []; this.programa = null; try { this.obra = compilar(codigo, { placa: this.d.chip, librerias: LIB(), base: this.d.chip === "ATmega328P" ? [SERIE, AVR] : [SERIE], constantes: this.d.constantes }); this.avisos = this.obra.avisos.slice(); } catch (e) { if (!(e instanceof ErrorSketch)) throw e; this.error = e; this.obra = null; } this.reiniciar(); return !this.error;
+      this.codigo = codigo; this.error = null; this.avisos = []; this.programa = null; try { this.obra = compilar(codigo, { placa: this.d.chip, librerias: LIB(), base: this.d.chip === "ATmega328P" ? [SERIE, AVR] : [SERIE], constantes: this.d.constantes }); this.avisos = this.obra.avisos.slice(); } catch (e) { if (!(e instanceof ErrorSketch)) throw e; this.error = e; this.obra = null; } if (this.p.c.alCargar) this.p.c.alCargar(this.p, this.b); this.reiniciar(); return !this.error;
     }
     avisar(t, l) { if (!this.avisos.some((a) => a.t === t)) this.avisos.push({ t, l }); }
     // Como el botón reset: los pines quedan de entrada y el programa parte de cero
@@ -66,7 +68,7 @@ const PlacaArduino = (() => {
       this.it = (function* () { R.t += 300; yield* programa.setup(); let antes = salta ? estado() : null; for (;;) { R.e = false; yield* programa.loop(); R.t += 0.8; if (salta && !R.e && !m.vigila.size) { const e = estado(); if (igual(e, antes) && !b.sucio && !b.pendiente) { const ms = m.t0 + (Math.floor((R.t - m.t0) / 1000) + 1) * 1000; R.t = Math.max(R.t, Math.min(R.h, ms, b.proximo * 1e6, m.serie.entra.length ? m.serie.entra[0].t : Infinity, b.C.reactivos.length && !b.C.quieto ? R.t + 40 : Infinity)); } antes = e; } else if (salta) antes = estado(); if (R.t >= R.h) yield; } })();
     }
     caer(e) { if (!(e instanceof ErrorSketch)) { if (!(e instanceof RangeError)) throw e; e = new ErrorSketch(0, "El programa se quedó sin memoria.", "Suele ser una función que se llama a sí misma sin terminar nunca."); } this.error = e; this.it = null; this.pines.forEach((q) => { this.callar(q); }); }
-    get viva() { const { p, b } = this; return Boolean(p.e5 && !b.sucio && p.m && p.m.v > this.d.volt * 0.55); }
+    get viva() { const { p, b } = this; return Boolean(p.e5 && !b.sucio && p.m && p.m.v > this.d.volt * 0.55 && (!p.c.corre || p.c.corre(p, b))); }
     // Ejecuta hasta el instante «hasta», en segundos
     correr(hasta) {
       if (!this.it) return; if (this.viva !== this.encendida) { this.encendida = this.viva; if (this.viva) { this.reiniciar(); if (!this.it) return; } else this.pines.forEach((q) => { q.modo = 0; this.callar(q); this.aplicar(q); }); } const { R } = this; if (!this.encendida) { R.t = hasta * 1e6; return; }

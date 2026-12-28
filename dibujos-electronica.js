@@ -136,6 +136,9 @@ const DibujosElectronica = (() => {
     sx1278(p, q) { const { w, h, bornes } = p.mesa; return `<g transform="translate(${q.x} ${q.y})">${caja(0, 0, w, h, 0.4, p.dano ? "#4a3428" : "#1f4f9e", 'stroke="#132f63" stroke-width=".12"')}${p.c.patas.map((t, i) => circulo(1, bornes[i][1], 0.3, "#c9a227") + `<text x="1.6" y="${bornes[i][1]}" font-size=".78" fill="#fff" dominant-baseline="central">${t}</text>`).join("")}${caja(5.6, 2.4, 7.4, 6.4, 0.2, "#c3c9d4", 'stroke="#7d8594" stroke-width=".12"')}${texto("SX1278", 9.3, 5, 1.1, "#23232e", 'font-weight="600"')}${texto("433 MHz", 9.3, 6.6, 0.8, "#5b6070")}${p.o.sinAntena ? circulo(15, 5.5, 0.5, "#c9a227") : `<path d="M15 9V7.4M15 7.4l.8-.5-1.6-.8 1.6-.8-1.6-.8 1.6-.8-1.6-.8 1.6-.8-.8-.5V.4" fill="none" stroke="#c9a227" stroke-width=".32"/>`}${p.s.tx ? `<path d="M15.9 .6A2.4 2.4 0 0 1 17.6 2.6M16 -.8A3.8 3.8 0 0 1 19 2.4" fill="none" stroke="#0ED1FF" stroke-width=".28"/>` : ""}${danada(p, 9.3, 5.5)}</g>`; },
     mapa(p, q) { const { w, h } = p.mesa, x = 4 + (p.o.dist / 20) * 32, ant = (k, n) => `${linea(k, 9.4, k, 5.6, CLARA, 0.3)}${circulo(k, 5.3, 0.45, "#ED4329")}${texto(n, k, 10.9, 0.95, CLARA)}`; return `<g transform="translate(${q.x} ${q.y})" style="cursor:ew-resize">${caja(0, 0, w, h, 0.5, "#23344a")}<path d="M0 9.4H40V11.5A.5 .5 0 0 1 39.5 12H.5A.5 .5 0 0 1 0 11.5Z" fill="#3a5a3c"/>${p.o.cerro ? `<path d="M${r2((4 + x) / 2 - 5)} 9.4L${r2((4 + x) / 2 - 0.6)} 3.4L${r2((4 + x) / 2 + 0.8)} 4.4L${r2((4 + x) / 2 + 5)} 9.4Z" fill="#6b5a45"/>` : ""}${ant(4, "estación")}${ant(Math.max(5.4, x), "base")}${p.s.tx ? [2, 4, 6].map((r) => `<path d="M${4 + r * 0.7} ${5.3 - r * 0.7}A${r} ${r} 0 0 1 ${4 + r * 0.7} ${5.3 + r * 0.7}" fill="none" stroke="#0ED1FF" stroke-width=".22"/>`).join("") : ""}${texto(`${p.o.dist.toLocaleString("es-CL")} km`, Math.max(8, (4 + x) / 2), 1.6, 1.3, CLARA, 'font-weight="600"')}</g>`; },
     ds18b20(p, q) { return DIBUJOS.termo(p, q); },
+    atmega(p, q) { return DIBUJOS.chip(p, q, "ATmega328P"); },
+    cristal(p, [a, b]) { return entre(a, b, `${caja(-1.7, -0.75, 3.4, 1.5, 0.75, "#c3c9d4", 'stroke="#7d8594" stroke-width=".1"')}${texto("16.000", 0, 0.05, 0.62, "#23232e", 'font-weight="600"')}`); },
+    usbserie(p, q) { const { w, h, bornes } = p.mesa; return `<g transform="translate(${q.x} ${q.y})">${caja(1.8, 0, w - 1.8, h, 0.4, "#a3271f", 'stroke="#5c130e" stroke-width=".12"')}${caja(0, 2.4, 4, 4.2, 0.2, "#c3c9d4", 'stroke="#7d8594" stroke-width=".12"')}${caja(6.2, 3, 3.4, 3, 0.1, "#17181d")}${texto("USB a serie", 7.6, 1.4, 0.9, "#fff")}${circulo(5.4, 7.4, 0.35, p.o.apagada ? "#4a2620" : "#4dff6a")}${p.c.patas.map((t, i) => circulo(15, bornes[i][1], 0.3, "#c9a227") + `<text x="14.4" y="${bornes[i][1]}" font-size=".8" fill="#fff" text-anchor="end" dominant-baseline="central">${t}</text>`).join("")}</g>`; },
   };
 
   const ESTADO = {
@@ -184,6 +187,7 @@ const DibujosElectronica = (() => {
     nivel: (p) => (p.k || []).map((s) => +s.on).join(""),
     sx1278: (p) => `${p.s.tx}|${p.o.sinAntena}`,
     mapa: (p) => `${p.o.dist}|${p.o.cerro}|${p.s.tx}`,
+    usbserie: (p) => String(Boolean(p.o.apagada)),
   };
   // Defs compartidos: el resplandor de cada color
   const DEFS = Object.entries(LEDS).map(([n, [, , c]]) => `<radialGradient id="halo-${n}"><stop offset="0" stop-color="${c}" stop-opacity=".85"/><stop offset=".45" stop-color="${c}" stop-opacity=".32"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join("");

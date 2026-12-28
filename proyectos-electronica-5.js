@@ -1060,6 +1060,68 @@ void loop() {
         { t: "Lee de inmediato, sin esperar los 750 ms. La primera lectura es 85 °C.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("ESPERA = 760", "ESPERA = 0")); } },
       ],
     },
+    {
+      n: 50, id: "atmega-solo", t: "ATmega328P en protoboard", placa: 400,
+      o: "Arma tu propio Arduino: el integrado solo, con su cristal y su bootloader.",
+      partes: [["u1", "uno", { rotulo: "Uno programador" }], ["a1", "usbserie", {}], ["u2", "atmega", { rotulo: "Tu integrado" }], ["y1", "cristal", {}], ["c1", "ceramico", { f: 22e-12 }], ["c2", "ceramico", { f: 22e-12 }], ["c3", "ceramico", { f: 100e-9 }], ["c4", "ceramico", { f: 100e-9 }], ["c5", "ceramico", { f: 100e-9 }], ["r1", "resistencia", { ohm: 10e3 }], ["d1", "led", { color: "rojo" }], ["r2", "resistencia", { ohm: 220 }]],
+      montaje: { u2: "e8", c3: "d14 d15", y1: "c16 c17", c1: "a16 B-13", c2: "a17 B-14", c4: "h14 h16", r1: "b8 B+6", c5: "c4 c8", d1: "d25 d26", r2: "b26 B-21" },
+      cables: [["a1.VCC", "B+1", "rojo"], ["a1.GND", "B-1", "negro"], ["a14", "B+11", "rojo"], ["a15", "B-12", "negro"], ["B+25", "A+25", "rojo"], ["B-25", "A-25", "negro"], ["A+13", "j16", "rojo"], ["A-11", "j14", "negro"], ["a1.DTR", "a4", "blanco"], ["a1.TXD", "a9", "verde"], ["a1.RXD", "a10", "azul"], ["b21", "a25", "amarillo"], ["u1.GND", "B-2", "negro"], ["u1.10", "a8", "blanco"], ["u1.11", "j19", "azul"], ["u1.12", "j18", "violeta"], ["u1.13", "j17", "amarillo"]],
+      sketches: {
+        u1: `// El Uno hace de programador. En el IDE se carga desde
+// Archivo > Ejemplos > 11.ArduinoISP, tal como viene.
+// Aquí basta con esta versión corta: el simulador pone el resto.
+bool programador = true;
+
+void setup() {
+  Serial.begin(19200);            // habla con el computador
+}
+
+void loop() {
+}
+`,
+        u2: `// Blink, ahora en tu propio integrado: el pin 8 es la pata 14
+const int LED = 8;
+
+void setup() {
+  pinMode(LED, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(LED, HIGH);
+  delay(500);
+  digitalWrite(LED, LOW);
+  delay(500);
+}
+`,
+      },
+      acciones: [
+        { t: "Grabar el bootloader con el Uno", hace: (b) => { const p = b.parte("u2"); if (b.sucio) b.avanzar(20); const m = p.c.grabar(p, b); return { dice: m || "Listo: fusibles para cristal de 16 MHz y bootloader grabados." }; } },
+        { t: "Cargar el programa por el adaptador", hace: (b) => { const p = b.parte("u2"); if (b.sucio) b.avanzar(20); p.micro.cargar(p.micro.codigo); return { dice: p.s.motivo || (p.micro.error ? "El programa tiene un error." : "Programa cargado en el integrado.") }; } },
+      ],
+      dato(b) { const p = b.parte("u2"); if (!p.m) return "El integrado viene de fábrica: sin programa, y con su reloj interno a 1 MHz"; return p.o.cargado ? `${p.micro.encendida ? "El integrado corre tu programa" : "El integrado está detenido"}. RESET tiene ${volts(b.v("u2.1", "u2.8") ?? 0)}` : p.o.boot ? "Tiene bootloader. Falta cargarle el programa" : "Sin bootloader todavía"; },
+      mide(b) { const p = b.parte("u2"), on = b.i("d1") > 0.004; if (!p.m) return; if (on !== b.onAt) { b.onAt = on; const d = b.t - (b.atT || 0); b.atT = b.t; b.atN = p.o.cargado && entre(d, 0.49, 0.51) ? (b.atN || 0) + 1 : 0; if (b.atN >= 3 && b.micros[0].pines.every((q) => q.modo !== 1)) vio(b, "blink"); } },
+      revision: [
+        { t: "Alimentación completa: VCC, AVCC y las dos patas de tierra", ok: (b) => { const p = b.parte("u2"), r = (k) => b.red(b.dePata(p, k)); return Boolean(p.puesta && p.m && p.m.v > 4.5 && r("7") === r("20") && r("8") === r("22")); }, d: (b) => (b.parte("u2").m ? volts(b.parte("u2").m.v) : "") },
+        { t: "100 nF junto a cada alimentación, y 22 pF en cada pata del cristal", ok: (b) => { const p = b.parte("u2"), { c } = p, c100 = (o) => o.f > 5e-8, c22 = (o) => o.f < 1e-10; return p.puesta && c.entre(b, p, "ceramico", "7", "8", c100) && c.entre(b, p, "ceramico", "20", "22", c100) && c.entre(b, p, "ceramico", "9", "8", c22) && c.entre(b, p, "ceramico", "10", "8", c22) && b.parte("c3").agujeros && b.parte("c4").agujeros && ["c3", "c4"].every((k) => b.parte(k).o.f > 5e-8); } },
+        { t: "Bootloader grabado, usando el Uno como programador", ok: (b) => Boolean(b.parte("u2").o.boot) },
+        { t: "Programa cargado por el adaptador, sin apretar nada", ok: (b) => Boolean(b.parte("u2").o.cargado) },
+        { t: "El LED parpadea cada medio segundo, y lo mueve el integrado solo", ve: (b) => visto(b, "blink") },
+      ],
+      guion(b) { b.avanzar(100); this.acciones[0].hace(b); this.acciones[1].hace(b); b.avanzar(2700); },
+      ideas: [
+        "Un Arduino Uno es este integrado, con un cristal, una alimentación y un adaptador USB. Aquí armas lo mismo por partes.",
+        "Los fusibles son ajustes que se graban aparte del programa. Eligen de dónde sale el reloj y si parte en el bootloader. Mal puestos, el integrado queda pidiendo un reloj que no existe.",
+        "El bootloader es un programa chico que espera otro programa por el puerto serie. Se graba una sola vez, con un programador.",
+        "Al abrir el puerto, DTR baja. El condensador de 100 nF convierte ese cambio en un pulso corto en RESET, y el integrado se reinicia justo para recibir el programa.",
+        "Las patas no se llaman como los pines: el pin 8 de Arduino es la pata 14, y la pata 8 es tierra. Toca una pata del dibujo para ver su nombre.",
+        "Cada alimentación lleva su condensador de 100 nF bien cerca. Entrega los golpes de corriente que el integrado pide en cada ciclo.",
+      ],
+      prueba: [
+        { t: "Con todo andando, saca el cristal. El LED se detiene y el integrado no arranca.", hace: (b) => { b.avanzar(100); const p = b.parte("u2"); p.c.grabar(p, b); p.micro.cargar(p.micro.codigo); b.avanzar(300); b.quitarParte("y1"); } },
+        { t: "Saca la resistencia de 10 kΩ de RESET. Se reinicia solo a cada rato.", hace: (b) => { b.avanzar(100); const p = b.parte("u2"); p.c.grabar(p, b); p.micro.cargar(p.micro.codigo); b.avanzar(300); b.quitarParte("r1"); } },
+        { t: "Graba los fusibles sin haber puesto el cristal. El integrado deja de contestar hasta que lo pongas.", hace: (b) => { b.quitarParte("y1"); b.avanzar(100); const p = b.parte("u2"); p.c.grabar(p, b); } },
+      ],
+    },
   ];
 })();
 if (typeof module !== "undefined") module.exports = ProyectosElectronica5;

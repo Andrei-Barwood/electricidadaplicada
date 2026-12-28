@@ -140,6 +140,9 @@ const Electronica3D = (() => {
     sx1278(p, m) { const { k } = m, r = MODELOS.modulo(p, m, "#1f4f9e", [[7.4, 6.4, 9.3, 5.6, "gris"]], 0.7), a = k.cilindro(k.M.oro, 0.3, 8, 15, 5.4, 6), viva = r.vivo; r.grupo.add(a); return { grupo: r.grupo, vivo(q, dt) { viva(q, dt); if (a.visible === !q.o.sinAntena) return false; a.visible = !q.o.sinAntena; return true; } }; },
     mapa(p, m) { const { k } = m, r = MODELOS.modulo(p, m, "#23344a"), torre = (x) => k.grupo(k.cilindro(k.M.blanco, 0.25, 7, x, 4.6, 8), k.esfera(k.M.rojo, 0.55, x, 8.4, 8)), a = torre(4), z = torre(0), cerro = k.cilindro(k.mat("#6b5a45", 0, 0.95), 0.6, 5, 0, 3.6, 7, 5, 9), viva = r.vivo; r.grupo.add(a, z, cerro); return { grupo: r.grupo, vivo(q, dt) { viva(q, dt); const x = Math.max(5.4, 4 + (q.o.dist / 20) * 32); if (z.position.x === x && cerro.visible === Boolean(q.o.cerro)) return false; z.position.x = x; cerro.position.x = (4 + x) / 2; cerro.visible = Boolean(q.o.cerro); return true; } }; },
     ds18b20(p, m) { return MODELOS.termo(p, m); },
+    atmega(p, m) { return MODELOS.chip(p, m); },
+    cristal(p, { k, q: [a, b] }) { const g = k.grupo(k.bloque(k.mat("#c3c9d4", 0.7, 0.3), 3.2, 1.2, 1.3, 0, 0.9)); return { grupo: k.dosPatas(a, b, g, { alto: 0.4, dePie: true }) }; },
+    usbserie(p, m) { return MODELOS.modulo(p, m, "#a3271f", [[4, 4.2, 2, 4.5, "gris"], [3.4, 3, 7.9, 4.5]], 1); },
   };
 
   /* ---------- Escena ---------- */
