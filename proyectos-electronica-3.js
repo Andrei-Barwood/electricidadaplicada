@@ -388,8 +388,8 @@ void loop() {
       n: 24, id: "hc-sr04", t: "Medidor de distancia", placa: 400,
       o: "Mide a qué distancia está un objeto con el tiempo que demora un eco.",
       partes: [["u1", "uno", {}], ["m1", "regla", { dist: 60, rotulo: "Objeto a" }], ["q1", "hcsr04", {}], ["d1", "led", { color: "rojo" }], ["r1", "resistencia", { ohm: 220 }], ["d2", "led", { color: "amarillo" }], ["r2", "resistencia", { ohm: 220 }], ["d3", "led", { color: "verde" }], ["r3", "resistencia", { ohm: 220 }]],
-      montaje: { q1: "b9", d1: "d19 d20", r1: "a20 B-16", d2: "d22 d23", r2: "a23 B-19", d3: "d26 d27", r3: "a27 B-22" }, controles: ["temp"], ambiente: { temp: 20 },
-      cables: [["u1.5V", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["a9", "B+7", "rojo"], ["a12", "B-10", "negro"], ["u1.9", "a10", "amarillo"], ["u1.10", "a11", "verde"], ["u1.7", "b19", "naranjo"], ["u1.6", "b22", "amarillo"], ["u1.5", "b26", "azul"]],
+      montaje: { q1: "b9", d1: "d20 d21", r1: "a21 B-17", d2: "d23 d24", r2: "a24 B-20", d3: "d26 d27", r3: "a27 B-22" }, controles: ["temp"], ambiente: { temp: 20 },
+      cables: [["u1.5V", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["a9", "B+7", "rojo"], ["a12", "B-10", "negro"], ["u1.9", "a10", "amarillo"], ["u1.10", "a11", "verde"], ["u1.7", "b20", "naranjo"], ["u1.6", "b23", "amarillo"], ["u1.5", "b26", "azul"]],
       sketch: `// Distancia por ultrasonido
 const int TRIG = 9, ECHO = 10;
 const int ROJO = 7, AMARILLO = 6, VERDE = 5;

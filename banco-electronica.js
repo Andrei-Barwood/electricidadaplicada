@@ -96,7 +96,7 @@ const BancoElectronica = (() => {
     /* Tiempo */
 
     // Resuelve hasta que las partes lógicas dejan de cambiar
-    estabilizar() { let k = 0; const fijo = !this.C.reactivos.length; do { this.pendiente = false; if (fijo) this.C.estatico(); else this.C.resolver(); k++; } while ((this.evaluar() || this.pendiente) && k < 60); this.pendiente = false; }
+    estabilizar() { let k = 0; const fijo = !this.C.reactivos.length; do { this.pendiente = false; if (fijo) this.C.estatico(); else this.C.resolver(1e-7); k++; } while ((this.evaluar() || this.pendiente) && k < 60); this.pendiente = false; }
     evaluar() { let cambio = false; for (const p of this.logicas) if (p.c.evaluar(p, this)) cambio = true; return cambio; }
     // Con placas, el programa y el circuito avanzan por turnos cortos
     hasta(fin) {
@@ -110,7 +110,7 @@ const BancoElectronica = (() => {
     reposo(t) { return !this.sucio && !this.pendiente && this.proximo > t && !this.dinamicas && !this.aire && (this.C.reactivos.length ? this.C.quieto || t - this.t < 2e-5 : true); }
     alAire(nodo) { return this.C.alAire(nodo); }
     fisica(fin) {
-      const revisar = (dt) => { let f = 1; for (const p of this.conCruce) f = Math.min(f, p.c.cruce(p, this)); return f; }; if (this.sucio) { this.armar(); this.estabilizar(); }
+      const revisar = (dt) => { let f = 1; for (const p of this.conCruce) f = Math.min(f, p.c.cruce(p, this)); return f; }; if (this.sucio) { this.armar(); this.estabilizar(); this.contar(0); } // así cada parte sabe si tiene tensión antes de que el programa le hable
       for (;;) {
         while (this.proximo <= this.t + 1e-9) this.agenda.pop().f(); if (fin - this.t <= 1e-9) { if (this.pendiente && !this.C.reactivos.length) { this.estabilizar(); this.contar(0); } return; } if (this.sucio) this.armar(); const { C } = this, tope = Math.max(1e-9, Math.min(fin, this.proximo, this.t + 0.01) - this.t); let dt;
         // Una entrada al aire cambia sola: se vuelve a leer cada tanto, y solo se resuelve de nuevo si movió una salida

@@ -165,6 +165,8 @@ assert.strictEqual(fichas.size, 90); BLOQUES.forEach((l, k) => l.forEach((p, i) 
 [400, 830].forEach((q) => { const P = placa(q); assert.strictEqual(P.agujeros.size, q === 400 ? 400 : 830); assert.strictEqual(P.agujeros.size, P.lugar.size); });
 // Todo lo que carga la página existe y se copia al publicar
 const publica = fs.readFileSync(`${__dirname}/cms/build_site.rb`, "utf8"), pagina = fs.readFileSync(`${__dirname}/electronica.html`, "utf8"); ["electronica.html", ...[...pagina.matchAll(/(?:src|href)="([\w-]+\.(?:js|css))"/g)].map((m) => m[1])].forEach((f) => { assert(fs.existsSync(`${__dirname}/${f}`), `falta ${f}`); assert(new RegExp(`^\\s+${f.replace(".", "\\.")}$`, "m").test(publica), `${f} no está en ROOT_FILES`); }); BLOQUES.forEach((_, i) => assert(pagina.includes(`proyectos-electronica-${i + 1}.js`), `la página no carga el bloque ${i + 1}`));
+// En el navegador no hay require: cada archivo tiene que ir después de los que usa
+{ const orden = [...pagina.matchAll(/<script src="([\w-]+\.js)"/g)].map((m) => m[1]); orden.forEach((f, i) => { const t = fs.readFileSync(`${__dirname}/${f}`, "utf8"); [...t.matchAll(/typeof require === "function" \? require\("\.\/([\w-]+\.js)"\)/g)].forEach((m) => { if (/LISTA : typeof require|Placas = \(\) =>/.test(t.slice(Math.max(0, m.index - 90), m.index + 10))) return; assert(orden.indexOf(m[1]) < i, `${f} carga antes que ${m[1]}`); }); }); }
 let cables = 0;
 elegidos.forEach((p) => {
   const n = `${p.n}. ${p.t}`, t0 = Date.now(), b = probar(p, armado(p)); assert(b.completo, `${n}: la solución no cumple → ${JSON.stringify([b.fallas(), b.revision().filter((r) => !r.ok)])}`); assert(p.o && p.ideas.length >= 2 && p.prueba.length >= 2 && p.revision.length >= 2, `${n}: faltan textos`);

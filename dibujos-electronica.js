@@ -3,7 +3,7 @@
    son su esquina. ESTADO[tipo](p) resume lo que cambia en marcha: solo se vuelve a dibujar cuando cambia. */
 const DibujosElectronica = (() => {
   "use strict";
-  const { LEDS, bandas, colorBanda } = PartesElectronica, GRADO = 180 / Math.PI, r2 = (v) => Math.round(v * 100) / 100;
+  const { LEDS, bandas, colorBanda, letra } = PartesElectronica, GRADO = 180 / Math.PI, r2 = (v) => Math.round(v * 100) / 100;
   const caja = (x, y, w, h, r, color, extra = "") => `<rect x="${r2(x)}" y="${r2(y)}" width="${r2(w)}" height="${r2(h)}" rx="${r}" fill="${color}" ${extra}/>`;
   const circulo = (x, y, r, color, extra = "") => `<circle cx="${r2(x)}" cy="${r2(y)}" r="${r2(r)}" fill="${color}" ${extra}/>`;
   const texto = (t, x, y, alto, color, extra = "") => `<text x="${r2(x)}" y="${r2(y)}" font-size="${alto}" fill="${color}" text-anchor="middle" dominant-baseline="central" ${extra}>${t}</text>`;
