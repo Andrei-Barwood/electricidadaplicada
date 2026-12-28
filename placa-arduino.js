@@ -10,6 +10,21 @@ const PlacaArduino = (() => {
   };
   const SERIE = { ram: 175, clases: { HardwareSerial: { ram: 0, imprime: true, metodos: { begin: "void", end: "void", available: "int", read: "int", peek: "int", write: "unsigned int", flush: "void", parseInt: "long*", parseFloat: "float*", readString: "String*", readStringUntil: "String*", setTimeout: "void", availableForWrite: "int" } } }, objetos: { Serial: "HardwareSerial" }, constantes: { SERIAL_8N1: 6 } };
 
+  /* ---------- Registros del temporizador 1, para configurarlo a mano ---------- */
+
+  const bitsDe = (l) => Object.fromEntries(l.flatMap((n) => (Array.isArray(n) ? [n] : [])));
+  const AVR = { constantes: bitsDe([["WGM10", 0], ["WGM11", 1], ["COM1B0", 4], ["COM1B1", 5], ["COM1A0", 6], ["COM1A1", 7], ["CS10", 0], ["CS11", 1], ["CS12", 2], ["WGM12", 3], ["WGM13", 4], ["ICES1", 6], ["ICNC1", 7], ["TOIE1", 0], ["OCIE1A", 1], ["OCIE1B", 2], ["ICIE1", 5], ["TOV1", 0], ["ICF1", 5], ["ADEN", 7], ["ADSC", 6], ["ADPS0", 0], ["ADPS1", 1], ["ADPS2", 2]]), variables: { TCCR1A: "byte", TCCR1B: "byte", ICR1: "uint16_t", OCR1A: "uint16_t", OCR1B: "uint16_t", TCNT1: "uint16_t", TIMSK1: "byte", TIFR1: "byte", ADCSRA: "byte", PORTB: "byte", DDRB: "byte", PINB: "byte", PORTC: "byte", DDRC: "byte", PINC: "byte", PORTD: "byte", DDRD: "byte", PIND: "byte" } };
+  const MODO1 = [[255, 1], [255, 2], [511, 2], [1023, 2], ["A", 0], [255, 1, 1], [511, 1, 1], [1023, 1, 1], ["I", 2], ["A", 2], ["I", 2], ["A", 2], ["I", 0], null, ["I", 1, 1], ["A", 1, 1]], DIVISOR = [0, 1, 8, 64, 256, 1024, 0, 0];
+  function registros(m, H) {
+    const v = { TCCR1A: 1, TCCR1B: 3, ICR1: 0, OCR1A: 0, OCR1B: 0, TIMSK1: 0, TIFR1: 0, ADCSRA: 135 }, { R } = m; let desde = 0, base = 0; const t1 = () => { const w = (v.TCCR1A & 3) | ((v.TCCR1B >> 1) & 12), q = MODO1[w], n = DIVISOR[v.TCCR1B & 7]; return { w, q, n, tope: q ? (q[0] === "I" ? v.ICR1 : q[0] === "A" ? v.OCR1A : q[0]) : 65535 }; };
+    // Con un modo de PWM, los pines 9 y 10 reciben su onda: frecuencia por el tope y el divisor, y ancho por OCR1A y OCR1B
+    const aplica = () => { const { q, n, tope } = t1(); [["OCR1A", 7, 9], ["OCR1B", 5, 10]].forEach(([oc, bit, pin]) => { const p = m.pines[pin], pide = (v.TCCR1A >> bit) & 1; if (!pide || !q || !q[1] || !n || !tope) { if (p.deRegistro) { m.ahora(); m.callar(p); m.poner(p, 0); p.deRegistro = false; } return; } if (p.modo !== 1) return; m.ahora(); p.deRegistro = true; const T = ((q[1] === 2 ? 2 * tope : tope + 1) * n) / 16e6, a = Math.min(1, q[1] === 2 ? v[oc] / tope : (v[oc] + 1) / (tope + 1)); m.onda(p, T, T * a); }); };
+    Object.keys(v).forEach((k) => Object.defineProperty(H.r, k, { get: () => v[k], set(x) { v[k] = x; R.t += 0.2; R.e = true; if (/1/.test(k)) aplica(); if (m.alRegistro) m.alRegistro(k, x); } })); m.reg = v; m.timer1 = t1; m.aplicaTimer = aplica;
+    Object.defineProperty(H.r, "TCNT1", { get() { R.e = true; const { n, tope } = t1(); return n ? Math.floor((base + ((R.t - desde) * 16) / n) % (tope + 1)) : base; }, set(x) { base = x; desde = R.t; R.e = true; } });
+    // Puertos: ocho pines de una vez. B son del 8 al 13; C, de A0 a A5; D, del 0 al 7
+    [["B", 8, 6], ["C", 14, 6], ["D", 0, 8]].forEach(([l, n0, n]) => { const lee = (f) => { let r = 0; for (let i = 0; i < n; i++) if (f(m.pines[n0 + i])) r |= 1 << i; return r; }; Object.defineProperty(H.r, `PORT${l}`, { get: () => lee((q) => q.nivel), set(x) { R.t += 0.13; R.e = true; m.ahora(); for (let i = 0; i < n; i++) { const q = m.pines[n0 + i]; if (!q.onda) m.poner(q, (x >> i) & 1); } } }); Object.defineProperty(H.r, `DDR${l}`, { get: () => lee((q) => q.modo === 1), set(x) { R.e = true; m.ahora(); for (let i = 0; i < n; i++) { const q = m.pines[n0 + i]; q.modo = (x >> i) & 1; m.aplicar(q); } aplica(); } }); Object.defineProperty(H.r, `PIN${l}`, { get() { R.t += 0.13; m.alDia(); return lee((q) => m.nivelDe(q)); }, set() {} }); });
+  }
+
   /* ---------- Puerto serie: uno por placa, y también el de SoftwareSerial ---------- */
 
   class Puerto {
@@ -35,7 +50,7 @@ const PlacaArduino = (() => {
   class Micro {
     constructor(p, b) { this.p = p; this.b = b; this.id = p.id; this.d = MODELOS[p.c.micro]; this.monitor = { texto: "", baud: 9600, version: 0 }; this.codigo = ""; this.error = null; this.avisos = []; this.pines = Array.from({ length: this.d.digitales }, (_, n) => ({ n, modo: 0, nivel: 0, onda: null, lee: 0, e: null })); this.R = { t: 0, h: 0 }; this.semilla = typeof document === "undefined" ? 1 : 1 + Math.floor(Math.random() * 2e9); }
     cargar(codigo) {
-      this.codigo = codigo; this.error = null; this.avisos = []; this.programa = null; try { this.obra = compilar(codigo, { placa: this.d.chip, librerias: LIB(), base: [SERIE], constantes: this.d.constantes }); this.avisos = this.obra.avisos.slice(); } catch (e) { if (!(e instanceof ErrorSketch)) throw e; this.error = e; this.obra = null; } this.reiniciar(); return !this.error;
+      this.codigo = codigo; this.error = null; this.avisos = []; this.programa = null; try { this.obra = compilar(codigo, { placa: this.d.chip, librerias: LIB(), base: this.d.chip === "ATmega328P" ? [SERIE, AVR] : [SERIE], constantes: this.d.constantes }); this.avisos = this.obra.avisos.slice(); } catch (e) { if (!(e instanceof ErrorSketch)) throw e; this.error = e; this.obra = null; } this.reiniciar(); return !this.error;
     }
     avisar(t, l) { if (!this.avisos.some((a) => a.t === t)) this.avisos.push({ t, l }); }
     // Como el botón reset: los pines quedan de entrada y el programa parte de cero
@@ -62,16 +77,18 @@ const PlacaArduino = (() => {
     /* Pines */
 
     nodo(q) { return this.p.n && this.p.n[this.d.pata(q.n)]; }
-    aplicar(q) { const { e } = q; if (!e) return; const sale = q.modo === 1; e.sube.on = sale && Boolean(q.nivel); e.baja.on = sale && !q.nivel; e.pull.on = !sale && (q.modo === 2 || Boolean(q.nivel)); this.b.pendiente = true; }
+    aplicar(q) { const { e } = q; if (!e) return; const sale = q.modo === 1; e.sube.on = sale && Boolean(q.nivel); e.baja.on = sale && !q.nivel; e.pull.on = !sale && (q.modo === 2 || Boolean(q.nivel)); if (e.media) { const r = sale && q.onda && q.onda.rapida; e.media.on = Boolean(r); if (r) { e.media.volt = r.trabajo * this.d.volt; e.sube.on = e.baja.on = false; } } this.b.pendiente = true; }
     poner(q, v) { v = v ? 1 : 0; if (q.nivel === v) return; q.nivel = v; this.aplicar(q); }
     // El circuito se pone al día solo si algo puede haber cambiado
     alDia() { const { b, R } = this, t = R.t / 1e6; if (t > b.t && !b.reposo(t)) { b.fisica(t); if (this.cola.length) this.atender(); } if (b.sucio || b.pendiente) b.fisica(b.t); }
     // Antes de escribir, el circuito avanza hasta el instante del programa: el cambio ocurre justo ahí
     ahora() { const { b, R } = this, t = R.t / 1e6; if (t > b.t) b.fisica(t); else if (b.sucio || b.pendiente) b.fisica(b.t); if (this.cola.length) this.atender(); }
     nivelDe(q) { const { b, p } = this, k = this.nodo(q); if (k === undefined) return q.modo === 1 ? q.nivel : q.modo === 2 ? 1 : (Math.sin(b.t * 377 + q.n) > 0.3 ? 1 : 0); const x = b.C.x, g = x[p.n.GND], v = x[k] - g, a = x[p.n["5V"] ?? p.n["3V3"]] - g; if (q.modo !== 1 && !(q.e && q.e.pull.on) && b.alAire(k)) { q.lee = Math.sin(b.t * 377 + q.n) + Math.sin(b.t * 91) > 0.4 ? 1 : 0; q.aire = true; return q.lee; } q.aire = false; if (v > a * 0.6) q.lee = 1; else if (v < a * 0.3) q.lee = 0; return q.lee; }
-    callar(q) { if (q.onda) { q.onda.viva = false; q.onda = null; } }
+    callar(q) { if (q.onda) { const r = q.onda.rapida; q.onda.viva = false; q.onda = null; if (r) this.aplicar(q); } }
     // Señal periódica en un pin: PWM, tono o pulsos de servo. Vale para todo lo que el hardware genera solo. cuando dura no es null, se apaga
     onda(q, periodo, alto, { fin = null, ya = false } = {}) {
+      // Sobre 5 kHz no se siguen los flancos: el circuito ve el promedio, y quien los necesita pregunta por b.rapida(punto)
+      if (periodo < 2e-4 && !this.b.proyecto.flancos) { const t = Math.max(0, Math.min(1, alto / periodo)); if (q.onda && q.onda.rapida && q.onda.periodo === periodo && Math.abs(q.onda.rapida.trabajo - t) < 1e-9) return; this.callar(q); q.onda = { viva: true, periodo, alto, fin: null, rapida: { f: 1 / periodo, trabajo: t } }; this.aplicar(q); return; }
       if (q.onda && q.onda.periodo === periodo && fin === null && q.onda.fin === null) { q.onda.alto = alto; return; } this.callar(q); const { b } = this, o = (q.onda = { viva: true, periodo, alto, fin }), ini = Math.max(this.R.t / 1e6, b.t); let t = ya ? ini : periodo * Math.floor(ini / periodo); // el PWM va al compás del temporizador; un tono parte de inmediato
       const sube = () => { if (!o.viva) return; if (fin !== null && b.t >= fin - 1e-9) { this.callar(q); this.poner(q, 0); return; } const a = o.alto; if (a > 0) this.poner(q, 1); if (a < periodo) b.en(t + a, () => { if (o.viva) this.poner(q, 0); }); t += periodo; b.en(t, sube); }; const pasado = ini - t; if (alto > 0 && pasado < alto) { this.poner(q, 1); b.en(t + alto, () => { if (o.viva) this.poner(q, 0); }); } else this.poner(q, 0); t += periodo; b.en(t, sube);
     }
@@ -88,7 +105,7 @@ const PlacaArduino = (() => {
       const m = this, { R, d, b } = this, pin = (n) => { const q = m.pines[n]; if (!q) throw new ErrorSketch(0, `El pin ${n} no existe en esta placa.`, "En el Uno van de 0 a 13, y de A0 a A5."); return q; }, H = { r: {}, o: {}, m };
       const costo = (us) => { R.t += d.chip === "ESP32" ? us / 20 : us; };
       Object.assign(H, {
-        pinMode(n, modo) { R.e = true; const q = pin(n); costo(4); m.ahora(); m.callar(q); q.modo = modo; if (modo === 0) q.nivel = 0; if (modo === 2) q.nivel = 0; m.aplicar(q); },
+        pinMode(n, modo) { R.e = true; const q = pin(n); costo(4); m.ahora(); m.callar(q); q.modo = modo; if (modo === 0) q.nivel = 0; if (modo === 2) q.nivel = 0; m.aplicar(q); if (m.aplicaTimer && (n === 9 || n === 10) && m.reg.TCCR1A > 15) m.aplicaTimer(); },
         digitalWrite(n, v) { const q = pin(n); costo(3.4); if (!q.onda && q.nivel === (v ? 1 : 0)) return; R.e = true; m.ahora(); m.callar(q); if (q.modo === 0 && v && (q.sinModo = (q.sinModo || 0) + 1) > 1) m.avisar(`Al pin ${d.pata(n)} le falta pinMode(${d.pata(n)}, OUTPUT). Sin eso apenas entrega corriente.`); m.poner(q, v); }, digitalRead(n) { const q = pin(n); costo(3.6); m.alDia(); return m.nivelDe(q); },
         analogRead(n) { R.e = true; if (n < 14 && d.analogicos[n] === undefined) n += 14; const q = pin(n); if (d.analogicos[n] === undefined) return 0; m.alDia(); costo(112); const k = m.nodo(q), N = 2 ** d.bits, x = b.C.x; let v = 0; if (k === undefined || b.alAire(k)) v = m.referencia * (0.3 + 0.12 * Math.sin(b.t * 314 + n) + 0.08 * m.ruido()); else v = x[k] - x[m.p.n.GND]; const ref = m.referencia === d.volt ? x[m.p.n["5V"]] - x[m.p.n.GND] : m.referencia, cuenta = Math.floor((v / ref) * N + (v <= 0.002 || v >= ref ? 0 : Math.round(m.ruido() * 1.2))); return Math.max(0, Math.min(N - 1, cuenta)); },
         analogReference(v) { m.referencia = v === 3 ? 1.1 : d.volt; }, analogWrite(n, v) { R.e = true; const q = pin(n); costo(8); v = Math.max(0, Math.min(255, v)); m.ahora(); if (q.modo !== 1) { q.modo = 1; m.aplicar(q); } const f = d.pwm[n]; if (!f || (m.tono && (n === 3 || n === 11))) { m.avisar(`El pin ${d.pata(n)} no tiene PWM: analogWrite() solo entrega 0 o ${d.volt} V, con el corte en 128. Los que sí tienen llevan ~: ${Object.keys(d.pwm).join(", ")}.`); m.callar(q); m.poner(q, v >= 128); return; } if (v === 0 || v === 255) { m.callar(q); m.poner(q, v); return; } const T = 1 / f; m.onda(q, T, (T * (f > 900 ? (v + 1) / 256 : v / 255))); },
@@ -100,7 +117,7 @@ const PlacaArduino = (() => {
         *pulseIn(n, v, plazo = 1e6) { const q = pin(n), fin = R.t + plazo, hasta = function* (nivel) { for (;;) { m.alDia(); if (m.nivelDe(q) === nivel) return true; if (R.t >= fin) return false; const e = b.proximo * 1e6; R.t = b.C.reactivos.length && !b.C.quieto ? R.t + 4 : Math.min(fin, Math.max(R.t + 1, Math.min(e, R.h))); if (R.t >= R.h) yield; } }; if (!(yield* hasta(v ? 0 : 1))) return 0; if (!(yield* hasta(v ? 1 : 0))) return 0; const t = R.t; if (!(yield* hasta(v ? 0 : 1))) return 0; return Math.max(1, Math.round(R.t - t)); },
         digitalPinToInterrupt: (n) => (d.interrupcion[n] === undefined ? -1 : d.interrupcion[n]), attachInterrupt(k, f, modo) { const n = Object.keys(d.interrupcion).find((q) => d.interrupcion[q] === k); if (n === undefined) { m.avisar(`attachInterrupt() solo sirve en los pines ${Object.keys(d.interrupcion).join(" y ")}. Usa digitalPinToInterrupt(pin).`); return; } m.alDia(); m.vigila.set(Number(n), { f, modo, nivel: m.nivelDe(m.pines[n]) }); }, detachInterrupt(k) { m.vigila.delete(Number(Object.keys(d.interrupcion).find((q) => d.interrupcion[q] === k))); }, interrupts() { m.permite = true; m.atender(); }, noInterrupts() { m.permite = false; },
         crea(clase, a) { const lib = LIB().find((q) => q.clases && q.clases[clase]), o = lib.hace[clase](m, ...a); m.objetos.push(o); return o; }, *invoca(f, a) { const g = f(...a); if (g && g.next) yield* g; },
-      }); H.sei = H.interrupts; H.cli = H.noInterrupts; H.o.Serial = m.serie = new Puerto(m); LIB().forEach((q) => { if (q.instala) q.instala(H, m); }); return H;
+      }); H.sei = H.interrupts; H.cli = H.noInterrupts; if (d.chip === "ATmega328P") registros(m, H); H.o.Serial = m.serie = new Puerto(m); LIB().forEach((q) => { if (q.instala) q.instala(H, m); }); return H;
     }
     ruido() { this.semilla = (this.semilla * 48271) % 2147483647; const a = this.semilla / 2147483647; this.semilla = (this.semilla * 48271) % 2147483647; return a - this.semilla / 2147483647; } // triangular, de −1 a 1
     ver(nombre) { return this.programa && this.programa.ver[nombre] ? this.programa.ver[nombre]() : undefined; }

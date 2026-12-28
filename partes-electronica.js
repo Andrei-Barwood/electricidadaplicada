@@ -76,6 +76,8 @@ const PartesElectronica = (() => {
     "74HC08": ["AND", NAND, (a, b) => a & b], "74HC14": ["inversor Schmitt", [[1, 2], [3, 4], [5, 6], [9, 8], [11, 10], [13, 12]], (a) => 1 - a], "74HC32": ["OR", NAND, (a, b) => a | b], "74HC86": ["XOR", NAND, (a, b) => a ^ b],
   };
 
+  const n0Rapido = (n) => n === 9 || n === 10 || n === 3 || n === 11; // pines que pueden llevar PWM rápido por registros
+
   /* ---------- Catálogo ---------- */
 
   const F = (...l) => l.map((x) => (typeof x === "number" ? [x, 0] : x)), DIP = (n) => { const m = n / 2; return Array.from({ length: n }, (_, i) => (i < m ? [i, 0] : [n - 1 - i, -3])); };
@@ -216,12 +218,12 @@ const PartesElectronica = (() => {
       mesa: { w: 27, h: 21, altura: 4.2, saliente: 2.6, paso: 1, bornes: [[16, 20], [15, 20], [14, 20], [18, 20], [17, 20], [10.4, 1], [13, 20], [12, 20], [9.4, 1], ...Array.from({ length: 14 }, (_, i) => (i < 8 ? [25 - i, 1] : [24.4 - i, 1])), ...Array.from({ length: 6 }, (_, i) => [20 + i, 20]), [8.4, 1], [7.4, 1]] },
       armar(p, n, C) {
         const m = p.micro, g = n.GND, v = n["5V"]; p.ref = g; p.s.corte = false; p.e5 = C.V(v, g, 5, 0.12); p.e5.on = !p.o.apagada; p.r5 = C.R(v, g, 110); p.e3 = n["3V3"] ? C.V(n["3V3"], g, 3.3, 0.4) : null; if (p.e3) p.e3.on = p.e5.on; p.s.rotos = p.s.rotos || {};
-        m.pines.forEach((q) => { const k = n[m.d.pata(q.n)]; if (k === undefined) { q.e = null; return; } q.e = { sube: C.S(v, k, false, 25), baja: C.S(k, g, false, 25), pull: C.S(v, k, false, 36e3), fuga: C.R(k, g, 1e10) }; if (p.s.rotos[q.n]) { q.e.sube.ron = q.e.baja.ron = 1e8; q.e.pull.ron = 1e8; } m.aplicar(q); });
+        m.pines.forEach((q) => { const k = n[m.d.pata(q.n)]; if (k === undefined) { q.e = null; return; } q.e = { sube: C.S(v, k, false, 25), baja: C.S(k, g, false, 25), pull: C.S(v, k, false, 36e3), fuga: C.R(k, g, 1e10), media: null }; if (n0Rapido(q.n)) { q.e.media = C.V(k, g, 0, 25); q.e.media.on = false; } if (p.s.rotos[q.n]) { q.e.sube.ron = q.e.baja.ron = 1e8; q.e.pull.ron = 1e8; } m.aplicar(q); });
       },
       evaluar(p) { if (p.micro.vigila.size) p.micro.vigilar(); return false; },
       tras(p, dt, b) {
         const m = p.micro, i5 = -p.e5.i; p.m = { i: i5, v: p.e5.v, pines: 0 }; p.s.pico = suave(p.s.pico || 0, i5, dt, 0.03); if (p.s.pico > 0.6 && !p.s.corte) { p.s.corte = true; p.s.vCorte = p.e5.v; p.s.pico = 0; p.e5.on = false; if (p.e3) p.e3.on = false; b.cambio(); }
-        let suma = 0; for (const q of m.pines) { if (!q.e) continue; const i = Math.max(Math.abs(q.e.sube.i), Math.abs(q.e.baja.i)); if (q.modo === 1) suma += q.e.sube.on ? i : 0; q.i = suave(q.i || 0, i, dt, 0.02); if (q.i > 0.046 && !p.s.rotos[q.n]) { q.calor = (q.calor || 0) + dt * (q.i / 0.04) ** 2; if (q.calor > 1.2) { p.s.rotos[q.n] = q.i; q.e.sube.ron = q.e.baja.ron = 1e8; b.cambio(); } } } p.m.pines = p.s.suma = suave(p.s.suma || 0, suma, dt, 0.05);
+        let suma = 0; for (const q of m.pines) { if (!q.e) continue; const i = Math.max(Math.abs(q.e.sube.i), Math.abs(q.e.baja.i), q.e.media ? Math.abs(q.e.media.i) : 0); if (q.modo === 1) suma += q.e.sube.on ? i : 0; q.i = suave(q.i || 0, i, dt, 0.02); if (q.i > 0.046 && !p.s.rotos[q.n]) { q.calor = (q.calor || 0) + dt * (q.i / 0.04) ** 2; if (q.calor > 1.2) { p.s.rotos[q.n] = q.i; q.e.sube.ron = q.e.baja.ron = 1e8; b.cambio(); } } } p.m.pines = p.s.suma = suave(p.s.suma || 0, suma, dt, 0.05);
       },
       ajustar(p) { p.e5.on = !p.o.apagada && !p.s.corte; if (p.e3) p.e3.on = p.e5.on; }, mando: { tipo: "llave", clave: "apagada", textos: ["USB conectado", "USB desconectado"] },
       porPata(p) { const r = {}, m = p.micro; let a = p.e5.i + p.r5.i, g = -p.e5.i - p.r5.i; m.pines.forEach((q) => { if (!q.e) return; const { sube, baja, pull } = q.e; r[m.d.pata(q.n)] = baja.i - sube.i - pull.i; a += sube.i + pull.i; g -= baja.i; }); if (p.e3) { r["3V3"] = p.e3.i; g -= p.e3.i; } r["5V"] = a; r.GND = g; return r; },
@@ -256,9 +258,9 @@ const PartesElectronica = (() => {
     termo: {
       nombre: (o) => `sensor ${o.modelo}`, patas: ["V", "OUT", "GND"], textos: { V: "alimentación", OUT: "salida", GND: "tierra" }, huella: F(0, 1, 2), marco: [0.8, 1.3], alto: 2, siente: "temp",
       volt: (p, t) => (p.o.modelo === "TMP36" ? Math.max(0.1, 0.5 + t * 0.01) : Math.max(0.005, t * 0.01)),
-      armar(p, n, C, b) { p.ref = n.GND; p.i = C.R(n.V, n.GND, p.dano ? 1e6 : 9e4); p.inv = p.dano ? null : C.D(n.GND, n.V, { rs: 14 }); p.e = C.V(n.OUT, n.GND, this.volt(p, b.ambiente.temp), 60); p.e.on = false; }, ajustar(p, b) { p.e.volt = this.volt(p, b.ambiente.temp); },
+      armar(p, n, C, b) { p.ref = n.GND; p.i = C.R(n.V, n.GND, p.dano ? 1e6 : 9e4); p.inv = p.dano ? null : C.D(n.GND, n.V, { rs: 14 }); p.e = C.V(n.OUT, n.GND, this.volt(p, this.mide(p, b)), 60); p.e.on = false; }, ajustar(p, b) { p.e.volt = this.volt(p, this.mide(p, b)); }, mide: (p, b) => (p.o.ve && b.parte(p.o.ve).s.caja !== undefined ? b.parte(p.o.ve).s.caja : b.ambiente.temp),
       evaluar(p) { const on = !p.dano && p.i.v > (p.o.modelo === "TMP36" ? 2.6 : 3.8); if (on === p.e.on) return false; p.e.on = on; return true; },
-      tras(p, dt, b) { p.m = { i: p.i.i, v: p.e.v }; if (p.inv && castigo(p, p.inv.i / 0.05, dt, 3, () => ({ t: `El ${p.o.modelo} se quemó.`, c: "Estaba al revés y se calentó. Con la cara plana hacia ti, las patas son alimentación, salida y tierra." }))) b.rearmar(); }, porPata: (p) => ({ V: p.i.i - (p.inv ? p.inv.i : 0), OUT: p.e.i, GND: -p.i.i + (p.inv ? p.inv.i : 0) - p.e.i }), lecturas: (p) => [["Salida", volts(p.m.v)], ["Alimentación", volts(p.i.v)]],
+      tras(p, dt, b) { p.m = { i: p.i.i, v: p.e.v }; if (p.o.ve) { const v = this.volt(p, this.mide(p, b)); if (Math.abs(v - p.e.volt) > 0.0008) { p.e.volt = v; b.cambio(); } } if (p.inv && castigo(p, p.inv.i / 0.05, dt, 3, () => ({ t: `El ${p.o.modelo} se quemó.`, c: "Estaba al revés y se calentó. Con la cara plana hacia ti, las patas son alimentación, salida y tierra." }))) b.rearmar(); }, porPata: (p) => ({ V: p.i.i - (p.inv ? p.inv.i : 0), OUT: p.e.i, GND: -p.i.i + (p.inv ? p.inv.i : 0) - p.e.i }), lecturas: (p) => [["Salida", volts(p.m.v)], ["Alimentación", volts(p.i.v)]],
     },
     dht22: {
       nombre: () => "sensor DHT22", patas: ["VCC", "DATA", "NC", "GND"], textos: { VCC: "alimentación", DATA: "datos", NC: "sin uso", GND: "tierra" }, huella: F(0, 1, 2, 3), marco: [1.6, 3.4], alto: 3,
@@ -426,6 +428,26 @@ const PartesElectronica = (() => {
       nombre: () => "lámpara de 12 V", patas: ["1", "2"], mesa: { w: 9, h: 9, altura: 1, bornes: [[1, 3], [1, 6]] },
       armar(p, n, C) { p.e = C.R(n[1], n[2], p.s.ohm || 2.4); }, // el filamento frío resiste diez veces menos
       tras(p, dt, b) { const w = p.e.v * p.e.i, { s } = p; s.calor = suave(s.calor || 0, Math.min(1.4, w / 6), dt, 0.06); const ohm = 2.4 + 21.6 * Math.min(1, Math.max(0, s.calor)) ** 0.5; p.m = { i: p.e.i, v: p.e.v, w }; if (Math.abs(ohm / p.e.ohm - 1) > 0.03) { s.ohm = p.e.ohm = ohm; b.cambio(); } }, luz: (p) => Math.max(0, Math.min(1, ((p.s.calor || 0) - 0.12) / 0.8)), lecturas: (p) => [["Potencia", cifra(p.m.w, "W", 2)], ["Corriente", amps(Math.abs(p.m.i))]],
+    },
+    // Una maceta con su sensor, una bomba de 5 V en un estanque y un interruptor de nivel. Aquí un día dura 20 segundos
+    jardin: {
+      nombre: () => "maceta con bomba", patas: ["VCC", "GND", "AOUT", "B+", "B-", "N1", "N2"], textos: { AOUT: "sensor", "B+": "bomba +", "B-": "bomba −", N1: "nivel", N2: "nivel" }, mesa: { w: 28, h: 15, altura: 1.4, bornes: [[2, 1], [4.5, 1], [7, 1], [13, 1], [15.5, 1], [20, 1], [22.5, 1]] },
+      armar(p, n, C) { const s = p.s; if (s.hum === undefined) Object.assign(s, { hum: p.o.hum ?? 42, arriba: 0, agua: 1500 }); p.ref = n.GND; p.i = C.R(n.VCC, n.GND, 1000); p.e = C.V(n.AOUT, n.GND, this.volt(p), 1500); p.e.on = false; p.b = C.L(n["B+"], n["B-"], 0.002, { r: 24, i0: s.ib || 0, escala: 0.05 }); p.nivel = C.S(n.N1, n.N2, s.agua > 60, 0.1); }, volt: (p) => 2.85 - 1.65 * (p.o.fuera ? 0 : p.s.hum / 100) ** 0.92,
+      evaluar(p) { const on = p.i.v > 3; if (on === p.e.on) return false; p.e.on = on; return true; },
+      tras(p, dt, b) { const { s } = p, i = p.b.i, anda = i > 0.12 && s.agua > 0; s.ib = p.b.il; s.anda = anda; p.m = { i, v: p.b.v }; const ml = anda ? 20 * dt : 0; s.agua = Math.max(0, s.agua - ml); s.arriba += ml / 10; const baja = s.arriba * (1 - Math.exp(-dt / 4)); s.arriba -= baja; s.hum = Math.max(2, Math.min(100, s.hum + baja - 0.25 * dt)); s.dado = (s.dado || 0) + ml; const v = this.volt(p); if (Math.abs(v - p.e.volt) > 0.004) { p.e.volt = v; b.cambio(); } if (p.nivel.on !== s.agua > 60) { p.nivel.on = s.agua > 60; b.cambio(); } },
+      porPata: (p) => ({ VCC: p.i.i, AOUT: p.e.i, GND: -p.i.i - p.e.i, "B+": p.b.i, "B-": -p.b.i, N1: p.nivel.i, N2: -p.nivel.i }), lecturas: (p) => [["Humedad", `${Math.round(p.s.hum)} %`], ["Estanque", `${Math.round(p.s.agua)} ml`], ["Bomba", p.s.anda ? amps(p.m.i) : "detenida"]],
+    },
+    // Ventilador de 4 cables: la velocidad se le pide por PWM de 25 kHz y él avisa su giro con dos pulsos por vuelta. Va en una caja que se calienta
+    ventilador: {
+      nombre: () => "ventilador de 4 cables", patas: ["GND", "12V", "TACO", "PWM"], textos: { TACO: "tacómetro" }, mesa: { w: 20, h: 16, altura: 1.4, bornes: [[1, 4], [1, 6], [1, 8], [1, 10]] },
+      armar(p, n, C, b) { const s = p.s; p.ref = n.GND; p.r = C.R(n["12V"], n.GND, 90); p.t = C.S(n.TACO, n.GND, Boolean(s.pulso), 30); const m = C.nodo(); C.V(m, n.GND, 5, 5000); p.pw = C.R(m, n.PWM, 1000); s.caja = s.caja ?? b.ambiente.temp; s.rpm = s.rpm || 0; }, // sin señal, su propia resistencia lo lleva a máxima
+      tras(p, dt, b) {
+        const { s } = p, viva = p.r.v > 7, q = b.rapida(`${p.id}.PWM`), x = b.C.x, v = x[p.n.PWM] - x[p.n.GND]; s.zumba = false; let pide = 1; if (q && q.f > 15e3 && q.f < 35e3) pide = q.trabajo; else if (q || (s.lento && b.t - s.lento.t < 0.02)) { const f = q ? q.f : s.lento.f; s.zumba = f < 15e3; pide = 0.55 + 0.25 * Math.sin(b.t * 9); } else pide = v > 2 ? 1 : 0; const alto = v > 2; if (!q && alto && !s.alto) { if (s.sube && b.t - s.sube < 0.02) s.lento = { t: b.t, f: 1 / (b.t - s.sube) }; s.sube = b.t; } s.alto = alto;
+        const meta = !viva || p.o.trabado ? 0 : pide < 0.02 ? 0 : 300 + 1500 * Math.max(0, (pide - 0.2) / 0.8); s.rpm = suave(s.rpm, meta, dt, p.o.trabado ? 0.05 : 0.6); s.vuelta = (s.vuelta || 0) + (s.rpm / 60) * dt; const pulso = (s.vuelta * 2) % 1 < 0.5 && s.rpm > 20; if (pulso !== Boolean(s.pulso)) { s.pulso = pulso; p.t.on = pulso; b.cambio(); }
+        const calor = (p.o.carga ?? 0.5) * 60; s.caja = suave(s.caja, b.ambiente.temp + calor / (1 + s.rpm / 320), dt, 5); const ohm = 90 + 900 * (1 - Math.min(1, s.rpm / 1800)); if (Math.abs(ohm / p.r.ohm - 1) > 0.1) { p.r.ohm = ohm; b.cambio(); } p.m = { i: p.r.i, v: p.r.v };
+      },
+      porPata: (p) => ({ "12V": p.r.i, GND: -p.r.i - p.t.i, TACO: p.t.i, PWM: -p.pw.i }), mando: { tipo: "giro", clave: "carga", min: 0, max: 1, paso: 0.05, texto: "Calor", dice: (v) => `${Math.round(v * 100)} % de carga` }, falla: (p) => p.s.zumba && { t: "El ventilador zumba.", c: "Recibe un PWM de baja frecuencia. Los de 4 cables esperan 25 kHz, fuera de lo que se oye.", suave: true },
+      lecturas: (p) => [["Velocidad", `${Math.round(p.s.rpm)} rpm`], ["Dentro de la caja", `${p.s.caja.toLocaleString("es-CL", { maximumFractionDigits: 1 })} °C`]],
     },
   };
 

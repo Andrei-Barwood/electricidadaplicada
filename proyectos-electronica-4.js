@@ -282,6 +282,86 @@ void loop() {
         { t: "Pasa la lámpara al contacto NC. Funciona al revés: encendida sin mando.", hace: (b) => { b.quitarCable(b.cables.find((w) => w.a === "k1.NA")); return b.unir("k1.NC", "h1.1", "rojo"); } },
       ],
     },
+    {
+      n: 36, id: "riego", t: "Riego automático", placa: 400,
+      o: "Mantén la humedad de una maceta por una semana, sin inundarla ni secar el estanque.",
+      partes: [["u1", "uno", {}], ["f1", "fuente", { volt: 5, max: 2 }], ["m1", "jardin", { hum: 42 }], ["q1", "mosfet", { modelo: "IRLZ44N" }], ["d1", "diodo", { modelo: "1N4007" }], ["r1", "resistencia", { ohm: 220 }], ["r2", "resistencia", { ohm: 10e3 }]],
+      montaje: { q1: "d15", d1: "c16 c22", r1: "c8 c14", r2: "b15 B-12" }, ritmos: [1, 5, 10],
+      cables: [["u1.5V", "m1.VCC", "rojo"], ["u1.GND", "B-1", "negro"], ["m1.GND", "B-2", "negro"], ["m1.AOUT", "u1.A0", "amarillo"], ["f1.+", "B+1", "rojo"], ["f1.-", "B-3", "negro"], ["m1.B+", "B+8", "rojo"], ["m1.B-", "a16", "azul"], ["a22", "B+18", "rojo"], ["a17", "B-14", "negro"], ["a14", "a15", "amarillo"], ["u1.8", "a8", "amarillo"], ["m1.N1", "u1.7", "verde"], ["m1.N2", "B-19", "negro"]],
+      sketch: `// Riego automático con pulsos, espera y protecciones
+const int SENSOR = A0, BOMBA = 8, NIVEL = 7;
+const int EN_SECO = 583, EN_AGUA = 247;      // calibración del proyecto 28
+const int RIEGA = 35, BASTA = 55;            // porcentajes
+const unsigned long PULSO = 3000;            // ms de bomba
+const unsigned long ESPERA = 6000;           // el agua demora en bajar al sensor
+
+enum Estado { VIGILA, BOMBEA, ABSORBE, FALLA };
+Estado estado = VIGILA;
+unsigned long desde = 0;
+bool regando = false;
+int humedad = 0, antes = 0;
+int sinCambio = 0;                           // pulsos seguidos que no se notaron
+
+void pasarA(Estado nuevo) { estado = nuevo; desde = millis(); }
+
+void setup() {
+  pinMode(BOMBA, OUTPUT);
+  pinMode(NIVEL, INPUT_PULLUP);              // LOW: hay agua en el estanque
+  Serial.begin(9600);
+}
+
+void loop() {
+  humedad = constrain(map(analogRead(SENSOR), EN_SECO, EN_AGUA, 0, 100), 0, 100);
+  bool hayAgua = digitalRead(NIVEL) == LOW;
+  unsigned long lleva = millis() - desde;
+
+  switch (estado) {
+    case VIGILA:
+      if (humedad < RIEGA) regando = true;
+      if (humedad > BASTA) regando = false;
+      if (regando && hayAgua) { antes = humedad; pasarA(BOMBEA); }
+      break;
+    case BOMBEA:
+      if (lleva >= PULSO || !hayAgua) pasarA(ABSORBE);
+      break;
+    case ABSORBE:
+      if (lleva >= ESPERA) {
+        sinCambio = (humedad < antes + 2) ? sinCambio + 1 : 0;
+        if (sinCambio >= 3) { Serial.println("Riega y no se nota: revisa el sensor"); pasarA(FALLA); }
+        else pasarA(VIGILA);
+      }
+      break;
+    case FALLA:                              // se queda detenido hasta que lo reinicien
+      break;
+  }
+  digitalWrite(BOMBA, estado == BOMBEA);
+  delay(100);
+}
+`,
+      acciones: [{ t: "Sacar o poner el sensor", dice: "Cambiaste el lugar del sensor.", hace: (b) => { const { o } = b.parte("m1"); o.fuera = !o.fuera; } }, { t: "Llenar el estanque", dice: "Estanque lleno: 2 litros.", hace: (b) => { b.parte("m1").s.agua = 2000; } }],
+      dato: (b) => { const { s } = b.parte("m1"), e = ["vigilando", "regando", "esperando que el agua baje", "detenido por falla"][micro(b).ver("estado")]; return s.hum !== undefined ? `Día ${Math.floor((micro(b).R.t - micro(b).t0) / 2e7) + 1}. Humedad ${coma(s.hum)} %, estanque ${coma(s.agua)} ml. Programa: ${e || ""}` : ""; },
+      mide(b) { const m = micro(b), { s } = b.parte("m1"), e = m.ver("estado"), edad = (m.R.t - m.t0) / 1e6; if (!corre(b) || s.hum === undefined) { b.rango = null; return; } const k = b.version + m.t0; if (!b.rango || b.rango.k !== k || edad < 1) b.rango = { k, min: s.hum, max: s.hum, dado: s.dado || 0 }; b.rango.min = Math.min(b.rango.min, s.hum); b.rango.max = Math.max(b.rango.max, s.hum); if (e === 1 && s.anda) vio(b, "bomba"); if (e === 3 && !s.anda && b.parte("m1").o.fuera && s.agua > 200) vio(b, "protege"); if (edad > 100 && b.rango.min > 30 && b.rango.max < 62 && s.dado - b.rango.dado > 100) vio(b, "semana"); },
+      revision: [
+        { t: "Cuando baja de 35 % la bomba riega", ve: (b) => visto(b, "bomba"), d: (b) => (b.parte("m1").s.hum !== undefined ? `${coma(b.parte("m1").s.hum)} %` : "") },
+        { t: "Cinco días seguidos entre 30 y 62 % de humedad", ve: (b) => visto(b, "semana"), d: (b) => (b.rango ? `entre ${coma(b.rango.min)} y ${coma(b.rango.max)} %` : "") },
+        { t: "Si el sensor se suelta, deja de regar antes de vaciar el estanque", ve: (b) => visto(b, "protege") },
+        { t: "La bomba lleva su diodo, con el cátodo hacia el positivo", ok: (b) => b.nodo("d1.K") !== undefined && b.nodo("d1.K") === b.nodo("m1.B+") && b.nodo("d1.A") === b.nodo("m1.B-") },
+        { t: "La compuerta queda en cero si la placa no manda", ok: (b) => unidos(b, "r2", "q1.G", "q1.S") },
+      ],
+      guion(b) { b.avanzar(101000); b.parte("m1").o.fuera = true; b.avanzar(40000); },
+      onda: { titulo: "Humedad de la tierra", ventana: 140, u: "%", rango: [0, 100], canales: [{ t: "Humedad", v: (b) => Math.round((b.parte("m1").s.hum ?? 0) * 2) / 2 }], marcas: [{ y: 35, t: "riega" }, { y: 55, t: "basta" }] },
+      ideas: [
+        "El agua demora en llegar hasta el sensor. Si se riega hasta que marque 55 %, ya hay de más arriba y la maceta se inunda. Por eso riega de a poco, espera y vuelve a medir.",
+        "Dos umbrales evitan que la bomba parta y pare a cada rato: empieza bajo 35 % y no termina hasta pasar de 55 %.",
+        "Todo control automático tiene que desconfiar de su sensor. Aquí, si regó tres veces y nada cambió, se detiene y avisa.",
+        "El interruptor de nivel protege la bomba: sin agua gira en seco y se funde.",
+        "En este simulador un día dura 20 segundos. En tu casa las esperas serían de minutos y los umbrales, los mismos.",
+      ],
+      prueba: [
+        { t: "Riega de una vez: PULSO en 15 segundos y ESPERA en 200 ms. Cuando el sensor se entera, la maceta ya va muy pasada.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("PULSO = 3000", "PULSO = 15000").replace("ESPERA = 6000", "ESPERA = 200").replace("humedad < antes + 2", "false")); } },
+        { t: "Deja el estanque con 150 ml y mira qué hace al terminarse.", hace: (b) => { b.avanzar(10); b.parte("m1").s.agua = 150; b.parte("m1").s.hum = 33; } },
+      ],
+    },
   ];
 })();
 if (typeof module !== "undefined") module.exports = ProyectosElectronica4;

@@ -180,6 +180,10 @@ const PROPIAS = {
     const l = (b) => b.parte("h1").c.luz(b.parte("h1")), k = (b) => b.parte("k1"); let b = armado(p); b.avanzar(600); assert.strictEqual(k(b).s.golpes || 0, 0, "sin golpes al partir"); b.mover("s1", true); b.avanzar(20); entre(k(b).m.i, 0.065, 0.075, "bobina"); assert(l(b) < 0.9); b.avanzar(400); entre(b.parte("h1").m.w, 5.5, 6.5, "potencia"); assert(b.v("f1.+", "u1.GND") === null, "aislados");
     b = experimento(p, 0, 700); assert(b.kMal && !b.completo, "el golpe se detecta"); b = experimento(p, 1, 700); assert(l(b) > 0.8, "en NC enciende sin mando"); b.mover("s1", true); b.avanzar(300); assert(l(b) < 0.05);
   },
+  36(p) {
+    const s = (b) => b.parte("m1").s, m = (b) => b.parte("u1").micro; let b = armado(p); let min = 100, max = 0; for (let i = 0; i < 280; i++) { b.avanzar(500); min = Math.min(min, s(b).hum); max = Math.max(max, s(b).hum); } assert(min >= 30 && max <= 62, `una semana entre ${min} y ${max}`); const agua = s(b).agua; b.parte("m1").o.fuera = true; b.avanzar(40000); assert.strictEqual(m(b).ver("estado"), 3); assert(agua - s(b).agua < 260, "un sensor suelto no vacía el estanque"); assert(/revisa el sensor/.test(m(b).monitor.texto));
+    b = experimento(p, 0, 80000); assert(s(b).hum > 62 || b.rango.max > 62, `sin espera se pasa: ${b.rango.max}`); b = experimento(p, 1, 30000); entre(s(b).agua, 30, 62, "protege la bomba"); b.avanzar(5000); assert(!s(b).anda);
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

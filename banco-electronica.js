@@ -144,6 +144,8 @@ const BancoElectronica = (() => {
 
     /* Medidas */
 
+    // Señal rápida (más de 5 kHz) que llega a un punto: { f, trabajo } o null
+    rapida(punto) { const r = this.red(punto); for (const m of this.micros) for (const q of m.pines) if (q.onda && q.onda.rapida && this.red(this.dePata(m.p, m.d.pata(q.n))) === r) return q.onda.rapida; return null; }
     // Sigue una señal cuadrada: periodo, tiempo en alto y cuándo cambió por última vez. Se llama en cada paso desde mide(b)
     pulsos(nombre, v, nivel) {
       const m = this.senales || (this.senales = {}), q = m[nombre] && m[nombre].version === this.version ? m[nombre] : (m[nombre] = { version: this.version, alto: v > nivel, sube: null, baja: null, periodo: 0, enAlto: 0, veces: 0 }), alto = v !== null && v > nivel; if (alto === q.alto) return q; q.alto = alto;
