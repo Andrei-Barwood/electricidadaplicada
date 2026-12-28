@@ -227,7 +227,7 @@ const PROPIAS = {
     const t = (b) => b.parte("t1"), m = (b) => b.parte("u1").micro; let b = armado(p); b.avanzar(300); p.acciones[0].hace(b); b.avanzar(9000); assert.strictEqual(t(b).s.respuestas, 100, `respuestas ${t(b).s.respuestas}`); assert(!t(b).s.perdidas); assert.strictEqual(m(b).ver("buenas"), 100); assert.strictEqual(m(b).ver("malas"), 0);
     ["LED0 ON", "LED1ON", "LED1 on", "led1 ON", "LED1 ONN", "X", "LED1 ON LED1 ON LED1 ON LED1 ON", "%s%s"].forEach((o) => { t(b).c.manda(t(b), b, o); b.avanzar(400); assert.strictEqual(t(b).s.ultima, "ERROR", o); }); assert(b.i("d1") < 1e-4 && b.i("d2") < 1e-4);
     b = experimento(p, 0, 2500); assert(m(b).ver("buenas") < 18, `de golpe entiende ${m(b).ver("buenas")}`); b = experimento(p, 1, 1500); assert(!m(b).ver("buenas") && b.i("d1") < 1e-4, "otra velocidad"); b = experimento(p, 2, 4000); dice(b, /RXD recibe demasiada/); b.avanzar(12000); dice(b, /RXD del HC-05 se dañó/);
-    b = armado(p); ["m1.TXD", "u1.11"].forEach((k) => b.quitarCable(b.cables.find((w) => w.a === k))); b.unir("m1.TXD", "a5"); b.unir("u1.11", "u1.10"); b.avanzar(300); t(b).c.manda(t(b), b, "LED1 ON"); b.avanzar(1000); assert(!t(b).s.respuestas, "sin cruzar no conversa");
+    b = armado(p); ["m1.TXD", "a9"].forEach((k) => b.quitarCable(b.cables.find((w) => w.a === k))); b.unir("m1.TXD", "a9"); b.unir("m1.RXD", "u1.10"); b.avanzar(300); t(b).c.manda(t(b), b, "LED1 ON"); b.avanzar(1000); assert(!t(b).s.respuestas, "sin cruzar no conversa");
   },
 };
 

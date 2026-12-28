@@ -65,7 +65,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 41. Reloj con alarma | Mantener la hora sin energía. |
 | [x] | 42. Datalogger en tarjeta SD | Guardar mediciones para analizarlas. |
 | [x] | 43. Control de acceso RFID | Identificar tarjetas y conocer sus límites. |
-| [ ] | 44. Control por Bluetooth | Recibir órdenes por un puerto serie. |
+| [x] | 44. Control por Bluetooth | Recibir órdenes por un puerto serie. |
 | [ ] | 45. Enlace nRF24L01 | Unir dos placas por radio. |
 | [ ] | 46. Dos Arduinos por I2C | Entender maestro y esclavo. |
 | [ ] | 47. Bus RS-485 | Comunicar equipos a distancia con ruido. |
@@ -2414,3 +2414,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 41 | DS3231 por registros BCD con pila, atraso de millis(), alarma con repetición y dos equipos en el bus | Nada |
 | 42 | Archivos 8.3 que se bajan, cortes que pierden a lo más una fila y tarjeta fuera o llena | Nada |
 | 43 | RC522 a 3,3 V, tarjetas que se arrastran, maestra y lista en EEPROM | Nada |
+| 44 | Puerto serie bit a bit, divisor hacia RXD, teléfono con terminal y ráfaga de 100 órdenes | Nada |
