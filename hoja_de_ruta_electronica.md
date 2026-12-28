@@ -29,7 +29,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 9. 555 monoestable | Obtener un pulso de duración fija. |
 | [x] | 10. Semisumador con compuertas | Pasar de una tabla de verdad a un circuito. |
 | | **Bloque 2: Primeros pasos con Arduino** | |
-| [ ] | 11. Blink | Cargar el primer programa y mandar una salida. |
+| [x] | 11. Blink | Cargar el primer programa y mandar una salida. |
 | [ ] | 12. Semáforo con cruce peatonal | Ordenar una secuencia con tiempos. |
 | [ ] | 13. Pulsador con antirrebote | Leer un pulsador sin contar pulsos de más. |
 | [ ] | 14. Atenuación de un LED por PWM | Variar la potencia con el ancho del pulso. |
@@ -169,8 +169,11 @@ Valen para todos los prompts.
 | `proyectos-electronica-1.js` a `-9.js` | Los datos de cada bloque de diez: partes, solución, sketch, revisión y experimentos | 1 |
 | `electronica.html` · `.css` · `.js` | La página, el plano 2D en SVG, los instrumentos y el avance | 1 |
 | `electronica3d.js` | La vista 3D del mismo banco, con three.js | 1 |
-| `calculo-arduino.js` | Compila y ejecuta sketches, con los pines y temporizadores de cada placa | 11 |
-| `librerias-arduino.js` | Las librerías que usan los sketches: Servo, Wire, LiquidCrystal_I2C y las demás | 18 |
+| `dibujos-electronica.js` · `instrumentos-electronica.js` | Los dibujos 2D de cada parte, y el osciloscopio y el graficador | 1 |
+| `calculo-arduino.js` · `traductor-arduino.js` | Compilador de sketches: lee el código, revisa tipos y lo traduce a JavaScript | 11 |
+| `placa-arduino.js` | La placa: pines, PWM, interrupciones, conversor, puerto serie y el reloj del programa | 11 |
+| `librerias-arduino.js` | Las librerías que usan los sketches: Servo, Wire, LiquidCrystal_I2C y las demás | 22 |
+| `editor-electronica.js` | El editor de código, el monitor y el graficador serial | 11 |
 | `test_electronica_*.js` | Una prueba por motor y una por bloque de proyectos | 1 |
 
 - **Un nodo por columna.** El banco junta los agujeros unidos y le entrega al motor solo nodos y elementos.
@@ -2378,3 +2381,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 8 | NE555 modelado por dentro, osciloscopio por carriles y medición de frecuencia | Nada |
 | 9 | Pulso medido, disparo sostenido y acople por condensador | Nada |
 | 10 | Familia 74HC, entradas al aire, y el sumador completo como experimento | Nada |
+| 11 | Compilador de sketches con tipos reales, placa Uno, editor, monitor y graficador serial | Los registros de temporizadores se agregan en el proyecto 37 |

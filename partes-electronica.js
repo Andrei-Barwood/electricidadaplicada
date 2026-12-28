@@ -197,6 +197,26 @@ const PartesElectronica = (() => {
       falla(p, b) { if (!p.m || p.m.v < 1.8) return null; const usadas = p.aire.filter((k) => { const g = p.g.find((x) => x.q.includes(k)); return g.usa || g.q.some((j) => j !== k && conectada(b, p, j)); }); return usadas.length ? { t: `${p.o.modelo}: la pata ${usadas[0]} está al aire.`, c: "Una entrada CMOS sin conectar no vale 0 ni 1: toma cualquier valor, según el ruido. Llévala siempre a un nivel definido." } : null; },
       lecturas: (p) => [["Alimentación", volts(p.m.v)], ["Entradas al aire", p.aire.length ? p.aire.join(", ") : "ninguna"]],
     },
+    uno: {
+      nombre: () => "Arduino Uno", micro: "uno", patas: ["GND", "5V", "3V3", "VIN", "GND2", "GND3", "RST", "IOREF", "AREF", ...Array.from({ length: 14 }, (_, i) => String(i)), "A0", "A1", "A2", "A3", "A4", "A5", "SDA", "SCL"], siempre: ["GND", "5V"], unidas: [["GND", "GND2", "GND3"], ["5V", "IOREF"], ["A4", "SDA"], ["A5", "SCL"]],
+      mesa: { w: 27, h: 21, altura: 4.2, saliente: 2.6, paso: 1, bornes: [[16, 20], [15, 20], [14, 20], [18, 20], [17, 20], [10.4, 1], [13, 20], [12, 20], [9.4, 1], ...Array.from({ length: 14 }, (_, i) => (i < 8 ? [25 - i, 1] : [24.4 - i, 1])), ...Array.from({ length: 6 }, (_, i) => [20 + i, 20]), [8.4, 1], [7.4, 1]] },
+      armar(p, n, C) {
+        const m = p.micro, g = n.GND, v = n["5V"]; p.ref = g; p.s.corte = false; p.e5 = C.V(v, g, 5, 0.12); p.e5.on = !p.o.apagada; p.r5 = C.R(v, g, 110); p.e3 = n["3V3"] ? C.V(n["3V3"], g, 3.3, 0.4) : null; if (p.e3) p.e3.on = p.e5.on; p.s.rotos = p.s.rotos || {};
+        m.pines.forEach((q) => { const k = n[m.d.pata(q.n)]; if (k === undefined) { q.e = null; return; } q.e = { sube: C.S(v, k, false, 25), baja: C.S(k, g, false, 25), pull: C.S(v, k, false, 36e3), fuga: C.R(k, g, 1e10) }; if (p.s.rotos[q.n]) { q.e.sube.ron = q.e.baja.ron = 1e8; q.e.pull.ron = 1e8; } m.aplicar(q); });
+      },
+      evaluar(p) { if (p.micro.vigila.size) p.micro.vigilar(); return false; },
+      tras(p, dt, b) {
+        const m = p.micro, i5 = -p.e5.i; p.m = { i: i5, v: p.e5.v, pines: 0 }; p.s.pico = suave(p.s.pico || 0, i5, dt, 0.03); if (p.s.pico > 0.6 && !p.s.corte) { p.s.corte = true; p.s.pico = 0; p.e5.on = false; if (p.e3) p.e3.on = false; b.cambio(); }
+        let suma = 0; for (const q of m.pines) { if (!q.e) continue; const i = Math.max(Math.abs(q.e.sube.i), Math.abs(q.e.baja.i)); if (q.modo === 1) suma += q.e.sube.on ? i : 0; q.i = suave(q.i || 0, i, dt, 0.02); if (q.i > 0.046 && !p.s.rotos[q.n]) { q.calor = (q.calor || 0) + dt * (q.i / 0.04) ** 2; if (q.calor > 1.2) { p.s.rotos[q.n] = q.i; q.e.sube.ron = q.e.baja.ron = 1e8; b.cambio(); } } } p.m.pines = p.s.suma = suave(p.s.suma || 0, suma, dt, 0.05);
+      },
+      ajustar(p) { p.e5.on = !p.o.apagada && !p.s.corte; if (p.e3) p.e3.on = p.e5.on; }, mando: { tipo: "llave", clave: "apagada", textos: ["USB conectado", "USB desconectado"] },
+      porPata(p) { const r = {}, m = p.micro; let a = p.e5.i + p.r5.i, g = -p.e5.i - p.r5.i; m.pines.forEach((q) => { if (!q.e) return; const { sube, baja, pull } = q.e; r[m.d.pata(q.n)] = baja.i - sube.i - pull.i; a += sube.i + pull.i; g -= baja.i; }); if (p.e3) { r["3V3"] = p.e3.i; g -= p.e3.i; } r["5V"] = a; r.GND = g; return r; },
+      falla(p) {
+        if (p.s.corte) return { t: "El puerto USB cortó por exceso de corriente.", c: "Los 5 V llegan a tierra con muy poca resistencia. Quita el último cable y revisa." }; const roto = Object.keys(p.s.rotos)[0]; if (roto !== undefined) return { t: `El pin ${p.micro.d.pata(Number(roto))} se dañó.`, c: `Pasaban ${amps(p.s.rotos[roto])} y un pin aguanta 40 mA como máximo; lo normal es usar hasta 20. Pon una placa nueva y agrega una resistencia.`, repone: true };
+        if (p.m.pines > 0.205) return { t: `Los pines entregan ${amps(p.m.pines)} en total.`, c: "El máximo de toda la placa es 200 mA. Para más, usa transistores." }; return null;
+      },
+      lecturas: (p) => [["Consumo", amps(p.m.i)], ["Por los pines", amps(p.m.pines)], ["Riel de 5 V", volts(p.m.v)]],
+    },
   };
 
   return { CATALOGO, HC, LEDS, OHMS, cifra, volts, amps, conArticulo, bandas, colorBanda, nombreBanda, codigoCeramico, suave, castigo, salida, poner, leer, curvaLed, F, DIP };

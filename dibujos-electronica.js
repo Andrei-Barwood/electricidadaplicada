@@ -42,6 +42,14 @@ const DibujosElectronica = (() => {
     ne555(p, q) { return DIBUJOS.chip(p, q, "NE555"); },
     interruptor(p, [a, c, b]) { const ang = Math.atan2(b.y - a.y, b.x - a.x) * GRADO, x = p.o.on ? -0.55 : 0.55; return `<g transform="translate(${c.x} ${c.y}) rotate(${r2(ang)})">${caja(-1.65, -0.78, 3.3, 1.56, 0.15, "#b9c0cc", 'stroke="#7d8594" stroke-width=".08"')}${caja(-1.1, -0.38, 2.2, 0.76, 0.1, "#23232e")}${caja(x - 0.5, -0.34, 1, 0.68, 0.1, p.o.on ? "#0ED1FF" : "#f1f0ea")}</g>`; },
     compuerta(p, q) { return DIBUJOS.chip(p, q, p.o.modelo); },
+    uno(p, q, b) {
+      const { w, h, bornes } = p.c.mesa, m = p.micro, viva = p.m && p.m.v > 3, luz = (x, y, c, on, t) => `${on ? `<circle cx="${x + 0.4}" cy="${y + 0.25}" r="1.1" fill="${c}" opacity=".45"/>` : ""}${caja(x, y, 0.8, 0.5, 0.1, on ? c : "#c9cdb8")}${texto(t, x - 0.9, y + 0.27, 0.7, "#dff3f1")}`, tira = (x, y, n) => caja(x - 0.55, y - 0.55, n + 0.1, 1.1, 0.1, "#1b1c22");
+      const pin = p.c.patas.map((k, i) => { const [x, y] = bornes[i], t = { GND: "GND", GND2: "GND", GND3: "GND", "3V3": "3,3V", SDA: "", SCL: "" }[k] ?? k, abajo = y > 10, ancho = t.length > 2 || (abajo && t.length > 1); return `${caja(x - 0.19, y - 0.19, 0.38, 0.38, 0.05, "#4a4d5a")}<g transform="translate(${x} ${abajo ? y - 0.85 : y + 0.85})${ancho ? ` rotate(${-90})` : ""}"><text font-size=".78" fill="#fff" text-anchor="${ancho ? (abajo ? "start" : "end") : "middle"}" dominant-baseline="central" font-weight="500">${t}</text></g>${m && m.d.pwm[k] ? texto("~", x, y + 1.6, 0.9, "#fff") : ""}`; }).join("");
+      return `<g transform="translate(${q.x} ${q.y})"><path d="M.6 0H25.6L26.6 1V4.6L27 5V18.4L26.6 18.8V20.4L26 21H.6A.6 .6 0 0 1 0 20.4V.6A.6 .6 0 0 1 .6 0Z" fill="#0f7d86" stroke="#0a5a61" stroke-width=".15"/>${[[5.5, 1], [6, 20], [26, 6], [26, 17]].map(([x, y]) => circulo(x, y, 0.62, "#0a4a50")).join("")}
+        ${caja(-2.4, 3.6, 6.4, 4.8, 0.2, "#c3c9d4", 'stroke="#8a92a1" stroke-width=".12"')}${caja(-0.7, 16, 5.6, 3.6, 0.3, "#1b1c22")}${caja(12.6, 13.2, 14 * 0.98, 2.8, 0.15, "#26272e", 'stroke="#101116" stroke-width=".1"')}${texto("ATmega328P", 19.5, 14.6, 1, "#c3c9d4")}${caja(8.4, 9.2, 1.7, 3.6, 0.5, "#c3c9d4", 'stroke="#8a92a1" stroke-width=".1"')}${caja(1.1, 0.7, 2.4, 2.2, 0.2, "#c3c9d4")}${circulo(2.3, 1.8, 0.7, "#c8432f")}
+        ${tira(7.4, 1, 10)}${tira(18, 1, 8)}${tira(11, 20, 8)}${tira(20, 20, 6)}${pin}${texto("UNO", 21.4, 7.5, 2.2, "#ffffff", 'font-weight="600" letter-spacing=".1"')}
+        ${luz(12.4, 4.6, "#ffb13b", viva && m && m.pines[13].nivel === 1 && m.pines[13].modo === 1, "L")}${luz(12.4, 6, "#ffd23b", viva && m && m.serie && m.serie.libre > m.R.t - 3e4 && m.serie.libre > 0, "TX")}${luz(24.6, 9.4, "#5dff6a", viva, "ON")}${m && m.error ? texto("Programa detenido", 18.5, 10.8, 1, "#ffd9d2", 'font-weight="600"') : ""}</g>`;
+    },
   };
 
   const ESTADO = {
@@ -51,6 +59,7 @@ const DibujosElectronica = (() => {
     pulsador: (p) => Boolean(p.o.apretado),
     sonda: (p) => p.s.lee,
     interruptor: (p) => Boolean(p.o.on),
+    uno: (p) => { const m = p.micro, q = m.pines[13]; return `${p.m && p.m.v > 3}${q.nivel && q.modo === 1}${m.serie && m.serie.libre > 0 && m.serie.libre > m.R.t - 3e4}${Boolean(m.error)}`; },
   };
   // Defs compartidos: el resplandor de cada color
   const DEFS = Object.entries(LEDS).map(([n, [, , c]]) => `<radialGradient id="halo-${n}"><stop offset="0" stop-color="${c}" stop-opacity=".85"/><stop offset=".45" stop-color="${c}" stop-opacity=".32"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join("");

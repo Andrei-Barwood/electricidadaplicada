@@ -77,6 +77,10 @@ const Electronica3D = (() => {
     ne555(p, m) { return MODELOS.chip(p, m); },
     interruptor(p, { k, q: [a, c, b] }) { const palanca = k.bloque(k.M.negro, 0.9, 1.3, 0.62, 0, 1.7), g = k.grupo(k.bloque(k.M.gris, 3.3, 1.2, 1.56, 0, 0.65), palanca, [-1, 0, 1].map((x) => k.bloque(k.M.pata, 0.2, 1.4, 0.2, x, -0.4))); g.position.set(c.x, CARA, c.z); g.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x); let antes = null; return { grupo: g, vivo(r) { const s = Boolean(r.o.on); if (s === antes) return false; antes = s; palanca.position.x = s ? -0.55 : 0.55; return true; } }; },
     compuerta(p, m) { return MODELOS.chip(p, m); },
+    uno(p, { k, q, plano }) {
+      const placa = k.mat("#0f7d86", 0, 0.5), y0 = 1.5, cara = k.lamina(29.4, 21, -2.4, 0, plano(p, { x: 0, y: 0 }), 40), g = k.grupo(k.bloque(placa, 27, 0.63, 21, 13.5, y0, 10.5), k.bloque(k.M.gris, 6.4, 4.2, 4.8, 0.8, y0 + 2.4, 6), k.bloque(k.M.negro, 5.6, 4.3, 3.6, 2.1, y0 + 2.4, 17.8), k.bloque(k.mat("#26272e", 0, 0.5), 13.7, 1.3, 2.6, 19.45, y0 + 1.2, 14.6), k.bloque(k.M.gris, 1.6, 1.2, 3.4, 9.25, y0 + 0.9, 11), [[7.4, 1, 10], [18, 1, 8], [11, 20, 8], [20, 20, 6]].map(([x, z, n]) => k.bloque(k.M.negro, n, 3.3, 1, x + n / 2 - 0.5, y0 + 1.9, z)), k.cilindro(k.M.rojo, 0.7, 0.5, 2.3, y0 + 1.2, 1.8), [[1.5, 2.5], [25, 2.5], [1.5, 18.5], [25, 18.5]].map(([x, z]) => k.cilindro(k.M.blanco, 0.6, 1.2, x, 0.6, z)));
+      cara.position.set(12.3, y0 + 0.33, 10.5); g.add(cara); const huecos = k.grupo(p.c.mesa.bornes.map(([x, z]) => k.bloque(k.M.gris, 0.36, 0.05, 0.36, x, y0 + 3.57, z))); g.add(huecos); g.position.set(q.x, 0, q.y); let e = ""; return { grupo: g, vivo(r) { const n = D.ESTADO.uno(r); if (n !== e) { e = n; cara.userData.pintar(plano(r, { x: 0, y: 0 })); } } };
+    },
   };
 
   /* ---------- Escena ---------- */

@@ -176,11 +176,17 @@ module SubestacionesCMS
       electronica.js
       electronica3d.js
       calculo-circuito.js
+      calculo-arduino.js
+      traductor-arduino.js
+      placa-arduino.js
+      librerias-arduino.js
+      editor-electronica.js
       partes-electronica.js
       banco-electronica.js
       dibujos-electronica.js
       instrumentos-electronica.js
       proyectos-electronica-1.js
+      proyectos-electronica-2.js
       _headers
       favicon.jpeg
       vista-previa.jpg

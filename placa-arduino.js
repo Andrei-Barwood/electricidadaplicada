@@ -1,0 +1,101 @@
+/* La placa que ejecuta el sketch: une el programa traducido por traductor-arduino.js con el circuito de banco-electronica.js.
+   Lleva el reloj del microcontrolador (R.t, en microsegundos) y solo hace avanzar el circuito cuando el programa toca un pin.
+   Un pin de salida son dos interruptores, hacia 5 V y hacia tierra, con 25 Ω, como en la hoja de datos. */
+const PlacaArduino = (() => {
+  "use strict";
+  const { compilar, ErrorSketch, AYUDA } = typeof require === "function" ? require("./traductor-arduino.js") : TraductorArduino, LIB = () => (typeof LibreriasArduino !== "undefined" ? LibreriasArduino.LISTA : typeof require === "function" ? require("./librerias-arduino.js").LISTA : []);
+
+  const MODELOS = {
+    uno: { chip: "ATmega328P", volt: 5, digitales: 20, analogicos: { 14: 0, 15: 1, 16: 2, 17: 3, 18: 4, 19: 5 }, pwm: { 3: 490.2, 5: 976.6, 6: 976.6, 9: 490.2, 10: 490.2, 11: 490.2 }, bits: 10, pata: (n) => (n >= 14 ? `A${n - 14}` : String(n)), constantes: { LED_BUILTIN: 13, A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19, SDA: 18, SCL: 19, SS: 10, MOSI: 11, MISO: 12, SCK: 13 }, interrupcion: { 2: 0, 3: 1 }, ron: 25, max: 0.04, i2c: ["A4", "A5"] },
+  };
+  const SERIE = { ram: 175, clases: { HardwareSerial: { ram: 0, imprime: true, metodos: { begin: "void", end: "void", available: "int", read: "int", peek: "int", write: "unsigned int", flush: "void", parseInt: "long*", parseFloat: "float*", readString: "String*", readStringUntil: "String*", setTimeout: "void", availableForWrite: "int" } } }, objetos: { Serial: "HardwareSerial" }, constantes: { SERIAL_8N1: 6 } };
+
+  /* ---------- Puerto serie: uno por placa, y también el de SoftwareSerial ---------- */
+
+  class Puerto {
+    constructor(m) { this.m = m; this.baud = 0; this.entra = []; this.libre = 0; this.espera = 1000; this.sale = []; }
+    begin(b) { this.baud = b; } end() { this.baud = 0; } get us() { return 1e7 / (this.baud || 9600); } setTimeout(v) { this.espera = v; }
+    // El búfer es de 64 bytes: si se llena, print() espera a que se vacíe
+    print(t) { const { R } = this.m, n = t.length; if (!this.baud) { this.m.avisar("Serial.begin() no se llamó: nada llega al monitor."); return n; } this.libre = Math.max(this.libre, R.t) + n * this.us; R.t += n * 2; const cola = this.libre - R.t - 64 * this.us; if (cola > 0) R.t += cola; this.emitir(t); return n; }
+    emitir(t) { const { monitor } = this.m; monitor.texto += monitor.baud === this.baud ? t.replace(/\r/g, "") : basura(t, this.baud / monitor.baud); if (monitor.texto.length > 60000) monitor.texto = monitor.texto.slice(-40000); monitor.version++; }
+    write(v, n) { if (typeof v === "string") return this.print(v); if (v && v.buffer) { const l = n || v.length; this.print(String.fromCharCode(...v.subarray(0, l))); return l; } return this.print(String.fromCharCode(v & 255)); }
+    recibir(texto) { let t = Math.max(this.m.b.t * 1e6, this.ultimo || 0); for (const c of texto) { t += this.us; this.entra.push({ c: c.charCodeAt(0) & 255, t }); } this.ultimo = t; }
+    available() { const { R } = this.m; let n = 0; while (n < this.entra.length && this.entra[n].t <= R.t) n++; if (n > 64) { this.entra.splice(64, n - 64); n = 64; } return n; }
+    peek() { return this.available() ? this.entra[0].c : -1; } read() { return this.available() ? this.entra.shift().c : -1; } flush() { const { R } = this.m; R.t = Math.max(R.t, this.libre); } availableForWrite() { return 63; }
+    // Las que leen con espera: terminan con el separador o cuando se acaba el tiempo
+    *leerHasta(corta) { const { R } = this.m; let s = "", fin = R.t + this.espera * 1000; for (;;) { if (this.available()) { const c = this.peek(); if (corta(c, s)) return s; this.read(); s += String.fromCharCode(c); fin = R.t + this.espera * 1000; } else { if (R.t >= fin) return s; R.t = Math.min(fin, this.entra.length ? Math.max(R.t + 1, this.entra[0].t) : R.h > R.t ? R.h : R.t + 50); if (R.t >= R.h) yield; } } }
+    *readString() { return yield* this.leerHasta(() => false); } *readStringUntil(f) { const s = yield* this.leerHasta((c) => c === f); if (this.peek() === f) this.read(); return s; }
+    *parseInt() { yield* this.leerHasta((c) => c === 45 || (c > 47 && c < 58)); const s = yield* this.leerHasta((c, q) => !(c > 47 && c < 58) && !(c === 45 && !q)); return Number(s) | 0; } *parseFloat() { yield* this.leerHasta((c) => c === 45 || (c > 47 && c < 58)); const s = yield* this.leerHasta((c) => !(c > 47 && c < 58) && c !== 46 && c !== 45); return Math.fround(Number(s)) || 0; }
+  }
+  // Con velocidades distintas llegan símbolos sin sentido
+  const basura = (t, r) => { let s = ""; const n = Math.max(1, Math.round(t.length / Math.max(r, 1 / 8))); for (let i = 0; i < Math.min(n, 400); i++) s += String.fromCharCode(161 + ((t.charCodeAt(i % t.length) * 37 + i * 11) % 90)); return s; };
+
+  /* ---------- Microcontrolador ---------- */
+
+  class Micro {
+    constructor(p, b) { this.p = p; this.b = b; this.id = p.id; this.d = MODELOS[p.c.micro]; this.monitor = { texto: "", baud: 9600, version: 0 }; this.codigo = ""; this.error = null; this.avisos = []; this.pines = Array.from({ length: this.d.digitales }, (_, n) => ({ n, modo: 0, nivel: 0, onda: null, lee: 0, e: null })); this.R = { t: 0, h: 0 }; this.semilla = 1; }
+    cargar(codigo) {
+      this.codigo = codigo; this.error = null; this.avisos = []; this.programa = null; try { this.obra = compilar(codigo, { placa: this.d.chip, librerias: LIB(), base: [SERIE], constantes: this.d.constantes }); this.avisos = this.obra.avisos.slice(); } catch (e) { if (!(e instanceof ErrorSketch)) throw e; this.error = e; this.obra = null; } this.reiniciar(); return !this.error;
+    }
+    avisar(t, l) { if (!this.avisos.some((a) => a.t === t)) this.avisos.push({ t, l }); }
+    // Como el botón reset: los pines quedan de entrada y el programa parte de cero
+    reiniciar() {
+      const { R, b } = this; R.t = b.t * 1e6; R.h = R.t; this.t0 = R.t; this.saltoMs = 0; this.cola = []; this.vigila = new Map(); this.enISR = false; this.permite = true; this.azar = 1; this.referencia = this.d.volt; this.monitor.texto = ""; this.monitor.version++; this.objetos = []; this.i2cLento = false;
+      this.pines.forEach((q) => { q.modo = 0; q.nivel = 0; this.callar(q); this.aplicar(q); }); if (!this.obra) { this.it = null; return; } const H = (this.H = this.hardware()); try { this.programa = this.obra.crear(H, R); } catch (e) { this.caer(e); return; } const { programa } = this, m = this;
+      this.it = (function* () { R.t += 300; yield* programa.setup(); for (;;) { yield* programa.loop(); R.t += 0.8; m.vueltas = (m.vueltas || 0) + 1; if (R.t >= R.h) yield; } })();
+    }
+    caer(e) { if (!(e instanceof ErrorSketch)) { if (!(e instanceof RangeError)) throw e; e = new ErrorSketch(0, "El programa se quedó sin memoria.", "Suele ser una función que se llama a sí misma sin terminar nunca."); } this.error = e; this.it = null; this.pines.forEach((q) => { this.callar(q); }); }
+    get viva() { const { p, b } = this; return Boolean(p.e5 && !b.sucio && p.m && p.m.v > this.d.volt * 0.55); }
+    // Ejecuta hasta el instante «hasta», en segundos
+    correr(hasta) {
+      if (!this.it) return; if (this.viva !== this.encendida) { this.encendida = this.viva; if (this.viva) { this.reiniciar(); if (!this.it) return; } else this.pines.forEach((q) => { q.modo = 0; this.callar(q); this.aplicar(q); }); } const { R } = this; if (!this.encendida) { R.t = hasta * 1e6; return; }
+      R.h = hasta * 1e6; try { this.atender(); let k = 0; while (R.t < R.h) { this.it.next(); if (++k > 2e6) break; } } catch (e) { this.caer(e); }
+    }
+
+    /* Interrupciones: se anotan cuando cambia el pin y se atienden apenas el programa lo permite */
+
+    vigilar(b) { this.vigila.forEach((v, n) => { const q = this.pines[n], antes = v.nivel, ahora = this.nivelDe(q); if (ahora === antes) return; v.nivel = ahora; const { modo } = v; if (v.oye) v.oye(ahora, b.t); if (v.f && (modo === 1 || (modo === 2 && !ahora) || (modo === 3 && ahora)) && !this.cola.some((c) => c.f === v.f)) this.cola.push({ f: v.f }); }); }
+    atender() { const { R, b } = this; if (!this.permite || this.enISR) return; while (this.cola.length) { const { f } = this.cola.shift(), antes = R.t, ini = Math.min(R.t, Math.max(b.t * 1e6, this.t0)); this.enISR = true; R.t = ini; const h = R.h; R.h = Infinity; const g = f(); if (g && g.next) { let k = 0; while (!g.next().done && k++ < 1e5); } R.h = h; this.enISR = false; R.t = antes + (R.t - ini) + 3; } }
+
+    /* Pines */
+
+    nodo(q) { return this.p.n && this.p.n[this.d.pata(q.n)]; }
+    aplicar(q) { const { e } = q; if (!e) return; const sale = q.modo === 1; e.sube.on = sale && Boolean(q.nivel); e.baja.on = sale && !q.nivel; e.pull.on = !sale && (q.modo === 2 || Boolean(q.nivel)); this.b.pendiente = true; }
+    poner(q, v) { v = v ? 1 : 0; if (q.nivel === v) return; q.nivel = v; this.aplicar(q); }
+    // El circuito se pone al día solo si algo puede haber cambiado
+    alDia() { const { b, R } = this, t = R.t / 1e6; if (t > b.t && !b.reposo(t)) { b.fisica(t); if (this.cola.length) this.atender(); } if (b.sucio || b.pendiente) b.fisica(b.t); }
+    nivelDe(q) { const { b, p } = this, k = this.nodo(q); if (k === undefined) return q.modo === 1 ? q.nivel : q.modo === 2 ? 1 : (Math.sin(b.t * 377 + q.n) > 0.3 ? 1 : 0); const x = b.C.x, g = x[p.n.GND], v = x[k] - g, a = x[p.n["5V"] ?? p.n["3V3"]] - g; if (q.modo !== 1 && !(q.e && q.e.pull.on) && b.alAire(k)) { q.lee = Math.sin(b.t * 377 + q.n) + Math.sin(b.t * 91) > 0.4 ? 1 : 0; q.aire = true; return q.lee; } q.aire = false; if (v > a * 0.6) q.lee = 1; else if (v < a * 0.3) q.lee = 0; return q.lee; }
+    callar(q) { if (q.onda) { q.onda.viva = false; q.onda = null; } }
+    // Señal periódica en un pin: PWM, tono o pulsos de servo. Vale para todo lo que el hardware genera solo. cuando dura no es null, se apaga
+    onda(q, periodo, alto, { fase = 0, fin = null } = {}) {
+      if (q.onda && q.onda.periodo === periodo && fin === null && q.onda.fin === null) { q.onda.alto = alto; return; } this.callar(q); const { b } = this, o = (q.onda = { viva: true, periodo, alto, fin }), ini = Math.max(this.R.t / 1e6, b.t); let t = periodo * Math.floor(ini / periodo + fase) - fase * periodo; if (t < ini - periodo) t += periodo;
+      const sube = () => { if (!o.viva) return; if (fin !== null && b.t >= fin - 1e-9) { this.callar(q); this.poner(q, 0); return; } const a = o.alto; if (a > 0) this.poner(q, 1); if (a < periodo) b.en(t + a, () => { if (o.viva) this.poner(q, 0); }); t += periodo; b.en(t, sube); }; const pasado = ini - t; if (pasado > 0 && pasado < alto) { this.poner(q, 1); b.en(t + alto, () => { if (o.viva) this.poner(q, 0); }); } else this.poner(q, 0); t += periodo; b.en(t, sube);
+    }
+
+    /* Lo que el sketch puede llamar */
+
+    hardware() {
+      const m = this, { R, d, b } = this, pin = (n) => { const q = m.pines[n]; if (!q) throw new ErrorSketch(0, `El pin ${n} no existe en esta placa.`, "En el Uno van de 0 a 13, y de A0 a A5."); return q; }, H = { r: {}, o: {}, m };
+      const costo = (us) => { R.t += d.chip === "ESP32" ? us / 20 : us; };
+      Object.assign(H, {
+        pinMode(n, modo) { const q = pin(n); costo(4); m.alDia(); m.callar(q); q.modo = modo; if (modo === 0) q.nivel = 0; if (modo === 2) q.nivel = 0; m.aplicar(q); },
+        digitalWrite(n, v) { const q = pin(n); costo(3.4); if (!q.onda && q.nivel === (v ? 1 : 0)) return; m.alDia(); m.callar(q); if (q.modo === 0 && v) m.avisar(`Al pin ${d.pata(n)} le falta pinMode(${d.pata(n)}, OUTPUT). Sin eso apenas entrega corriente.`); m.poner(q, v); }, digitalRead(n) { const q = pin(n); costo(3.6); m.alDia(); return m.nivelDe(q); },
+        analogRead(n) { if (n < 14 && d.analogicos[n] === undefined) n += 14; const q = pin(n); if (d.analogicos[n] === undefined) return 0; m.alDia(); costo(112); const k = m.nodo(q), N = 2 ** d.bits, x = b.C.x; let v = 0; if (k === undefined || b.alAire(k)) v = m.referencia * (0.3 + 0.12 * Math.sin(b.t * 314 + n) + 0.08 * m.ruido()); else v = x[k] - x[m.p.n.GND]; const ref = m.referencia === d.volt ? x[m.p.n["5V"]] - x[m.p.n.GND] : m.referencia, cuenta = Math.floor((v / ref) * N + 0.5 + (v <= 0.002 || v >= ref ? 0 : Math.round(m.ruido() * 1.2))); return Math.max(0, Math.min(N - 1, cuenta)); },
+        analogReference(v) { m.referencia = v === 3 ? 1.1 : d.volt; }, analogWrite(n, v) { const q = pin(n); costo(8); v = Math.max(0, Math.min(255, v)); m.alDia(); if (q.modo !== 1) { q.modo = 1; m.aplicar(q); } const f = d.pwm[n]; if (!f || (m.tono && (n === 3 || n === 11))) { m.avisar(`El pin ${d.pata(n)} no tiene PWM: analogWrite() solo entrega 0 o ${d.volt} V, con el corte en 128. Los que sí tienen llevan ~: ${Object.keys(d.pwm).join(", ")}.`); m.callar(q); m.poner(q, v >= 128); return; } if (v === 0 || v === 255) { m.callar(q); m.poner(q, v); return; } const T = 1 / f; m.onda(q, T, (T * (f > 900 ? (v + 1) / 256 : v / 255))); },
+        *delay(ms) { R.t += ms * 1000; while (R.t >= R.h) { yield; if (R.t < R.h) break; } }, *delayMicroseconds(us) { R.t += us; if (R.t >= R.h) yield; }, *yield() { if (R.t >= R.h) yield; }, millis: () => (Math.floor((R.t - m.t0) / 1000) + m.saltoMs) >>> 0, micros: () => ((Math.floor((R.t - m.t0) / 4) * 4) + m.saltoMs * 1000) >>> 0,
+        random(a, z) { if (z === undefined) { z = a; a = 0; } if (z <= a) return a; m.azar = Math.trunc((m.azar * 16807) % 2147483647); return a + (m.azar % (z - a)); }, randomSeed(s) { if (s) m.azar = (s >>> 0) % 2147483647 || 1; },
+        tone(n, f, dur = 0) { const q = pin(n); costo(12); m.alDia(); if (q.modo !== 1) { q.modo = 1; m.aplicar(q); } if (m.tono && m.tono !== q) { m.avisar("tone() usa un solo temporizador: no puede sonar en dos pines a la vez."); return; } if (f < 31) { H.noTone(n); return; } m.tono = q; m.callar(q); const T = 1 / f; m.onda(q, T, T / 2, { fin: dur ? R.t / 1e6 + dur / 1000 : null }); if (dur) b.en(R.t / 1e6 + dur / 1000, () => { if (m.tono === q && (!q.onda || !q.onda.viva)) m.tono = null; }); }, noTone(n) { const q = pin(n); m.alDia(); m.callar(q); m.poner(q, 0); m.tono = null; },
+        shiftOut(dato, reloj, orden, v) { for (let i = 0; i < 8; i++) { H.digitalWrite(dato, (v >> (orden ? 7 - i : i)) & 1); H.digitalWrite(reloj, 1); H.digitalWrite(reloj, 0); } }, shiftIn(dato, reloj, orden) { let v = 0; for (let i = 0; i < 8; i++) { H.digitalWrite(reloj, 1); v |= H.digitalRead(dato) << (orden ? 7 - i : i); H.digitalWrite(reloj, 0); } return v; },
+        // Espera un pulso entero en el pin y devuelve cuánto duró, o 0 si no llegó a tiempo
+        *pulseIn(n, v, plazo = 1e6) { const q = pin(n), fin = R.t + plazo, hasta = function* (nivel) { for (;;) { m.alDia(); if (m.nivelDe(q) === nivel) return true; if (R.t >= fin) return false; const e = b.proximo * 1e6; R.t = b.C.reactivos.length && !b.C.quieto ? R.t + 4 : Math.min(fin, Math.max(R.t + 1, Math.min(e, R.h))); if (R.t >= R.h) yield; } }; if (!(yield* hasta(v ? 0 : 1))) return 0; if (!(yield* hasta(v ? 1 : 0))) return 0; const t = R.t; if (!(yield* hasta(v ? 0 : 1))) return 0; return Math.max(1, Math.round(R.t - t)); },
+        digitalPinToInterrupt: (n) => (d.interrupcion[n] === undefined ? -1 : d.interrupcion[n]), attachInterrupt(k, f, modo) { const n = Object.keys(d.interrupcion).find((q) => d.interrupcion[q] === k); if (n === undefined) { m.avisar(`attachInterrupt() solo sirve en los pines ${Object.keys(d.interrupcion).join(" y ")}. Usa digitalPinToInterrupt(pin).`); return; } m.alDia(); m.vigila.set(Number(n), { f, modo, nivel: m.nivelDe(m.pines[n]) }); }, detachInterrupt(k) { m.vigila.delete(Number(Object.keys(d.interrupcion).find((q) => d.interrupcion[q] === k))); }, interrupts() { m.permite = true; m.atender(); }, noInterrupts() { m.permite = false; },
+        crea(clase, a) { const lib = LIB().find((q) => q.clases && q.clases[clase]), o = lib.hace[clase](m, ...a); m.objetos.push(o); return o; }, *invoca(f, a) { const g = f(...a); if (g && g.next) yield* g; },
+      }); H.sei = H.interrupts; H.cli = H.noInterrupts; H.o.Serial = m.serie = new Puerto(m); LIB().forEach((q) => { if (q.instala) q.instala(H, m); }); return H;
+    }
+    ruido() { this.semilla = (this.semilla * 48271) % 2147483647; const a = this.semilla / 2147483647; this.semilla = (this.semilla * 48271) % 2147483647; return a - this.semilla / 2147483647; } // triangular, de −1 a 1
+    ver(nombre) { return this.programa && this.programa.ver[nombre] ? this.programa.ver[nombre]() : undefined; }
+  }
+
+  return { Micro, Puerto, MODELOS, SERIE };
+})();
+if (typeof module !== "undefined") module.exports = PlacaArduino;

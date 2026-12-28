@@ -65,6 +65,12 @@ const PROPIAS = {
     // La tabla de cada integrado de la familia
     const { HC } = require("./partes-electronica.js"); Object.entries(HC).forEach(([m, [, patas, f]]) => { const l = patas.flat().sort((x, y) => x - y); assert.deepStrictEqual(l, [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13], m); assert([0, 1].includes(f(1, 1)), m); });
   },
+  11(p) {
+    let b = armado(p); b.avanzar(4000); entre(b.senales.led.periodo, 0.9995, 1.0005, "periodo de 1 s"); entre(b.i("d1") > 0.005 ? b.i("d1") : 0.0125, 0.012, 0.0145, "corriente por el pin");
+    b = experimento(p, 0, 1500); entre(b.senales.led.periodo, 0.1995, 0.2005, "periodo de 200 ms"); b = experimento(p, 1, 700); assert(b.parte("u1").micro.pines[13].modo === 1, "pin 13"); assert(!b.completo); b = experimento(p, 2, 1500); assert(b.i("d1") < 2e-4 && b.parte("u1").micro.avisos.some((a) => /pinMode/.test(a.t)), "sin pinMode"); b = experimento(p, 3, 3500); dice(b, /LED rojo se quemó/); b = armado(p); b.unir("b8", "B-14"); b.avanzar(3500); dice(b, /pin 8 se dañó/); b.quitarCable(b.cables[b.cables.length - 1]); b.reponer("u1"); b.avanzar(3000); assert(b.completo, "placa nueva");
+    b = armado(p); b.unir("A+2", "A-2"); b.unir("u1.5V", "A+3"); b.unir("A-4", "B-3"); b.avanzar(500); dice(b, /USB cortó/); b.quitarCable(b.cables[b.cables.length - 1]); b.avanzar(3000); assert(b.completo, "vuelve al quitar el corto");
+    b = armado(p); b.parte("u1").micro.cargar("void setup() {\n  pinMode(8, OUTPUT)\n}\nvoid loop() {}"); assert.strictEqual(b.parte("u1").micro.error.linea, 2); b.avanzar(50); assert(!b.completo); b.parte("u1").micro.cargar("int v[3];\nint i = 0;\nvoid setup() {}\nvoid loop() { v[i++] = 1; }"); b.avanzar(50); assert(/posición 3/.test(b.parte("u1").micro.error.message), "error en marcha");
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

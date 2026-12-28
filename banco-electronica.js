@@ -5,7 +5,7 @@
    La protoboard va con la fila a abajo y la j arriba. Coordenadas en pasos de 2,54 mm, con y hacia abajo. */
 const BancoElectronica = (() => {
   "use strict";
-  const Partes = typeof require === "function" ? require("./partes-electronica.js") : PartesElectronica, { Circuito } = typeof require === "function" ? require("./calculo-circuito.js") : CalculoCircuito, { CATALOGO } = Partes;
+  const Partes = typeof require === "function" ? require("./partes-electronica.js") : PartesElectronica, { Circuito } = typeof require === "function" ? require("./calculo-circuito.js") : CalculoCircuito, { CATALOGO } = Partes, Placas = () => (typeof PlacaArduino !== "undefined" ? PlacaArduino : require("./placa-arduino.js"));
 
   /* ---------- Protoboard ---------- */
 
@@ -27,8 +27,10 @@ const BancoElectronica = (() => {
     constructor(proyecto) {
       this.proyecto = proyecto; this.placa = placa(proyecto.placa); this.partes = new Map(); this.cables = []; this.t = 0; this.ambiente = { lux: 300, temp: 20, ...proyecto.ambiente }; this.vistos = new Set(); this.ondas = ((proyecto.onda && proyecto.onda.canales) || []).map(() => []);
       proyecto.partes.forEach(([id, tipo, o]) => { const c = CATALOGO[tipo]; if (!c) throw new Error(`No existe la parte ${tipo}`); this.partes.set(id, { id, tipo, c, o: { ...o }, o0: { ...o }, s: {}, m: null, puesta: Boolean(c.mesa), agujeros: null, giro: 0, dano: null }); });
-      this.rearmar();
+      this.agenda = []; this.micros = this.partesMicro(); this.micros.forEach((m) => m.cargar(this.sketch(m.id))); this.rearmar();
     }
+    partesMicro() { return [...this.partes.values()].filter((p) => p.c.micro).map((p) => (p.micro = new (Placas().Micro)(p, this))); }
+    sketch(id) { const { sketch, sketches } = this.proyecto; return (sketches && sketches[id]) || sketch || "void setup() {\n}\n\nvoid loop() {\n}"; }
     parte(id) { return this.partes.get(id); }
     get puestas() { return [...this.partes.values()].filter((p) => p.puesta); }
 
@@ -73,29 +75,42 @@ const BancoElectronica = (() => {
     raiz(k) { const R = this.redes; while (R.has(k) && R.get(k) !== k) k = R.get(k); return k; }
     red(punto) { return this.raiz(this.tira(punto)); }
     dePata(p, pata) { return p.agujeros ? p.agujeros[pata] : `${p.id}.${pata}`; }
-    rearmar() { this.sucio = true; this.version = (this.version || 0) + 1; this.proyecto.revision.forEach((r, i) => { if (!r.queda) this.vistos.delete(i); }); this.redes = new Map(); this.cables.forEach((w) => { const a = this.red(w.a), b = this.red(w.b); if (a !== b) this.redes.set(a, b); }); }
+    rearmar() { this.sucio = true; this.version = (this.version || 0) + 1; this.proyecto.revision.forEach((r, i) => { if (!r.queda) this.vistos.delete(i); }); this.redes = new Map(); this.puestas.forEach((p) => (p.c.unidas || []).forEach(([a, ...l]) => l.forEach((k) => { const x = this.red(this.dePata(p, a)), y = this.red(this.dePata(p, k)); if (x !== y) this.redes.set(y, x); }))); this.cables.forEach((w) => { const a = this.red(w.a), b = this.red(w.b); if (a !== b) this.redes.set(a, b); }); }
     cambio() { this.pendiente = true; }
 
     armar() {
       this.sucio = false; this.pendiente = true; const nodos = new Map(), partes = this.puestas, uso = (p) => (pata) => { const r = this.red(this.dePata(p, pata)); if (!nodos.has(r)) nodos.set(r, nodos.size + 1); return nodos.get(r); };
       // El nodo 0 es la referencia del motor; cada circuito separado se le une después en un solo punto
-      const lazos = partes.map((p) => Object.fromEntries(p.c.patas.map((k) => [k, uso(p)(k)]))); this.nodos = nodos; const C = (this.C = new Circuito(nodos.size + 1));
+      const cuantas = new Map(); partes.forEach((p) => { const mias = new Set(); p.c.patas.forEach((k) => mias.add(this.red(this.dePata(p, k)))); mias.forEach((r) => cuantas.set(r, (cuantas.get(r) || 0) + 1)); });
+      // Una placa tiene muchos pines: solo gastan nodo los que llegan a otra parte
+      const lazos = partes.map((p) => Object.fromEntries(p.c.patas.map((k) => [k, p.c.siempre && !p.c.siempre.includes(k) && cuantas.get(this.red(this.dePata(p, k))) < 2 ? undefined : uso(p)(k)]))); this.nodos = nodos; const C = (this.C = new Circuito(nodos.size + 1));
       partes.forEach((p, i) => { p.n = lazos[i]; p.ref = 0; p.c.armar(p, lazos[i], C, this); });
       const padre = Array.from({ length: C.tamano }, (_, i) => i), cual = (k) => { while (padre[k] !== k) k = padre[k] = padre[padre[k]]; return k; };
       C.elementos.forEach((e) => [e.b, e.c].forEach((q) => { if (q !== undefined) padre[cual(q)] = cual(e.a); }));
       const atado = new Set([cual(0)]), atar = (k) => { if (k && !atado.has(cual(k))) { atado.add(cual(k)); C.R(k, 0, 1); } }; partes.forEach((p) => atar(p.ref)); for (let k = 1; k < C.tamano; k++) atar(k);
-      this.isla = (k) => cual(k); this.logicas = partes.filter((p) => p.c.evaluar); this.conCruce = partes.filter((p) => p.c.cruce);
+      this.isla = (k) => cual(k); this.dinamicas = partes.some((p) => p.c.dinamica); this.logicas = partes.filter((p) => p.c.evaluar); this.conCruce = partes.filter((p) => p.c.cruce);
     }
 
     /* Tiempo */
 
     // Resuelve hasta que las partes lógicas dejan de cambiar
-    estabilizar() { let k = 0; do { this.C.resolver(); k++; } while (this.evaluar() && k < 60); this.pendiente = false; }
+    estabilizar() { let k = 0; do { this.pendiente = false; this.C.resolver(); k++; } while ((this.evaluar() || this.pendiente) && k < 60); this.pendiente = false; }
     evaluar() { let cambio = false; for (const p of this.logicas) if (p.c.evaluar(p, this)) cambio = true; return cambio; }
+    // Con placas, el programa y el circuito avanzan por turnos cortos
     hasta(fin) {
-      const revisar = (dt) => { let f = 1; for (const p of this.conCruce) f = Math.min(f, p.c.cruce(p, this)); return f; };
-      while (fin - this.t > 1e-9) {
-        if (this.sucio) this.armar(); const { C } = this, tope = Math.min(fin - this.t, 0.01); let dt;
+      if (!this.micros.length) { this.fisica(fin); return; } if (this.sucio) this.fisica(this.t);
+      while (fin - this.t > 1e-9) { const h = Math.min(fin, this.t + (this.micros.some((m) => m.vigila.size) || this.micros.length > 1 ? 2e-4 : 2e-3)); this.micros.forEach((m) => m.correr(h)); this.fisica(h); }
+    }
+    // Eventos con hora: flancos de PWM, rebotes de un pulsador, respuestas de un sensor
+    en(t, f) { const l = this.agenda; let i = l.length; while (i > 0 && l[i - 1].t <= t) i--; l.splice(i, 0, { t, f }); }
+    get proximo() { const l = this.agenda; return l.length ? l[l.length - 1].t : Infinity; }
+    // ¿Se puede leer un pin sin mover el circuito? Sí, si nada cambia de aquí a t
+    reposo(t) { return !this.sucio && !this.pendiente && this.proximo > t && !this.dinamicas && !this.aire && (this.C.reactivos.length ? this.C.quieto || t - this.t < 2e-5 : true); }
+    alAire(nodo) { const { C } = this; if (this.sello !== C.solves) { this.sello = C.solves; this.aires = new Map(); } if (!this.aires.has(nodo)) this.aires.set(nodo, C.impedancia(nodo) > 3e6); return this.aires.get(nodo); }
+    fisica(fin) {
+      const revisar = (dt) => { let f = 1; for (const p of this.conCruce) f = Math.min(f, p.c.cruce(p, this)); return f; }; if (this.sucio) { this.armar(); this.estabilizar(); }
+      for (;;) {
+        while (this.proximo <= this.t + 1e-9) this.agenda.pop().f(); if (fin - this.t <= 1e-9) { if (this.pendiente && !this.C.reactivos.length) this.estabilizar(); return; } if (this.sucio) this.armar(); const { C } = this, tope = Math.max(1e-9, Math.min(fin, this.proximo, this.t + 0.01) - this.t); let dt;
         // Una entrada al aire cambia sola: se vuelve a leer cada tanto, y solo se resuelve de nuevo si movió una salida
         if (this.aire && !this.pendiente && this.t > (this.proximoAire || 0)) { this.aire = false; this.proximoAire = this.t + 0.015; if (this.evaluar()) this.pendiente = true; }
         if (!C.reactivos.length) { if (this.pendiente) this.estabilizar(); dt = tope; }
@@ -163,7 +178,7 @@ const BancoElectronica = (() => {
 
     /* Solución y paso siguiente */
 
-    resolver() { const { montaje, cables } = this.proyecto; this.limpiar(); Object.entries(montaje).forEach(([id, l]) => { const e = this.colocar(id, l); if (e) throw new Error(`${id}: ${e}`); }); cables.forEach(([a, b, c]) => { const e = this.unir(a, b, c); if (e) throw new Error(`${a} – ${b}: ${e}`); }); }
+    resolver() { const { montaje, cables } = this.proyecto; this.limpiar(); Object.entries(montaje).forEach(([id, l]) => { const e = this.colocar(id, l); if (e) throw new Error(`${id}: ${e}`); }); cables.forEach(([a, b, c]) => { const e = this.unir(a, b, c); if (e) throw new Error(`${a} – ${b}: ${e}`); }); this.micros.forEach((m) => m.cargar(this.sketch(m.id))); }
     // Compara con la solución por lo que queda unido, no por el lugar. Devuelve la próxima acción, o null si no falta nada
     siguiente() {
       const { montaje, cables } = this.proyecto, falta = Object.entries(montaje).find(([id]) => !this.parte(id).puesta);
@@ -184,8 +199,8 @@ const BancoElectronica = (() => {
 
     /* Guardar */
 
-    foto() { return { partes: [...this.partes.values()].map((p) => [p.id, p.o, p.agujeros && { ...p.agujeros }, p.giro]), cables: this.cables.map((w) => ({ ...w })) }; }
-    revelar(f) { this.partes.forEach((p) => { const q = f.partes.find(([id]) => id === p.id); if (!q) return; p.o = { ...p.o0, ...q[1] }; p.dano = null; p.s = {}; p.m = null; p.giro = q[3] || 0; if (!p.c.mesa) { p.agujeros = q[2] ? { ...q[2] } : null; p.puesta = Boolean(q[2]); } }); this.cables = f.cables.map((w) => ({ ...w })); this.rearmar(); }
+    foto() { return { partes: [...this.partes.values()].map((p) => [p.id, p.o, p.agujeros && { ...p.agujeros }, p.giro]), cables: this.cables.map((w) => ({ ...w })), codigos: Object.fromEntries(this.micros.map((m) => [m.id, m.codigo])) }; }
+    revelar(f) { this.partes.forEach((p) => { const q = f.partes.find(([id]) => id === p.id); if (!q) return; p.o = { ...p.o0, ...q[1] }; p.dano = null; p.s = {}; p.m = null; p.giro = q[3] || 0; if (!p.c.mesa) { p.agujeros = q[2] ? { ...q[2] } : null; p.puesta = Boolean(q[2]); } }); this.cables = f.cables.map((w) => ({ ...w })); this.micros.forEach((m) => { const c = f.codigos && f.codigos[m.id]; if (c !== undefined && c !== m.codigo) m.cargar(c); }); this.rearmar(); }
   }
 
   const SENALES = ["azul", "amarillo", "verde", "naranjo", "blanco", "violeta"];
