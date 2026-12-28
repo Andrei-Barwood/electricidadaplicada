@@ -184,6 +184,12 @@ const PROPIAS = {
     const s = (b) => b.parte("m1").s, m = (b) => b.parte("u1").micro; let b = armado(p); let min = 100, max = 0; for (let i = 0; i < 280; i++) { b.avanzar(500); min = Math.min(min, s(b).hum); max = Math.max(max, s(b).hum); } assert(min >= 30 && max <= 62, `una semana entre ${min} y ${max}`); const agua = s(b).agua; b.parte("m1").o.fuera = true; b.avanzar(40000); assert.strictEqual(m(b).ver("estado"), 3); assert(agua - s(b).agua < 260, "un sensor suelto no vacía el estanque"); assert(/revisa el sensor/.test(m(b).monitor.texto));
     b = experimento(p, 0, 80000); assert(s(b).hum > 62 || b.rango.max > 62, `sin espera se pasa: ${b.rango.max}`); b = experimento(p, 1, 30000); entre(s(b).agua, 30, 62, "protege la bomba"); b.avanzar(5000); assert(!s(b).anda);
   },
+  37(p) {
+    const v = (b) => b.parte("v1"), m = (b) => b.parte("u1").micro; let b = armado(p); b.avanzar(3000); entre(b.rapida("v1.PWM").f, 24999, 25001, "frecuencia"); b.mover("v1", 1); b.avanzar(25000); entre(m(b).ver("rpm") / v(b).s.rpm, 0.95, 1.05, "tacómetro"); const conAire = v(b).s.caja; v(b).o.trabado = true; b.avanzar(25000); assert(v(b).s.caja > conAire + 25, `trabado se calienta: ${conAire} → ${v(b).s.caja}`); assert(b.i("d1") > 0.005);
+    b = experimento(p, 0, 3000); dice(b, /zumba/); b = experimento(p, 2, 4000); assert(Math.abs(m(b).ver("rpm") / v(b).s.rpm - 1) > 0.2, `sin resistencia cuenta ${m(b).ver("rpm")} y gira a ${v(b).s.rpm}`);
+    // Los registros: algunos modos del temporizador contra la fórmula de la hoja de datos
+    [["bit(COM1A1) | bit(WGM11)", "bit(WGM13) | bit(WGM12) | bit(CS11)", 199, 99, 16e6 / 8 / 200, 0.5], ["bit(COM1A1) | bit(WGM10)", "bit(CS10)", 0, 63, 16e6 / 510, 63 / 255], ["bit(COM1A1) | bit(WGM10) | bit(WGM11)", "bit(WGM12) | bit(CS10)", 0, 255, 16e6 / 1024, 0.25]].forEach(([a, z, icr, oc, f, t]) => { const q = armado(p); m(q).cargar(`void setup() { pinMode(9, OUTPUT); TCCR1A = ${a}; TCCR1B = ${z}; ICR1 = ${icr}; OCR1A = ${oc}; }\nvoid loop() {}`); q.avanzar(20); const r = q.rapida("u1.9"); entre(r.f / f, 0.9999, 1.0001, `${a} ${z}`); entre(r.trabajo, t - 0.002, t + 0.002, "ancho"); });
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

@@ -362,6 +362,87 @@ void loop() {
         { t: "Deja el estanque con 150 ml y mira qué hace al terminarse.", hace: (b) => { b.avanzar(10); b.parte("m1").s.agua = 150; b.parte("m1").s.hum = 33; } },
       ],
     },
+    {
+      n: 37, id: "ventilador", t: "Ventilador según temperatura", placa: 400,
+      o: "Configura a mano un temporizador para mandar un ventilador de computador, y mide su giro.",
+      partes: [["u1", "uno", {}], ["f1", "fuente", { volt: 12, max: 2 }], ["v1", "ventilador", { carga: 0.5, rotulo: "Calor del equipo" }], ["q1", "termo", { modelo: "TMP36", ve: "v1" }], ["r1", "resistencia", { ohm: 10e3 }], ["d1", "led", { color: "rojo" }], ["r2", "resistencia", { ohm: 220 }]],
+      montaje: { q1: "d8", r1: "c15 c19", d1: "d24 d25", r2: "b25 B-21" }, controles: ["temp"], ambiente: { temp: 20 }, ritmos: [1, 5],
+      cables: [["u1.5V", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["f1.+", "v1.12V", "rojo"], ["f1.-", "B-2", "negro"], ["v1.GND", "B-3", "negro"], ["a8", "B+6", "rojo"], ["a10", "B-8", "negro"], ["u1.A0", "a9", "naranjo"], ["v1.PWM", "u1.9", "azul"], ["v1.TACO", "a15", "verde"], ["u1.2", "b15", "verde"], ["a19", "B+15", "rojo"], ["u1.7", "b24", "amarillo"]],
+      sketch: `// Ventilador de 4 cables con PWM de 25 kHz, hecho con los registros
+const int SENSOR = A0, TACO = 2, ALARMA = 7;
+const int TOPE = 320;                 // 16 MHz / (2 x 320) = 25 kHz
+const float FRIO = 25, CALOR = 45;    // grados
+
+volatile unsigned int pulsos = 0;
+unsigned long antes = 0;
+float grados = 0;
+int rpm = 0, potencia = 0;
+
+void contar() { pulsos++; }           // dos por vuelta
+
+void velocidad(int porciento) {
+  OCR1A = (long)TOPE * porciento / 100;
+}
+
+void setup() {
+  pinMode(9, OUTPUT);
+  pinMode(TACO, INPUT);
+  pinMode(ALARMA, OUTPUT);
+  Serial.begin(9600);
+
+  TCCR1A = bit(COM1A1) | bit(WGM11);  // salida en el pin 9
+  TCCR1B = bit(WGM13) | bit(CS10);    // fase correcta, tope en ICR1, sin divisor
+  ICR1 = TOPE;
+  velocidad(30);
+
+  attachInterrupt(digitalPinToInterrupt(TACO), contar, FALLING);
+}
+
+void loop() {
+  if (millis() - antes < 1000) return;   // una vez por segundo
+  antes += 1000;
+
+  noInterrupts();
+  unsigned int n = pulsos;
+  pulsos = 0;
+  interrupts();
+  rpm = n * 30;                          // n / 2 vueltas en 1 s, por 60
+
+  grados = (analogRead(SENSOR) * 5.0 / 1024 - 0.5) * 100;
+  potencia = constrain(map(grados * 10, FRIO * 10, CALOR * 10, 25, 100), 25, 100);
+  velocidad(potencia);
+  digitalWrite(ALARMA, rpm < 150);       // le piden girar y no gira
+
+  Serial.print("grados:");
+  Serial.print(grados, 1);
+  Serial.print(" potencia:");
+  Serial.println(potencia);
+}
+`,
+      acciones: [{ t: "Trabar o soltar el ventilador", dice: "Cambiaste el estado de las aspas.", hace: (b) => { const { o } = b.parte("v1"); o.trabado = !o.trabado; } }],
+      dato: (b) => { const { s } = b.parte("v1"), q = b.rapida("v1.PWM"), m = micro(b); return `${q ? `PWM de ${coma(q.f / 1000, 1)} kHz al ${coma(q.trabajo * 100)} %. ` : ""}Gira a ${coma(s.rpm || 0)} rpm y la placa cuenta ${m.ver("rpm") || 0}`; },
+      mide(b) { const { s, o } = b.parte("v1"), q = b.rapida("v1.PWM"), m = micro(b), g = m.ver("grados"), r = m.ver("rpm"); if (!corre(b) || !q) return; if (entre(q.f, 24e3, 26e3)) vio(b, "khz"); sostiene(b, "cuenta", s.rpm > 300 && Math.abs(r / s.rpm - 1) < 0.12, 0.6); if (o.carga < 0.2) sostiene(b, "suave", s.caja < 32 && q.trabajo < 0.4 && Math.abs(g - s.caja) < 2 && s.rpm > 250, 0.5); if (o.carga > 0.9) sostiene(b, "fuerte", q.trabajo > 0.5 && s.rpm > 850 && Math.abs(g - s.caja) < 2, 0.5); if (o.trabado) sostiene(b, "alarma", b.i("d1") > 0.005, 0.3); },
+      revision: [
+        { t: "El pin 9 entrega PWM de 25 kHz", ve: (b) => visto(b, "khz"), d: (b) => { const q = b.rapida("v1.PWM"); return q ? `${coma(q.f / 1000, 2)} kHz` : ""; } },
+        { t: "La placa cuenta bien las vueltas con el tacómetro", ve: (b) => visto(b, "cuenta"), d: (b) => `${micro(b).ver("rpm") || 0} rpm` },
+        { t: "Con poco calor gira despacio", ve: (b) => visto(b, "suave") },
+        { t: "Con mucho calor acelera", ve: (b) => visto(b, "fuerte") },
+        { t: "Si se traba, enciende la alarma", ve: (b) => visto(b, "alarma") },
+      ],
+      guion(b) { b.mover("v1", 0.1); b.avanzar(16000); b.mover("v1", 1); b.avanzar(20000); b.parte("v1").o.trabado = true; b.avanzar(4000); },
+      onda: { titulo: "Temperatura y potencia", ventana: 60, u: "°C y %", rango: [0, 110], canales: [{ t: "Dentro de la caja, °C", v: (b) => Math.round((b.parte("v1").s.caja ?? 20) * 2) / 2 }, { t: "Potencia pedida, %", v: (b) => micro(b).ver("potencia") ?? 0 }] },
+      ideas: [
+        "Los ventiladores de 4 cables llevan su propia electrónica. El cuarto cable espera una señal de 25 kHz, más arriba de lo que se oye. Con los 490 Hz de analogWrite() zumba y responde mal.",
+        "El temporizador 1 cuenta de 0 a TOPE y vuelve a 0. En ese vaivén demora 2 · TOPE ciclos: 16 MHz / (2 · 320) = 25 kHz. OCR1A marca en qué punto cambia el pin.",
+        "TCCR1A y TCCR1B son bytes donde cada bit elige algo: el modo, qué pin sale y a qué velocidad cuenta. bit(CS10) pone en 1 solo ese bit.",
+        "El tacómetro une su cable a tierra dos veces por vuelta y lo suelta. Como no entrega tensión, necesita una resistencia a 5 V.",
+      ],
+      prueba: [
+        { t: "Usa analogWrite(9, 128) en vez de los registros. Son 490 Hz: el ventilador zumba.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("  TCCR1A = bit(COM1A1) | bit(WGM11);  // salida en el pin 9\n  TCCR1B = bit(WGM13) | bit(CS10);    // fase correcta, tope en ICR1, sin divisor\n  ICR1 = TOPE;\n", "").replace("  OCR1A = (long)TOPE * porciento / 100;", "  analogWrite(9, 255L * porciento / 100);")); } },
+        { t: "Traba las aspas con el equipo caliente. La cuenta cae a cero y enciende la alarma.", hace: (b) => { b.mover("v1", 0.8); b.parte("v1").o.trabado = true; } },
+        { t: "Quita la resistencia de 10 kΩ. El tacómetro solo sabe unir a tierra: al soltar, el cable queda al aire y la cuenta pierde el sentido.", hace: (b) => { b.quitarParte("r1"); } },
+      ],
+    },
   ];
 })();
 if (typeof module !== "undefined") module.exports = ProyectosElectronica4;
