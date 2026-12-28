@@ -229,6 +229,16 @@ const PROPIAS = {
     b = experimento(p, 0, 2500); assert(m(b).ver("buenas") < 18, `de golpe entiende ${m(b).ver("buenas")}`); b = experimento(p, 1, 1500); assert(!m(b).ver("buenas") && b.i("d1") < 1e-4, "otra velocidad"); b = experimento(p, 2, 4000); dice(b, /RXD recibe demasiada/); b.avanzar(12000); dice(b, /RXD del HC-05 se dañó/);
     b = armado(p); ["m1.TXD", "a9"].forEach((k) => b.quitarCable(b.cables.find((w) => w.a === k))); b.unir("m1.TXD", "a9"); b.unir("m1.RXD", "u1.10"); b.avanzar(300); t(b).c.manda(t(b), b, "LED1 ON"); b.avanzar(1000); assert(!t(b).s.respuestas, "sin cruzar no conversa");
   },
+  45(p) {
+    const s = (b) => b.parte("n1").s, ang = (b) => b.parte("m1").s.ang; let b = armado(p); for (let i = 0; i <= 10; i++) { b.mover("p1", i / 10); b.avanzar(700); entre(ang(b) - i * 18, -4, 4, `ángulo ${i * 18}`); } entre(b.parte("n1").s.vmin, 2.46, 2.8, "con condensador");
+    b = experimento(p, 0, 2500); assert(s(b).tasa < 0.1, `sin condensador ${s(b).tasa}`); dice(b, /la tensión cae/); b = experimento(p, 1, 4000); assert(s(b).tasa > 0.9 && s(b).reint > 1, `WiFi: ${s(b).tasa}, ${s(b).reint}`); b = experimento(p, 2, 3000); assert(s(b).hist.slice(-10).every((x) => !x[0]), "otro canal"); entre(ang(b), 88, 92, "posición segura");
+    b = armado(p); b.parte("u2").micro.cargar(b.sketch("u2").replace("int angulo;", "long angulo;")); b.avanzar(600); assert(b.parte("u2").micro.avisos.some((a) => /misma forma/.test(a.t)), "struct distinto");
+  },
+  46(p) {
+    const m = (b, u = "u1") => b.parte(u).micro; let b = armado(p); for (let i = 0; i <= 8; i++) { b.mover("p1", i / 8); b.avanzar(400); entre(m(b).ver("lectura") - (i / 8) * 1023, -4, 4, "lectura"); assert.strictEqual(m(b, "u2").ver("brillo"), 255 - Math.trunc(m(b).ver("lectura") / 4)); } const t = p.trama.de(b); assert.strictEqual(t.bloques.filter((x) => x.t === "Inicio").length, 2); assert(t.bloques.some((x) => x.bits === "0001000 1") && t.bloques.some((x) => x.bits === "0001000 0"));
+    b = experimento(p, 0, 700); dice(b, /no sube a tiempo/); assert.strictEqual(m(b).ver("error"), 4); b = experimento(p, 1, 700); const v = Math.round(0.4 * 1023); assert(Math.abs(((m(b).ver("lectura") >> 8) & 255) - (v & 255)) < 4, "bytes al revés"); b = experimento(p, 2, 900); assert(p.trama.de(b).bloques.some((x) => x.d === "contestan dos")); assert(Math.abs(m(b).ver("lectura") - v) > 5, "mezclados");
+    b = armado(p); b.quitarCable(b.cables.find((w) => w.a === "u2.GND")); b.avanzar(500); assert(m(b).ver("error") !== 0, "sin tierra común");
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

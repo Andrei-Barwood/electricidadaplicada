@@ -78,6 +78,9 @@ const PlacaArduino = (() => {
     vigilar(b) { this.vigila.forEach((v, n) => { const q = this.pines[n], antes = v.nivel, ahora = this.nivelDe(q); if (ahora === antes) return; v.nivel = ahora; const { modo } = v; if (v.oye) v.oye(ahora, b.t); if (v.f && (modo === 1 || (modo === 2 && !ahora) || (modo === 3 && ahora)) && !this.cola.some((c) => c.f === v.f)) this.cola.push({ f: v.f }); }); }
     atender() { const { R, b } = this; if (!this.permite || this.enISR) return; while (this.cola.length) { const { f } = this.cola.shift(), antes = R.t, ini = Math.min(R.t, Math.max(b.t * 1e6, this.t0)); this.enISR = true; R.t = ini; const h = R.h; R.h = Infinity; const g = f(); if (g && g.next) { let k = 0; while (!g.next().done && k++ < 1e5); } R.h = h; this.enISR = false; R.t = antes + (R.t - ini) + 3; } }
 
+    // Algo de afuera interrumpe al programa y espera a que termine, como un maestro I2C
+    interrumpe(f) { const { R } = this, h = R.h, antes = this.enISR; this.enISR = true; R.h = Infinity; const g = f(); if (g && g.next) { let k = 0; while (!g.next().done && k++ < 1e5); } R.h = h; R.e = true; this.enISR = antes; }
+
     /* Pines */
 
     nodo(q) { return this.p.n && this.p.n[this.d.pata(q.n)]; }
@@ -101,8 +104,10 @@ const PlacaArduino = (() => {
 
     red(pata) { return this.b.red(this.b.dePata(this.p, pata)); }
     comparte(p, pata, pin) { return this.b.red(this.b.dePata(p, pata)) === this.red(typeof pin === "number" ? this.d.pata(pin) : pin); }
-    modulo(tipo, lineas) { const { b } = this; this.R.e = true; if (b.sucio) b.fisica(b.t); return b.puestas.find((p) => p.tipo === tipo && !p.dano && Object.entries(lineas).every(([k, n]) => this.comparte(p, k, n)) && p.c.viva(p)) || null; }
-    i2c(dir) { const { b, d } = this; this.R.e = true; if (b.sucio) b.fisica(b.t); return b.puestas.find((p) => p.c.i2c && p !== this.p && !p.dano && p.c.i2c.dir(p) === dir && this.comparte(p, "SDA", d.i2c[0]) && this.comparte(p, "SCL", d.i2c[1]) && p.c.viva(p)) || null; }
+    modulo(tipo, lineas) { const { b } = this; this.R.e = true; this.alDia(); return b.puestas.find((p) => p.tipo === tipo && !p.dano && Object.entries(lineas).every(([k, n]) => this.comparte(p, k, n)) && p.c.viva(p)) || null; }
+    // ¿Comparte el bus con otra placa? Necesita las dos líneas, la tierra y resistencias que lo suban a tiempo
+    bus(o) { const { b, d } = this, red = (m, k) => b.red(b.dePata(m.p, k)); this.i2cLento = false; if (red(this, d.i2c[0]) !== red(o, o.d.i2c[0]) || red(this, d.i2c[1]) !== red(o, o.d.i2c[1]) || red(this, "GND") !== red(o, "GND")) return false; if (b.pendiente) b.fisica(b.t); const n = d.i2c.map((k) => this.p.n[k]); if (n.some((k) => k === undefined || b.C.impedancia(k) > 8e3 || b.C.x[k] - b.C.x[this.p.n.GND] < d.volt * 0.6)) { this.i2cLento = true; return false; } return true; }
+    i2c(dir) { const { b, d } = this; this.R.e = true; this.alDia(); return b.puestas.find((p) => p.c.i2c && p !== this.p && !p.dano && p.c.i2c.dir(p) === dir && this.comparte(p, "SDA", d.i2c[0]) && this.comparte(p, "SCL", d.i2c[1]) && p.c.viva(p)) || null; }
 
     /* Lo que el sketch puede llamar */
 

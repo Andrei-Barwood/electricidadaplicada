@@ -12,13 +12,19 @@ const LibreriasArduino = (() => {
 
   /* ---------- Wire: el bus I2C, byte por byte ---------- */
 
+  // Con dirección propia, la placa hace de esclavo: otra placa puede escribirle o pedirle datos
   function Wire(m) {
-    const { R } = m; let dir = 0, sale = [], entra = [], hz = 100000; const cuesta = (n) => { R.t += ((n * 9 + 2) * 1e6) / hz; R.e = true; }, w = {
-      begin() { R.e = true; }, setClock(v) { hz = v; }, beginTransmission(d) { dir = d; sale = []; }, write(v, n) { const l = bytesDe(v, n); sale.push(...l); return l.length; },
-      // 0: recibido; 2: nadie contestó en esa dirección
-      endTransmission() { cuesta(1 + sale.length); const p = m.i2c(dir); w.anotar && w.anotar({ dir, sale: sale.slice(), ok: Boolean(p) }); if (!p) return 2; p.c.i2c.recibe(p, sale, m.b, m); return 0; }, requestFrom(d, n) { cuesta(1 + n); const p = m.i2c(d); entra = p ? p.c.i2c.entrega(p, n, m.b, m) : []; w.anotar && w.anotar({ dir: d, entra: entra.slice(), ok: Boolean(p) }); return entra.length; },
-      available: () => entra.length, read: () => (entra.length ? entra.shift() : -1), peek: () => (entra.length ? entra[0] : -1), print(t) { return w.write(t); }, end() {},
-    }; return w;
+    const { R } = m; let dir = 0, sale = [], entra = [], hz = 100000; const cuesta = (n) => { R.t += ((n * 9 + 2) * 1e6) / hz; R.e = true; };
+    // Quién contesta: módulos y otras placas. Si dos comparten dirección, contestan juntos y los datos se mezclan
+    const quienes = (d) => { const p = m.i2c(d), l = p ? [{ recibe: (x) => p.c.i2c.recibe(p, x, m.b, m), entrega: (n) => p.c.i2c.entrega(p, n, m.b, m) }] : []; m.b.micros.forEach((o) => { if (o === m || !o.wire || o.wire.propia !== d || !o.encendida || !m.bus(o)) return; l.push({ recibe: (x) => o.wire.leDan(x), entrega: (n) => o.wire.lePiden(n) }); }); return l; }, anota = (x) => { (m.tramas = m.tramas || []).push({ t: R.t / 1e6, ...x }); if (m.tramas.length > 8) m.tramas.shift(); };
+    const w = {
+      propia: 0, begin(d) { R.e = true; w.propia = d || 0; m.ahora(); [m.d.constantes.SDA, m.d.constantes.SCL].forEach((n) => { const q = m.pines[n]; q.modo = 0; q.nivel = 1; m.aplicar(q); }); }, setClock(v) { hz = v; }, beginTransmission(d) { dir = d; sale = []; }, write(v, n) { const l = bytesDe(v, n); (w.enPedido ? w.pedido : sale).push(...l); return l.length; },
+      // 0: recibido; 2: nadie contestó en esa dirección; 4: el bus no funciona
+      endTransmission() { cuesta(1 + sale.length); const l = quienes(dir), ok = l.length > 0; anota({ dir, datos: sale.slice(), ack: ok, varios: l.length > 1 }); if (!ok) return m.i2cLento ? 4 : 2; l.forEach((q) => q.recibe(sale)); return 0; },
+      requestFrom(d, n) { cuesta(1 + n); const l = quienes(d); entra = []; if (l.length) { const r = l.map((q) => q.entrega(n)); entra = Array.from({ length: n }, (_, i) => r.reduce((a, x) => a & (x[i] ?? 255), 255)); } anota({ dir: d, lee: true, datos: entra.slice(), ack: l.length > 0, varios: l.length > 1 }); return entra.length; },
+      onReceive(f) { w.alRecibir = f; }, onRequest(f) { w.alPedir = f; }, leDan(l) { entra = l.slice(); if (w.alRecibir) m.interrumpe(() => w.alRecibir(l.length)); }, lePiden(n) { w.pedido = []; w.enPedido = true; if (w.alPedir) m.interrumpe(() => w.alPedir()); w.enPedido = false; return w.pedido.slice(0, n); },
+      available: () => entra.length, read: () => (entra.length ? entra.shift() : -1), peek: () => (entra.length ? entra[0] : -1), print(t) { return w.write(t); }, end() { w.propia = 0; },
+    }; m.wire = w; return w;
   }
 
   /* ---------- Pantalla LCD con adaptador I2C ---------- */
@@ -119,7 +125,29 @@ const LibreriasArduino = (() => {
     return { uid, PCD_Init() { m.H.pinMode(ss, 1); m.H.digitalWrite(ss, 1); m.H.pinMode(rst, 1); m.H.digitalWrite(rst, 1); chip(50000); }, PICC_IsNewCardPresent() { const p = chip(2600); if (!p) return false; const c = p.c.cerca(p); return c >= 0 && p.s.dormida !== c; }, PICC_ReadCardSerial() { const p = chip(3000), c = p ? p.c.cerca(p) : -1; if (c < 0) return false; uid.size = 4; uid.sak = 8; uid.uidByte.set(p.c.TARJETAS[c].id); return true; }, PICC_HaltA() { const p = chip(1200); if (p) p.s.dormida = p.c.cerca(p); return 0; }, PCD_StopCrypto1() {}, PCD_DumpVersionToSerial() { m.H.o.Serial.print(chip(500) ? "Firmware Version: 0x92 = v2.0\r\n" : "Firmware Version: 0x0 = (unknown)\r\n"); } };
   }
 
+  /* ---------- Radio nRF24L01, con las funciones de RF24 ---------- */
+
+  function RF24(m, ce, csn) {
+    const { R } = m, chip = (us = 60) => { R.t += us; R.e = true; return m.modulo("nrf24", { CE: ce, CSN: csn, SCK: 13, MOSI: 11, MISO: 12 }); }, cfg = () => { const p = chip(); return p && p.s.cfg ? p.s.cfg : {}; }, dirDe = (d) => (typeof d === "number" ? String(d) : deC(d).slice(0, 5)), espera = function* (us) { R.t += us; while (R.t >= R.h) { yield; if (R.t < R.h) break; } m.ahora(); };
+    // Un destello de transmisión: el módulo pide mucha más corriente, y si su tensión cae demasiado, el paquete sale mal
+    const emite = function* (p, us) { p.s.vmin = 9; p.tx.on = true; m.b.cambio(); yield* espera(us); const v = p.s.vmin; if (p.tx) { p.tx.on = false; m.b.cambio(); } return v > 2.45; };
+    return {
+      begin() { const p = chip(5000); if (!p) return false; p.s.cfg = { canal: 76, vel: 0, nivel: 3, lee: {}, escribe: "", escucha: false, demora: 5, veces: 15, cola: [] }; p.c.nivel(p); return true; }, isChipConnected: () => Boolean(chip()), setPALevel(v) { cfg().nivel = v; const p = chip(); if (p) p.c.nivel(p); }, setDataRate(v) { cfg().vel = v; return true; }, setChannel(v) { cfg().canal = v; }, setRetries(d, n) { const c = cfg(); c.demora = d; c.veces = n; }, setPayloadSize() {}, enableDynamicPayloads() {},
+      openWritingPipe(d) { cfg().escribe = dirDe(d); }, openReadingPipe(n, d) { const c = cfg(); if (c.lee) c.lee[n] = dirDe(d); }, startListening() { cfg().escucha = true; }, stopListening() { cfg().escucha = false; }, flush_rx() { cfg().cola = []; },
+      *write(d, n) {
+        const p = chip(40), c = p && p.s.cfg; if (!c || c.escucha) return false; if (n > 32) { m.avisar(`Un paquete del nRF24L01 lleva hasta 32 bytes, y este tiene ${n}.`); return false; } const { b } = m, bits = [1e6, 2e6, 250e3][c.vel], aire = 130 + ((n + 9) * 8e6) / bits, id = (p.s.id = (p.s.id || 0) + 1); let bien = false, k = 0;
+        for (; k <= c.veces && !bien; k++) {
+          const salio = yield* emite(p, aire), q = salio && b.puestas.find((x) => x !== p && x.tipo === "nrf24" && x.s.cfg && x.s.cfg.escucha && x.c.viva(x) && x.s.cfg.canal === c.canal && x.s.cfg.vel === c.vel && Object.values(x.s.cfg.lee).includes(c.escribe));
+          if (q && q.c.llega(q, b, p)) { if (q.s.visto !== `${p.id}${id}` && q.s.cfg.cola.length < 3) { q.s.visto = `${p.id}${id}`; q.s.cfg.cola.push({ n, t: d.t, v: AYUDA.copia(d.buffer ? d.subarray(0, n) : d.v) }); } const vuelve = yield* emite(q, 130 + 72e6 / bits); bien = vuelve && p.c.llega(p, b, q); } if (!bien) yield* espera(250 * (c.demora + 1));
+        }
+        p.c.cuenta(p, bien, k - 1); return bien;
+      },
+      available() { const p = chip(15); return Boolean(p && p.s.cfg && p.s.cfg.cola.length); }, read(d, n) { const p = chip(50), q = p && p.s.cfg && p.s.cfg.cola.shift(); if (!q) return; if (q.n !== n || (q.t || "") !== (d.t || "")) m.avisar("Lo que se envía y lo que se lee no tienen la misma forma: el struct tiene que ser igual en las dos placas."); if (d.buffer) d.set(q.v.buffer ? q.v.subarray(0, d.length) : []); else if (d.v && typeof d.v === "object") { if (q.v && typeof q.v === "object") Object.keys(d.v).forEach((k) => { if (q.v[k] !== undefined) d.v[k] = q.v[k]; }); } else if (typeof q.v !== "object") d.v = q.v; },
+    };
+  }
+
   const LISTA = [
+    { cabecera: "RF24.h", necesita: ["SPI.h"], pasiva: true, constantes: { RF24_PA_MIN: 0, RF24_PA_LOW: 1, RF24_PA_HIGH: 2, RF24_PA_MAX: 3, RF24_1MBPS: 0, RF24_2MBPS: 1, RF24_250KBPS: 2 }, clases: { RF24: { ram: 48, metodos: { begin: "bool", isChipConnected: "bool", setPALevel: "void", setDataRate: "bool", setChannel: "void", setRetries: "void", setPayloadSize: "void", enableDynamicPayloads: "void", openWritingPipe: "void", openReadingPipe: "void", startListening: "void", stopListening: "void", flush_rx: "void", write: "bool*", available: "bool", read: "void" } } }, hace: { RF24 } },
     { cabecera: "MFRC522.h", necesita: ["SPI.h"], pasiva: true, clases: { Uid: { ram: 0, campos: { size: "byte", uidByte: "byte[10]", sak: "byte" }, metodos: {} }, MFRC522: { ram: 14, campos: { uid: "Uid" }, metodos: { PCD_Init: "void", PICC_IsNewCardPresent: "bool", PICC_ReadCardSerial: "bool", PICC_HaltA: "byte", PCD_StopCrypto1: "void", PCD_DumpVersionToSerial: "void" } } }, hace: { MFRC522, Uid: () => ({ size: 0, uidByte: new Uint8Array(10), sak: 0 }) } },
     { cabecera: "SPI.h", pasiva: true, clases: { SPIClass: { ram: 0, metodos: { begin: "void", end: "void", setClockDivider: "void", transfer: "byte" } } }, objetos: { SPI: "SPIClass" }, instala(H, m) { H.o.SPI = { begin() { m.R.e = true; [10, 11, 13].forEach((n) => { if (m.pines[n].modo !== 1) H.pinMode(n, 1); }); }, end() {}, setClockDivider() {}, transfer: () => 0 }; } },
     { cabecera: "SD.h", necesita: ["SPI.h"], pasiva: true, ram: 760, constantes: { FILE_READ: 1, FILE_WRITE: 23 }, clases: { SDClass: { ram: 0, metodos: { begin: "bool", exists: "bool", remove: "bool", open: "File" } }, File: { ram: 27, imprime: true, metodos: { available: "int", read: "int", peek: "int", write: "unsigned int", close: "void", flush: "void", size: "unsigned long", position: "unsigned long", seek: "bool", name: "const char*" } } }, objetos: { SD: "SDClass" }, hace: { File: () => ({ listo: () => false }) }, instala(H, m) { H.o.SD = SD(m); } },

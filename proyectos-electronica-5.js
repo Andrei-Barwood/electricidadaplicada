@@ -472,6 +472,210 @@ void loop() {
         { t: "Conecta el pin 11 directo a RXD, sin divisor.", hace: (b) => { b.quitarCable(b.cables.find((w) => w.a === "a9")); b.quitarCable(b.cables.find((w) => w.a === "u1.11")); return b.unir("u1.11", "m1.RXD", "violeta"); } },
       ],
     },
+    {
+      n: 45, id: "nrf24", t: "Enlace nRF24L01", placa: 400,
+      o: "Une dos placas por radio, y decide qué pasa cuando se corta el enlace.",
+      partes: [["u1", "uno", { rotulo: "Emisor", r3: 15 }], ["u2", "uno", { rotulo: "Receptor", r3: 15 }], ["n1", "nrf24", {}], ["n2", "nrf24", {}], ["f1", "fuente", { volt: 5, max: 2 }], ["m1", "servo", {}], ["a1", "aire", { dist: 5 }], ["c1", "electrolitico", { f: 47e-6 }], ["c2", "electrolitico", { f: 47e-6 }], ["p1", "potenciometro", { ohm: 10e3, pos: 0.3, rotulo: "Ángulo" }]],
+      montaje: { c1: "d3 d4", c2: "d22 d23", p1: "c10" },
+      cables: [["u1.3V3", "a3", "naranjo"], ["u1.GND", "a4", "negro"], ["n1.VCC", "b3", "naranjo"], ["n1.GND", "b4", "negro"], ["n1.CE", "u1.9", "blanco"], ["n1.CSN", "u1.10", "verde"], ["n1.SCK", "u1.13", "amarillo"], ["n1.MOSI", "u1.11", "azul"], ["n1.MISO", "u1.12", "violeta"], ["u1.GND2", "a10", "negro"], ["u1.A0", "a12", "naranjo"], ["u1.5V", "a14", "rojo"], ["u2.3V3", "a22", "naranjo"], ["u2.GND", "a23", "negro"], ["n2.VCC", "b22", "naranjo"], ["n2.GND", "b23", "negro"], ["n2.CE", "u2.9", "blanco"], ["n2.CSN", "u2.10", "verde"], ["n2.SCK", "u2.13", "amarillo"], ["n2.MOSI", "u2.11", "azul"], ["n2.MISO", "u2.12", "violeta"], ["f1.+", "m1.+", "rojo"], ["f1.-", "u2.GND2", "negro"], ["m1.-", "u2.GND3", "negro"], ["m1.S", "u2.6", "amarillo"]],
+      sketches: {
+        u1: `// Emisor: manda el ángulo del potenciómetro, 25 veces por segundo
+#include <SPI.h>
+#include <RF24.h>
+
+struct Paquete {                   // igual en las dos placas
+  int angulo;
+  unsigned long numero;
+};
+
+RF24 radio(9, 10);                 // CE y CSN
+const byte DIRECCION[6] = "NODO1";
+Paquete datos;
+unsigned int buenos = 0, malos = 0;
+
+void setup() {
+  radio.begin();
+  radio.setChannel(76);
+  radio.setDataRate(RF24_250KBPS); // más lento, pero llega más lejos
+  radio.setPALevel(RF24_PA_MAX);
+  radio.setRetries(3, 10);         // insiste hasta 10 veces
+  radio.openWritingPipe(DIRECCION);
+  radio.stopListening();
+}
+
+void loop() {
+  datos.angulo = map(analogRead(A0), 0, 1023, 0, 180);
+  datos.numero++;
+  if (radio.write(&datos, sizeof(datos))) buenos++;   // true: el otro confirmó
+  else malos++;
+  delay(40);
+}
+`,
+        u2: `// Receptor: mueve el servo, y si pierde el enlace lo lleva a una posición segura
+#include <SPI.h>
+#include <RF24.h>
+#include <Servo.h>
+
+struct Paquete {                   // igual en las dos placas
+  int angulo;
+  unsigned long numero;
+};
+
+RF24 radio(9, 10);
+const byte DIRECCION[6] = "NODO1";
+const int SEGURA = 90;             // aquí se queda si nadie le habla
+const unsigned long PLAZO = 500;
+Servo servo;
+unsigned long ultimo = 0;
+bool enlace = false;
+
+void setup() {
+  servo.attach(6);
+  servo.write(SEGURA);
+  radio.begin();
+  radio.setChannel(76);
+  radio.setDataRate(RF24_250KBPS);
+  radio.setPALevel(RF24_PA_MAX);
+  radio.openReadingPipe(1, DIRECCION);
+  radio.startListening();
+}
+
+void loop() {
+  if (radio.available()) {
+    Paquete datos;
+    radio.read(&datos, sizeof(datos));
+    servo.write(constrain(datos.angulo, 0, 180));   // nunca confíes en lo que llega
+    ultimo = millis();
+    enlace = true;
+  }
+  if (enlace && millis() - ultimo > PLAZO) {
+    servo.write(SEGURA);
+    enlace = false;
+  }
+}
+`,
+      },
+      acciones: [{ t: "Encender o apagar un WiFi vecino", dice: "Cambió la interferencia en el canal 76.", hace: (b) => { const { o } = b.parte("a1"); o.wifi = !o.wifi; } }],
+      dato(b) { const { s } = b.parte("n1"), e = micro(b, "u2").ver("enlace"); return s.hist ? `Se confirma el ${coma(s.tasa * 100)} % de los paquetes, con ${coma(s.reint, 1)} reintentos cada uno. El receptor ${e ? "sigue al potenciómetro" : "está en posición segura"}` : ""; },
+      mide(b) { const { s } = b.parte("n1"), pos = b.parte("p1").o.pos, meta = pos * 180, ang = b.parte("m1").s.ang, d = b.parte("a1").o.dist, cerca = Math.abs(ang - meta) < 7, h = estable(b, "ang", Math.round(ang)) > 0.15; if (!corre(b) || !corre(b, "u2") || !s.hist) return; if (cerca && h && pos < 0.35) vio(b, "baja"); if (cerca && h && pos > 0.65) vio(b, "alta"); if (s.hist.length >= 25 && s.tasa >= 0.95) vio(b, "conf"); if (d >= 100 && Math.abs(ang - 90) < 3 && Math.abs(meta - 90) > 20 && h) vio(b, "segura"); if (visto(b, "segura") && d < 30 && cerca && h) vio(b, "vuelve"); },
+      revision: [
+        { t: "El servo sigue al potenciómetro de la otra placa", ve: (b) => visto(b, "baja", "alta") },
+        { t: "Se confirma el 95 % de los paquetes, o más", ve: (b) => visto(b, "conf"), d: (b) => (b.parte("n1").s.hist ? `${coma(b.parte("n1").s.tasa * 100)} %` : "") },
+        { t: "Al alejarla se pierde el enlace, y el servo va a la posición segura", ve: (b) => visto(b, "segura") },
+        { t: "Al volver, retoma solo", ve: (b) => visto(b, "vuelve") },
+      ],
+      guion(b) { b.mover("p1", 0.2); b.avanzar(1100); b.mover("p1", 0.9); b.avanzar(1100); b.mover("a1", 160); b.avanzar(1300); b.mover("a1", 5); b.avanzar(900); },
+      onda: { titulo: "Alimentación de la radio al transmitir", ventana: 0.008, rango: [2, 3.6], u: "V", disparo: { nivel: 2.95, flanco: -1, antes: 0.15 }, canales: [{ t: "VCC del emisor", v: (b) => (b.v("n1.VCC", "n1.GND") ?? 0) }], marcas: [{ y: 2.45, t: "mínimo para que salga bien" }] },
+      ideas: [
+        "La radio confirma cada paquete sola. Si no llega la confirmación, insiste. write() devuelve false recién cuando se le acaban los intentos.",
+        "Al transmitir a máxima potencia, la corriente sube de golpe durante medio milisegundo. El condensador la entrega de cerca. Sin él, la tensión cae y el paquete sale dañado.",
+        "Las dos placas tienen que coincidir en canal, velocidad y dirección. Con una sola diferencia no se oyen, y no aparece ningún error.",
+        "Más lento llega más lejos. A 250 kbps el receptor entiende señales diez veces más débiles que a 2 Mbps.",
+        "Decide siempre qué hace el equipo cuando nadie le habla. Un portón o un auto que sigue con la última orden es un peligro.",
+        "Qué canales y qué potencia se pueden usar en Chile se confirma en la norma vigente de SUBTEL.",
+      ],
+      prueba: [
+        { t: "Quita el condensador del emisor y mira la caída de tensión en el osciloscopio.", hace: (b) => { b.quitarParte("c1"); } },
+        { t: "Enciende un WiFi en el mismo canal. Suben los reintentos, pero casi todo llega igual.", hace: (b) => { b.parte("a1").o.wifi = true; } },
+        { t: "Cambia el canal solo en el emisor. Quedan incomunicados.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("setChannel(76)", "setChannel(40)")); } },
+      ],
+    },
+    {
+      n: 46, id: "i2c-dos", t: "Dos Arduinos por I2C", placa: 400,
+      o: "Haz que un Arduino le pida datos a otro, y mira cada bit de la conversación.",
+      partes: [["u1", "uno", { rotulo: "Maestro" }], ["u2", "uno", { rotulo: "Esclavo" }], ["k1", "ds3231", { fecha: "2026-12-28T10:00:00Z" }], ["r1", "resistencia", { ohm: 4700 }], ["r2", "resistencia", { ohm: 4700 }], ["p1", "potenciometro", { ohm: 10e3, pos: 0.4, rotulo: "Sensor del esclavo" }], ["d1", "led", { color: "azul" }], ["r3", "resistencia", { ohm: 220 }]],
+      montaje: { r1: "b10 B+8", r2: "b15 B+12", p1: "c20", d1: "d27 d28", r3: "a28 B-23" },
+      cables: [["u1.5V", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["u2.GND", "B-2", "negro"], ["u1.A4", "a10", "verde"], ["u2.A4", "c10", "verde"], ["u1.A5", "a15", "amarillo"], ["u2.A5", "c15", "amarillo"], ["a20", "B-16", "negro"], ["u2.A0", "a22", "naranjo"], ["u2.5V", "a24", "rojo"], ["u2.9", "a27", "azul"]],
+      sketches: {
+        u1: `// Maestro: pide la lectura del esclavo 8 y le manda el brillo de su LED
+#include <Wire.h>
+
+const byte ESCLAVO = 8;
+int lectura = 0;
+byte error = 0;
+
+void setup() {
+  Wire.begin();                          // sin dirección: maestro
+  Serial.begin(9600);
+}
+
+void loop() {
+  if (Wire.requestFrom(ESCLAVO, 2) == 2) {   // un int viaja en dos bytes
+    byte alto = Wire.read();
+    byte bajo = Wire.read();
+    lectura = alto << 8 | bajo;
+  }
+
+  Wire.beginTransmission(ESCLAVO);
+  Wire.write(255 - lectura / 4);         // al revés: más lectura, menos luz
+  error = Wire.endTransmission();
+  if (error == 2) Serial.println("Nadie contesta en esa dirección");
+  else if (error != 0) Serial.println("El bus no responde");
+  delay(100);
+}
+`,
+        u2: `// Esclavo en la dirección 8: entrega una lectura y recibe el brillo
+#include <Wire.h>
+
+const int LED = 9;
+volatile int lectura = 0;
+volatile byte brillo = 0;
+
+void alPedir() {                         // el maestro quiere datos
+  Wire.write(highByte(lectura));         // primero el alto, como acordaron
+  Wire.write(lowByte(lectura));
+}
+
+void alRecibir(int cuantos) {            // el maestro mandó algo
+  if (Wire.available()) brillo = Wire.read();
+}
+
+void setup() {
+  pinMode(LED, OUTPUT);
+  Wire.begin(8);                         // con dirección: esclavo
+  Wire.onRequest(alPedir);
+  Wire.onReceive(alRecibir);
+}
+
+void loop() {
+  int v = analogRead(A0);
+  noInterrupts();                        // que nadie lea el int a medio cambiar
+  lectura = v;
+  interrupts();
+  analogWrite(LED, brillo);
+  delay(5);
+}
+`,
+      },
+      trama: {
+        titulo: "Lo que viaja por SDA",
+        de(b) {
+          const l = (micro(b).tramas || []).slice(-2); if (!l.length) return null; const bits = (v, n = 8) => v.toString(2).padStart(n, "0"), x = (v) => `0x${v.toString(16).toUpperCase().padStart(2, "0")}`; l.sort((p, q) => Number(Boolean(q.lee)) - Number(Boolean(p.lee)));
+          return { bloques: l.flatMap((q) => [{ t: "Inicio", d: "SDA baja con SCL alto", k: "marca" }, { t: x(q.dir), d: `dirección, ${q.lee ? "leer" : "escribir"}`, k: "dir", bits: `${bits(q.dir, 7)} ${q.lee ? 1 : 0}` }, q.ack ? { t: "ACK", d: q.varios ? "contestan dos" : "el esclavo contesta", k: q.varios ? "error" : "ack", bits: "0" } : { t: "NACK", d: "nadie contesta", k: "error", bits: "1" }, ...(q.ack ? q.datos.flatMap((v, i) => [{ t: x(v), d: q.lee ? (i ? "byte bajo" : "byte alto") : "brillo", bits: bits(v) }, { t: q.lee && i === q.datos.length - 1 ? "NACK" : "ACK", d: q.lee ? (i === q.datos.length - 1 ? "el maestro: no más" : "el maestro recibió") : "el esclavo recibió", k: "ack", bits: q.lee && i === q.datos.length - 1 ? "1" : "0" }]) : []), { t: "Parada", d: "SDA sube con SCL alto", k: "marca" }]), nota: l[0].lee && l[0].ack && l[0].datos.length === 2 ? `${x(l[0].datos[0])} · 256 + ${x(l[0].datos[1])} = ${l[0].datos[0] * 256 + l[0].datos[1]}` : "" };
+        },
+      },
+      dato: (b) => `El esclavo mide ${coma(b.parte("p1").o.pos * 1023)} y el maestro tiene ${micro(b).ver("lectura") ?? 0}. Último resultado: ${["bien", "", "nadie contestó", "", "el bus no funciona"][micro(b).ver("error") || 0]}`,
+      mide(b) { const m = micro(b), pos = b.parte("p1").o.pos, l = m.ver("lectura"), i = b.parte("d1").s.medio || 0, on = corre(b, "u2"); if (!corre(b)) return; if (on && Math.abs(l - pos * 1023) < 5 && m.ver("error") === 0) { if (pos < 0.2 && l > 40 && i > 0.005) anota(b, "baja"); if (pos > 0.8 && i < 0.003) anota(b, "alta"); if (anotado(b, "ausente")) anota(b, "vuelve"); } if (!on && m.ver("error") === 2) anota(b, "ausente"); },
+      revision: [
+        { t: "El maestro recibe entera la lectura del esclavo, un int de dos bytes", ve: (b) => anotado(b, "baja", "alta"), d: (b) => String(micro(b).ver("lectura") ?? "") },
+        { t: "El LED del esclavo obedece el brillo que manda el maestro", ve: (b) => anotado(b, "baja", "alta") },
+        { t: "Si el esclavo se apaga, el maestro lo sabe: error 2", ve: (b) => anotado(b, "ausente") },
+        { t: "Al volver, siguen conversando", ve: (b) => anotado(b, "vuelve") },
+      ],
+      guion(b) { b.mover("p1", 0.08); b.avanzar(900); b.mover("p1", 0.95); b.avanzar(900); b.mover("u2", true); b.avanzar(500); b.mover("u2", false); b.avanzar(800); },
+      ideas: [
+        "En el bus manda el maestro. Pone el reloj, dice a quién le habla y si quiere leer o escribir. El esclavo solo contesta.",
+        "Nadie empuja las líneas hacia arriba: las placas solo las bajan. Subirlas es tarea de las resistencias de 4,7 kΩ. Por eso puede haber muchos equipos en los mismos dos cables.",
+        "Después de cada byte, quien recibe baja SDA un instante. Es el ACK. Si nadie la baja, no hay nadie en esa dirección.",
+        "Un int tiene dos bytes y el bus lleva de a uno. Las dos placas deben acordar cuál va primero; si no, 300 se lee como 11265.",
+        "Las tierras van unidas. Sin esa referencia común, un nivel bajo de una placa no es bajo para la otra.",
+      ],
+      prueba: [
+        { t: "Quita las dos resistencias de 4,7 kΩ. Las líneas suben muy lento y el bus falla.", hace: (b) => { b.quitarParte("r1"); b.quitarParte("r2"); } },
+        { t: "Cambia el orden de los bytes en el esclavo. El número llega, pero sin sentido.", hace: (b) => { micro(b, "u2").cargar(b.sketch("u2").replace("Wire.write(highByte(lectura));         // primero el alto, como acordaron\n  Wire.write(lowByte(lectura));", "Wire.write(lowByte(lectura));\n  Wire.write(highByte(lectura));")); } },
+        { t: "Pon al esclavo en 0x68 y conecta también el reloj, que usa esa dirección. Contestan los dos y los datos se mezclan.", hace: (b) => { [["k1.VCC", "B+3", "rojo"], ["k1.GND", "B-3", "negro"], ["k1.SDA", "d10", "verde"], ["k1.SCL", "d15", "amarillo"]].forEach((w) => b.unir(...w)); micro(b).cargar(b.sketch("u1").replace("ESCLAVO = 8", "ESCLAVO = 0x68")); micro(b, "u2").cargar(b.sketch("u2").replace("Wire.begin(8)", "Wire.begin(0x68)")); } },
+      ],
+    },
   ];
 })();
 if (typeof module !== "undefined") module.exports = ProyectosElectronica5;

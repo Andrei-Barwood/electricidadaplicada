@@ -132,6 +132,8 @@ const Electronica3D = (() => {
     rfid(p, m) { return MODELOS.modulo(p, m, "#2d3040"); },
     hc05(p, m) { return MODELOS.modulo(p, m, "#1f4f9e", [[10.2, 6, 11.1, 4, "verde"]], 0.5); },
     telefono(p, m) { return MODELOS.modulo(p, m, "#12131c"); },
+    nrf24(p, m) { return MODELOS.modulo(p, m, "#17181d"); },
+    aire(p, m) { const { k } = m, r = MODELOS.modulo(p, m, "#2d3040"), antena = (x) => k.grupo(k.cilindro(k.M.blanco, 0.25, 6, x, 4, 6.4), k.esfera(k.M.rojo, 0.5, x, 7.2, 6.4)), a = antena(3), z = antena(0), viva = r.vivo; r.grupo.add(a, z); return { grupo: r.grupo, vivo(q, dt) { viva(q, dt); const x = 5.6 + (q.o.dist / 200) * 24; if (z.position.x === x) return false; z.position.x = x; return true; } }; },
   };
 
   /* ---------- Escena ---------- */

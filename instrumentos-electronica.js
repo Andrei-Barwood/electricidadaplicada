@@ -51,5 +51,11 @@ const InstrumentosElectronica = (() => {
     } };
   }
 
-  return { crear, osciloscopio, TEMA };
+  // Una trama partida en sus campos: qué es cada uno, su valor y sus bits. de(b) devuelve { bloques: [{ t, d, k, bits }], nota }
+  function trama(caja, q) {
+    const h = document.createElement("h3"), l = document.createElement("ol"), nota = document.createElement("p"), x = document.createElement("button"); let clave = "", quieta = false; h.textContent = q.titulo; l.className = "trama"; nota.className = "dato"; x.type = "button"; x.className = "button secondary"; x.textContent = "Detener"; x.addEventListener("click", () => { quieta = !quieta; x.textContent = quieta ? "Seguir" : "Detener"; x.setAttribute("aria-pressed", String(quieta)); }); caja.append(h, l, nota, x);
+    return { latir(b) { if (quieta) return; const r = q.de(b); if (!r) return; const k = JSON.stringify(r); if (k === clave) return; clave = k; l.replaceChildren(...r.bloques.map((c) => { const e = document.createElement("li"), t = document.createElement("strong"), d = document.createElement("span"); e.dataset.k = c.k || "dato"; t.textContent = c.t; d.textContent = c.d || ""; e.append(t, d); if (c.bits) { const s = document.createElement("code"); s.textContent = c.bits; e.append(s); } return e; })); nota.textContent = r.nota || ""; } };
+  }
+
+  return { crear, osciloscopio, trama, TEMA };
 })();
