@@ -24,7 +24,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 4. Pulsador con pull-up y pull-down | Dejar una entrada lógica siempre definida. |
 | [x] | 5. Carga y descarga RC | Ver la constante de tiempo τ = RC. |
 | [x] | 6. Transistor NPN como interruptor | Distinguir corte, zona activa y saturación. |
-| [ ] | 7. Interruptor crepuscular | Mandar una carga con un sensor de luz, sin programa. |
+| [x] | 7. Interruptor crepuscular | Mandar una carga con un sensor de luz, sin programa. |
 | [ ] | 8. 555 astable | Generar una oscilación y calcular su frecuencia. |
 | [ ] | 9. 555 monoestable | Obtener un pulso de duración fija. |
 | [ ] | 10. Semisumador con compuertas | Pasar de una tabla de verdad a un circuito. |
@@ -2374,3 +2374,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 4 | Pulsador de cuatro patas y sonda lógica que distingue una entrada al aire | Nada |
 | 5 | Condensador con polaridad, osciloscopio y tiempo acelerado | Nada |
 | 6 | Transistor con sus tres zonas y curva de colector contra base | Nada |
+| 7 | LDR, mando de luz ambiente en 2D y 3D, y curva de encendido | Nada |

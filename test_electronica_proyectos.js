@@ -46,6 +46,10 @@ const PROPIAS = {
     b = experimento(p, 0); m = b.parte("q1").m; assert.strictEqual(m.zona, "activa"); entre(m.i, 0.0015, 0.0025, "activa"); b = experimento(p, 1); dice(b, /cambiados/); entre(b.i("d1"), 1e-4, 0.004, "al revés casi no amplifica"); b = experimento(p, 2); b.mover("s1", true); b.avanzar(500); dice(b, /2N2222 se quemó/);
     const [c] = p.curva.series(armado(p)); entre(c.pts[3][1] / c.pts[3][0], 0.19, 0.22, "pendiente de la zona activa");
   },
+  7(p) {
+    let b = armado(p); b.ambientar("lux", 1000); b.avanzar(50); assert(b.i("d1") < 1e-6, "de día"); b.ambientar("lux", 1); b.avanzar(50); entre(b.i("d1"), 0.01, 0.014, "de noche"); const umbral = (pos) => { const q = armado(p); q.mover("p1", pos); for (let l = 4; l > 0; l -= 0.02) { q.ambientar("lux", 10 ** l); q.avanzar(1); if (q.i("d1") > 0.005) return 10 ** l; } return 0; };
+    const a = umbral(0.1), c = umbral(0.5), d = umbral(0.9); assert(a < c && c < d, `umbrales ${a} ${c} ${d}`); entre(c, 40, 110, "umbral al medio"); b = experimento(p, 0); entre(b.i("d1"), 0.0005, 0.0118, "zona intermedia"); b = experimento(p, 1); assert(b.i("d1") > 0.01, "invertido, de día"); b.ambientar("lux", 1); b.avanzar(50); assert(b.i("d1") < 1e-3, "invertido, de noche"); b = armado(p); b.mover("p1", 1); b.ambientar("lux", 1); b.avanzar(2000); assert.strictEqual(b.fallas().length, 0, "en el tope no se daña nada");
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

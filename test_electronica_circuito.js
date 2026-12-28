@@ -25,6 +25,9 @@ caso("RL y RLC", () => {
   const c = new Circuito(2); c.V(1, 0, 10, 1); const l = c.L(1, 0, 0.1, { r: 9, escala: 1 }); while (c.t < 0.01) c.paso(Math.min(1e-4, 0.01 - c.t)); cerca(l.i, 1 - Math.exp(-1), 0.02, "RL en τ");
   const r = new Circuito(2); r.C(1, 0, 1e-6, { v0: 5 }); r.L(1, 0, 1e-3, { r: 0.5 }); let cruces = 0, antes = 5, ini = 0, fin = 0; while (r.t < 2e-3) { r.paso(5e-7); if (antes > 0 && r.x[1] <= 0) { cruces++; if (cruces === 1) ini = r.t; fin = r.t; } antes = r.x[1]; } cerca((cruces - 1) / (fin - ini), 1 / (2 * Math.PI * Math.sqrt(1e-9)), 0.01, "resonancia");
 });
+caso("converge en cualquier salto", () => { // un transistor con un LED en el colector, de cualquier punto a cualquier otro
+  const c = new Circuito(7); c.V(1, 0, 5); const a = c.R(1, 2, 26e3), l = c.R(2, 0, 1e3), r = c.R(1, 3, 150); c.D(3, 4, { ...ROJO, is: ROJO.is * 1e-10 }); const q = c.Q(4, 2, 0); c.R(5, 6, 1); let malos = 0; const v = [80, 600, 2e3, 3.4e3, 3.8e3, 4.2e3, 5e3, 9e3, 3e4, 1e6]; [1e3, 11e3, 26e3, 5e4].forEach((ra) => v.forEach((x) => v.forEach((y) => { a.ohm = ra; l.ohm = x; c.resolver(); l.ohm = y; c.resolver(); if (!c.converge || Math.abs(q.ic + q.ib - q.ib - r.i) > 1e-6) malos++; }))); assert.strictEqual(malos, 0, `${malos} sin converger`);
+});
 caso("nodo al aire", () => { const c = new Circuito(4); c.V(1, 0, 5); c.R(1, 2, 10e3); c.S(3, 0); c.resolver(); assert(c.impedancia(2) < 2e4); assert(c.impedancia(3) > 1e8); });
 caso("velocidad", () => { const c = new Circuito(30); c.V(1, 0, 5); for (let i = 2; i < 30; i += 2) { c.R(1, i, 220); if (i + 1 < 30) { c.D(i, i + 1, ROJO); c.S(i + 1, 0, true); } } const t = process.hrtime.bigint(); for (let i = 0; i < 1000; i++) { c.elementos[3].on = i % 2 === 0; c.resolver(); } const ms = Number(process.hrtime.bigint() - t) / 1e6; assert(ms < 1500, `${ms} ms`); console.log(`  1000 soluciones de 30 nodos: ${ms.toFixed(0)} ms`); });
 console.log(`Motor de circuitos: ${n} casos correctos.`);

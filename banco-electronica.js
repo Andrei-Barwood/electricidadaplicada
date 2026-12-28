@@ -118,7 +118,7 @@ const BancoElectronica = (() => {
     /* Mandos de la persona */
 
     mover(id, valor) { const p = this.partes.get(id), { clave } = p.c.mando; p.o[clave] = valor; if (!p.puesta) return; if (p.c.ajustar && !this.sucio) { p.c.ajustar(p, this); this.pendiente = true; } else this.sucio = true; }
-    ambientar(k, v) { this.ambiente[k] = v; this.puestas.forEach((p) => { if (p.c.ajustar && p.c.siente === k) p.c.ajustar(p, this); }); this.pendiente = true; }
+    ambientar(k, v) { this.ambiente[k] = v; if (this.sucio) return; this.puestas.forEach((p) => { if (p.c.ajustar && p.c.siente === k) p.c.ajustar(p, this); }); this.pendiente = true; }
     cambiarValor(id, clave, v) { const p = this.partes.get(id); p.o[clave] = v; p.dano = null; p.s = {}; this.rearmar(); }
 
     /* Medidas */

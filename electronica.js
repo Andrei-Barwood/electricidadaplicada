@@ -90,7 +90,7 @@ const Laboratorio = (() => {
   function puntosDe(p) { if (p.c.mesa) return app.lugares.get(p.id); return p.c.patas.map((k) => app.b.placa.agujeros.get(p.agujeros[k])); }
   const estadoDe = (p) => `${D.ESTADO[p.tipo] ? D.ESTADO[p.tipo](p, app.b) : ""}|${p.dano ? 1 : 0}`;
   function pintarPlano() {
-    const { b } = app; svg.innerHTML = `<defs>${D.DEFS}</defs><g class="placa">${D.placa(b.placa)}</g><g class="uniones"></g><g class="tiras"></g><g class="partes"></g><g class="cables"></g><g class="encima"></g>`;
+    const { b } = app; svg.innerHTML = `<defs>${D.DEFS}</defs><g class="placa">${D.placa(b.placa)}</g><rect class="penumbra" x="-50" y="-50" width="200" height="200" fill="#0b0c18" opacity="0"/><g class="uniones"></g><g class="tiras"></g><g class="partes"></g><g class="cables"></g><g class="encima"></g>`;
     svg.querySelector(".uniones").innerHTML = $("por-dentro").getAttribute("aria-pressed") === "true" ? D.uniones(b.placa) : ""; const g = svg.querySelector(".partes");
     // Lo de mesa y lo bajo primero; lo alto, encima
     b.puestas.slice().sort((p, q) => (p.c.alto || 0) - (q.c.alto || 0)).forEach((p) => { const n = document.createElementNS("http://www.w3.org/2000/svg", "g"); n.setAttribute("class", "parte"); n.dataset.parte = p.id; n.innerHTML = D.DIBUJOS[p.tipo](p, puntosDe(p), b); n._estado = estadoDe(p); g.append(n); });
@@ -169,6 +169,7 @@ const Laboratorio = (() => {
     // Si el equipo no alcanza, avanza lo que puede y lo dice
     const meta = b.t + dt * app.ritmo, tope = performance.now() + 14; while (b.t < meta - 1e-9 && performance.now() < tope) b.hasta(Math.min(meta, b.t + 0.002)); if (b.t < meta) ritmo += ((1 - (meta - b.t) / dt / app.ritmo) - ritmo) * 0.1; else ritmo += (1 - ritmo) * 0.1;
     if (!app.vista3d || !app.vista3d.activa) svg.querySelectorAll(".partes > g").forEach((n) => { const p = b.parte(n.dataset.parte), e = estadoDe(p); if (e !== n._estado) { n._estado = e; n.innerHTML = D.DIBUJOS[p.tipo](p, puntosDe(p), b); } });
+    if ((app.p.controles || []).includes("lux")) svg.querySelector(".penumbra").setAttribute("opacity", D.penumbra(b.ambiente.lux));
     if (ahora - ultimoTexto > 160) { ultimoTexto = ahora; pintarTextos(); refrescarFicha(); pintarInstrumentos(); if (app.modo === "medir") medir(); correr(); $("ritmo").hidden = ritmo > 0.9; if (ritmo <= 0.9) $("ritmo").textContent = `Va a ${Math.round(ritmo * 100)} % de la velocidad real`; }
     if (app.vista3d && app.vista3d.activa) app.vista3d.cuadro(dt);
   }

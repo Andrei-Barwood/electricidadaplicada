@@ -27,6 +27,9 @@ const CalculoCircuito = (() => {
     const i = ui, g = ug; directa(-v - vz + 0.6, 1e-12, 0.03, rs || 0.5); ui = i - ui; ug += g; // ruptura inversa
   }
 
+  // En directa, la tensión de una unión no salta: avanza según su logaritmo. Es el recorte clásico de SPICE
+  function recortar(v, antes, is, nvt) { const critica = nvt * Math.log(nvt / (1.414 * is)); if (v <= critica || Math.abs(v - antes) <= 2 * nvt) return v; if (antes <= 0) return nvt * Math.log(Math.max(v / nvt, 1.01)); const k = 1 + (v - antes) / nvt; return k > 0 ? antes + nvt * Math.log(k) : critica; }
+
   /* ---------- Elementos ---------- */
 
   // Cada sellar() suma el elemento a la matriz G y al vector de corrientes z, en torno al punto x.
@@ -64,7 +67,7 @@ const CalculoCircuito = (() => {
     },
     D: {
       noLineal: true,
-      sellar(c, e) { const x = c.x[e.a] - c.x[e.b]; union(x, e.is, e.n * VT, e.rs, e.vz); par(c, e.a, e.b, ug, ui - ug * x); },
+      sellar(c, e) { const nvt = e.n * VT, v = c.x[e.a] - c.x[e.b], x = (e.vj = recortar(v, e.vj || 0, e.is, nvt)); if (x !== v) c.recortado = true; union(x, e.is, e.n * VT, e.rs, e.vz); par(c, e.a, e.b, ug, ui - ug * x); },
       medir(e) { union(e.v, e.is, e.n * VT, e.rs, e.vz); e.i = ui; },
     },
     // Transistor bipolar, modelo de transporte de Ebers-Moll con efecto Early. s = 1 en NPN y −1 en PNP
@@ -75,7 +78,7 @@ const CalculoCircuito = (() => {
         e.ic = t * k - ibc; e.ib = ibe + ibc; e.d = [k * e.bf * gbe, -k * e.br * gbc - gbc - (activa ? t / e.va : 0), gbe, gbc]; // dic/dvbe, dic/dvbc, dib/dvbe, dib/dvbc
       },
       sellar(c, e) {
-        const { a: C, b: B, c: E, s } = e, x = c.x, vbe = s * (x[B] - x[E]), vbc = s * (x[B] - x[C]); this.calcular(e, vbe, vbc); const [cbe, cbc, bbe, bbc] = e.d;
+        const { a: C, b: B, c: E, s } = e, x = c.x, v1 = s * (x[B] - x[E]), v2 = s * (x[B] - x[C]), vbe = (e.v1 = recortar(v1, e.v1 || 0, e.is / e.bf, VT)), vbc = (e.v2 = recortar(v2, e.v2 || 0, e.is / e.br, VT)); if (vbe !== v1 || vbc !== v2) c.recortado = true; this.calcular(e, vbe, vbc); const [cbe, cbc, bbe, bbc] = e.d;
         transf(c, C, E, B, E, cbe); transf(c, C, E, B, C, cbc); transf(c, B, E, B, E, bbe); transf(c, B, E, B, C, bbc);
         const ic = s * e.ic - cbe * s * vbe - cbc * s * vbc, ib = s * e.ib - bbe * s * vbe - bbc * s * vbc; if (C) c.z[C] -= ic; if (B) c.z[B] -= ib; if (E) c.z[E] += ic + ib;
       },
@@ -134,12 +137,12 @@ const CalculoCircuito = (() => {
       const hay = this.noLineales.length; if (hay) { G0.set(G); z0.set(z); }
       this.converge = !hay;
       for (let k = 0; k < 120; k++) {
-        if (k) { G.set(G0); z.set(z0); } for (const e of this.noLineales) e.clase.sellar(this, e, dt);
+        this.recortado = false; if (k) { G.set(G0); z.set(z0); } for (const e of this.noLineales) e.clase.sellar(this, e, dt);
         this.factorizar(); this.despejar(z, y);
         let d = 0; for (let i = 1; i < n; i++) d = Math.max(d, Math.abs(y[i] - x[i]));
-        // Pasos grandes se recortan; si tarda en converger, avanza a medias
-        const f = !hay ? 1 : (d > 3 ? 3 / d : 1) * (k > 40 ? 0.5 : 1); for (let i = 1; i < n; i++) x[i] += f * (y[i] - x[i]);
-        if (!hay) break; if (d < 1e-7) { this.converge = true; break; }
+        // Cada nodo recorta su propio paso: frenar a todos por uno solo impide que las uniones terminen de asentarse
+        const f = k > 40 ? 0.5 : 1, tope = hay ? (k > 15 ? 1 : 3) : Infinity; for (let i = 1; i < n; i++) { const q = y[i] - x[i]; x[i] += f * (q > tope ? tope : q < -tope ? -tope : q); }
+        if (!hay) break; if (d < 1e-7 && !this.recortado) { this.converge = true; break; }
       }
       for (const e of this.elementos) { e.v = x[e.a] - x[e.b]; e.clase.medir(e, dt, this); }
     }

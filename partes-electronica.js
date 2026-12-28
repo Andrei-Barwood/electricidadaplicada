@@ -136,6 +136,13 @@ const PartesElectronica = (() => {
       falla: (p) => p.e && p.m.v < -0.5 && p.m.i < -1e-5 && { t: "El transistor tiene el colector y el emisor cambiados.", c: "Conduce un poco, pero casi no amplifica. Con la cara plana hacia ti, las patas de un 2N2222 en TO-92 son emisor, base y colector. Algunos fabricantes las cambian: manda la hoja de datos.", suave: true },
       lecturas: (p) => [["Zona", p.m.zona], ["Colector", amps(p.m.i)], ["Base", amps(p.m.ib)], ["Vce", volts(p.m.v)], ["Vbe", volts(p.m.vbe)]],
     },
+    ldr: {
+      nombre: () => "LDR", patas: ["1", "2"], flexible: [1, 4], simetrica: true, siente: "lux", marco: [1, 1.2], alto: 1,
+      // Tipo GL5528: unos 15 kΩ a 10 lux, y baja con la luz según una potencia de 0,7
+      ohm: (lux) => Math.min(1e6, 15e3 * (Math.max(lux, 0.01) / 10) ** -0.7),
+      armar(p, n, C, b) { p.e = C.R(n[1], n[2], this.ohm(b.ambiente.lux)); }, ajustar(p, b) { p.e.ohm = this.ohm(b.ambiente.lux); }, tras(p) { p.m = { i: p.e.i, v: p.e.v }; },
+      lecturas: (p) => [["Resistencia", cifra(p.e.ohm, "Ω")], ["Corriente", amps(Math.abs(p.m.i))]],
+    },
   };
 
   return { CATALOGO, LEDS, OHMS, cifra, volts, amps, conArticulo, bandas, colorBanda, nombreBanda, suave, castigo, salida, poner, leer, curvaLed, F, DIP };

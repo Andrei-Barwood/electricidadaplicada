@@ -68,6 +68,7 @@ const Electronica3D = (() => {
     npn(p, { k, q: [e, b, c] }) {
       const s = new THREE.Shape(); s.moveTo(-0.92, 0.42); s.lineTo(0.92, 0.42); s.absarc(0, 0, 1.01, Math.asin(0.42), Math.PI - Math.asin(0.42), true); const geo = new THREE.ExtrudeGeometry(s, { depth: 1.8, bevelEnabled: false, curveSegments: 20 }); geo.rotateX(Math.PI / 2); const cuerpo = k.malla(geo, k.mat(p.dano ? "#3a2c26" : "#23242b", 0, 0.45), 0, 3.4, 0), g = k.grupo(cuerpo, [-1, 0, 1].map((x) => k.alambre([V(x, -1, 0), V(x, 0.7, 0), V(x * 0.5, 1.7, 0)], k.M.pata, 0.1))); g.position.set(b.x, CARA, b.z); g.rotation.y = -Math.atan2(c.z - e.z, c.x - e.x); return { grupo: g };
     },
+    ldr(p, { k, q: [a, b] }) { const c = k.lamina(2.1, 2.1, -1.05, -1.05, D.DIBUJOS.ldr(p, [{ x: -0.5, y: 0 }, { x: 0.5, y: 0 }]), 48), g = k.grupo(k.cilindro(k.mat("#d9b8a0", 0, 0.5), 1.05, 0.7, 0, 0.35), c); c.position.y = 0.72; return { grupo: k.dosPatas(a, b, g, { alto: 1.6, dePie: true }) }; },
   };
 
   /* ---------- Escena ---------- */
@@ -154,7 +155,7 @@ const Electronica3D = (() => {
 
     const quieto = matchMedia("(prefers-reduced-motion: reduce)"); let huella = "";
     function cuadro(dt) {
-      const f = quieto.matches ? 1 : 1 - Math.exp(-dt * 12); ["yaw", "pitch", "d"].forEach((c) => { ojo[c] += (meta[c] - ojo[c]) * f; }); ojo.c.lerp(meta.c, f); reloj.value += dt; mirar(); let mueve = false; modelos.forEach((r, id) => { if (r.vivo && r.vivo(app.b.parte(id), dt)) mueve = true; }); if (mueve) renderer.shadowMap.needsUpdate = true;
+      const f = quieto.matches ? 1 : 1 - Math.exp(-dt * 12); ["yaw", "pitch", "d"].forEach((c) => { ojo[c] += (meta[c] - ojo[c]) * f; }); ojo.c.lerp(meta.c, f); reloj.value += dt; mirar(); let mueve = false; const claro = (app.p.controles || []).includes("lux") ? 1 - 1.35 * D.penumbra(app.b.ambiente.lux) : 1; sol.intensity = 1.7 * claro; scene.environmentIntensity = 0.55 * claro; modelos.forEach((r, id) => { if (r.vivo && r.vivo(app.b.parte(id), dt)) mueve = true; }); if (mueve) renderer.shadowMap.needsUpdate = true;
       scene.traverse((o) => { if (o.userData.mira) { o.parent.getWorldQuaternion(o.quaternion).invert().multiply(camera.quaternion); } if (o.userData.late) o.material.opacity = quieto.matches ? 1 : 0.55 + 0.45 * Math.sin(reloj.value * 6); });
       cables.forEach(({ w, o }) => { const i = (app.corrientes && app.corrientes.get(w)) || 0, a = Math.abs(i), u = o.material.userData.u; u.fuerza.value = a < 2e-5 ? 0 : 1; if (!quieto.matches) u.fase.value += Math.sign(i) * clamp(1.2 + 1.1 * Math.log10(a / 1e-4 || 1e-9), 0.4, 6) * dt * 0.5; }); if (sucio) { renderer.shadowMap.needsUpdate = true; sucio = false; } renderer.render(scene, camera);
     }

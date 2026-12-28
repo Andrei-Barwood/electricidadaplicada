@@ -17,6 +17,12 @@ const ProyectosElectronica1 = (() => {
     if (!b.tau && b.carga.v < 4.5 && v >= b.carga.v + 0.632 * (5 - b.carga.v)) b.tau = b.t - b.carga.t; return b.tau;
   }
 
+  // Anota con cuánta luz enciende en cada posición del potenciómetro; basta con dos posiciones que den puntos distintos
+  function puntoDeEncendido(b) {
+    const on = b.i("d1") > 0.004, pos = b.parte("p1").o.pos; if (b.encendioV !== b.version) { b.encendio = []; b.encendioV = b.version; b.antes = on; } if (on && !b.antes && b.ultimaPos === pos) b.encendio.push([pos, b.ambiente.lux]); b.antes = on; b.ultimaPos = pos;
+    return b.encendio.some(([p, l]) => b.encendio.some(([q, m]) => Math.abs(p - q) > 0.15 && Math.max(l, m) / Math.min(l, m) > 1.3));
+  }
+
   return [
     {
       n: 1, id: "led-resistencia", t: "LED con resistencia limitadora", placa: 400,
@@ -169,6 +175,35 @@ const ProyectosElectronica1 = (() => {
         { t: "Cambia la resistencia de base por 470 kΩ y mantén apretado. Entran 9 µA, el colector entrega unos 2 mA y sobra tensión en el transistor: zona activa.", hace: (b) => { b.cambiarValor("r1", "ohm", 470e3); b.mover("s1", true); } },
         { t: "Pon el transistor girado, con emisor y colector cambiados. Apretado, el LED apenas enciende.", hace: (b) => { const e = b.colocar("q1", "d16 r2"); b.mover("s1", true); return e; } },
         { t: "Reemplaza la resistencia de base por un cable y aprieta. La base recibe toda la corriente y el transistor se quema.", hace: (b) => { b.quitarParte("r1"); return b.unir("a8", "a15", "naranjo"); } },
+      ],
+    },
+    {
+      n: 7, id: "crepuscular", t: "Interruptor crepuscular", placa: 400,
+      o: "Haz que un LED encienda solo cuando oscurece, y regula en qué momento.",
+      partes: [["f1", "fuente", { volt: 5 }], ["p1", "potenciometro", { ohm: 50e3, pos: 0.5, rotulo: "Ajuste de encendido" }], ["r1", "resistencia", { ohm: 1000 }], ["ldr", "ldr", {}], ["q1", "npn", {}], ["d1", "led", { color: "blanco" }], ["r2", "resistencia", { ohm: 150 }]],
+      montaje: { p1: "c4", r1: "b6 b12", q1: "d11", ldr: "c12 c15", d1: "d19 d17", r2: "c23 c19" }, sondas: ["q1.E", "q1.B"], controles: ["lux"], ambiente: { lux: 1000 },
+      cables: [["f1.+", "A+1", "rojo"], ["f1.-", "A-1", "negro"], ["A+6", "a8", "rojo"], ["A-9", "a11", "negro"], ["A-12", "a15", "negro"], ["a13", "a17", "azul"], ["A+19", "a23", "rojo"]],
+      revision: [
+        { t: "A pleno día, sobre 1000 lux, queda apagado", ve: (b) => b.ambiente.lux >= 1000 && b.i("d1") < 1e-5 && b.v("d1.A", "q1.E") > 1, d: (b) => amps(b.i("d1")) },
+        { t: "De noche, bajo 5 lux, enciende con 8 a 20 mA", ve: (b) => b.ambiente.lux <= 5 && entre(b.i("d1"), 0.008, 0.02) },
+        { t: "Al girar el potenciómetro cambia la luz con que enciende", ve: (b) => puntoDeEncendido(b), d: (b) => (b.encendio && b.encendio.length ? `${Math.round(b.encendio[b.encendio.length - 1][1])} lux` : "") },
+      ],
+      guion(b) { [0.5, 0.1].forEach((pos) => { b.mover("p1", pos); for (let l = 3.2; l >= 0; l -= 0.05) { b.ambientar("lux", 10 ** l); b.avanzar(4); } }); },
+      curva: {
+        titulo: "Corriente del LED según la luz", x: { t: "Luz, en potencias de 10 lux", u: "", min: 0, max: 4 }, y: { t: "LED", u: "mA", min: 0, max: 15 }, clave: (b) => Math.round(b.parte("p1").o.pos * 20), pie: "Entre apagado y encendido hay una zona intermedia. En ella el LED queda a medio brillo.",
+        series(b) { const q = b.copia(), l = []; for (let e = 0; e <= 4.01; e += 0.08) { q.ambientar("lux", 10 ** e); q.avanzar(1); l.push([e, q.i("d1") * 1e3]); } return [{ t: "LED", pts: l }]; },
+        punto: (b) => [Math.log10(b.ambiente.lux), b.i("d1") * 1e3],
+      },
+      ideas: [
+        "La LDR baja su resistencia con la luz: de unos 600 Ω a pleno día a más de 70 kΩ de noche.",
+        "El potenciómetro empuja corriente hacia la base. De día la LDR la desvía a tierra y la base no llega a 0,6 V. De noche ya no la desvía, y el transistor conduce.",
+        "La resistencia de 1 kΩ protege la base cuando el potenciómetro queda en el tope.",
+        "El cambio es gradual: hay un rango de luz en que el LED queda a medio brillo. Para que encienda de golpe hace falta histéresis, y eso viene en el proyecto 23.",
+      ],
+      prueba: [
+        { t: "Deja la luz cerca del punto de encendido y muévela apenas: el LED queda a medio brillo.", hace: (b) => { b.ambientar("lux", 55); } },
+        { t: "Intercambia la LDR y el potenciómetro: ahora enciende de día y se apaga de noche.", hace: (b) => { b.quitarParte("ldr"); b.quitarParte("p1"); b.mover("p1", 0.15); return b.colocar("ldr", "c8 c12") || b.colocar("p1", "e12") || b.unir("b14", "b15", "negro"); } },
+        { t: "Saca la LDR. Sin nada que desvíe la corriente, el LED queda siempre encendido.", hace: (b) => { b.quitarParte("ldr"); } },
       ],
     },
   ];

@@ -35,6 +35,7 @@ const DibujosElectronica = (() => {
     sonda(p, q) { const { w, h } = p.c.mesa, l = p.s.lee, luz = (x, c, si, t) => `${circulo(x, 1.5, 0.55, si ? c : "#4a4d5a")}${texto(t, x, 2.75, 0.8, CLARA)}`; return `<g transform="translate(${q.x} ${q.y})">${caja(0, 0, w, h, 0.6, "#3a3f5c", 'stroke="#23263a" stroke-width=".15"')}${luz(1.8, "#4dff6a", l === "1", "1")}${luz(4.5, "#ff5a3c", l === "0", "0")}${luz(7.2, "#ffcf2e", l === "Z" || l === "?", "Z")}${[["punta", 1.5, "#CEB143"], ["+", 5, "#ED4329"], ["−", 7.5, "#14141c"]].map(([t, x, c]) => circulo(x, 4, 0.45, c, 'stroke="#d9dee8" stroke-width=".12"') + (t === "punta" ? "" : texto(t, x - 0.85, 4, 0.9, CLARA))).join("")}</g>`; },
     electrolitico(p, [a, b]) { const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, ang = Math.atan2(b.y - a.y, b.x - a.x) * GRADO, r = p.o.f > 9e-4 ? 1.9 : p.o.f > 1.5e-4 ? 1.6 : 1.15; return `${linea(a.x, a.y, b.x, b.y, PATA, 0.2)}<g transform="translate(${r2(x)} ${r2(y)}) rotate(${r2(ang)})">${circulo(0, 0, r, p.dano ? "#3a2c26" : "#26334f", 'stroke="#141b2c" stroke-width=".1"')}<path d="M${r2(r * 0.72)} ${r2(-r * 0.69)}A${r} ${r} 0 0 1 ${r2(r * 0.72)} ${r2(r * 0.69)}Z" fill="#d5dbe6"/>${circulo(0, 0, r * 0.68, "#b9c0cc")}${linea(-r * 0.4, 0, r * 0.4, 0, "#8a92a1", 0.1)}${linea(0, -r * 0.4, 0, r * 0.4, "#8a92a1", 0.1)}</g>${danada(p, x, y)}`; },
     npn(p, [e, b, c]) { const ang = Math.atan2(c.y - e.y, c.x - e.x) * GRADO, l = (t, x) => `<g transform="translate(${x * 0.72} -0.12) rotate(${r2(-ang)})">${texto(t, 0, 0, 0.62, CLARA, 'font-weight="600"')}</g>`; return `<g transform="translate(${b.x} ${b.y}) rotate(${r2(ang)})">${[-1, 0, 1].map((x) => circulo(x, 0, 0.22, PATA)).join("")}<path d="M-1.02 .34H1.02A1.3 1.3 0 1 0 -1.02 .34Z" fill="${p.dano ? "#3a2c26" : "#23242b"}" stroke="#0d0d12" stroke-width=".08"/>${l("E", -1)}${l("B", 0)}${l("C", 1)}</g>${danada(p, b.x, b.y - 0.4)}`; },
+    ldr(p, [a, b]) { return entre(a, b, `${circulo(0, 0, 1.05, "#d9b8a0", 'stroke="#8c5f45" stroke-width=".1"')}<path d="M-.6 -.55H.6V-.2H-.6V.15H.6V.5H-.6" fill="none" stroke="#a33a2a" stroke-width=".17"/>`); },
   };
 
   const ESTADO = {
@@ -55,6 +56,8 @@ const DibujosElectronica = (() => {
       ${numeros.map((c) => t(c, c, 2.28) + t(c, c, 14.72)).join("")}${Object.entries({ j: 3, i: 4, h: 5, g: 6, f: 7, e: 10, d: 11, c: 12, b: 13, a: 14 }).map(([f, y]) => t(f, 0.05, y) + t(f, w - 0.05, y)).join("")}
       ${[[0, "+", "#ED4329"], [1, "−", "#4a68c8"], [16, "+", "#ED4329"], [17, "−", "#4a68c8"]].map(([y, s, c]) => t(s, 0.35, y, c) + t(s, w - 0.35, y, c)).join("")}<path d="${hoyos}" fill="#3b3d45"/>`;
   }
+  // Penumbra sobre la placa cuando el proyecto maneja la luz ambiente: 0 a pleno sol, cerca de 0,6 de noche
+  const penumbra = (lux) => r2(Math.max(0, Math.min(0.62, 0.62 - 0.21 * Math.log10(Math.max(1, lux)))));
   // Las uniones internas, como si la placa fuera transparente
   function uniones(P) { const m = new Map(); P.agujeros.forEach((h) => { const q = m.get(h.tira); if (!q) m.set(h.tira, [h, h]); else { if (h.x < q[0].x || h.y < q[0].y) q[0] = h; if (h.x > q[1].x || h.y > q[1].y) q[1] = h; } }); return [...m].map(([t, [a, b]]) => linea(a.x, a.y, b.x, b.y, t[1] === "+" ? "#ED4329" : t[1] === "-" ? "#4a68c8" : "#CEB143", 0.62)).join(""); }
 
@@ -64,5 +67,5 @@ const DibujosElectronica = (() => {
     const lado = k % 2 ? -1 : 1, f = Math.min(1.5, l * 0.08) * lado * (1 + (k % 3) * 0.25), nx = (-dy / l) * f, ny = (dx / l) * f; return `M${r2(a.x)} ${r2(a.y)}C${r2(a.x + dx * 0.25 + nx)} ${r2(a.y + dy * 0.25 + ny)} ${r2(a.x + dx * 0.75 + nx)} ${r2(a.y + dy * 0.75 + ny)} ${r2(b.x)} ${r2(b.y)}`;
   }
 
-  return { DIBUJOS, ESTADO, DEFS, placa, uniones, trazoCable, caja, circulo, texto, linea, entre, danada, PATA, TINTA, CLARA };
+  return { DIBUJOS, ESTADO, DEFS, placa, uniones, penumbra, trazoCable, caja, circulo, texto, linea, entre, danada, PATA, TINTA, CLARA };
 })();
