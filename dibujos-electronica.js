@@ -40,6 +40,8 @@ const DibujosElectronica = (() => {
     // Cualquier integrado de doble fila: a caballo del canal, con la muesca del lado de la pata 1
     chip(p, q, nombre) { const n = q.length, m = n / 2, a = q[0], b = q[m - 1], c = q[n - 1], cx = (a.x + q[m].x) / 2, cy = (a.y + q[m].y) / 2, ang = Math.atan2(b.y - a.y, b.x - a.x) * GRADO, l = m; return `${q.map((h, i) => { const d = i < m ? c : a, s = i < m ? 1 : -1, ux = (a.x - c.x) / 3, uy = (a.y - c.y) / 3; return linea(h.x, h.y, h.x - ux * 0.5 * s, h.y - uy * 0.5 * s, PATA, 0.34); }).join("")}<g transform="translate(${r2(cx)} ${r2(cy)}) rotate(${r2(ang)})">${caja(-l / 2 - 0.05, -1.22, l + 0.1, 2.44, 0.12, p.dano ? "#4a3428" : "#26272e", 'stroke="#101116" stroke-width=".08"')}<path d="M${-l / 2 - 0.05} -.42a.42 .42 0 0 1 0 .84z" fill="#101116"/>${circulo(-l / 2 + 0.5, 0.78, 0.15, "#c3c9d4")}${texto(nombre, 0.15, 0, l < 5 ? 0.78 : 0.9, "#c3c9d4", 'font-weight="500"')}</g>${danada(p, cx, cy)}`; },
     ne555(p, q) { return DIBUJOS.chip(p, q, "NE555"); },
+    interruptor(p, [a, c, b]) { const ang = Math.atan2(b.y - a.y, b.x - a.x) * GRADO, x = p.o.on ? -0.55 : 0.55; return `<g transform="translate(${c.x} ${c.y}) rotate(${r2(ang)})">${caja(-1.65, -0.78, 3.3, 1.56, 0.15, "#b9c0cc", 'stroke="#7d8594" stroke-width=".08"')}${caja(-1.1, -0.38, 2.2, 0.76, 0.1, "#23232e")}${caja(x - 0.5, -0.34, 1, 0.68, 0.1, p.o.on ? "#0ED1FF" : "#f1f0ea")}</g>`; },
+    compuerta(p, q) { return DIBUJOS.chip(p, q, p.o.modelo); },
   };
 
   const ESTADO = {
@@ -48,6 +50,7 @@ const DibujosElectronica = (() => {
     potenciometro: (p) => Math.round(p.o.pos * 100),
     pulsador: (p) => Boolean(p.o.apretado),
     sonda: (p) => p.s.lee,
+    interruptor: (p) => Boolean(p.o.on),
   };
   // Defs compartidos: el resplandor de cada color
   const DEFS = Object.entries(LEDS).map(([n, [, , c]]) => `<radialGradient id="halo-${n}"><stop offset="0" stop-color="${c}" stop-opacity=".85"/><stop offset=".45" stop-color="${c}" stop-opacity=".32"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join("");

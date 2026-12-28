@@ -96,7 +96,10 @@ const BancoElectronica = (() => {
       const revisar = (dt) => { let f = 1; for (const p of this.conCruce) f = Math.min(f, p.c.cruce(p, this)); return f; };
       while (fin - this.t > 1e-9) {
         if (this.sucio) this.armar(); const { C } = this, tope = Math.min(fin - this.t, 0.01); let dt;
+        // Una entrada al aire cambia sola: se vuelve a leer cada tanto, y solo se resuelve de nuevo si movió una salida
+        if (this.aire && !this.pendiente && this.t > (this.proximoAire || 0)) { this.aire = false; this.proximoAire = this.t + 0.015; if (this.evaluar()) this.pendiente = true; }
         if (!C.reactivos.length) { if (this.pendiente) this.estabilizar(); dt = tope; }
+        else if (C.quieto && !this.pendiente) dt = tope;
         else { if (this.pendiente) { C.salto = true; this.pendiente = false; } dt = C.paso(tope, this.conCruce.length ? revisar : null); if (this.evaluar()) this.pendiente = true; }
         this.t += dt; for (const p of this.puestas) if (p.c.tras) p.c.tras(p, dt, this); this.anotar(dt); this.mirar(dt);
       }

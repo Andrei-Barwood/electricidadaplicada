@@ -58,9 +58,17 @@ const PartesElectronica = (() => {
   function poner(q, nivel) { if (q.nivel === nivel) return false; q.nivel = nivel; q.sube.on = nivel === 1; q.baja.on = nivel === 0; return true; }
   // Lee una entrada respecto de su tierra. Al aire, la lectura baila.
   function leer(b, nodo, gnd, vcc) {
-    const { C } = b, v = C.x[nodo] - C.x[gnd], flota = C.impedancia(nodo) > 3e6; if (flota) return { v, flota, nivel: Math.sin(b.t * 377 + nodo * 1.7) + Math.sin(b.t * 91) > 0.4 ? 1 : 0 };
+    const { C } = b, v = C.x[nodo] - C.x[gnd], flota = C.impedancia(nodo) > 3e6; if (flota) b.aire = true; if (flota) return { v, flota, nivel: Math.sin(b.t * 377 + nodo * 1.7) + Math.sin(b.t * 91) > 0.4 ? 1 : 0 };
     return { v, flota, nivel: v > (C.x[vcc] - C.x[gnd]) / 2 ? 1 : 0 };
   }
+
+  // ¿Esa pata está unida a algo más que a sí misma?
+  const conectada = (b, p, pata) => { const r = b.red(b.dePata(p, pata)); return b.puestas.some((q) => q.c.patas.some((k) => (q !== p || k !== String(pata)) && b.red(b.dePata(q, k)) === r)); };
+  // Familia 74HC de compuertas: patas [entradas..., salida] de cada una y su función. Alimentación en 14 y tierra en 7
+  const NAND = [[1, 2, 3], [4, 5, 6], [9, 10, 8], [12, 13, 11]], HC = {
+    "74HC00": ["NAND", NAND, (a, b) => 1 - (a & b)], "74HC02": ["NOR", [[2, 3, 1], [5, 6, 4], [8, 9, 10], [11, 12, 13]], (a, b) => 1 - (a | b)], "74HC04": ["inversor", [[1, 2], [3, 4], [5, 6], [9, 8], [11, 10], [13, 12]], (a) => 1 - a],
+    "74HC08": ["AND", NAND, (a, b) => a & b], "74HC14": ["inversor Schmitt", [[1, 2], [3, 4], [5, 6], [9, 8], [11, 10], [13, 12]], (a) => 1 - a], "74HC32": ["OR", NAND, (a, b) => a | b], "74HC86": ["XOR", NAND, (a, b) => a ^ b],
+  };
 
   /* ---------- Catálogo ---------- */
 
@@ -168,8 +176,29 @@ const PartesElectronica = (() => {
       falla: (p, b) => p.i && p.m.v > 3 && (b.t - (p.s.aviso ?? -9) < 0.5 ? { t: "El NE555 oscila sin control.", c: "Cambia cientos de miles de veces por segundo porque no hay un condensador que marque el tiempo en las patas 2 y 6.", suave: true } : p.m.reset < 0.7 && { t: "La pata 4 (reset) está en bajo.", c: "Con el reset a tierra el NE555 mantiene su salida en cero. Únela al positivo.", suave: true }),
       lecturas: (p) => [["Salida", p.m.q ? "alta" : "baja"], ["Alimentación", volts(p.m.v)], ["Entrega", amps(p.m.sale || 0)]],
     },
+    interruptor: {
+      nombre: () => "interruptor deslizante", patas: ["A", "C", "B"], textos: { A: "lado A", C: "centro", B: "lado B" }, huella: F(0, 1, 2), marco: [0.8, 0.8], alto: 1,
+      // El centro queda unido al lado A cuando está en 1, y al lado B cuando está en 0
+      armar(p, n, C) { p.a = C.S(n.C, n.A, Boolean(p.o.on), 0.05); p.b = C.S(n.C, n.B, !p.o.on, 0.05); }, ajustar(p) { p.a.on = Boolean(p.o.on); p.b.on = !p.o.on; }, tras(p) { p.m = { i: p.a.i + p.b.i, v: 0 }; },
+      porPata: (p) => ({ C: p.a.i + p.b.i, A: -p.a.i, B: -p.b.i }), mando: { tipo: "llave", clave: "on", textos: ["0", "1"] }, lecturas: (p) => [["Posición", p.o.on ? "1, centro con A" : "0, centro con B"], ["Corriente", amps(Math.abs(p.m.i))]],
+    },
+    compuerta: {
+      nombre: (o) => `${o.modelo}, cuatro ${HC[o.modelo][0]}`.replace("cuatro inversor", "seis inversores").replace(/(AND|OR|XOR|NAND|NOR)$/, "compuertas $1"), patas: Array.from({ length: 14 }, (_, i) => String(i + 1)), textos: { 7: "GND", 14: "VCC" }, huella: DIP(14), marco: [0.7, 0.4],
+      armar(p, n, C, b) { const [, l] = HC[p.o.modelo], g = n[7], v = n[14]; p.ref = g; p.i = C.R(v, g, p.dano ? 1e6 : 2e5); p.inv = p.dano ? null : C.D(g, v, { rs: 4 }); p.g = l.map((q) => { const s = salida(C, n[q[q.length - 1]], v, g, 50); q.slice(0, -1).forEach((k) => { C.R(n[k], g, 1e10).alta = true; }); return { q, s, usa: conectada(b, p, q[q.length - 1]) }; }); p.aire = []; p.sueltas = null; },
+      evaluar(p, b) {
+        const { n } = p, vcc = b.C.x[n[14]] - b.C.x[n[7]]; if (p.dano || vcc < 1.8) { p.aire = []; return p.g.map(({ s }) => poner(s, null)).some(Boolean); } const f = HC[p.o.modelo][2], aire = [], alAire = b.aire;
+        // Las compuertas con la salida sin conectar no se simulan: solo se anota si sus entradas quedaron al aire
+        if (!p.sueltas) p.sueltas = p.g.filter((g) => !g.usa).flatMap(({ q }) => q.slice(0, -1).filter((k) => leer(b, n[k], n[7], n[14]).flota)); b.aire = alAire;
+        const r = p.g.filter((g) => g.usa).map(({ q, s }) => { const e = q.slice(0, -1).map((k) => { const l = leer(b, n[k], n[7], n[14]); if (l.flota) aire.push(k); return l.nivel; }); return poner(s, f(...e)); }).some(Boolean); p.aire = [...aire, ...p.sueltas]; return r;
+      },
+      tras(p, dt, b) { const m = Math.max(...p.g.map(({ s }) => Math.max(Math.abs(s.sube.i), Math.abs(s.baja.i)))), inv = p.inv ? p.inv.i : 0; p.m = { i: p.i.i, v: p.i.v, sale: m }; if (p.dano) return; if (castigo(p, Math.max(m / 0.035, inv / 0.1, p.i.v / 7.5), dt, 0.5, { t: `El ${p.o.modelo} se dañó.`, c: inv > 0.1 ? "La alimentación estaba al revés: la pata 14 va al positivo y la 7 al negativo." : p.i.v > 7.5 ? "La familia HC aguanta hasta 7 V." : `Una salida llevaba ${amps(m)}, y cada una aguanta 25 mA.` })) b.rearmar(); },
+      porPata(p) { const r = { 14: p.i.i - (p.inv ? p.inv.i : 0), 7: -p.i.i + (p.inv ? p.inv.i : 0) }; p.g.forEach(({ q, s }) => { r[q[q.length - 1]] = s.baja.i - s.sube.i; r[14] += s.sube.i; r[7] -= s.baja.i; }); return r; },
+      // Solo avisa de las entradas al aire en compuertas que se usan; las demás van en las lecturas
+      falla(p, b) { if (!p.m || p.m.v < 1.8) return null; const usadas = p.aire.filter((k) => { const g = p.g.find((x) => x.q.includes(k)); return g.usa || g.q.some((j) => j !== k && conectada(b, p, j)); }); return usadas.length ? { t: `${p.o.modelo}: la pata ${usadas[0]} está al aire.`, c: "Una entrada CMOS sin conectar no vale 0 ni 1: toma cualquier valor, según el ruido. Llévala siempre a un nivel definido." } : null; },
+      lecturas: (p) => [["Alimentación", volts(p.m.v)], ["Entradas al aire", p.aire.length ? p.aire.join(", ") : "ninguna"]],
+    },
   };
 
-  return { CATALOGO, LEDS, OHMS, cifra, volts, amps, conArticulo, bandas, colorBanda, nombreBanda, codigoCeramico, suave, castigo, salida, poner, leer, curvaLed, F, DIP };
+  return { CATALOGO, HC, LEDS, OHMS, cifra, volts, amps, conArticulo, bandas, colorBanda, nombreBanda, codigoCeramico, suave, castigo, salida, poner, leer, curvaLed, F, DIP };
 })();
 if (typeof module !== "undefined") module.exports = PartesElectronica;

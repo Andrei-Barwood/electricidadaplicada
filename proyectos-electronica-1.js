@@ -24,6 +24,7 @@ const ProyectosElectronica1 = (() => {
   }
 
   const hz = (f) => `${f.toLocaleString("es-CL", { maximumFractionDigits: 2 })} Hz`, unidos = (b, parte, x, y) => { const [i, j] = b.parte(parte).c.patas.map((k) => b.nodo(`${parte}.${k}`)), [u, v] = [b.nodo(x), b.nodo(y)]; return i !== undefined && u !== undefined && u !== v && ((i === u && j === v) || (i === v && j === u)); };
+  const encendida = (b, id) => b.i(id) > 1e-3;
   const pulso555 = (b) => { const s = b.senales && b.senales.sale; return s && s.version === b.version && !s.alto && s.enAlto > 0.02 ? s : null; };
   // Frecuencia del astable según sus valores, y la medida cuando ya pasó un ciclo completo sin mover la perilla
   const formula555 = (b) => 1.44 / ((b.parte("r1").o.ohm + 2 * (b.parte("r2").o.ohm + b.parte("p1").o.ohm * (1 - b.parte("p1").o.pos))) * b.parte("c1").o.f), estable555 = (b) => { const s = b.senales && b.senales.sale; return s && s.version === b.version && s.veces > s.fija ? s : null; };
@@ -267,6 +268,30 @@ const ProyectosElectronica1 = (() => {
         { t: "Mantén apretado más de 6 segundos: el LED no se apaga hasta que sueltas.", hace: (b) => { b.mover("s1", true); } },
         { t: "Acopla el pulsador con un condensador de 100 nF. Ahora, aunque lo mantengas apretado, el pulso termina a los 5 segundos.", hace: (b) => { b.quitarCable(b.cables.find((w) => w.a === "a11")); return b.colocar("c3", "a11 a15") || b.colocar("r4", "b11 b17") || b.unir("d15", "d19", "azul") || b.unir("a17", "A+14", "rojo"); } },
         { t: "Cambia el condensador grande por uno de 10 µF. El pulso baja a 1,1 s.", hace: (b) => b.cambiarValor("c1", "f", 10e-6) },
+      ],
+    },
+    {
+      n: 10, id: "semisumador", t: "Semisumador con compuertas", placa: 830,
+      o: "Suma dos números de un bit con una compuerta XOR y una AND.",
+      partes: [["f1", "fuente", { volt: 5 }], ["u1", "compuerta", { modelo: "74HC86" }], ["u2", "compuerta", { modelo: "74HC08" }], ["s1", "interruptor", { rotulo: "Entrada A" }], ["s2", "interruptor", { rotulo: "Entrada B" }], ["r1", "resistencia", { ohm: 10e3 }], ["r2", "resistencia", { ohm: 10e3 }], ["r3", "resistencia", { ohm: 1000 }], ["d1", "led", { color: "verde" }], ["r4", "resistencia", { ohm: 1000 }], ["d2", "led", { color: "amarillo" }], ["c1", "ceramico", { f: 100e-9 }], ["c2", "ceramico", { f: 100e-9 }], ["u3", "compuerta", { modelo: "74HC32" }], ["s3", "interruptor", { rotulo: "Acarreo de entrada" }], ["r5", "resistencia", { ohm: 10e3 }]],
+      extras: ["u3", "s3", "r5"],
+      montaje: { u1: "e15", u2: "e27", c1: "A+12 A-12", c2: "A+22 A-22", s1: "c3", r1: "a4 B-2", s2: "c9", r2: "a10 B-7", r3: "c37 c41", d1: "d41 d43", r4: "c47 c51", d2: "d51 d53" },
+      cables: [["f1.+", "A+1", "rojo"], ["f1.-", "A-1", "negro"], ["A+50", "B+50", "rojo"], ["A-49", "B-49", "negro"], ["j15", "A+11", "rojo"], ["a21", "B-16", "negro"], ["j27", "A+21", "rojo"], ["a33", "B-26", "negro"], ["a3", "B+1", "rojo"], ["a9", "B+6", "rojo"], ["e4", "d15", "azul"], ["d10", "c16", "amarillo"], ["b15", "c27", "azul"], ["b16", "b28", "amarillo"], ["d17", "d37", "verde"], ["a43", "B-35", "negro"], ["a29", "a47", "naranjo"], ["a53", "B-43", "negro"]],
+      revision: [
+        ...[[0, 0], [0, 1], [1, 0], [1, 1]].map(([x, y]) => ({ t: `${x} + ${y} = ${x & y}${x ^ y}${x & y ? ", que en binario es dos" : ""}`, ve: (b) => Number(Boolean(b.parte("s1").o.on)) === x && Number(Boolean(b.parte("s2").o.on)) === y && encendida(b, "d1") === Boolean(x ^ y) && encendida(b, "d2") === Boolean(x & y) && ["u1", "u2"].every((u) => b.parte(u).m?.v > 4.5 && !b.parte(u).aire.some((k) => k < 3)) })),
+        { t: "Cada integrado lleva 100 nF junto a su alimentación", ok: (b) => ["c1", "c2"].every((c) => unidos(b, c, "u1.14", "u1.7")) },
+      ],
+      guion(b) { [[0, 0], [0, 1], [1, 1], [1, 0]].forEach(([x, y]) => { b.mover("s1", Boolean(x)); b.mover("s2", Boolean(y)); b.avanzar(60); }); },
+      ideas: [
+        "Suma y acarreo salen de la misma tabla. La suma vale 1 cuando las entradas son distintas: eso es XOR. El acarreo vale 1 solo si ambas son 1: eso es AND.",
+        "Los integrados 74HC llevan la alimentación en las patas 14 y 7. No aparece en el símbolo de la compuerta, pero sin ella no hay lógica.",
+        "Cada cambio de una salida toma un golpe corto de corriente. El condensador de 100 nF, puesto al lado, lo entrega sin que baje la tensión de los demás.",
+        "Las compuertas que no se usan también tienen entradas. En un montaje definitivo se llevan a tierra: al aire oscilan y gastan corriente.",
+      ],
+      prueba: [
+        { t: "Saca el cable de la entrada B. La pata queda al aire y el resultado baila.", hace: (b) => { b.quitarCable(b.cables.find((w) => w.a === "d10")); } },
+        { t: "Quita la alimentación del 74HC08. La suma sigue bien y el acarreo desaparece.", hace: (b) => { b.quitarCable(b.cables.find((w) => w.a === "j27")); b.mover("s1", true); b.mover("s2", true); } },
+        { t: "Agrega el acarreo de entrada: otro semisumador con las compuertas libres y una OR. Ya es un sumador completo.", hace: (b) => { ["d17", "a29"].forEach((q) => b.quitarCable(b.cables.find((w) => w.a === q))); const e = [["u3", "e55"], ["s3", "c23"], ["r5", "a24 B-18"]].map(([id, l]) => b.colocar(id, l)).find(Boolean); return e || [["j55", "A+45", "rojo"], ["a61", "B-50", "negro"], ["a23", "B+18", "rojo"], ["b17", "b18", "verde"], ["e24", "b19", "violeta"], ["d20", "d37", "verde"], ["a17", "c30", "verde"], ["d24", "c31", "violeta"], ["b29", "b55", "naranjo"], ["b32", "c56", "naranjo"], ["a57", "a47", "naranjo"]].map((w) => b.unir(...w)).find(Boolean); } },
       ],
     },
   ];

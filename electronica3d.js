@@ -75,6 +75,8 @@ const Electronica3D = (() => {
       pl.forEach(({ x, y }) => g.add(k.bloque(k.M.pata, 0.42, 0.12, 0.42, x, 1.05, y * 0.94), k.bloque(k.M.pata, 0.3, 1.9, 0.12, x, 0.15, y))); g.position.set(c.x, CARA, c.z); g.rotation.y = -Math.atan2(q[m - 1].z - q[0].z, q[m - 1].x - q[0].x); return { grupo: g };
     },
     ne555(p, m) { return MODELOS.chip(p, m); },
+    interruptor(p, { k, q: [a, c, b] }) { const palanca = k.bloque(k.M.negro, 0.9, 1.3, 0.62, 0, 1.7), g = k.grupo(k.bloque(k.M.gris, 3.3, 1.2, 1.56, 0, 0.65), palanca, [-1, 0, 1].map((x) => k.bloque(k.M.pata, 0.2, 1.4, 0.2, x, -0.4))); g.position.set(c.x, CARA, c.z); g.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x); let antes = null; return { grupo: g, vivo(r) { const s = Boolean(r.o.on); if (s === antes) return false; antes = s; palanca.position.x = s ? -0.55 : 0.55; return true; } }; },
+    compuerta(p, m) { return MODELOS.chip(p, m); },
   };
 
   /* ---------- Escena ---------- */

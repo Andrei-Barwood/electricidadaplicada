@@ -59,6 +59,12 @@ const PROPIAS = {
     const largo = (b, ms = 100) => { b.avanzar(200); b.mover("s1", true); b.avanzar(ms); b.mover("s1", false); b.avanzar(6500); return b.senales.sale.enAlto; }; let b = armado(p); entre(largo(b), 5.0, 5.35, "pulso de 5,2 s"); b = armado(p); b.cambiarValor("c1", "f", 10e-6); entre(largo(b), 1.05, 1.15, "con 10 µF");
     b = experimento(p, 0, 7000); assert(b.v("u1.3", "u1.1") > 3, "apretado no baja"); b.mover("s1", false); b.avanzar(100); assert(b.v("u1.3", "u1.1") < 0.3, "al soltar baja"); b = experimento(p, 1, 300); entre(largo(b, 6000), 5.0, 5.4, "con acople"); assert.strictEqual(b.fallas().length, 0);
   },
+  10(p) {
+    let b = armado(p); b.mover("s1", true); b.avanzar(50); entre(b.i("d1"), 0.002, 0.004, "LED con 1 kΩ"); b = experimento(p, 0); dice(b, /al aire/); b = experimento(p, 1, 100); assert(b.i("d2") < 1e-5, "sin alimentación no hay acarreo"); assert(!b.completo);
+    b = experimento(p, 2, 100); for (let k = 0; k < 8; k++) { const e = [k & 1, (k >> 1) & 1, (k >> 2) & 1]; ["s1", "s2", "s3"].forEach((s, i) => b.mover(s, Boolean(e[i]))); b.avanzar(40); const suma = e[0] + e[1] + e[2]; assert.strictEqual(Number(b.i("d1") > 1e-3) + 2 * Number(b.i("d2") > 1e-3), suma, `sumador completo ${e}`); }
+    // La tabla de cada integrado de la familia
+    const { HC } = require("./partes-electronica.js"); Object.entries(HC).forEach(([m, [, patas, f]]) => { const l = patas.flat().sort((x, y) => x - y); assert.deepStrictEqual(l, [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13], m); assert([0, 1].includes(f(1, 1)), m); });
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */
@@ -66,6 +72,8 @@ const PROPIAS = {
 const ruta = fs.readFileSync(`${__dirname}/hoja_de_ruta_electronica.md`, "utf8"), fichas = new Map([...ruta.matchAll(/Construye el proyecto (\d+) del laboratorio de electrónica: (.+?)\. Su identificador es ([\w-]+), en el bloque (\d)/g)].map((m) => [Number(m[1]), { t: m[2], id: m[3], bloque: Number(m[4]) }]));
 assert.strictEqual(fichas.size, 90); BLOQUES.forEach((l, k) => l.forEach((p, i) => { assert.strictEqual(p.n, k * 10 + i + 1, `orden de ${p.id}`); const f = fichas.get(p.n); assert.strictEqual(p.id, f.id); assert.strictEqual(p.t, f.t); }));
 [400, 830].forEach((q) => { const P = placa(q); assert.strictEqual(P.agujeros.size, q === 400 ? 400 : 830); assert.strictEqual(P.agujeros.size, P.lugar.size); });
+// Todo lo que carga la página existe y se copia al publicar
+const publica = fs.readFileSync(`${__dirname}/cms/build_site.rb`, "utf8"), pagina = fs.readFileSync(`${__dirname}/electronica.html`, "utf8"); ["electronica.html", ...[...pagina.matchAll(/(?:src|href)="([\w-]+\.(?:js|css))"/g)].map((m) => m[1])].forEach((f) => { assert(fs.existsSync(`${__dirname}/${f}`), `falta ${f}`); assert(new RegExp(`^\\s+${f.replace(".", "\\.")}$`, "m").test(publica), `${f} no está en ROOT_FILES`); }); BLOQUES.forEach((_, i) => assert(pagina.includes(`proyectos-electronica-${i + 1}.js`), `la página no carga el bloque ${i + 1}`));
 let cables = 0;
 elegidos.forEach((p) => {
   const n = `${p.n}. ${p.t}`, t0 = Date.now(), b = probar(p, armado(p)); assert(b.completo, `${n}: la solución no cumple → ${JSON.stringify([b.fallas(), b.revision().filter((r) => !r.ok)])}`); assert(p.o && p.ideas.length >= 2 && p.prueba.length >= 2 && p.revision.length >= 2, `${n}: faltan textos`);

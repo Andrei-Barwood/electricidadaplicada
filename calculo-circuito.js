@@ -160,6 +160,8 @@ const CalculoCircuito = (() => {
         const f = revisar && k < 25 && dt > 2e-6 ? revisar(dt) : 1; if (f < 0.98) { dt = Math.max(1e-6, dt * f); this.x.set(antes); k = 24; continue; }
         this.h = Math.max(Circuito.MINIMO, dt * Math.min(2, Math.max(0.3, justo))); break;
       }
+      // ¿Ya no se mueve nada? Con un paso largo sin cambios, el banco puede dejar de resolver hasta el próximo evento
+      this.quieto = dt > 9e-4; for (let i = 1; this.quieto && i < this.n; i++) if (Math.abs(this.x[i] - antes[i]) > 2e-6 * (dt / 1e-3)) this.quieto = false;
       for (const e of this.reactivos) e.clase.aceptar(e, dt); this.t += dt; return dt;
     }
 
