@@ -41,7 +41,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 20. Varias tareas con millis() | Dejar de usar delay(). |
 | | **Bloque 3: Sensores y pantallas** | |
 | [x] | 21. Termómetro con LM35 o TMP36 | Convertir una tensión en temperatura. |
-| [ ] | 22. Temperatura y humedad en LCD | Usar una librería y el bus I2C. |
+| [x] | 22. Temperatura y humedad en LCD | Usar una librería y el bus I2C. |
 | [ ] | 23. Luz nocturna con histéresis | Evitar que una salida oscile cerca del umbral. |
 | [ ] | 24. Medidor de distancia | Medir por tiempo de vuelo. |
 | [ ] | 25. Contador de 7 segmentos con 74HC595 | Ganar salidas con un registro de desplazamiento. |
@@ -2392,3 +2392,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 19 | Siete LEDs en forma de dado, azar con semilla y conteo de tiradas | Nada |
 | 20 | Tres ritmos a la vez, botón al instante y desborde a los 49,7 días | Nada |
 | 21 | Sensores analógicos, mando de temperatura y referencia interna de 1,1 V | Nada |
+| 22 | Bus I2C, pantalla de 16x2 con dibujos propios, DHT22 y buscador de direcciones | Nada |

@@ -256,6 +256,20 @@ const PartesElectronica = (() => {
       evaluar(p) { const on = !p.dano && p.i.v > (p.o.modelo === "TMP36" ? 2.6 : 3.8); if (on === p.e.on) return false; p.e.on = on; return true; },
       tras(p, dt, b) { p.m = { i: p.i.i, v: p.e.v }; if (p.inv && castigo(p, p.inv.i / 0.05, dt, 3, () => ({ t: `El ${p.o.modelo} se quemó.`, c: "Estaba al revés y se calentó. Con la cara plana hacia ti, las patas son alimentación, salida y tierra." }))) b.rearmar(); }, porPata: (p) => ({ V: p.i.i - (p.inv ? p.inv.i : 0), OUT: p.e.i, GND: -p.i.i + (p.inv ? p.inv.i : 0) - p.e.i }), lecturas: (p) => [["Salida", volts(p.m.v)], ["Alimentación", volts(p.i.v)]],
     },
+    dht22: {
+      nombre: () => "sensor DHT22", patas: ["VCC", "DATA", "NC", "GND"], textos: { VCC: "alimentación", DATA: "datos", NC: "sin uso", GND: "tierra" }, huella: F(0, 1, 2, 3), marco: [1.6, 3.4], alto: 3,
+      viva: (p) => Boolean(p.m && p.m.v > 3), armar(p, n, C) { p.i = C.R(n.VCC, n.GND, 3300); p.e = C.R(n.DATA, n.GND, 1e9); p.ref = n.GND; },
+      // Se demora unos segundos en tomar la temperatura del aire
+      tras(p, dt, b) { const { temp, hum } = b.ambiente, s = p.s; p.m = { i: p.i.i, v: p.i.v }; s.t = suave(s.t ?? temp, temp, dt, 2); s.h = suave(s.h ?? hum, hum, dt, 2); }, porPata: (p) => ({ VCC: p.i.i, GND: -p.i.i }), lecturas: (p) => [["Mide", `${(p.s.t ?? 0).toLocaleString("es-CL", { maximumFractionDigits: 1 })} °C y ${Math.round(p.s.h ?? 0)} %`], ["Alimentación", volts(p.m.v)]],
+    },
+    lcd: {
+      nombre: () => "pantalla LCD 16x2", patas: ["GND", "VCC", "SDA", "SCL"], mesa: { w: 31.5, h: 14, altura: 2.2, paso: 1, bornes: [[1, 4], [1, 5], [1, 6], [1, 7]] }, viva: (p) => Boolean(p.m && p.m.v > 4), i2c: { dir: (p) => p.o.dir || 0x27, recibe() {}, entrega: (p, n) => Array(n).fill(0) },
+      vacia: () => ({ texto: [Array(40).fill(32), Array(40).fill(32)], x: 0, y: 0, corre: 0, luz: false, on: false, lista: false, propios: {}, version: 1 }),
+      armar(p, n, C) { p.s.lcd = p.s.lcd || this.vacia(); p.i = C.R(n.VCC, n.GND, 180); p.a = C.R(n.VCC, n.SDA, 4700); p.b = C.R(n.VCC, n.SCL, 4700); p.ref = n.GND; }, tras(p) { p.m = { i: p.i.i, v: p.i.v }; if (p.i.v < 3 && p.s.lcd.lista) p.s.lcd = { ...this.vacia(), version: p.s.lcd.version + 1 }; }, porPata: (p) => ({ VCC: p.i.i + p.a.i + p.b.i, SDA: -p.a.i, SCL: -p.b.i, GND: -p.i.i }),
+      // Lo que se alcanza a leer en cada fila
+      filas(p) { const l = p.s.lcd; return l.texto.map((f) => Array.from({ length: 16 }, (_, i) => f[(((i + l.corre) % 40) + 40) % 40])); }, texto(p) { return this.filas(p).map((f) => f.map((c) => (c < 8 ? "°" : c === 223 ? "°" : String.fromCharCode(c))).join("")); },
+      mando: { tipo: "giro", clave: "contraste", min: 0, max: 1, paso: 0.02, texto: "Contraste", dice: (v) => `${Math.round(v * 100)} %` }, valores: () => ["dir", [0x27, 0x3f], (v) => `dirección 0x${v.toString(16).toUpperCase()}`], lecturas(p) { return [["Dirección", `0x${(p.o.dir || 0x27).toString(16).toUpperCase()}`], ["Alimentación", volts(p.m.v)]]; },
+    },
   };
 
   return { CATALOGO, HC, LEDS, OHMS, cifra, volts, amps, conArticulo, bandas, colorBanda, nombreBanda, codigoCeramico, letra, suave, castigo, salida, poner, leer, curvaLed, F, DIP };

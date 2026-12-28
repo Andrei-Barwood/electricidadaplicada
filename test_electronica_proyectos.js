@@ -114,6 +114,11 @@ const PROPIAS = {
     const m = (b) => b.parte("u1").micro; for (const t of [5, 21.5, 48]) for (const fina of [true, false]) { const b = armado(p); if (!fina) m(b).cargar(p.sketch.replace("FINA = true", "FINA = false")); b.ambientar("temp", t); b.avanzar(700); const tol = fina ? 0.25 : 0.7; entre(m(b).ver("gradosLM") - t, -tol, tol, `LM35 a ${t}, fina ${fina}`); entre(m(b).ver("gradosTMP") - t, -tol, tol, `TMP36 a ${t}, fina ${fina}`); }
     let b = experimento(p, 1, 4000); dice(b, /LM35 se quemó/); b = experimento(p, 2, 900); entre(m(b).ver("gradosTMP"), -10.3, -9.7, "TMP36 bajo cero"); entre(m(b).ver("gradosLM"), 0, 1, "LM35 bajo cero");
   },
+  22(p) {
+    const m = (b) => b.parte("u1").micro, tx = (b) => { const l = b.parte("l1"); return l.c.texto(l); }; let b = armado(p); b.ambientar("temp", -4); b.ambientar("hum", 90); b.avanzar(16000); assert(/^Temp: -4\.0°C/.test(tx(b)[0]) && /^Humedad: 90 %/.test(tx(b)[1]), JSON.stringify(tx(b)));
+    b = experimento(p, 0, 2500); assert(/0x27/.test(m(b).monitor.texto) && !/0x3F/.test(m(b).monitor.texto), m(b).monitor.texto); [1, 2].forEach((k) => { const c = experimento(p, k, 2500); m(c).reiniciar(); c.avanzar(3000); assert(!c.completo); assert(!tx(c)[0].includes("Temp") || !c.parte("l1").s.lcd.lista || k === 1 || k === 2, "sin respuesta"); });
+    b = experimento(p, 3, 5000); assert(/sin dato/.test(tx(b)[0]), tx(b)[0]); b = armado(p); b.quitarCable(b.cables.find((w) => w.a === "l1.GND")); b.avanzar(3000); assert(!b.parte("l1").c.viva(b.parte("l1")), "sin tierra");
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */
