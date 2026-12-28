@@ -89,6 +89,10 @@ const PROPIAS = {
     b = experimento(p, 0, 300); [1, 0, 0].forEach((v, i) => b.mover(`p${i + 1}`, v)); b.avanzar(300); assert(medios(b)[0] < 1e-3 && medios(b)[1] > 0.009, "ánodo común invierte"); b = experimento(p, 1, 300); [1, 0, 0].forEach((v, i) => b.mover(`p${i + 1}`, v)); b.avanzar(300); assert(medios(b)[0] > 0.009 && medios(b)[1] < 1e-3, "corregido"); b = experimento(p, 2, 600); assert(!b.parte("u1").micro.error);
     b = armado(p); b.quitarParte("d1"); assert(!b.colocar("d1", "b23")); b.avanzar(300); assert(!probar(p, b).completo, "corrido una columna");
   },
+  16(p) {
+    let b = experimento(p, 0, 2000); const l = b.fila.l.map((q) => q.bits); assert([24, 36, 66, 129].every((q) => l.includes(q)) && l.slice(1).every((q) => [24, 36, 66, 129].includes(q)), `desde el centro: ${l}`); b = experimento(p, 1, 3000); const c = b.fila.l.map((q) => q.bits).slice(2); assert(c.length > 25 && c.every((q, i) => !i || q === c[i - 1] + 1), `contador: ${c}`); b = experimento(p, 2, 500); assert(/posición 8/.test(b.parte("u1").micro.error.message));
+    b = armado(p); b.parte("u1").micro.cargar("void setup() { for (int i = 2; i < 10; i++) { pinMode(i, OUTPUT); digitalWrite(i, HIGH); } }\nvoid loop() {}"); b.avanzar(400); entre(b.parte("u1").m.pines, 0.095, 0.115, "los ocho a la vez"); assert.strictEqual(b.fallas().length, 0);
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

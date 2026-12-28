@@ -342,6 +342,70 @@ void loop() {
         { t: "Reemplaza el loop por un recorrido automático de colores, con tres rampas desfasadas.", hace: (b) => { micro(b).cargar(ARCOIRIS); } },
       ],
     },
+    {
+      n: 16, id: "secuencial", t: "Luces secuenciales", placa: 400,
+      o: "Haz correr una luz por ocho LEDs, con un arreglo y un par de bucles.",
+      partes: [["u1", "uno", {}], ["d1", "led", { color: "rojo" }], ["r1", "resistencia", { ohm: 220 }], ["d2", "led", { color: "rojo" }], ["r2", "resistencia", { ohm: 220 }], ["d3", "led", { color: "rojo" }], ["r3", "resistencia", { ohm: 220 }], ["d4", "led", { color: "rojo" }], ["r4", "resistencia", { ohm: 220 }], ["d5", "led", { color: "rojo" }], ["r5", "resistencia", { ohm: 220 }], ["d6", "led", { color: "rojo" }], ["r6", "resistencia", { ohm: 220 }], ["d7", "led", { color: "rojo" }], ["r7", "resistencia", { ohm: 220 }], ["d8", "led", { color: "rojo" }], ["r8", "resistencia", { ohm: 220 }]],
+      montaje: { d1: "d4 d5", r1: "a5 B-4", d2: "d7 d8", r2: "a8 B-6", d3: "d10 d11", r3: "a11 B-9", d4: "d13 d14", r4: "a14 B-11", d5: "d16 d17", r5: "a17 B-14", d6: "d19 d20", r6: "a20 B-16", d7: "d22 d23", r7: "a23 B-19", d8: "d25 d26", r8: "a26 B-21" },
+      cables: [["u1.GND", "B-1", "negro"], ["u1.9", "b4", "amarillo"], ["u1.8", "b7", "verde"], ["u1.7", "b10", "azul"], ["u1.6", "b13", "naranjo"], ["u1.5", "b16", "amarillo"], ["u1.4", "b19", "verde"], ["u1.3", "b22", "azul"], ["u1.2", "b25", "naranjo"]],
+      repite: { partes: ["d1", "r1"], cables: [0, 1], texto: "Repetir en los otros 7" },
+      sketch: `// Luces que van y vuelven
+const int LEDS[] = {9, 8, 7, 6, 5, 4, 3, 2};
+const int N = sizeof(LEDS) / sizeof(LEDS[0]);   // cuántos son
+const int PATRON = 0;       // 0: ida y vuelta, 1: desde el centro, 2: contador
+const int PAUSA = 80;
+
+void mostrar(byte bits) {   // un bit por LED
+  for (int i = 0; i < N; i++) digitalWrite(LEDS[i], bitRead(bits, i));
+}
+
+void idaYVuelta() {
+  for (int i = 0; i < N; i++) { mostrar(1 << i); delay(PAUSA); }
+  for (int i = N - 2; i > 0; i--) { mostrar(1 << i); delay(PAUSA); }   // sin repetir los extremos
+}
+
+void desdeElCentro() {
+  for (int i = 0; i < N / 2; i++) {
+    mostrar((1 << (N / 2 + i)) | (1 << (N / 2 - 1 - i)));
+    delay(PAUSA * 2);
+  }
+}
+
+void contador() {
+  static byte n = 0;
+  mostrar(n++);
+  delay(PAUSA);
+}
+
+void setup() {
+  for (int i = 0; i < N; i++) pinMode(LEDS[i], OUTPUT);
+}
+
+void loop() {
+  if (PATRON == 0) idaYVuelta();
+  if (PATRON == 1) desdeElCentro();
+  if (PATRON == 2) contador();
+}
+`,
+      mide(b) { let bits = 0; for (let i = 0; i < 8; i++) if (b.i(`d${i + 1}`) > 0.005) bits |= 1 << i; const f = b.fila && b.fila.v === b.version && b.fila.t0 === micro(b).t0 ? b.fila : (b.fila = { v: b.version, t0: micro(b).t0, l: [], hubo: 0, tope: 0 }); let u = f.l[f.l.length - 1]; if (u && u.bits !== bits && b.t - u.t < 0.003) { f.l.pop(); u = f.l[f.l.length - 1]; } if (!u || u.bits !== bits) { f.l.push({ bits, t: b.t }); f.hubo |= bits; if (f.l.length > 80) f.l.shift(); } f.tope = Math.max(f.tope, b.parte("u1").m.pines); },
+      revision: [
+        { t: "Los ocho LEDs encienden, cada uno con 10 a 20 mA", ve: (b) => { for (let i = 1; i <= 8; i++) if (entre(b.i(`d${i}`), 0.01, 0.02)) b.ochos = (b.ochosV === b.version ? b.ochos : 0) | (1 << i), b.ochosV = b.version; return b.ochosV === b.version && b.ochos === 510; }, d: (b) => (b.fila ? `${[...b.fila.hubo.toString(2)].filter((x) => x === "1").length} de 8` : "") },
+        { t: "La luz va y vuelve por los ocho, sin repetir los extremos", ve: (b) => { const s = b.fila.l.map((q) => q.bits).join(), meta = [1, 2, 4, 8, 16, 32, 64, 128, 64, 32, 16, 8, 4, 2, 1, 2].join(); return `,${s},`.includes(`,${meta},`); } },
+        { t: "Los pines nunca entregan más de 200 mA en total", ok: (b) => b.fila && b.fila.tope > 0.005 && b.fila.tope < 0.2, d: (b) => (b.fila ? `máximo ${amps(b.fila.tope)}` : "") },
+      ],
+      guion(b) { b.avanzar(2600); },
+      ideas: [
+        "Un arreglo guarda los ocho pines bajo un mismo nombre. LEDS[0] es el primero y LEDS[7], el último.",
+        "Con un for se recorren todos sin repetir la instrucción ocho veces. sizeof(LEDS) / sizeof(LEDS[0]) da la cantidad: si agregas un LED al arreglo, el resto del programa se adapta solo.",
+        "mostrar() recibe un byte y usa un bit para cada LED. 1 << i es un 1 corrido i lugares: enciende solo el LED número i.",
+        "Cada pin entrega cerca de 13 mA. Los ocho juntos suman unos 100 mA, y el máximo de toda la placa es 200.",
+      ],
+      prueba: [
+        { t: "Usa el patrón 1: la luz parte del centro y se abre hacia los lados.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("PATRON = 0", "PATRON = 1")); } },
+        { t: "Usa el patrón 2: cuenta en binario de 0 a 255. El primer LED cambia en cada paso, el segundo cada dos.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("PATRON = 0", "PATRON = 2")); } },
+        { t: "Recorre hasta i <= N. El arreglo no tiene posición 8, y el programa se detiene con el aviso.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("for (int i = 0; i < N; i++) digitalWrite", "for (int i = 0; i <= N; i++) digitalWrite")); } },
+      ],
+    },
   ];
 })();
 if (typeof module !== "undefined") module.exports = ProyectosElectronica2;
