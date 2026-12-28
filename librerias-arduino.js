@@ -142,7 +142,7 @@ const LibreriasArduino = (() => {
         }
         p.c.cuenta(p, bien, k - 1); return bien;
       },
-      available() { const p = chip(15); return Boolean(p && p.s.cfg && p.s.cfg.cola.length); }, read(d, n) { const p = chip(50), q = p && p.s.cfg && p.s.cfg.cola.shift(); if (!q) return; if (q.n !== n || (q.t || "") !== (d.t || "")) m.avisar("Lo que se envía y lo que se lee no tienen la misma forma: el struct tiene que ser igual en las dos placas."); if (d.buffer) d.set(q.v.buffer ? q.v.subarray(0, d.length) : []); else if (d.v && typeof d.v === "object") { if (q.v && typeof q.v === "object") Object.keys(d.v).forEach((k) => { if (q.v[k] !== undefined) d.v[k] = q.v[k]; }); } else if (typeof q.v !== "object") d.v = q.v; },
+      available() { const { e } = R, p = chip(15), hay = Boolean(p && p.s.cfg && p.s.cfg.cola.length); if (!hay) R.e = e; return hay; }, read(d, n) { const p = chip(50), q = p && p.s.cfg && p.s.cfg.cola.shift(); if (!q) return; if (q.n !== n || (q.t || "") !== (d.t || "")) m.avisar("Lo que se envía y lo que se lee no tienen la misma forma: el struct tiene que ser igual en las dos placas."); if (d.buffer) d.set(q.v.buffer ? q.v.subarray(0, d.length) : []); else if (d.v && typeof d.v === "object") { if (q.v && typeof q.v === "object") Object.keys(d.v).forEach((k) => { if (q.v[k] !== undefined) d.v[k] = q.v[k]; }); } else if (typeof q.v !== "object") d.v = q.v; },
     };
   }
 

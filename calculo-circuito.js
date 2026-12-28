@@ -175,7 +175,7 @@ const CalculoCircuito = (() => {
     // devuelve la fracción del paso en que algo cambió, o 1.
     paso(tope, revisar) {
       if (!this.reactivos.length) { this.resolver(); this.salto = false; this.t += tope; return tope; }
-      if (this.salto) { this.resolver(SALTO); for (const e of this.reactivos) { e.i0 = e.i; e.v0 = e.v; } this.salto = false; this.h = Math.min(this.h, 1e-5); }
+      if (this.salto) { this.resolver(SALTO); for (const e of this.reactivos) { e.i0 = e.i; e.v0 = e.v; } this.salto = false; this.calma = 0; this.h = Math.min(this.h, 1e-5); }
       if (this.n !== this.tamano) this.dimensionar(); const antes = this.previo || (this.previo = new Float64Array(this.n)); antes.set(this.x); let dt = Math.min(tope, this.h);
       for (let k = 0; ; k++) {
         this.resolver(dt); let err = 0; for (const e of this.reactivos) err = Math.max(err, e.clase.error(e, dt));
@@ -184,8 +184,8 @@ const CalculoCircuito = (() => {
         const f = revisar && k < 25 && dt > 2e-6 ? revisar(dt) : 1; if (f < 0.98) { dt = Math.max(1e-6, dt * f); this.x.set(antes); k = 24; continue; }
         this.h = Math.max(Circuito.MINIMO, dt * Math.min(2, Math.max(0.3, justo))); break;
       }
-      // ¿Ya no se mueve nada? Con un paso largo sin cambios, el banco puede dejar de resolver hasta el próximo evento
-      this.quieto = dt > 9e-4; for (let i = 1; this.quieto && i < this.n; i++) if (Math.abs(this.x[i] - antes[i]) > 2e-6 * (dt / 1e-3)) this.quieto = false;
+      // ¿Ya no se mueve nada? Tras un milisegundo sin cambios, el banco puede dejar de resolver hasta el próximo evento
+      let calma = true; for (let i = 1; calma && i < this.n; i++) if (Math.abs(this.x[i] - antes[i]) > 2e-6 * (dt / 1e-3)) calma = false; this.calma = calma ? (this.calma || 0) + dt : 0; this.quieto = this.calma > 9e-4;
       for (const e of this.reactivos) e.clase.aceptar(e, dt); this.t += dt; return dt;
     }
 
