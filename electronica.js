@@ -5,7 +5,7 @@ const Laboratorio = (() => {
   "use strict";
   const { Banco, nombrePunto, partir, mayus, CABLE } = BancoElectronica, { volts, conArticulo } = PartesElectronica, D = DibujosElectronica, $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const BLOQUES = ["Protoboard pura", "Primeros pasos con Arduino", "Sensores y pantallas", "Actuadores y control", "Comunicación y memoria", "Audio, música y geometría", "Medición eléctrica", "IoT y redes", "Avanzado"];
-  const PROYECTOS = [typeof ProyectosElectronica1 !== "undefined" && ProyectosElectronica1, typeof ProyectosElectronica2 !== "undefined" && ProyectosElectronica2, typeof ProyectosElectronica3 !== "undefined" && ProyectosElectronica3].filter(Boolean).flat(), CLAVE = "ea-electronica", dedo = matchMedia("(pointer: coarse)"), svg = $("plano");
+  const PROYECTOS = [typeof ProyectosElectronica1 !== "undefined" && ProyectosElectronica1, typeof ProyectosElectronica2 !== "undefined" && ProyectosElectronica2, typeof ProyectosElectronica3 !== "undefined" && ProyectosElectronica3, typeof ProyectosElectronica4 !== "undefined" && ProyectosElectronica4].filter(Boolean).flat(), CLAVE = "ea-electronica", dedo = matchMedia("(pointer: coarse)"), svg = $("plano");
 
   const app = { b: null, p: null, modo: "montar", mano: null, elegida: null, sondas: { negra: null, roja: null }, metas: [], sobre: null, cableMalo: null, lugares: new Map(), vertical: false, vista3d: null, ritmo: 1 };
   let historia = [], vista = null, todo = null, dicho = "", corrientes = new Map(), guardado = leerGuardado();

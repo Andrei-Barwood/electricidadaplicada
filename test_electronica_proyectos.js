@@ -156,6 +156,10 @@ const PROPIAS = {
     const { letra } = require("./partes-electronica.js"), cinta = (t) => [...t].flatMap((c) => [...letra(c), 0]), lee = (b, t) => { const l = b.cinta.join(","), meta = cinta(t).join(","); assert(l.includes(meta), `no se lee «${t}»: ${b.cinta.length} columnas`); }; let b = armado(p); b.avanzar(11500); lee(b, "Hola, ñandú!"); entre(1 / b.ritmoCol, 14, 18, "columnas por segundo"); const bajo = b.parte("x1").m.i;
     b = experimento(p, 0, 27000); assert.strictEqual(b.fallas().length, 0); lee(b, "¿Qué número sigue?"); assert(b.completo); b = experimento(p, 1, 1500); assert(!b.completo && !b.parte("x1").s.mod[0].anda); b = experimento(p, 2, 1000); assert([0, 1, 2, 3, 4, 5, 6, 7].some((x) => b.parte("x1").c.punto(b.parte("x1"), x, 3)), "basura al encender"); b = experimento(p, 3, 2500); assert(b.parte("x1").m.i > bajo * 1.8, "más brillo, más consumo");
   },
+  31(p) {
+    const a = (b) => b.parte("m1").s.ang; let b = armado(p); [0.03, 0.25, 0.5, 0.75, 0.97].forEach((v) => { b.mover("p1", v); b.avanzar(900); entre(a(b) - v * 180, -3, 3, `con la perilla en ${v}`); }); b.mover("p1", 0.1); b.avanzar(150); entre(a(b), 60, 170, "a medio camino: no salta");
+    b = experimento(p, 0, 900); dice(b, /USB cortó/); assert(/su propia fuente/.test(b.fallas()[0].c)); b = experimento(p, 1, 300); b.mover("p1", 0.9); b.avanzar(900); assert(Math.abs(a(b) - 162) > 20, "sin tierra común"); assert(!b.completo); b = experimento(p, 2, 14000); dice(b, /servo se quemó/); b = armado(p); let n = 0, antes = null; b.avanzar(1000); for (let i = 0; i < 200; i++) { b.avanzar(20); const v = b.parte("m1").s.us; if (antes !== null && Math.abs(v - antes) > 4) n++; antes = v; } assert.strictEqual(n, 0, "quieto no tiembla");
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

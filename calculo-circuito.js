@@ -87,6 +87,14 @@ const CalculoCircuito = (() => {
     },
   };
 
+  // MOSFET de canal N, modelo cuadrático. El diodo del cuerpo y la ruptura van aparte, con D
+  TIPOS.M = {
+    noLineal: true,
+    calcular(e, vgs, vds) { const u = vgs - e.vt; if (u <= 0) { e.id = 1e-9 * vds; e.gm = 0; e.gds = 1e-9; return; } if (vds < u) { e.id = e.kp * (u * vds - (vds * vds) / 2) + 1e-9 * vds; e.gm = e.kp * vds; e.gds = e.kp * (u - vds) + 1e-9; } else { const l = 0.01, b = (e.kp / 2) * u * u; e.id = b * (1 + l * (vds - u)) + 1e-9 * vds; e.gm = e.kp * u * (1 + l * (vds - u)) - b * l; e.gds = b * l + 1e-9; } },
+    sellar(c, e) { const x = c.x, dado = x[e.a] < x[e.c], D = dado ? e.c : e.a, S = dado ? e.a : e.c, vgs = x[e.b] - x[S], vds = x[D] - x[S]; this.calcular(e, vgs, vds); transf(c, D, S, e.b, S, e.gm); transf(c, D, S, D, S, e.gds); const i = e.id - e.gm * vgs - e.gds * vds; if (D) c.z[D] -= i; if (S) c.z[S] += i; },
+    medir(e, dt, c) { const x = c.x, dado = x[e.a] < x[e.c]; e.vgs = x[e.b] - Math.min(x[e.a], x[e.c]); e.vds = Math.abs(x[e.a] - x[e.c]); this.calcular(e, e.vgs, e.vds); e.i = dado ? -e.id : e.id; },
+  };
+
   /* ---------- Circuito ---------- */
 
   class Circuito {
@@ -112,6 +120,8 @@ const CalculoCircuito = (() => {
     L(a, b, h, { r = 0.1, i0 = 0, escala = 1 } = {}) { return this.sumar("L", { a, b, h, r, il: i0, v0: 0, escala }); }
     D(a, b, { is = 2.5e-9, n = 1.75, rs = 0.6, vz = 0 } = {}) { return this.sumar("D", { a, b, is, n, rs, vz }); } // por defecto, un 1N4148
     Q(colector, base, emisor, { s = 1, is = 1.4e-14, bf = 200, br = 3, va = 75, rb = 10 } = {}) { return this.sumar("Q", { a: colector, b: base, c: emisor, s, is, bf, br, va, rb, ic: 0, ib: 0, vbe: 0, vce: 0 }); }
+
+    M(drenador, compuerta, surtidor, { vt = 1.5, kp = 13 } = {}) { return this.sumar("M", { a: drenador, b: compuerta, c: surtidor, vt, kp, id: 0, gm: 0, gds: 0, vgs: 0, vds: 0 }); }
 
     /* Descomposición LU con pivote parcial, en el lugar */
     factorizar() {

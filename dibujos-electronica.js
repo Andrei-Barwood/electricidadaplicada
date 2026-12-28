@@ -88,6 +88,7 @@ const DibujosElectronica = (() => {
       const { w, h } = p.mesa, n = p.o.n || 1; let on = "", off = ""; for (let x = 0; x < 8 * n; x++) for (let y = 0; y < 8; y++) { const t = `M${r2(3.55 + (x >> 3) * 12.6 + (x & 7) * 1.5)} ${r2(1.75 + y * 1.5)}h0`; if (p.s.mod && p.c.punto(p, x, y)) on += t; else off += t; } const br = p.s.mod ? 0.55 + 0.45 * (p.s.mod[0].brillo / 15) : 1;
       return `<g transform="translate(${q.x} ${q.y})">${caja(0, 0, w, h, 0.4, "#1f3f8a", 'stroke="#132858" stroke-width=".15"')}${["VCC", "GND", "DIN", "CS", "CLK"].map((t, i) => circulo(1, 5 + i, 0.28, "#c9a227") + `<text x="1" y="${4.42 + i}" font-size=".5" fill="#fff" text-anchor="middle">${t}</text>`).join("")}${Array.from({ length: n }, (_, i) => caja(2.6 + i * 12.6, 0.8, 12.4, 12.4, 0.2, "#101116")).join("")}<path d="${off}" stroke="#3a1a18" stroke-width="1.15" stroke-linecap="round"/><path d="${on}" stroke="#ff4630" stroke-width="1.2" stroke-linecap="round" opacity="${r2(br)}"/></g>`;
     },
+    servo(p, q) { const a = 180 - (p.s.ang ?? 90); return `<g transform="translate(${q.x} ${q.y})">${[["#CEB143", 3.5, "S"], ["#ED4329", 5, "+"], ["#7a4a25", 6.5, "−"]].map(([c, y, t]) => linea(1, y, 4.5, 4.4 + (y - 3.5) * 0.4, c, 0.4) + circulo(1, y, 0.35, "#c9a227") + texto(t, 1, y - 0.72, 0.75, CLARA)).join("")}${caja(3, 3.4, 11.4, 3.4, 0.4, "#2b5fb8")}${caja(4.2, 2.5, 9, 5.2, 0.4, "#3672d4", 'stroke="#1f4a94" stroke-width=".12"')}${circulo(11, 5.1, 1.9, "#2b5fb8")}<g transform="translate(11 5.1) rotate(${r2(-a)})">${caja(-0.7, -0.75, 5.2, 1.5, 0.7, "#f1f2ef", 'stroke="#c3c6bf" stroke-width=".1"')}${[2, 2.9, 3.8].map((x) => circulo(x, 0, 0.18, "#9da197")).join("")}</g>${circulo(11, 5.1, 0.4, "#7d8594")}${danada(p, 6, 5)}</g>`; },
   };
 
   const ESTADO = {
@@ -111,6 +112,7 @@ const DibujosElectronica = (() => {
     maceta: (p) => `${p.o.hum}|${p.o.resistivo}`,
     oled: (p) => `${p.s.version}|${p.m && p.m.v > 2.8}`,
     matriz: (p) => `${p.s.version}|${p.m && p.m.v > 3.8}`,
+    servo: (p) => Math.round(p.s.ang ?? 90),
   };
   // Defs compartidos: el resplandor de cada color
   const DEFS = Object.entries(LEDS).map(([n, [, , c]]) => `<radialGradient id="halo-${n}"><stop offset="0" stop-color="${c}" stop-opacity=".85"/><stop offset=".45" stop-color="${c}" stop-opacity=".32"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join("");

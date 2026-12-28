@@ -16,6 +16,9 @@ caso("NPN: corte, activa y saturación", () => {
   const a = arma(470e3); assert(zona(a) === "activa" && a.vce > 1, `activa ${a.vce}`); cerca(a.ic / a.ib, 200, 0.05, "ganancia"); assert(zona(arma(0)) === "corte");
 });
 caso("PNP", () => { const c = new Circuito(4); c.V(1, 0, 5); c.R(2, 0, 10e3); c.R(3, 0, 220); const q = c.Q(3, 2, 1, { s: -1 }); c.resolver(); assert(c.converge); assert(c.x[3] > 4.7, `carga a ${c.x[3]}`); });
+caso("MOSFET: interruptor y zona activa", () => {
+  const arma = (vg, o) => { const c = new Circuito(4); c.V(1, 0, 6); c.V(3, 0, vg); c.R(1, 2, 10); const m = c.M(2, 3, 0, o); c.resolver(); assert(c.converge, `Vg ${vg}`); return m; }; const s = arma(5); cerca(s.i, 0.5974, 0.02, "cerrado"); assert(s.vds < 0.03, `Vds ${s.vds}`); assert(Math.abs(arma(1).i) < 1e-7, "abierto"); const a = arma(5, { vt: 4, kp: 0.6 }); cerca(a.i, 0.3 * 1 * (1 + 0.01 * (a.vds - 1)), 0.03, "saturado"); assert(a.vds > 2);
+});
 caso("carga RC contra la exponencial", () => {
   const c = new Circuito(3); c.V(1, 0, 5, 0.001); c.R(1, 2, 10e3); c.C(2, 0, 470e-6); let peor = 0, pasos = 0; while (c.t < 25) { c.paso(0.05); pasos++; peor = Math.max(peor, Math.abs(c.x[2] - 5 * (1 - Math.exp(-c.t / 4.7)))); }
   assert(peor < 0.05, `error ${peor}`); assert(pasos < 5000, `pasos ${pasos}`);

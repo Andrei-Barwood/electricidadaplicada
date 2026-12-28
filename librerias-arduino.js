@@ -69,7 +69,15 @@ const LibreriasArduino = (() => {
     invertDisplay(v) { const p = this.m.i2c(this.dir); if (p) { p.s.inverso = Boolean(v); p.s.version++; } } dim() {} ssd1306_command() {}
   }
 
+  /* ---------- Servo: un pulso cada 20 ms, y su ancho es el ángulo ---------- */
+
+  function Servo(m) {
+    let q = null, min = 544, max = 2400, us = 1500; const pone = () => { if (q) { m.ahora(); if (q.modo !== 1) { q.modo = 1; m.aplicar(q); } m.onda(q, 0.02, us / 1e6); } m.R.t += 6; m.R.e = true; };
+    return { attach(n, a, z) { q = m.pines[n]; if (a !== undefined) { min = a; max = z; } if (n === 9 || n === 10) m.avisar("La librería Servo ocupa el temporizador 1: analogWrite() deja de servir en los pines 9 y 10."); pone(); return 0; }, detach() { if (q) { m.ahora(); m.callar(q); m.poner(q, 0); } q = null; m.R.e = true; }, write(v) { us = v < 200 ? Math.trunc(min + ((max - min) * Math.max(0, Math.min(180, v))) / 180) : Math.max(min, Math.min(max, v)); pone(); }, writeMicroseconds(v) { us = v; pone(); }, read: () => Math.round(((us - min) * 180) / (max - min)), readMicroseconds: () => us, attached: () => Boolean(q) };
+  }
+
   const LISTA = [
+    { cabecera: "Servo.h", pasiva: true, ram: 51, clases: { Servo: { ram: 3, metodos: { attach: "byte", detach: "void", write: "void", writeMicroseconds: "void", read: "int", readMicroseconds: "int", attached: "bool" } } }, hace: { Servo } },
     { cabecera: "Adafruit_GFX.h", pasiva: true, ram: 0 },
     { cabecera: "Adafruit_SSD1306.h", necesita: ["Wire.h", "Adafruit_GFX.h"], pasiva: true, ram: 1024, constantes: { SSD1306_SWITCHCAPVCC: 2, SSD1306_EXTERNALVCC: 1, SSD1306_WHITE: 1, SSD1306_BLACK: 0, SSD1306_INVERSE: 2, WHITE: 1, BLACK: 0, INVERSE: 2 }, clases: { Adafruit_SSD1306: { ram: 52, imprime: true, metodos: { ...GFX, begin: "bool", clearDisplay: "void", display: "void", invertDisplay: "void", dim: "void", getPixel: "bool", setRotation: "void", ssd1306_command: "void" } } }, hace: { Adafruit_SSD1306: (m, w, h) => new Oled(m, w, h) } },
     { cabecera: "Wire.h", ram: 209, pasiva: true, clases: { TwoWire: { ram: 0, imprime: true, metodos: { begin: "void", setClock: "void", beginTransmission: "void", write: "unsigned int", endTransmission: "byte", requestFrom: "byte", available: "int", read: "int", peek: "int", end: "void", onReceive: "void", onRequest: "void" } } }, objetos: { Wire: "TwoWire" }, instala(H, m) { H.o.Wire = Wire(m); } },

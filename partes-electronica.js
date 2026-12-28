@@ -220,13 +220,13 @@ const PartesElectronica = (() => {
       },
       evaluar(p) { if (p.micro.vigila.size) p.micro.vigilar(); return false; },
       tras(p, dt, b) {
-        const m = p.micro, i5 = -p.e5.i; p.m = { i: i5, v: p.e5.v, pines: 0 }; p.s.pico = suave(p.s.pico || 0, i5, dt, 0.03); if (p.s.pico > 0.6 && !p.s.corte) { p.s.corte = true; p.s.pico = 0; p.e5.on = false; if (p.e3) p.e3.on = false; b.cambio(); }
+        const m = p.micro, i5 = -p.e5.i; p.m = { i: i5, v: p.e5.v, pines: 0 }; p.s.pico = suave(p.s.pico || 0, i5, dt, 0.03); if (p.s.pico > 0.6 && !p.s.corte) { p.s.corte = true; p.s.vCorte = p.e5.v; p.s.pico = 0; p.e5.on = false; if (p.e3) p.e3.on = false; b.cambio(); }
         let suma = 0; for (const q of m.pines) { if (!q.e) continue; const i = Math.max(Math.abs(q.e.sube.i), Math.abs(q.e.baja.i)); if (q.modo === 1) suma += q.e.sube.on ? i : 0; q.i = suave(q.i || 0, i, dt, 0.02); if (q.i > 0.046 && !p.s.rotos[q.n]) { q.calor = (q.calor || 0) + dt * (q.i / 0.04) ** 2; if (q.calor > 1.2) { p.s.rotos[q.n] = q.i; q.e.sube.ron = q.e.baja.ron = 1e8; b.cambio(); } } } p.m.pines = p.s.suma = suave(p.s.suma || 0, suma, dt, 0.05);
       },
       ajustar(p) { p.e5.on = !p.o.apagada && !p.s.corte; if (p.e3) p.e3.on = p.e5.on; }, mando: { tipo: "llave", clave: "apagada", textos: ["USB conectado", "USB desconectado"] },
       porPata(p) { const r = {}, m = p.micro; let a = p.e5.i + p.r5.i, g = -p.e5.i - p.r5.i; m.pines.forEach((q) => { if (!q.e) return; const { sube, baja, pull } = q.e; r[m.d.pata(q.n)] = baja.i - sube.i - pull.i; a += sube.i + pull.i; g -= baja.i; }); if (p.e3) { r["3V3"] = p.e3.i; g -= p.e3.i; } r["5V"] = a; r.GND = g; return r; },
       falla(p) {
-        if (p.s.corte) return { t: "El puerto USB cortó por exceso de corriente.", c: "Los 5 V llegan a tierra con muy poca resistencia. Quita el último cable y revisa." }; const roto = Object.keys(p.s.rotos)[0]; if (roto !== undefined) return { t: `El pin ${p.micro.d.pata(Number(roto))} se dañó.`, c: `Pasaban ${amps(p.s.rotos[roto])} y un pin aguanta 40 mA como máximo; lo normal es usar hasta 20. Pon una placa nueva y agrega una resistencia.`, repone: true };
+        if (p.s.corte) return { t: "El puerto USB cortó por exceso de corriente.", c: p.s.vCorte > 3 ? "Algo pide más de los 500 mA que entrega el USB, y la placa se apagó. Los motores y servos llevan su propia fuente, con la tierra en común." : "Los 5 V llegan a tierra con muy poca resistencia. Quita el último cable y revisa." }; const roto = Object.keys(p.s.rotos)[0]; if (roto !== undefined) return { t: `El pin ${p.micro.d.pata(Number(roto))} se dañó.`, c: `Pasaban ${amps(p.s.rotos[roto])} y un pin aguanta 40 mA como máximo; lo normal es usar hasta 20. Pon una placa nueva y agrega una resistencia.`, repone: true };
         if (p.m.pines > 0.205) return { t: `Los pines entregan ${amps(p.m.pines)} en total.`, c: "El máximo de toda la placa es 200 mA. Para más, usa transistores." }; return null;
       },
       lecturas: (p) => [["Consumo", amps(p.m.i)], ["Por los pines", amps(p.m.pines)], ["Riel de 5 V", volts(p.m.v)]],
@@ -355,6 +355,18 @@ const PartesElectronica = (() => {
       punto(p, x, y) { const m = p.s.mod[x >> 3]; if (!m || !this.viva(p)) return false; if (m.prueba) return true; return Boolean(m.anda && y <= m.barrido && ((m.decodifica ? m.filas[y] ^ 0b1011010 : m.filas[y]) >> (7 - (x & 7))) & 1); },
       tras(p, dt, b) { const s = p.s; p.m = { i: p.i.i, v: p.i.v }; if (p.i.v < 3) { if (s.andaba) { s.mod = null; b.rearmar(); s.andaba = false; } return; } s.andaba = true; if (b.t < (s.revisa || 0)) return; s.revisa = b.t + 0.05; let i = 0.005; s.mod.forEach((m) => { if (!m.anda && !m.prueba) return; let on = 0; m.filas.forEach((f, y) => { if (y <= m.barrido) for (let q = f; q; q &= q - 1) on++; }); i += (on / (8 * (m.barrido + 1))) * 0.32 * ((m.brillo + 0.5) / 16) * 1 + 0.004; }); const ohm = 5 / i; if (Math.abs(ohm / p.i.ohm - 1) > 0.12) { p.i.ohm = ohm; b.cambio(); } },
       porPata: (p) => ({ VCC: p.i.i, GND: -p.i.i }), lecturas: (p) => [["Consumo", amps(p.m.i)], ["Estado", p.s.mod && p.s.mod[0].anda ? `encendido, brillo ${p.s.mod[0].brillo} de 15` : "apagado"]],
+    },
+    servo: {
+      nombre: () => "servo SG90", patas: ["S", "+", "-"], textos: { S: "señal" }, mesa: { w: 15, h: 10, altura: 1, bornes: [[1, 3.5], [1, 5], [1, 6.5]] }, VUELTA: 480, // grados por segundo a 5 V
+      armar(p, n, C) { p.ref = n["-"]; p.r = C.R(n["+"], n["-"], 1000); C.R(n.S, n["-"], 1e5); p.s.ang = p.s.ang ?? 90; p.alto = false; },
+      // Mide el ancho de cada pulso respecto de su propia tierra. Sin tierra común no hay señal que medir
+      evaluar(p, b) { const x = b.C.x, alto = x[p.n.S] - x[p.n["-"]] > 2, { s } = p; if (alto === p.alto) return false; p.alto = alto; if (alto) s.sube = b.t; else if (s.sube !== undefined) { const us = (b.t - s.sube) * 1e6; if (us > 350 && us < 3000) { s.us = us; s.meta = ((us - 544) * 180) / 1856; s.ultimo = b.t; } } return false; },
+      tras(p, dt, b) {
+        const { s } = p, v = p.r.v, viva = v > 3.6; p.m = { i: p.r.i, v }; const oye = viva && s.ultimo !== undefined && b.t - s.ultimo < 0.06 && s.meta !== undefined, tope = oye ? Math.max(-3, Math.min(183, s.meta)) : s.ang, falta = tope - s.ang, paso = this.VUELTA * (v / 5) * dt, mueve = oye && Math.abs(falta) > 0.4, forzado = oye && (s.meta > 188 || s.meta < -8) && Math.abs(falta) < 1;
+        if (mueve) s.ang += Math.sign(falta) * Math.min(Math.abs(falta), paso); s.parte = mueve ? (s.parte || 0) + dt : 0; const i = !viva ? 0.005 : forzado ? 0.7 : mueve ? (s.parte < 0.06 ? 0.85 : 0.22) : 0.012; s.i = i; const ohm = Math.max(3, v) / i; if (Math.abs(ohm / p.r.ohm - 1) > 0.2) { p.r.ohm = ohm; b.cambio(); }
+        if (!p.dano && castigo(p, forzado ? 1.6 : 0, dt, 9, () => ({ t: "El servo se quemó.", c: "Le pedían pasar de su tope mecánico. El motor quedó empujando con toda su corriente hasta recalentarse." }))) b.rearmar();
+      },
+      porPata: (p) => ({ "+": p.r.i, "-": -p.r.i }), lecturas: (p) => [["Ángulo", `${Math.round(p.s.ang)}°`], ["Pulso", p.s.us ? `${Math.round(p.s.us)} µs` : "sin señal"], ["Corriente", amps(p.m.i)], ["Tensión", volts(p.m.v)]],
     },
   };
 
