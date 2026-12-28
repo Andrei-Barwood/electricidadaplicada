@@ -68,7 +68,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 44. Control por Bluetooth | Recibir órdenes por un puerto serie. |
 | [x] | 45. Enlace nRF24L01 | Unir dos placas por radio. |
 | [x] | 46. Dos Arduinos por I2C | Entender maestro y esclavo. |
-| [ ] | 47. Bus RS-485 | Comunicar equipos a distancia con ruido. |
+| [x] | 47. Bus RS-485 | Comunicar equipos a distancia con ruido. |
 | [ ] | 48. Telemetría LoRa | Cambiar velocidad por alcance. |
 | [ ] | 49. Red 1-Wire | Conectar varios sensores en un solo hilo. |
 | [ ] | 50. ATmega328P en protoboard | Hacer un Arduino propio. |
@@ -2417,3 +2417,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 44 | Puerto serie bit a bit, divisor hacia RXD, teléfono con terminal y ráfaga de 100 órdenes | Nada |
 | 46 | Esclavo con interrupciones, resistencias que suben el bus, trama con sus bits y dirección repetida | Nada |
 | 45 | Dos placas por radio con reintentos, caída de tensión al transmitir, distancia, WiFi vecino y posición segura | Nada |
+| 47 | Par trenzado como línea de transmisión con ecos y ruido, terminación, DE/RE y suma de verificación | La polarización del bus libre se supone puesta |

@@ -6,6 +6,62 @@ const ProyectosElectronica5 = (() => {
   // Lleva el reloj a una hora del día, sin cambiar la fecha
   const poner = (b, h, m, s, id = "k1") => { const p = b.parte(id); if (b.sucio) b.avanzar(1); const dia = Math.floor(p.c.hora(p, b) / 86400) * 86400; p.c.poner(p, b, dia + h * 3600 + m * 60 + s, true); }, toca = (b, id, ms = 70) => { b.mover(id, true); b.avanzar(ms); b.mover(id, false); b.avanzar(ms); };
 
+  // Lo que comparten el maestro y los equipos del bus RS-485
+  const RS485_COMUN = `
+byte suma(const char* t, int n) {
+  byte s = 0;
+  for (int i = 0; i < n; i++) s += t[i];
+  return s;
+}
+
+void mandar(char dir, char orden, char dato) {
+  char t[8];
+  sprintf(t, ":%c%c%c", dir, orden, dato);
+  sprintf(t + 4, "%02X\\n", suma(t, 4));
+  digitalWrite(DE, HIGH);        // toma el bus
+  Serial.print(t);
+  Serial.flush();                // espera a que salga el último bit
+  digitalWrite(DE, LOW);         // y lo suelta
+}
+
+bool recibir(char* t, unsigned long plazo) {   // arma una trama y revisa su suma
+  byte n = 0;
+  unsigned long desde = millis();
+  while (millis() - desde < plazo) {
+    if (!Serial.available()) continue;
+    char c = Serial.read();
+    if (c == ':') n = 0;                       // siempre parte de nuevo en el inicio
+    if (n < 7) t[n++] = c;
+    if (c == '\\n') {
+      if (n != 7 || t[0] != ':') return false;
+      t[7] = 0;
+      char s[3];
+      sprintf(s, "%02X", suma(t, 4));
+      return s[0] == t[4] && s[1] == t[5];
+    }
+  }
+  return false;
+}
+`, RS485_ESCLAVO = (n) => `// Equipo ${n}: obedece solo las tramas que llevan su dirección
+const int DE = 2, LED = 7;
+const char YO = '${n}';
+char t[8];
+${RS485_COMUN}
+void setup() {
+  pinMode(DE, OUTPUT);
+  pinMode(LED, OUTPUT);
+  Serial.begin(57600);
+}
+
+void loop() {
+  if (!recibir(t, 50)) return;
+  if (t[1] != YO || t[2] != 'L') return;       // no es para mí
+  digitalWrite(LED, t[3] == '1');
+  delayMicroseconds(300);                      // deja que el maestro suelte el bus
+  mandar('0', YO, t[3]);
+}
+`;
+
   return [
     {
       n: 41, id: "reloj", t: "Reloj con alarma", placa: 400,
@@ -674,6 +730,65 @@ void loop() {
         { t: "Quita las dos resistencias de 4,7 kΩ. Las líneas suben muy lento y el bus falla.", hace: (b) => { b.quitarParte("r1"); b.quitarParte("r2"); } },
         { t: "Cambia el orden de los bytes en el esclavo. El número llega, pero sin sentido.", hace: (b) => { micro(b, "u2").cargar(b.sketch("u2").replace("Wire.write(highByte(lectura));         // primero el alto, como acordaron\n  Wire.write(lowByte(lectura));", "Wire.write(lowByte(lectura));\n  Wire.write(highByte(lectura));")); } },
         { t: "Pon al esclavo en 0x68 y conecta también el reloj, que usa esa dirección. Contestan los dos y los datos se mezclan.", hace: (b) => { [["k1.VCC", "B+3", "rojo"], ["k1.GND", "B-3", "negro"], ["k1.SDA", "d10", "verde"], ["k1.SCL", "d15", "amarillo"]].forEach((w) => b.unir(...w)); micro(b).cargar(b.sketch("u1").replace("ESCLAVO = 8", "ESCLAVO = 0x68")); micro(b, "u2").cargar(b.sketch("u2").replace("Wire.begin(8)", "Wire.begin(0x68)")); } },
+      ],
+    },
+    {
+      n: 47, id: "rs485", t: "Bus RS-485", placa: 400,
+      o: "Comunica tres equipos por medio kilómetro de cable, con un motor metiendo ruido al lado.",
+      partes: [["u1", "uno", { rotulo: "Maestro" }], ["u2", "uno", { rotulo: "Equipo 1" }], ["u3", "uno", { rotulo: "Equipo 2" }], ["x1", "max485", {}], ["x2", "max485", {}], ["x3", "max485", {}], ["c1", "linea", { largo: 500, ruido: true }], ["r1", "resistencia", { ohm: 120 }], ["r2", "resistencia", { ohm: 120 }], ["d1", "led", { color: "verde" }], ["r3", "resistencia", { ohm: 220 }], ["d2", "led", { color: "amarillo" }], ["r4", "resistencia", { ohm: 220 }]],
+      montaje: { r1: "g3 g7", r2: "g24 g28", d1: "d13 d14", r3: "a14 B-11", d2: "d19 d20", r4: "a20 B-16" },
+      cables: [
+        ...[["u1", "x1"], ["u2", "x2"], ["u3", "x3"]].flatMap(([u, x], i) => [[`${u}.5V`, `${x}.VCC`, "rojo"], [`${u}.GND`, `${x}.GND`, "negro"], [`${x}.RO`, `${u}.0`, "verde"], [`${x}.DI`, `${u}.1`, "azul"], [`${x}.DE`, `${u}.2`, "amarillo"], [`${x}.RE`, `${x}.DE`, "amarillo"], [`${x}.A`, `c1.A${i + 1}`, "amarillo"], [`${x}.B`, `c1.B${i + 1}`, "violeta"], [`${u}.GND2`, `B-${i + 1}`, "negro"]]),
+        ["c1.A1", "j3", "amarillo"], ["c1.B1", "j7", "violeta"], ["c1.A3", "j24", "amarillo"], ["c1.B3", "j28", "violeta"], ["u2.7", "a13", "verde"], ["u3.7", "a19", "naranjo"],
+      ],
+      sketches: { u1: `// Maestro: manda una orden a cada equipo y espera su respuesta
+// Trama: dos puntos, dirección, orden, dato, suma en hexadecimal y salto de línea
+const int DE = 2;                        // alto: habla; bajo: escucha
+char recibida[8], ultima[8];
+unsigned int buenas = 0, malas = 0;
+byte vuelta = 0;
+${RS485_COMUN}
+void setup() {
+  pinMode(DE, OUTPUT);
+  Serial.begin(57600);
+}
+
+void loop() {
+  char dir = vuelta % 2 ? '2' : '1';
+  char dato = (vuelta / 8) % 2 ? '1' : '0';    // cambia cada tanto
+  mandar(dir, 'L', dato);
+  bool bien = recibir(recibida, 15) && recibida[1] == '0' && recibida[2] == dir && recibida[3] == dato;
+  if (bien) { buenas++; strcpy(ultima, recibida); }
+  else malas++;
+  vuelta++;
+  delay(25);
+}
+`, u2: RS485_ESCLAVO(1), u3: RS485_ESCLAVO(2) },
+      acciones: [{ t: "Encender o apagar el motor vecino", dice: "Cambió el ruido junto al cable.", hace: (b) => { const { o } = b.parte("c1"); o.ruido = !o.ruido; } }],
+      trama: { titulo: "Última respuesta que llegó bien al maestro", de(b) { const t = micro(b).ver("ultima"); if (!t || !t[0]) return null; const c = Array.from(t, (v) => String.fromCharCode(v)), x = (v) => (v & 255).toString(2).padStart(8, "0"), s = (t[0] + t[1] + t[2] + t[3]) & 255; return { bloques: [{ t: ":", d: "inicio", k: "marca", bits: x(t[0]) }, { t: c[1], d: "para el maestro", k: "dir", bits: x(t[1]) }, { t: c[2], d: "la manda el equipo", bits: x(t[2]) }, { t: c[3], d: "dato", bits: x(t[3]) }, { t: c[4] + c[5], d: "suma", k: "ack", bits: `${x(t[4])} ${x(t[5])}` }, { t: "\\n", d: "fin", k: "marca", bits: x(t[6]) }], nota: `${t[0]} + ${t[1]} + ${t[2]} + ${t[3]} = ${t[0] + t[1] + t[2] + t[3]}, que en 8 bits es 0x${s.toString(16).toUpperCase().padStart(2, "0")}` }; } },
+      dato(b) { const m = micro(b), a = m.ver("buenas") || 0, z = m.ver("malas") || 0; return a + z ? `Llegaron bien ${coma(a)} de ${coma(a + z)} respuestas. En las últimas, ${coma((b.tasa485 ?? 0) * 100)} %` : ""; },
+      mide(b) { const m = micro(b), n = (m.ver("buenas") || 0) + (m.ver("malas") || 0), c = b.parte("c1"), on = [b.i("d1") > 0.004, b.i("d2") > 0.004]; if (!corre(b)) return; if (b.n485T !== m.t0 + b.version) { b.n485T = m.t0 + b.version; b.h485 = []; b.n485 = n; b.g485 = m.ver("buenas") || 0; b.lista485 = [0, 0]; } if (n !== b.n485) { b.h485.push(m.ver("buenas") - b.g485); b.g485 = m.ver("buenas"); b.n485 = n; if (b.h485.length > 40) b.h485.shift(); b.tasa485 = b.h485.reduce((x, y) => x + y, 0) / b.h485.length; if (b.h485.length >= 36 && b.tasa485 >= 0.97 && c.o.ruido && c.o.largo >= 500) vio(b, "tasa"); } on.forEach((v, i) => { if (v) vio(b, `si${i}`); else if (visto(b, `si${i}`)) vio(b, `no${i}`); }); if (n > 20 && b.t - (c.s.choque || -9) > 0.8) vio(b, "orden"); },
+      revision: [
+        { t: "El LED de cada equipo obedece al maestro", ve: (b) => visto(b, "si0", "no0", "si1", "no1") },
+        { t: "Con 500 m y el motor encendido, llega bien el 97 % o más", ve: (b) => visto(b, "tasa"), d: (b) => (b.tasa485 !== undefined ? `${coma(b.tasa485 * 100)} %` : "") },
+        { t: "Hay 120 Ω en cada extremo, y nada al medio", ok: (b) => { const f = b.parte("c1").fin; return Boolean(f && entre(f[0], 100, 140) && entre(f[2], 100, 140) && f[1] > 1e4); } },
+        { t: "Nunca hablan dos equipos a la vez", ve: (b) => visto(b, "orden") },
+      ],
+      guion(b) { b.avanzar(1700); },
+      onda: { titulo: "Osciloscopio en el extremo lejano", ventana: 0.0004, rango: [-4, 9], u: "V", disparo: { nivel: 1.5, flanco: -1, canal: 2, antes: 0.08 }, canales: [{ t: "Hilo A", v: (b) => { const c = b.parte("c1"); return c.c.hilo(c, b, 2, 1); } }, { t: "Hilo B", v: (b) => { const c = b.parte("c1"); return c.c.hilo(c, b, 2, -1); } }, { t: "A − B", v: (b) => { const c = b.parte("c1"); return c.c.hilo(c, b, 2, 1) - c.c.hilo(c, b, 2, -1); } }], marcas: [{ y: 0.2, t: "sobre 0,2 V es un 1" }] },
+      ideas: [
+        "Los dos hilos van trenzados, así que el motor les mete casi el mismo ruido. El receptor resta A menos B, y lo que es igual en los dos desaparece.",
+        "Un pulso viaja por el cable a unos 5 ns por metro. En una punta abierta rebota y vuelve. Con 500 m, ese eco llega justo cuando el receptor mira el bit. La resistencia de 120 Ω, igual a la del cable, absorbe la onda.",
+        "Van solo dos, una en cada extremo. Una tercera carga de más al transmisor y baja la señal.",
+        "El bus es una línea que pasa por cada equipo. En estrella, cada brazo es una punta abierta con su propio eco.",
+        "Solo uno habla a la vez. DE toma el bus y lo suelta; hay que soltarlo cuando salió el último bit, no antes. Eso hace flush().",
+        "La suma de verificación permite descartar una trama dañada. En la industria, Modbus RTU usa la misma idea con un CRC de 16 bits.",
+        "Con el bus libre, un MAX485 real necesita además resistencias de polarización para no leer basura. Aquí se suponen puestas.",
+      ],
+      prueba: [
+        { t: "Quita las dos resistencias de 120 Ω. Aparecen errores.", hace: (b) => { b.quitarParte("r1"); b.quitarParte("r2"); } },
+        { t: "Borra Serial.flush() en los equipos. Sueltan el bus antes de tiempo y cortan la respuesta.", hace: (b) => { ["u2", "u3"].forEach((u) => micro(b, u).cargar(b.sketch(u).replace("  Serial.flush();                // espera a que salga el último bit\n", ""))); } },
+        { t: "Cruza A y B en el equipo 2. Lee todo al revés y no entiende nada.", hace: (b) => { ["x3.A", "x3.B"].forEach((k) => b.quitarCable(b.cables.find((w) => w.a === k))); return b.unir("x3.A", "c1.B3", "violeta") || b.unir("x3.B", "c1.A3", "amarillo"); } },
       ],
     },
   ];

@@ -239,6 +239,13 @@ const PROPIAS = {
     b = experimento(p, 0, 700); dice(b, /no sube a tiempo/); assert.strictEqual(m(b).ver("error"), 4); b = experimento(p, 1, 700); const v = Math.round(0.4 * 1023); assert(Math.abs(((m(b).ver("lectura") >> 8) & 255) - (v & 255)) < 4, "bytes al revés"); b = experimento(p, 2, 900); assert(p.trama.de(b).bloques.some((x) => x.d === "contestan dos")); assert(Math.abs(m(b).ver("lectura") - v) > 5, "mezclados");
     b = armado(p); b.quitarCable(b.cables.find((w) => w.a === "u2.GND")); b.avanzar(500); assert(m(b).ver("error") !== 0, "sin tierra común");
   },
+  47(p) {
+    const m = (b) => b.parte("u1").micro, tasa = (b) => m(b).ver("buenas") / (m(b).ver("buenas") + m(b).ver("malas")); let b = armado(p); b.avanzar(6000); assert(tasa(b) >= 0.99, `con todo: ${tasa(b)}`); b = experimento(p, 0, 3000); const sin = tasa(b); assert(sin < 0.85, `sin terminación: ${sin}`); b = experimento(p, 1, 2000); assert(tasa(b) < 0.1, `sin flush: ${tasa(b)}`); b = experimento(p, 2, 2000); entre(tasa(b), 0.4, 0.6, "un equipo cruzado");
+    // A 50 m el eco es tan corto que ni se nota
+    b = armado(p); b.quitarParte("r1"); b.quitarParte("r2"); b.mover("c1", 50); b.avanzar(2500); assert(tasa(b) > 0.97, `corto y sin terminar: ${tasa(b)}`);
+    // La línea contra la cuenta a mano: terminada, un solo escalón; abierta, rebota con los coeficientes de reflexión
+    b = armado(p); b.avanzar(5); const L = b.parte("c1"), prueba = (fin) => { L.fin = fin; const w = L.c.onda(8, [[1], [], []]), r = []; for (let k = 0; k < 60; k++) r.push(L.c.paso(L, w, 1)[2]); return r; }, V0 = (4 * 120) / 145; let r = prueba([1e9, 1e9, 120]); entre(r[8], V0 - 0.01, V0 + 0.01, "llega un escalón"); entre(r[50], V0 - 0.01, V0 + 0.01, "y no rebota"); r = prueba([1e9, 1e9, 1e9]); entre(r[8], 2 * V0 - 0.01, 2 * V0 + 0.01, "abierta, el doble"); entre(r[24], 2 * V0 * (1 - 95 / 145) - 0.01, 2 * V0 * (1 - 95 / 145) + 0.01, "y el primer eco");
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

@@ -217,7 +217,7 @@ const PartesElectronica = (() => {
       nombre: () => "Arduino Uno", micro: "uno", patas: ["GND", "5V", "3V3", "VIN", "GND2", "GND3", "RST", "IOREF", "AREF", ...Array.from({ length: 14 }, (_, i) => String(i)), "A0", "A1", "A2", "A3", "A4", "A5", "SDA", "SCL"], siempre: ["GND", "5V"], unidas: [["GND", "GND2", "GND3"], ["5V", "IOREF"], ["A4", "SDA"], ["A5", "SCL"]],
       mesa: { w: 27, h: 21, altura: 4.2, saliente: 2.6, paso: 1, bornes: [[16, 20], [15, 20], [14, 20], [18, 20], [17, 20], [10.4, 1], [13, 20], [12, 20], [9.4, 1], ...Array.from({ length: 14 }, (_, i) => (i < 8 ? [25 - i, 1] : [24.4 - i, 1])), ...Array.from({ length: 6 }, (_, i) => [20 + i, 20]), [8.4, 1], [7.4, 1]] },
       armar(p, n, C) {
-        const m = p.micro, g = n.GND, v = n["5V"]; p.ref = g; p.s.corte = false; p.e5 = C.V(v, g, 5, 0.12); p.e5.on = !p.o.apagada; p.r5 = C.R(v, g, 110); p.e3 = n["3V3"] ? C.V(n["3V3"], g, 3.3, p.o.r3 || 0.4) : null; if (p.e3) p.e3.on = p.e5.on; p.s.rotos = p.s.rotos || {};
+        const m = p.micro, g = n.GND, v = n["5V"]; p.ref = g; p.s.corte = false; p.e5 = C.V(v, g, 5, 0.12); p.e5.on = !p.o.apagada; p.r5 = C.R(v, g, 110); p.e3 = n["3V3"] ? C.V(n["3V3"], g, 3.3, p.o.r3 || 0.4) : null; if (p.e3) p.e3.on = p.e5.on; if (n["0"] !== undefined) C.R(v, n["0"], 1000); p.s.rotos = p.s.rotos || {}; // el pin 0 viene unido al chip USB con 1 kΩ
         m.pines.forEach((q) => { const k = n[m.d.pata(q.n)]; if (k === undefined) { q.e = null; return; } q.e = { sube: C.S(v, k, false, 25), baja: C.S(k, g, false, 25), pull: C.S(v, k, false, 36e3), fuga: C.R(k, g, 1e10), media: null }; if (n0Rapido(q.n)) { q.e.media = C.V(k, g, 0, 25); q.e.media.on = false; } if (p.s.rotos[q.n]) { q.e.sube.ron = q.e.baja.ron = 1e8; q.e.pull.ron = 1e8; } m.aplicar(q); });
       },
       evaluar(p) { if (p.micro.vigila.size) p.micro.vigilar(); return false; },
@@ -539,6 +539,50 @@ const PartesElectronica = (() => {
       lecturas(p, b) { const { s } = p; return [["Alimentación", volts(p.m.v)], ["Mínima al transmitir", s.vmin === undefined || s.vmin === 9 ? "—" : volts(s.vmin)], ["Confirmados", s.hist ? `${Math.round(s.tasa * 100)} %` : "—"], ["Reintentos por paquete", s.hist ? s.reint.toLocaleString("es-CL", { maximumFractionDigits: 1 }) : "—"], ["Señal", s.cfg ? `${Math.round(this.senal(b, s.cfg))} dBm` : "—"]]; },
     },
     aire: { nombre: () => "distancia", patas: [], mesa: { w: 32, h: 8, altura: 0.6, bornes: [] }, armar() {}, tras(p, dt, b) { p.m = { i: 0, v: 0 }; const e = b.puestas.find((q) => q.s.hist); p.s.tasa = e ? e.s.tasa : undefined; p.s.luz = b.puestas.some((q) => q.tipo === "nrf24" && q.s.luz); }, lecturas: () => [], mando: { tipo: "giro", clave: "dist", min: 1, max: 200, paso: 1, texto: "Distancia", dice: (v) => `${v} m` }, toma: () => true, arrastra(p, b, x) { b.mover(p.id, Math.max(1, Math.min(200, Math.round(((x - 5) / 24) * 200)))); } },
+    // Transmisor RS-485. Convierte el nivel de DI en la diferencia entre A y B, y al revés hacia RO
+    max485: {
+      nombre: () => "módulo MAX485", patas: ["RO", "RE", "DE", "DI", "VCC", "B", "A", "GND"], textos: { RO: "salida del receptor", RE: "habilita recibir, en bajo", DE: "habilita transmitir", DI: "entrada del transmisor", GND: "tierra", VCC: "alimentación" }, mesa: { w: 15, h: 8, altura: 1.4, paso: 1, bornes: [[1, 1.6], [1, 3.2], [1, 4.8], [1, 6.4], [14, 1.6], [14, 3.2], [14, 4.8], [14, 6.4]] }, viva: (p) => Boolean(p.m && p.m.v > 4.3),
+      armar(p, n, C) { p.ref = n.GND; p.i = C.R(n.VCC, n.GND, 1500); ["RO", "RE", "DE", "DI"].forEach((k) => C.R(n.VCC, n[k], 1e4)); C.R(n.VCC, n.A, 2e4); C.R(n.B, n.GND, 2e4); p.q = salida(C, n.RO, n.VCC, n.GND, 60); if (p.s.ro === undefined) p.s.ro = 1; p.s.manda = null; },
+      evaluar(p, b) { const x = b.C.x, g = x[p.n.GND], v = x[p.n.VCC] - g, alto = (k) => x[p.n[k]] - g > 1.8, viva = v > 4.3, manda = viva && alto("DE") ? (alto("DI") ? 1 : -1) : 0; if (manda !== p.s.manda) { p.s.manda = manda; const l = b.puestas.find((q) => q.c.transmite); if (l) l.c.transmite(l, b); } return poner(p.q, !viva || alto("RE") ? null : p.s.ro); },
+      tras(p) { p.m = { i: p.i.i, v: p.i.v }; }, porPata: (p) => ({ VCC: p.i.i + p.q.sube.i, GND: -p.i.i - p.q.baja.i, RO: p.q.baja.i - p.q.sube.i }), lecturas: (p) => [["Está", p.s.manda ? "transmitiendo" : "escuchando"], ["Recibe un", String(p.s.ro)]],
+    },
+    // Par trenzado como línea de transmisión: la onda viaja a 5 ns por metro y rebota donde no encuentra 120 Ω
+    linea: {
+      nombre: () => "par trenzado", patas: ["A1", "B1", "A2", "B2", "A3", "B3"], textos: { A1: "extremo 1", B1: "extremo 1", A2: "al medio", B2: "al medio", A3: "extremo 2", B3: "extremo 2" }, mesa: { w: 44, h: 8, altura: 1, paso: 1, bornes: [[3, 6.5], [6, 6.5], [20.5, 6.5], [23.5, 6.5], [38, 6.5], [41, 6.5]] }, Z: 120, RS: 25, VS: 4, RUIDO: 2,
+      armar(p, n, C, b) {
+        const { s } = p; p.ref = n.B1; [[0, "A1", "A2"], [1, "A2", "A3"], [0, "B1", "B2"], [1, "B2", "B3"]].forEach(([, x, y]) => C.R(n[x], n[y], Math.max(0.05, p.o.largo * 0.04)));
+        // Quién está en cada derivación, con su polaridad, y qué resistencia hay en cada extremo
+        const red = (k) => b.red(`${p.id}.${k}`), par = [1, 2, 3].map((k) => [red(`A${k}`), red(`B${k}`)]), equipos = b.puestas.filter((q) => q.tipo === "max485"); p.toma = par.map(([a, z]) => equipos.map((q) => { const x = b.red(`${q.id}.A`), y = b.red(`${q.id}.B`); return x === a && y === z ? { q, s: 1 } : x === z && y === a ? { q, s: -1 } : null; }).filter(Boolean)); const T = b.puestas.filter((q) => q.tipo === "resistencia" && q.agujeros).map((q) => ({ ohm: q.o.ohm, de: [b.red(q.agujeros[1]), b.red(q.agujeros[2])] }));
+        p.fin = par.map(([a, z]) => { const g = T.filter((r) => (r.de[0] === a && r.de[1] === z) || (r.de[0] === z && r.de[1] === a)).reduce((g, r) => g + 1 / r.ohm, 0); return g ? 1 / g : 1e5; }); p.tierra = (q) => b.red(`${q.id}.GND`); s.t = b.t; s.v = (s.v || 0) + 1; s.w = s.quieta = null; s.ruido = 0; s.traza = [];
+      },
+      // Un paso de la onda. El ruido (w.n) entra a lo largo del cable y también viaja y rebota. En cada derivación, el nudo suma
+      // lo que llega de ambos lados y lo que empuja quien transmite. Se usan siempre los mismos arreglos: son cientos de miles de pasos
+      paso(p, w, pierde) {
+        const { Z, RS, VS } = this, { f, r, F, G, V, d } = w, N = f.length - 1, e = w.n || 0, m = N / 2;
+        for (let i = 0; i <= N; i++) {
+          const llega = i ? f[i - 1] * pierde + e : 0, vuelve = i < N ? r[i + 1] * pierde + e : 0; if (i && i < N && i !== m) { F[i] = llega; G[i] = vuelve; continue; }
+          const k = i === 0 ? 0 : i === N ? 2 : 1, l = d[k]; let g = (k === 1 ? 2 : 1) / Z + 1 / p.fin[k], c = (2 * (llega + vuelve)) / Z; for (let q = 0; q < l.length; q++) { g += 1 / RS; c += (l[q] * VS) / RS; } const v = c / g; V[k] = v; F[i] = v - vuelve; G[i] = v - llega;
+        }
+        w.f = F; w.r = G; w.F = f; w.G = r; return V;
+      }, onda: (N, d, de) => ({ f: de ? de.f.slice() : new Float64Array(N + 1), r: de ? de.r.slice() : new Float64Array(N + 1), F: new Float64Array(N + 1), G: new Float64Array(N + 1), V: new Float64Array(3), d, n: 0 }),
+      // Tramos de unos 0,3 µs: más largo el cable, más tramos
+      tramos: (L) => 2 * Math.max(1, Math.round((L * 5e-9) / 6e-7)),
+      transmite(p, b) {
+        const { s } = p, L = Math.max(p.o.largo, 120), N = this.tramos(L), dt = (L * 5e-9) / N, pierde = 10 ** ((-0.006 * L) / N / 20), quien = [], d = p.toma.map((l) => { const r = []; l.forEach(({ q, s: k }) => { if (q.s.manda && q.c.viva(q)) { quien.push(q); r.push(q.s.manda * k); } }); return r; }); if (quien.length > 1) s.choque = b.t; const T0 = quien.length ? p.tierra(quien[0]) : null;
+        // Lleva la onda guardada hasta este instante; si ya se había aquietado, sirve la última
+        let w = s.w && s.w.f.length === N + 1 ? s.w : this.onda(N, d); if (s.quieta && s.quieta.f.length === N + 1 && b.t >= s.quietaT - 1e-12) w = s.quieta; else if (s.w === w) for (let k = Math.min(600, Math.floor((b.t - s.t) / dt)), t = s.t; k > 0; k--, t += dt) { w.n = s.ruido * this.vaiven(t); this.paso(p, w, pierde); }
+        w.d = d; s.w = w; s.t = b.t; const ruido = (s.ruido = p.o.ruido && quien.length ? (this.RUIDO * p.o.largo) / 500 / N : 0), v = ++s.v, z = this.onda(N, d, w), traza = [], oyen = []; p.toma.forEach((l, k) => l.forEach(({ q, s: signo }) => { if (q.c.viva(q)) oyen.push({ q, k, signo, x: q.s.ro, sorda: quien.length && p.tierra(q) !== T0 }); })); let a = 0, c = 0, e = 0, calma = 0, t = b.t;
+        for (let k = 0; k < (ruido ? 64 : 420) && calma < 2 * N + 2; k++) {
+          z.n = ruido ? ruido * this.vaiven(t) : 0; const V = this.paso(p, z, pierde); t += dt; if (b.mirado) traza.push([t, V.slice()]); calma = !ruido && Math.abs(V[0] - a) + Math.abs(V[1] - c) + Math.abs(V[2] - e) < 0.03 ? calma + 1 : 0; a = V[0]; c = V[1]; e = V[2];
+          for (const o of oyen) { const dif = o.signo * V[o.k], x = !quien.length ? 1 : o.sorda ? (this.azar(p) > 0.5 ? 1 : 0) : dif > 0.2 ? 1 : dif < -0.2 ? 0 : o.x; if (x === o.x) continue; o.x = x; const { q } = o; b.en(t, () => { if (s.v !== v) return; q.s.ro = x; b.cambio(); }); }
+        }
+        s.quieta = z; s.quietaT = t; if (ruido) b.en(t, () => { if (s.v === v) this.transmite(p, b); }); if (b.mirado) { s.traza = s.traza.filter((x) => x[0] < b.t && x[0] > b.t - 4e-4).concat(traza); for (let k = 1; k <= 8; k++) b.en(b.t + (k * L * 5e-9) / 1.3, () => {}); }
+      },
+      azar(p) { p.s.semilla = ((p.s.semilla || 7919) * 48271) % 2147483647; return p.s.semilla / 2147483647; }, vaiven: (t) => 0.62 * Math.sin(t * 5.2e5 + 3 * Math.sin(t * 2100)) + 0.38 * Math.sin(t * 1.31e6 + 5 * Math.sin(t * 910)),
+      // Tensión de cada hilo en una derivación, con el ruido que los dos reciben por igual
+      hilo(p, b, k, cual) { const l = p.s.traza || []; let i = l.length - 1; while (i > 0 && l[i][0] > b.t) i--; const d = l[i] && b.t >= l[i][0] - 1e-9 ? l[i][1][k] : 0, comun = p.o.ruido ? 2.2 * Math.sin(b.t * 7.1e4) + 1.3 * Math.sin(b.t * 2.3e4) : 0; return 2.5 + comun + (cual * d) / 2; },
+      tras(p) { p.m = { i: 0, v: 0 }; }, mando: { tipo: "giro", clave: "largo", min: 50, max: 1200, paso: 50, texto: "Largo del cable", dice: (v) => `${v.toLocaleString("es-CL")} m` }, ajustar(p, b) { if (p.fin) { p.s.quieta = p.s.w = null; this.transmite(p, b); } }, lecturas: (p) => [["Largo", `${p.o.largo} m`], ["Demora de punta a punta", cifra(p.o.largo * 5e-9, "s", 2)], ["Extremo 1", p.fin && p.fin[0] < 1e4 ? cifra(p.fin[0], "Ω", 0) : "abierto"], ["Extremo 2", p.fin && p.fin[2] < 1e4 ? cifra(p.fin[2], "Ω", 0) : "abierto"]],
+    },
   };
 
   // El de cuatro dígitos comparte los segmentos: cambia solo la forma y qué pata es cada cosa
