@@ -98,6 +98,66 @@ void loop() {
         { t: "Conecta el diodo al revés. Con el motor en marcha es un cortocircuito.", hace: (b) => { const e = b.colocar("d1", "c22 c16"); b.mover("p1", 0.8); return e; } },
       ],
     },
+    {
+      n: 33, id: "puente-h", t: "Inversión de giro con puente H", placa: 400,
+      o: "Haz girar un motor en los dos sentidos, frénalo y déjalo libre.",
+      partes: [["u1", "uno", {}], ["f1", "fuente", { volt: 6, max: 3 }], ["h1", "puente", { modelo: "TB6612" }], ["m1", "motor", {}], ["s1", "pulsador", { rotulo: "Adelante" }], ["s2", "pulsador", { rotulo: "Atrás" }], ["s3", "pulsador", { rotulo: "Parar" }]],
+      montaje: { s1: "e10", s2: "e16", s3: "e22" },
+      cables: [["u1.5V", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["f1.+", "h1.VM", "rojo"], ["f1.-", "B-2", "negro"], ["h1.VCC", "B+2", "rojo"], ["h1.GND", "B-3", "negro"], ["h1.STBY", "B+4", "rojo"], ["h1.AO1", "m1.1", "azul"], ["h1.AO2", "m1.2", "violeta"], ["u1.9", "h1.PWMA", "amarillo"], ["u1.8", "h1.AIN1", "verde"], ["u1.7", "h1.AIN2", "naranjo"], ["u1.2", "a10", "blanco"], ["a12", "B-10", "negro"], ["u1.3", "a16", "blanco"], ["a18", "B-15", "negro"], ["u1.4", "a22", "blanco"], ["a24", "B-20", "negro"]],
+      sketch: `// Giro en ambos sentidos, con rampa para cuidar el motor
+const int PWM = 9, IN1 = 8, IN2 = 7;
+const int ADELANTE = 2, ATRAS = 3, PARAR = 4;
+const int PASO = 5;          // cuánto cambia por vuelta: la rampa
+
+int meta = 0;                // de -255 a 255
+int actual = 0;
+
+void mover(int v) {
+  digitalWrite(IN1, v > 0);
+  digitalWrite(IN2, v < 0);  // con los dos en LOW queda en rueda libre
+  analogWrite(PWM, abs(v));
+}
+
+void setup() {
+  pinMode(IN1, OUTPUT);
+  pinMode(IN2, OUTPUT);
+  pinMode(ADELANTE, INPUT_PULLUP);
+  pinMode(ATRAS, INPUT_PULLUP);
+  pinMode(PARAR, INPUT_PULLUP);
+}
+
+void loop() {
+  if (digitalRead(ADELANTE) == LOW) meta = 255;
+  if (digitalRead(ATRAS) == LOW) meta = -255;
+  if (digitalRead(PARAR) == LOW) meta = 0;
+
+  if (actual < meta) actual += PASO;   // pasa por cero antes de invertir
+  if (actual > meta) actual -= PASO;
+  mover(actual);
+  delay(10);
+}
+`,
+      dato: (b) => { const { s } = b.parte("m1"), h = b.parte("h1").s; return `${s.rpm > 30 ? "Gira hacia adelante" : s.rpm < -30 ? "Gira hacia atrás" : "Detenido"}: ${coma(Math.abs(s.rpm || 0))} rpm. Corriente máxima, ${amps(b.tope || h.medio || 0)}`; },
+      mide(b) { const { s } = b.parte("m1"), i = Math.abs(b.parte("m1").m ? b.parte("m1").m.i : 0); if (!corre(b)) return; b.tope = Math.max((b.tope || 0) * Math.exp(-0.002), i); if (s.rpm > 8000) vio(b, "ade"); if (visto(b, "ade") && s.rpm < -8000) vio(b, "atr"); if (visto(b, "ade") && Math.abs(s.rpm) < 30 && micro(b).ver("actual") === 0) vio(b, "para"); if (i > 1.2) b.golpe = b.version + micro(b).t0; if (visto(b, "ade", "atr") && b.golpe !== b.version + micro(b).t0) vio(b, "suave"); },
+      revision: [
+        { t: "Con un botón gira hacia adelante, a más de 8000 rpm", ve: (b) => visto(b, "ade"), d: (b) => `${coma(b.parte("m1").s.rpm || 0)} rpm` },
+        { t: "Con otro invierte el giro", ve: (b) => visto(b, "atr") },
+        { t: "La inversión es suave: nunca pasa de 1,2 A", ve: (b) => visto(b, "suave"), d: (b) => (b.tope ? amps(b.tope) : "") },
+        { t: "El tercero lo detiene", ve: (b) => visto(b, "para") },
+      ],
+      guion(b) { [["s1", 1300], ["s2", 2200], ["s3", 1600]].forEach(([s, ms]) => { b.mover(s, true); b.avanzar(80); b.mover(s, false); b.avanzar(ms); }); },
+      ideas: [
+        "Cuatro interruptores forman una H con el motor en la barra del medio. Cerrando una diagonal la corriente va hacia un lado; cerrando la otra, hacia el otro.",
+        "Dos interruptores de la misma columna cerrados a la vez unirían el positivo con tierra. La lógica del integrado lo impide. En un tablero trifásico ese mismo cuidado lo hace el enclavamiento entre contactores.",
+        "Freno no es lo mismo que rueda libre. Con las dos salidas a tierra, el motor en movimiento queda en cortocircuito consigo mismo y se detiene de inmediato.",
+        "La rampa evita invertir de golpe. Sin ella, la tensión del motor se suma a la de la fuente y la corriente llega al doble de la de arranque.",
+      ],
+      prueba: [
+        { t: "Pon PASO en 255: invierte de golpe. Mira la corriente máxima.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("PASO = 5", "PASO = 255")); } },
+        { t: "Cambia el puente por un L298N. Pierde cerca de 2 V en sus transistores y el motor va más lento.", hace: (b) => { b.cambiarValor("h1", "modelo", "L298N"); b.mover("s1", true); } },
+        { t: "Desconecta STBY. El puente queda en espera.", hace: (b) => { b.quitarCable(b.cables.find((w) => w.a === "h1.STBY")); } },
+      ],
+    },
   ];
 })();
 if (typeof module !== "undefined") module.exports = ProyectosElectronica4;

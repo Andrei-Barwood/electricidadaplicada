@@ -164,6 +164,14 @@ const PROPIAS = {
     const m = (b) => b.parte("m1"); let b = armado(p); b.mover("p1", 1); let pico = 0; for (let i = 0; i < 100; i++) { b.avanzar(1); pico = Math.max(pico, m(b).m.i); } b.avanzar(1000); entre(m(b).s.rpm, 9000, 10200, "velocidad en vacío"); entre(m(b).s.medio, 0.07, 0.14, "corriente en vacío"); assert(pico / m(b).s.medio > 6, `arranque: ${pico} contra ${m(b).s.medio}`); entre(b.parte("q1").m.v, 0, 0.05, "Vds conduciendo");
     b = experimento(p, 0, 2500); dice(b, /IRLZ44N se dañó/); assert(/rueda libre/.test(b.fallas()[0].c)); b = experimento(p, 1, 16000); dice(b, /IRFZ44N se quemó/, "a medio abrir"); b = experimento(p, 2, 1500); assert(b.fallas().some((f) => /cortocircuito|se quemó/.test(f.t)), JSON.stringify(b.fallas()));
   },
+  33(p) {
+    const toca = (b, s, ms) => { b.mover(s, true); b.avanzar(80); b.mover(s, false); b.avanzar(ms); }, r = (b) => b.parte("m1").s.rpm; let b = armado(p); toca(b, "s1", 1300); const tb = r(b); assert(tb > 9000, `adelante ${tb}`); toca(b, "s2", 2200); assert(r(b) < -9000, "atrás");
+    // Las cuatro combinaciones de la tabla, y nunca dos interruptores de la misma rama
+    b = armado(p); const m = b.parte("u1").micro, h = b.parte("h1"); [[1, 0, "adelante"], [0, 1, "atras"], [1, 1, "freno"], [0, 0, "libre"]].forEach(([x, y, modo]) => { m.cargar(`void setup() { pinMode(8, OUTPUT); pinMode(7, OUTPUT); pinMode(9, OUTPUT); digitalWrite(9, HIGH); digitalWrite(8, ${x}); digitalWrite(7, ${y}); }\nvoid loop() {}`); b.avanzar(60); assert.strictEqual(h.s.modo, modo); Object.values(h.x).forEach((q) => assert(!(q.sube.on && q.baja.on), "rama en corto")); });
+    // Freno contra rueda libre: el primero detiene mucho antes
+    const detiene = (cuerpo) => { const q = armado(p); q.parte("u1").micro.cargar(`void setup() { pinMode(8, OUTPUT); pinMode(7, OUTPUT); pinMode(9, OUTPUT); digitalWrite(9, HIGH); digitalWrite(8, HIGH); delay(900); ${cuerpo} }\nvoid loop() {}`); q.avanzar(905); let k = 0; while (r(q) > 1000 && k < 4000) { q.avanzar(5); k += 5; } return k; }; const fr = detiene("digitalWrite(7, HIGH);"), li = detiene("digitalWrite(8, LOW);"); assert(fr * 3 < li, `freno ${fr} ms, libre ${li} ms`);
+    b = experimento(p, 0, 100); toca(b, "s1", 1300); b.tope = 0; b.mover("s2", true); let pico = 0; for (let i = 0; i < 100; i++) { b.avanzar(1); pico = Math.max(pico, Math.abs(b.parte("m1").m.i)); } assert(pico > 2, `inversión de golpe: ${pico} A`); b = experimento(p, 1, 1700); entre(r(b), 5000, 7600, "con L298N"); b = experimento(p, 2, 300); dice(b, /en espera/);
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */
