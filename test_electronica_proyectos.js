@@ -79,6 +79,11 @@ const PROPIAS = {
     const tocar = (b, n, a = 60, z = 70) => { for (let i = 0; i < n; i++) { b.mover("s1", true); b.avanzar(a + (i % 7) * 9); b.mover("s1", false); b.avanzar(z + (i % 5) * 11); } return b.parte("u1").micro.ver("cuenta"); }; let b = armado(p); assert.strictEqual(tocar(b, 200), 200, "200 toques"); b = armado(p); b.parte("u1").micro.cargar(p.inicio); const malo = tocar(b, 40); entre(malo, 80, 320, "sin antirrebote, 40 toques"); assert(!b.completo);
     b = experimento(p, 0, 100); assert(tocar(b, 20) > 25, "sin espera"); b = experimento(p, 2, 100); const falsos = b.parte("u1").micro.ver("cuenta"); assert.strictEqual(tocar(b, 40) - falsos, 40, "con condensador"); assert(/Toques: 40/.test(b.parte("u1").micro.monitor.texto));
   },
+  14(p) {
+    const con = (pin, v, ms = 400) => { const b = armado(p); b.quitarCable(b.cables[0]); b.unir(`u1.${pin}`, "a8"); b.parte("u1").micro.cargar(`void setup() { pinMode(${pin}, OUTPUT); analogWrite(${pin}, ${v}); }\nvoid loop() {}`); let suma = 0, n = 0, sube = 0, antes = 0; const t0 = b.t + 0.05; b.avanzar(50); for (let i = 0; i < ms * 20; i++) { b.hasta(t0 + i * 5e-5); const x = b.i("d1"); suma += x; n++; const a = x > 0.005; if (a && !antes) sube++; antes = a; } return { medio: suma / n, f: sube / (ms / 1000) }; };
+    const [l, a, c, d, g] = [con(9, 255, 60), con(9, 64), con(9, 128), con(9, 192), con(6, 128, 200)]; entre(a.medio / l.medio, 0.24, 0.262, "64 de 255"); entre(c.medio / l.medio, 0.49, 0.515, "128 de 255"); entre(d.medio / l.medio, 0.74, 0.765, "192 de 255"); entre(c.f, 485, 496, "frecuencia del pin 9"); entre(g.f, 965, 985, "frecuencia del pin 6");
+    const b = experimento(p, 1, 2500); assert(b.parte("u1").micro.avisos.some((q) => /no tiene PWM/.test(q.t))); assert(!b.completo);
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

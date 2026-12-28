@@ -5,6 +5,9 @@ const ProyectosElectronica2 = (() => {
   const { amps, volts } = typeof require === "function" ? require("./partes-electronica.js") : PartesElectronica;
   const entre = (v, a, b) => v >= a && v <= b, micro = (b) => b.parte("u1").micro, coma = (v, d = 0) => v.toLocaleString("es-CL", { maximumFractionDigits: d });
 
+  // Fracción del tiempo que el pin pasa en alto, en el último ciclo. Quieto en 0 o 5 V también cuenta
+  const trabajo = (b) => { const s = b.senales && b.senales.pwm; if (!s || s.version !== b.version) return null; const quieto = b.t - Math.max(s.sube || 0, s.baja || 0); return quieto > 0.005 ? (s.alto ? 1 : 0) : s.periodo ? Math.min(1, s.enAlto / s.periodo) : null; };
+
   return [
     {
       n: 11, id: "blink", t: "Blink", placa: 400,
@@ -221,6 +224,62 @@ void loop() {
         { t: "Baja QUIETO a 0 en la solución y toca varias veces: vuelve a contar de más.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("QUIETO = 50", "QUIETO = 0")); } },
         { t: "Sube QUIETO a 400. Los toques rápidos dejan de contarse.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("QUIETO = 50", "QUIETO = 400")); } },
         { t: "Usa el primer programa, con 100 nF en paralelo con el pulsador y 10 kΩ a 5 V. El condensador se traga los rebotes. Al encender puede contar uno, mientras se carga.", hace: (b) => { micro(b).cargar(b.inicial("u1")); return b.colocar("c1", "b10 b12") || b.colocar("r2", "c10 c16") || b.unir("u1.5V", "a16", "rojo"); } },
+      ],
+    },
+    {
+      n: 14, id: "pwm-led", t: "Atenuación de un LED por PWM", placa: 400,
+      o: "Haz que un LED suba y baje su brillo de forma pareja.",
+      partes: [["u1", "uno", {}], ["r1", "resistencia", { ohm: 220 }], ["d1", "led", { color: "amarillo" }]],
+      montaje: { r1: "c8 c14", d1: "d14 d16" }, cables: [["u1.9", "a8", "amarillo"], ["u1.GND", "B-12", "negro"], ["a16", "B-13", "negro"]],
+      sketch: `// Sube y baja el brillo. El ojo no responde parejo: se corrige
+const int LED = 9;           // tiene que ser un pin con ~
+const bool CORREGIR = true;
+
+int corregido(int v) {       // de 0 a 255, con gamma 2,2
+  return round(pow(v / 255.0, 2.2) * 255);
+}
+
+void brillo(int v) {
+  analogWrite(LED, CORREGIR ? corregido(v) : v);
+}
+
+void setup() {
+  pinMode(LED, OUTPUT);
+}
+
+void loop() {
+  for (int v = 0; v <= 255; v += 5) {
+    brillo(v);
+    delay(20);
+  }
+  for (int v = 255; v >= 0; v -= 5) {
+    brillo(v);
+    delay(20);
+  }
+}
+`,
+      mide(b) { b.pulsos("pwm", b.v("u1.9", "u1.GND"), 2.5); const t = trabajo(b), m = b.parte("d1").s.medio || 0; if (t !== null) { b.minimo = Math.min(b.rango === b.version ? b.minimo : 1, t); b.maximo = Math.max(b.rango === b.version ? b.maximo : 0, t); b.rango = b.version; b.tope = Math.max(b.tope || 0, m); } },
+      revision: [
+        { t: "El pin 9 pulsa a 490 veces por segundo", ve: (b) => b.senales.pwm.veces > 3 && entre(1 / b.senales.pwm.periodo, 485, 495), d: (b) => (b.senales && b.senales.pwm.periodo ? `${coma(1 / b.senales.pwm.periodo)} Hz` : "") },
+        { t: "El tiempo en alto recorre de menos del 5 % a más del 90 %", ve: (b) => b.rango === b.version && b.minimo < 0.05 && b.maximo > 0.9, d: (b) => { const t = trabajo(b); return t === null ? "" : `${coma(t * 100)} %`; } },
+        { t: "El LED pasa de apagado a su brillo completo", ve: (b) => { const m = b.parte("d1").s.medio || 0; if (m > 0.01) b.lleno = b.version; return b.lleno === b.version && m < 5e-5; }, d: (b) => `${amps(b.parte("d1").s.medio || 0)} en promedio` },
+      ],
+      guion(b) { b.avanzar(3300); },
+      onda: { titulo: "Osciloscopio: pin 9", ventana: 0.01, rango: [0, 5.2], disparo: { nivel: 2.5, antes: 0.05 }, canales: [{ t: "Pin 9", v: (b) => b.v("u1.9", "u1.GND") }], pie: (b) => { const t = trabajo(b); return t === null ? "" : `En alto el ${coma(t * 100)} % del tiempo`; } },
+      curva: {
+        titulo: "Brillo que se percibe según el valor", x: { t: "Valor de la rampa", u: "", min: 0, max: 255 }, y: { t: "Brillo percibido", u: "%", min: 0, max: 100 }, pie: "Sin corregir, casi todo el cambio ocurre al principio. Con la corrección, cada paso se nota igual.",
+        series: () => { const v = Array.from({ length: 52 }, (_, i) => i * 5), ojo = (d) => 100 * d ** (1 / 2.2); return [{ t: "Directa", pts: v.map((x) => [x, ojo(x / 255)]), guiones: [6, 5] }, { t: "Corregida", pts: v.map((x) => [x, ojo(Math.round((x / 255) ** 2.2 * 255) / 255)]) }]; }, punto: () => [0, null],
+      },
+      ideas: [
+        "Un pin digital solo entrega 0 o 5 V. Para bajar la potencia, lo enciende y apaga muy rápido: a 490 Hz el ojo ve el promedio.",
+        "analogWrite(pin, valor) fija cuánto tiempo está en alto: 0 es nada, 127 es la mitad y 255 es siempre. La corriente en cada pulso es la misma; cambia su duración.",
+        "El ojo distingue mucho mejor los cambios con poca luz. Una rampa directa parece subir de golpe y luego quedarse pegada. Elevar a 2,2 la empareja.",
+        "En el Uno solo los pines con ~ tienen PWM: 3, 5, 6, 9, 10 y 11. El 5 y el 6 van a 980 Hz y los demás a 490.",
+      ],
+      prueba: [
+        { t: "Pon CORREGIR en false y compara cómo sube el brillo.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("CORREGIR = true", "CORREGIR = false")); } },
+        { t: "Pasa el LED al pin 8, que no tiene PWM. Solo enciende o apaga, con el corte en 128.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("LED = 9", "LED = 8")); b.quitarCable(b.cables[0]); return b.unir("u1.8", "a8", "amarillo"); } },
+        { t: "Pasa el LED al pin 6: el doble de frecuencia, el mismo brillo.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("LED = 9", "LED = 6")); b.quitarCable(b.cables[0]); return b.unir("u1.6", "a8", "amarillo"); } },
       ],
     },
   ];
