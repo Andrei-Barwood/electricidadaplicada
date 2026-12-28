@@ -1,5 +1,6 @@
 // Prueba los proyectos del laboratorio de electrónica sin página: la solución cumple, nada sobra y cada falla aparece.
-// Uso: node test_electronica_proyectos.js [número o rango, por ejemplo 7 o 1-10]
+// Uso: node test_electronica_proyectos.js [número o rango, por ejemplo 7 o 1-10] [parte, por ejemplo 2/4]
+// Con la parte, las comprobaciones de cada proyecto se reparten entre varias terminales
 const assert = require("assert"), fs = require("fs"), { Banco, placa } = require("./banco-electronica.js");
 const BLOQUES = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((n) => fs.existsSync(`${__dirname}/proyectos-electronica-${n}.js`)).map((n) => require(`./proyectos-electronica-${n}.js`)), TODOS = BLOQUES.flat();
 const [desde, hasta] = (process.argv[2] || "1-90").split("-").map(Number), elegidos = TODOS.filter((p) => p.n >= desde && p.n <= (hasta || desde));
@@ -315,18 +316,18 @@ assert.strictEqual(fichas.size, 90); BLOQUES.forEach((l, k) => l.forEach((p, i) 
 const publica = fs.readFileSync(`${__dirname}/cms/build_site.rb`, "utf8"), pagina = fs.readFileSync(`${__dirname}/electronica.html`, "utf8"); ["electronica.html", ...[...pagina.matchAll(/(?:src|href)="([\w-]+\.(?:js|css))"/g)].map((m) => m[1])].forEach((f) => { assert(fs.existsSync(`${__dirname}/${f}`), `falta ${f}`); assert(new RegExp(`^\\s+${f.replace(".", "\\.")}$`, "m").test(publica), `${f} no está en ROOT_FILES`); }); BLOQUES.forEach((_, i) => assert(pagina.includes(`proyectos-electronica-${i + 1}.js`), `la página no carga el bloque ${i + 1}`));
 // En el navegador no hay require: cada archivo tiene que ir después de los que usa
 { const orden = [...pagina.matchAll(/<script src="([\w-]+\.js)"/g)].map((m) => m[1]); orden.forEach((f, i) => { const t = fs.readFileSync(`${__dirname}/${f}`, "utf8"); [...t.matchAll(/typeof require === "function" \? require\("\.\/([\w-]+\.js)"\)/g)].forEach((m) => { if (/LISTA : typeof require|Placas = \(\) =>/.test(t.slice(Math.max(0, m.index - 90), m.index + 10))) return; assert(orden.indexOf(m[1]) < i, `${f} carga antes que ${m[1]}`); }); }); }
-let cables = 0;
+let cables = 0, turno = 0; const [cual, partes] = (process.argv[3] || "1/1").split("/").map(Number), toca = () => turno++ % partes === cual - 1;
 elegidos.forEach((p) => {
   const n = `${p.n}. ${p.t}`, t0 = Date.now(), b = probar(p, armado(p)); b.micros.forEach((m) => assert(!m.error, `${n}, ${m.id}: ${m.error && `línea ${m.error.linea || m.error.l}: ${m.error.message}`}`)); assert(b.completo, `${n}: la solución no cumple → ${JSON.stringify([b.fallas(), b.revision().filter((r) => !r.ok)])}`); assert(p.o && p.ideas.length >= 2 && p.prueba.length >= 2 && p.revision.length >= 2, `${n}: faltan textos`);
-  assert(!probar(p, new Banco(p)).completo, `${n}: completo sin montar nada`);
+  if (toca()) assert(!probar(p, new Banco(p)).completo, `${n}: completo sin montar nada`);
   // Un módulo plano tapa los agujeros que quedan debajo: ahí no se puede enchufar nada
   { const { agujeros } = placa(p.placa), q = armado(p), usa = [...p.cables.flatMap(([x, y]) => [x, y]).map((k) => [k, "un cable"]), ...q.puestas.filter((r) => r.agujeros).flatMap((r) => Object.values(r.agujeros).map((k) => [k, r.id]))].filter(([k]) => agujeros.has(k)); q.puestas.filter((r) => r.c.silueta).forEach((r) => { const l = r.c.patas.map((k) => agujeros.get(r.agujeros[k])), a = l[0], z = l[l.length - 1], cx = (a.x + z.x) / 2, cy = (a.y + z.y) / 2, d = Math.hypot(z.x - a.x, z.y - a.y), c = (z.x - a.x) / d, s = (z.y - a.y) / d, [x0, y0, x1, y1] = r.c.silueta; usa.forEach(([k, de]) => { if (de === r.id) return; const o = agujeros.get(k), x = (o.x - cx) * c + (o.y - cy) * s, y = -(o.x - cx) * s + (o.y - cy) * c; assert(x < x0 || x > x1 || y < y0 || y > y1, `${n}: ${de} usa ${k}, que queda debajo de ${r.id}`); }); }); }
-  p.cables.forEach((w, i) => { if ((p.sobran || []).includes(i)) return; cables++; const q = armado(p); q.quitarCable(q.cables[i]); assert(!probar(p, q).completo, `${n}: sobra el cable ${w[0]} – ${w[1]}`); });
-  Object.keys(p.montaje).forEach((id) => { if ((p.opcionales || []).includes(id)) return; const q = armado(p); q.quitarParte(id); assert(!probar(p, q).completo, `${n}: sobra la parte ${id}`); });
+  p.cables.forEach((w, i) => { if ((p.sobran || []).includes(i) || !toca()) return; cables++; const q = armado(p); q.quitarCable(q.cables[i]); assert(!probar(p, q).completo, `${n}: sobra el cable ${w[0]} – ${w[1]}`); });
+  Object.keys(p.montaje).forEach((id) => { if ((p.opcionales || []).includes(id) || !toca()) return; const q = armado(p); q.quitarParte(id); assert(!probar(p, q).completo, `${n}: sobra la parte ${id}`); });
   // Paso a paso se llega al final, también si la persona puso algo en otro lugar
-  const s = new Banco(p); for (let k = 0, q; (q = s.siguiente()); k++) { assert(k < 200, `${n}: los pasos no terminan`); const e = s.hacerPaso(q); assert(!e, `${n}: ${e}`); } assert(probar(p, s).completo, `${n}: paso a paso no termina bien`);
-  const f = armado(p).foto(), r = new Banco(p); r.revelar(JSON.parse(JSON.stringify(f))); assert(probar(p, r).completo, `${n}: no se recupera lo guardado`);
-  p.prueba.filter((q) => q.hace).forEach((q) => { const e = armado(p); e.avanzar(50); const cables = e.cables.length; assert(!(typeof q.hace(e) === "string"), `${n}: no se pudo hacer «${q.t}»`); e.avanzar(200); assert(Number.isFinite(e.C.x[1]) && e.C.converge, `${n}: «${q.t}» no se resuelve (${cables})`); });
-  if (PROPIAS[p.n]) PROPIAS[p.n](p); else assert.fail(`${n}: sin pruebas propias`); console.log(`  ${n}: bien (${Date.now() - t0} ms)`);
+  if (toca()) { const s = new Banco(p); for (let k = 0, q; (q = s.siguiente()); k++) { assert(k < 200, `${n}: los pasos no terminan`); const e = s.hacerPaso(q); assert(!e, `${n}: ${e}`); } assert(probar(p, s).completo, `${n}: paso a paso no termina bien`); }
+  if (toca()) { const f = armado(p).foto(), r = new Banco(p); r.revelar(JSON.parse(JSON.stringify(f))); assert(probar(p, r).completo, `${n}: no se recupera lo guardado`); }
+  p.prueba.filter((q) => q.hace && toca()).forEach((q) => { const e = armado(p); e.avanzar(50); const cables = e.cables.length; assert(!(typeof q.hace(e) === "string"), `${n}: no se pudo hacer «${q.t}»`); e.avanzar(200); assert(Number.isFinite(e.C.x[1]) && e.C.converge, `${n}: «${q.t}» no se resuelve (${cables})`); });
+  assert(PROPIAS[p.n], `${n}: sin pruebas propias`); if (toca()) PROPIAS[p.n](p); console.log(`  ${n}: bien${partes > 1 ? `, parte ${cual} de ${partes}` : ""} (${Date.now() - t0} ms)`);
 });
 console.log(`Proyectos de electrónica: ${elegidos.length} correctos, ${cables} cables probados uno por uno.`);

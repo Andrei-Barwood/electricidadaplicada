@@ -913,13 +913,14 @@ void loop() {
       mide(b) {
         const m = micro(b), k = b.parte("k1").s, P = m.ver("paso"), ps = [1, 2, 3].map((i) => b.parte(`p${i}`).o.pos), q = estable(b, "p58", ps.join()); if (!corre(b) || !P) return; const S = b.s58 && b.s58.v === b.version && b.s58.t0 === m.t0 ? b.s58 : (b.s58 = { v: b.version, t0: m.t0, orden: [] }), c = m.ver("cual"), rms = Math.sqrt(k.rms || 0);
         if (c !== S.c) { S.c = c; S.orden.push([c, b.t]); if (S.orden.length > 6) S.orden.shift(); } const r = [0, 2, 3].map((i) => P[i] / P[1]), prim = [3 / 4, 2 / 3, 15 / 16][m.ver("primera")], justas = Math.abs(r[0] / prim - 1) < 1e-6 && Math.abs(r[1] - 1) < 1e-6 && Math.abs(r[2] - 0.5) < 1e-6; if (rms > 0.05 && q > 0.3) { if (justas && S.orden.length > 4 && S.orden.every((x, i) => !i || x[0] === (S.orden[i - 1][0] + 1) % 4)) vio(b, "cuerdas"); if (justas) vio(b, `f${m.ver("primera")}`); if (Math.abs(cent(m.ver("sa"), 130.8128 * 2 ** (Math.min(11, Math.floor(ps[0] * 12)) / 12))) < 1) vio(b, ps[0] < 0.3 ? "grave" : ps[0] > 0.6 ? "aguda" : "media"); }
-        if (S.orden.length > 2) { const d = S.orden[S.orden.length - 1][1] - S.orden[S.orden.length - 2][1]; if (q > d + 0.1) { if (ps[1] < 0.2 && d > 1) vio(b, "lento"); if (ps[1] > 0.45 && d < 0.95) vio(b, "rapido"); } } S.techo = Math.max((S.techo || 0) * 0.9995, rms); if (m.ver("sonando") === false && S.techo > 0.03 && rms < 0.004) vio(b, "fin"); if (visto(b, "cuerdas") && ps[2] < 0.05 && q > 0.8 && rms < 0.01) vio(b, "vol");
+        if (S.orden.length > 2) { const d = S.orden[S.orden.length - 1][1] - S.orden[S.orden.length - 2][1]; if (q > d + 0.1) { if (ps[1] < 0.2 && d > 1) vio(b, "lento"); if (ps[1] > 0.45 && d < 0.95) vio(b, "rapido"); } } S.techo = Math.max(S.techo || 0, rms); if (m.ver("sonando") === false && S.techo > 0.03 && rms < 0.004) vio(b, "fin"); if (visto(b, "cuerdas") && ps[2] < 0.05 && q > 0.8 && rms < 0.01) vio(b, "vol");
       },
       revision: [
         { t: "Las cuatro cuerdas suenan en orden, con razones exactas: 3:2 y 2:1", ve: (b) => visto(b, "cuerdas") },
         { t: "El botón cambia la primera cuerda: Pa, Ma o Ni", ve: (b) => visto(b, "f0", "f1", "f2") },
         { t: "La perilla de Sa recorre de Do a Si", ve: (b) => visto(b, "grave", "aguda") },
         { t: "El tempo y el volumen responden", ve: (b) => visto(b, "lento", "rapido", "vol") },
+        { t: "Un filtro de 270 Ω y 100 nF separa el audio del PWM", ok: (b) => Boolean(b.parte("a1").filtro) && unidos(b, "r1", "u1.9", "a1.IN") },
         { t: "Al mantener el botón se apaga de a poco, hasta el silencio", ve: (b) => visto(b, "fin") },
       ],
       guion(b) { b.avanzar(4300); [0, 1].forEach(() => { b.mover("s1", true); b.avanzar(80); b.mover("s1", false); b.avanzar(500); }); b.mover("p1", 0.8); b.mover("p2", 0.1); b.avanzar(3400); b.mover("p3", 0); b.avanzar(1400); b.mover("p3", 0.7); b.avanzar(500); b.mover("s1", true); b.avanzar(1100); b.mover("s1", false); b.avanzar(2600); },
