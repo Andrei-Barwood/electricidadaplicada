@@ -43,7 +43,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 21. Termómetro con LM35 o TMP36 | Convertir una tensión en temperatura. |
 | [x] | 22. Temperatura y humedad en LCD | Usar una librería y el bus I2C. |
 | [x] | 23. Luz nocturna con histéresis | Evitar que una salida oscile cerca del umbral. |
-| [ ] | 24. Medidor de distancia | Medir por tiempo de vuelo. |
+| [x] | 24. Medidor de distancia | Medir por tiempo de vuelo. |
 | [ ] | 25. Contador de 7 segmentos con 74HC595 | Ganar salidas con un registro de desplazamiento. |
 | [ ] | 26. Display de 4 dígitos multiplexado | Mostrar varios dígitos con los mismos pines. |
 | [ ] | 27. Alarma de movimiento PIR | Combinar un sensor digital con estados. |
@@ -2394,3 +2394,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 21 | Sensores analógicos, mando de temperatura y referencia interna de 1,1 V | Nada |
 | 22 | Bus I2C, pantalla de 16x2 con dibujos propios, DHT22 y buscador de direcciones | Nada |
 | 23 | Umbral doble, luz que tiembla y realimentación entre el LED y la LDR | Nada |
+| 24 | Ultrasonido con tiempo de vuelo, objeto móvil y frente de onda en cámara lenta | Mover el objeto arrastrándolo sobre el dibujo; hoy se mueve con su perilla |

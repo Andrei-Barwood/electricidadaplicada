@@ -67,6 +67,11 @@ const DibujosElectronica = (() => {
       return `<g transform="translate(${q.x} ${q.y})">${caja(0, 0, w, h, 0.5, "#1f7a48", 'stroke="#14532f" stroke-width=".15"')}${[[1, 1], [w - 1, 1], [1, h - 1], [w - 1, h - 1]].map(([x, y]) => circulo(x, y, 0.55, "#0f3f24")).join("")}${["GND", "VCC", "SDA", "SCL"].map((t, i) => circulo(1, 4 + i, 0.28, "#c9a227") + `<text x="1.7" y="${4 + i}" font-size=".72" fill="#fff" dominant-baseline="central">${t}</text>`).join("")}
         ${caja(3.7, 1.6, 26.6, 10.8, 0.3, "#15161c")}${caja(4.9, 3, 24.2, 8, 0.2, fondo)}<g transform="translate(5.45 4.1) scale(.242 .338)"><path d="${celdas}" fill="#000" opacity="${r2(0.08 + velo * 0.5)}"/><path d="${d}" fill="${px}" opacity="${r2(tinta)}"/></g></g>`;
     },
+    hcsr04(p, q) { const x = (q[0].x + q[3].x) / 2, y = q[0].y, ang = Math.atan2(q[3].y - q[0].y, q[3].x - q[0].x) * GRADO; return `<g transform="translate(${x} ${y}) rotate(${r2(ang)})">${[-1.5, -0.5, 0.5, 1.5].map((k) => linea(k, 0, k, -0.5, PATA, 0.26)).join("")}${caja(-8.8, -0.9, 17.6, 0.6, 0.1, "#1f5fae")}${[-5.1, 5.1].map((k) => `${caja(k - 3.1, -5.5, 6.2, 4.6, 0.4, "#c3c9d4", 'stroke="#7d8594" stroke-width=".12"')}${caja(k - 2.6, -5.6, 5.2, 0.9, 0.2, "#4a4d5a")}`).join("")}${texto("T", -5.1, -3, 1, "#4a4d5a")}${texto("R", 5.1, -3, 1, "#4a4d5a")}</g>`; },
+    regla(p, q) {
+      const { w, h } = p.c.mesa, x0 = 2.5, L = 30, a = (d) => x0 + (d / 450) * L, d = p.o.dist, va = p.s.va ?? -1, meta = p.s.meta || 0, ida = va >= 0 && va <= meta, xf = ida ? va : 2 * meta - va; return `<g transform="translate(${q.x} ${q.y})">${caja(0, 0, w, h, 0.5, "#2d3040")}${Array.from({ length: 10 }, (_, i) => linea(a(i * 50), 5, a(i * 50), 5.6, "#8a92a1", 0.1) + texto(i * 50, a(i * 50), 6.3, 0.85, "#ADBAD1")).join("")}${linea(x0, 5, x0 + L, 5, "#8a92a1", 0.12)}
+        ${caja(0.9, 1.2, 1.4, 3.6, 0.2, "#1f5fae")}${circulo(2.3, 2.1, 0.6, "#c3c9d4")}${circulo(2.3, 3.9, 0.6, "#c3c9d4")}${va >= 0 && xf > 4 ? `<path d="M${r2(a(xf))} 1.2q${ida ? 0.9 : -0.9} 1.8 0 3.6" fill="none" stroke="${ida ? "#0ED1FF" : "#ffcf2e"}" stroke-width=".28" stroke-linecap="round"/>` : ""}${d <= 450 ? caja(a(d), 0.9, 1.1, 4.1, 0.15, "#d98a3a", 'stroke="#8f5519" stroke-width=".1"') : ""}</g>`;
+    },
   };
 
   const ESTADO = {
@@ -81,6 +86,7 @@ const DibujosElectronica = (() => {
     rgb: (p) => p.c.luz(p).map((v) => Math.round(v * 24)).join(),
     buzzer: (p) => Boolean(p.s.f),
     lcd: (p) => `${p.s.lcd && p.s.lcd.version}|${p.s.lcd && p.s.lcd.lista}|${p.m && p.m.v > 3.5}|${p.o.contraste}`,
+    regla: (p) => `${p.o.dist}|${Math.round((p.s.va ?? -1) / 6)}`,
   };
   // Defs compartidos: el resplandor de cada color
   const DEFS = Object.entries(LEDS).map(([n, [, , c]]) => `<radialGradient id="halo-${n}"><stop offset="0" stop-color="${c}" stop-opacity=".85"/><stop offset=".45" stop-color="${c}" stop-opacity=".32"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join("");

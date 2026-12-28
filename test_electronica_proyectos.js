@@ -122,6 +122,10 @@ const PROPIAS = {
   23(p) {
     const vuelcos = (b, ms) => { b.avanzar(500); b.vuelcos = 0; b.avanzar(ms); return b.vuelcos; }; let b = armado(p); b.ambientar("lux", 7.1); assert.strictEqual(vuelcos(b, 60000), 0, "un minuto en la penumbra"); entre(b.parte("u1").micro.ver("luz"), 335, 365, "lectura en la penumbra"); b = experimento(p, 0, 100); assert(vuelcos(b, 10000) > 15, "con un umbral parpadea"); b = experimento(p, 1, 100); assert(vuelcos(b, 5000) > 8, "se ve a sí mismo"); b = experimento(p, 2, 100); assert(vuelcos(b, 20000) > 3, "margen estrecho");
   },
+  24(p) {
+    const mide = (b, d) => { b.mover("m1", d); b.avanzar(400); return b.parte("u1").micro.ver("distancia"); }; const b0 = armado(p); [2, 5, 12, 33, 77, 150, 299, 398].forEach((d) => entre(mide(b0, d) - d, -1, 1, `a ${d} cm`)); assert.strictEqual(mide(b0, 440), 0, "sin eco");
+    let b = experimento(p, 0, 500); entre(b.parte("u1").micro.ver("distancia") - 300, 14, 18, "con frío y sin corregir"); b = experimento(p, 1, 500); entre(b.parte("u1").micro.ver("distancia") - 300, -1, 1, "corregido"); b = experimento(p, 2, 500); assert(!b.parte("q1").s.ultimo || b.t - b.parte("q1").s.ultimo.t > 0.4, "pulso corto"); assert(!b.completo);
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

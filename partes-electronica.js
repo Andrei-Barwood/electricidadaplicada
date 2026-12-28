@@ -274,6 +274,23 @@ const PartesElectronica = (() => {
       filas(p) { const l = p.s.lcd; return l.texto.map((f) => Array.from({ length: 16 }, (_, i) => f[(((i + l.corre) % 40) + 40) % 40])); }, texto(p) { return this.filas(p).map((f) => f.map((c) => (c < 8 ? "°" : c === 223 ? "°" : String.fromCharCode(c))).join("")); },
       mando: { tipo: "giro", clave: "contraste", min: 0, max: 1, paso: 0.02, texto: "Contraste", dice: (v) => `${Math.round(v * 100)} %` }, valores: () => ["dir", [0x27, 0x3f], (v) => `dirección 0x${v.toString(16).toUpperCase()}`], lecturas(p) { return [["Dirección", `0x${(p.o.dir || 0x27).toString(16).toUpperCase()}`], ["Alimentación", volts(p.m.v)]]; },
     },
+    hcsr04: {
+      nombre: () => "sensor HC-SR04", patas: ["VCC", "TRIG", "ECHO", "GND"], textos: { VCC: "alimentación", TRIG: "disparo", ECHO: "eco", GND: "tierra" }, huella: F(0, 1, 2, 3), marco: [7.4, 6], alto: 3, viva: (p) => Boolean(p.m && p.m.v > 4.4),
+      armar(p, n, C) { p.ref = n.GND; p.i = C.R(n.VCC, n.GND, 340); C.R(n.TRIG, n.GND, 1e5); p.sale = salida(C, n.ECHO, n.VCC, n.GND, 60); poner(p.sale, 0); p.alto = false; },
+      tras(p) { p.m = { i: p.i.i, v: p.i.v }; },
+      // Con un pulso de 10 µs en TRIG manda 8 ciclos de 40 kHz; ECHO queda en alto lo que demoran en ir y volver
+      evaluar(p, b) {
+        const x = b.C.x, g = x[p.n.GND], alto = x[p.n.TRIG] - g > 2.4, s = p.s; if (alto === p.alto) return false; p.alto = alto; if (alto) { s.sube = b.t; return false; } if (x[p.n.VCC] - g < 4.4 || b.t - s.sube < 9.4e-6 || b.t < (s.libre || 0)) return false; const { d } = this.objeto(p, b), v = 331.3 + 0.606 * b.ambiente.temp, vuela = d > 400 || d < 2 ? 0.038 : (2 * d) / 100 / v, t = b.t + 0.00045, marca = (s.disparo = (s.disparo || 0) + 1); s.libre = t + vuela + 0.0002; s.ultimo = { t: b.t, d, vuela };
+        const nivel = (k) => () => { if (s.disparo === marca && p.sale) { poner(p.sale, k); b.cambio(); } }; b.en(t, nivel(1)); b.en(t + vuela, nivel(0)); return false;
+      },
+      objeto(p, b) { const r = b.puestas.find((q) => q.tipo === "regla"); return { d: r ? r.o.dist : 1000 }; }, porPata: (p) => ({ VCC: p.i.i, GND: -p.i.i }), lecturas: (p) => [["Alimentación", volts(p.m.v)], ["Disparos", String(p.s.disparo || 0)]],
+    },
+    // Un objeto delante del sensor, sobre una regla. El frente de onda se dibuja en cámara lenta
+    regla: {
+      nombre: () => "objeto", patas: [], mesa: { w: 34, h: 7, altura: 0.6, bornes: [] }, armar() {}, dinamica: false,
+      tras(p, dt, b) { p.m = { i: 0, v: 0 }; const s = p.s, q = b.puestas.find((x) => x.c.objeto), u = q && q.s.ultimo; if (s.va === undefined) s.va = -1; if (u && s.va < 0 && u.t !== s.de) { s.de = u.t; s.va = 0; s.meta = Math.min(u.d, 450); } if (s.va >= 0) { s.va += dt * 380; if (s.va > 2 * s.meta + 20) s.va = -1; } }, lecturas: () => [],
+      mando: { tipo: "giro", clave: "dist", min: 2, max: 450, paso: 1, dice: (v) => `${v} cm` },
+    },
   };
 
   return { CATALOGO, HC, LEDS, OHMS, cifra, volts, amps, conArticulo, bandas, colorBanda, nombreBanda, codigoCeramico, letra, suave, castigo, salida, poner, leer, curvaLed, F, DIP };

@@ -234,6 +234,74 @@ void loop() {
         { t: "Estrecha el margen: ENCIENDE en 345 y APAGA en 355. Ya no alcanza a tapar el temblor de la luz.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("ENCIENDE = 300", "ENCIENDE = 345").replace("APAGA = 400", "APAGA = 355")); b.ambientar("lux", 7.1); } },
       ],
     },
+    {
+      n: 24, id: "hc-sr04", t: "Medidor de distancia", placa: 400,
+      o: "Mide a qué distancia está un objeto con el tiempo que demora un eco.",
+      partes: [["u1", "uno", {}], ["m1", "regla", { dist: 60, rotulo: "Objeto a" }], ["q1", "hcsr04", {}], ["d1", "led", { color: "rojo" }], ["r1", "resistencia", { ohm: 220 }], ["d2", "led", { color: "amarillo" }], ["r2", "resistencia", { ohm: 220 }], ["d3", "led", { color: "verde" }], ["r3", "resistencia", { ohm: 220 }]],
+      montaje: { q1: "b9", d1: "d19 d20", r1: "a20 B-16", d2: "d22 d23", r2: "a23 B-19", d3: "d26 d27", r3: "a27 B-22" }, controles: ["temp"], ambiente: { temp: 20 },
+      cables: [["u1.5V", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["a9", "B+7", "rojo"], ["a12", "B-10", "negro"], ["u1.9", "a10", "amarillo"], ["u1.10", "a11", "verde"], ["u1.7", "b19", "naranjo"], ["u1.6", "b22", "amarillo"], ["u1.5", "b26", "azul"]],
+      sketch: `// Distancia por ultrasonido
+const int TRIG = 9, ECHO = 10;
+const int ROJO = 7, AMARILLO = 6, VERDE = 5;
+const float GRADOS = 20;             // temperatura del aire
+float distancia = 0;                 // en cm; 0 si no hubo eco
+
+float medir() {
+  digitalWrite(TRIG, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(TRIG, LOW);
+  unsigned long us = pulseIn(ECHO, HIGH, 30000);   // 0 si no llega a tiempo
+  float cmPorUs = (331.3 + 0.606 * GRADOS) / 10000.0;
+  return us * cmPorUs / 2;           // el sonido va y vuelve
+}
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(TRIG, OUTPUT);
+  pinMode(ECHO, INPUT);
+  pinMode(ROJO, OUTPUT);
+  pinMode(AMARILLO, OUTPUT);
+  pinMode(VERDE, OUTPUT);
+}
+
+void loop() {
+  distancia = medir();
+  bool hay = distancia > 0;
+  digitalWrite(ROJO, hay && distancia < 30);
+  digitalWrite(AMARILLO, hay && distancia >= 30 && distancia < 100);
+  digitalWrite(VERDE, hay && distancia >= 100);
+
+  if (hay) {
+    Serial.print(distancia, 1);
+    Serial.println(" cm");
+  } else {
+    Serial.println("fuera de rango");
+  }
+  delay(100);
+}
+`,
+      dato: (b) => { const d = micro(b).ver("distancia"); return corre(b) ? (d ? `La placa mide ${coma(d, 1)} cm` : "La placa no recibe eco") : ""; },
+      mide(b) { const m = micro(b), real = b.parte("m1").o.dist, d = m.ver("distancia"); if (real !== b.distAntes) { b.distAntes = real; b.distDesde = b.t; } if (b.t - b.distDesde < 0.35 || !corre(b)) return; const on = ["d1", "d2", "d3"].map((q) => b.i(q) > 0.005); if (Math.abs(d - real) < 1) { if (real < 30 && on.join() === "true,false,false") vio(b, "cerca"); if (real >= 30 && real < 100 && on.join() === "false,true,false") vio(b, "medio"); if (real > 100 && on.join() === "false,false,true") vio(b, "lejos"); } if (real > 402 && d === 0 && on.join() === "false,false,false" && /fuera de rango\s*$/.test(m.monitor.texto)) vio(b, "nada"); },
+      revision: [
+        { t: "A menos de 30 cm mide bien y enciende el rojo", ve: (b) => visto(b, "cerca"), d: (b) => (micro(b).ver("distancia") ? `${coma(micro(b).ver("distancia"), 1)} cm` : "") },
+        { t: "Entre 30 y 100 cm, el amarillo", ve: (b) => visto(b, "medio") },
+        { t: "Más lejos, el verde", ve: (b) => visto(b, "lejos") },
+        { t: "Sobre 4 m no hay eco, y el programa lo dice", ve: (b) => visto(b, "nada") },
+      ],
+      guion(b) { [15, 60, 250, 430].forEach((d) => { b.mover("m1", d); b.avanzar(700); }); },
+      onda: { titulo: "Osciloscopio: disparo y eco", ventana: 0.03, rango: [0, 5.2], carriles: true, disparo: { nivel: 2.5, antes: 0.05 }, canales: [{ t: "TRIG, pulso de 10 µs", v: (b) => b.v("u1.9", "u1.GND") }, { t: "ECHO, en alto mientras viaja el sonido", v: (b) => b.v("u1.10", "u1.GND") }] },
+      ideas: [
+        "El sensor manda un golpe de ultrasonido de 40 kHz y deja ECHO en alto hasta que vuelve. A 20 °C el sonido recorre 343 metros por segundo: cada centímetro de ida y vuelta demora 58 µs.",
+        "pulseIn() mide cuánto dura ese pulso. La distancia es tiempo por velocidad, dividido por 2, porque el sonido hace el viaje dos veces.",
+        "La velocidad del sonido cambia con la temperatura: v = 331,3 + 0,606 · T. Con 20 grados de diferencia, el error es de un 3,5 %.",
+        "Si no vuelve nada en 30 ms, pulseIn() entrega 0. Eso no significa 0 cm: significa que no hay medida.",
+      ],
+      prueba: [
+        { t: "Baja la temperatura a −10 °C sin tocar el código, con el objeto a 3 metros. La medida se pasa por unos 16 cm.", hace: (b) => { b.ambientar("temp", -10); b.mover("m1", 300); } },
+        { t: "Corrige GRADOS a −10 en el código y vuelve a medir.", hace: (b) => { b.ambientar("temp", -10); b.mover("m1", 300); micro(b).cargar(b.sketch("u1").replace("GRADOS = 20", "GRADOS = -10")); } },
+        { t: "Acorta el pulso de disparo a 2 µs. El sensor lo ignora.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("delayMicroseconds(10)", "delayMicroseconds(2)")); } },
+      ],
+    },
   ];
 })();
 if (typeof module !== "undefined") module.exports = ProyectosElectronica3;
