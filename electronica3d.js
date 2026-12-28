@@ -136,6 +136,10 @@ const Electronica3D = (() => {
     aire(p, m) { const { k } = m, r = MODELOS.modulo(p, m, "#2d3040"), antena = (x) => k.grupo(k.cilindro(k.M.blanco, 0.25, 6, x, 4, 6.4), k.esfera(k.M.rojo, 0.5, x, 7.2, 6.4)), a = antena(3), z = antena(0), viva = r.vivo; r.grupo.add(a, z); return { grupo: r.grupo, vivo(q, dt) { viva(q, dt); const x = 5.6 + (q.o.dist / 200) * 24; if (z.position.x === x) return false; z.position.x = x; return true; } }; },
     max485(p, m) { return MODELOS.modulo(p, m, "#1f4f9e", [[3.8, 4.8, 7.5, 4]], 0.7); },
     linea(p, m) { const { k } = m, r = MODELOS.modulo(p, m, "#2d3040"), hilo = (f, mat) => k.tubo(mat, Array.from({ length: 77 }, (_, i) => V(3 + i * 0.5, 2.1 + 0.42 * Math.sin(i * 0.8 + f), 2.9 + 0.42 * Math.cos(i * 0.8 + f))), 0.24); r.grupo.add(hilo(0, k.mat("#CEB143", 0, 0.5)), hilo(Math.PI, k.mat("#5A64BF", 0, 0.5))); return r; },
+    nivel(p, m) { return MODELOS.modulo(p, m, "#a3271f"); },
+    sx1278(p, m) { const { k } = m, r = MODELOS.modulo(p, m, "#1f4f9e", [[7.4, 6.4, 9.3, 5.6, "gris"]], 0.7), a = k.cilindro(k.M.oro, 0.3, 8, 15, 5.4, 6), viva = r.vivo; r.grupo.add(a); return { grupo: r.grupo, vivo(q, dt) { viva(q, dt); if (a.visible === !q.o.sinAntena) return false; a.visible = !q.o.sinAntena; return true; } }; },
+    mapa(p, m) { const { k } = m, r = MODELOS.modulo(p, m, "#23344a"), torre = (x) => k.grupo(k.cilindro(k.M.blanco, 0.25, 7, x, 4.6, 8), k.esfera(k.M.rojo, 0.55, x, 8.4, 8)), a = torre(4), z = torre(0), cerro = k.cilindro(k.mat("#6b5a45", 0, 0.95), 0.6, 5, 0, 3.6, 7, 5, 9), viva = r.vivo; r.grupo.add(a, z, cerro); return { grupo: r.grupo, vivo(q, dt) { viva(q, dt); const x = Math.max(5.4, 4 + (q.o.dist / 20) * 32); if (z.position.x === x && cerro.visible === Boolean(q.o.cerro)) return false; z.position.x = x; cerro.position.x = (4 + x) / 2; cerro.visible = Boolean(q.o.cerro); return true; } }; },
+    ds18b20(p, m) { return MODELOS.termo(p, m); },
   };
 
   /* ---------- Escena ---------- */

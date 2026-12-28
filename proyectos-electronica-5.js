@@ -62,6 +62,204 @@ void loop() {
 }
 `;
 
+  // Cambia el factor de dispersión en las dos placas a la vez
+  const factor = (b, n) => ["u1", "u2"].forEach((u) => { const m = micro(b, u); m.cargar(m.codigo.replace(/FACTOR = \d+/, `FACTOR = ${n}`)); });
+  const LORA_ESTACION = `// Estación: manda su temperatura una vez por segundo
+#include <SPI.h>
+#include <LoRa.h>
+
+const int FACTOR = 7;                    // 7 rápido, 12 lejos. Igual en las dos placas
+unsigned int numero = 0;
+
+void setup() {
+  Serial.begin(9600);
+  LoRa.setPins(10, 9);                   // selección y reinicio
+  if (!LoRa.begin(433E6)) { Serial.println("No encuentro la radio"); while (true) delay(100); }
+  LoRa.setSpreadingFactor(FACTOR);
+  LoRa.enableCrc();                      // el receptor descarta lo que llegue dañado
+}
+
+void loop() {
+  float grados = (analogRead(A0) * 5.0 / 1024 - 0.5) * 100;
+  numero++;
+  LoRa.beginPacket();
+  LoRa.print("E1;");                     // quién soy
+  LoRa.print(numero);                    // para saber cuántos se pierden
+  LoRa.print(";");
+  LoRa.print(grados, 1);
+  LoRa.endPacket();                      // espera a que termine de salir
+  delay(700);
+}
+`, LORA_BASE = `// Base: muestra lo que llega, con la calidad del enlace
+#include <SPI.h>
+#include <LoRa.h>
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+
+const int FACTOR = 7;                    // igual en las dos placas
+Adafruit_SSD1306 pantalla(128, 64, &Wire, -1);
+unsigned int ultimo = 0, perdidos = 0;
+float grados = 0;
+
+void mostrar() {
+  pantalla.clearDisplay();
+  pantalla.setTextSize(2);
+  pantalla.setCursor(0, 0);
+  pantalla.print(grados, 1);
+  pantalla.print(" C");
+  pantalla.setTextSize(1);
+  pantalla.setCursor(0, 26);
+  pantalla.print("Mensaje ");
+  pantalla.print(ultimo);
+  pantalla.setCursor(0, 38);
+  pantalla.print("Perdidos ");
+  pantalla.print(perdidos);
+  pantalla.setCursor(0, 50);
+  pantalla.print(LoRa.packetRssi());
+  pantalla.print(" dBm  ");
+  pantalla.print(LoRa.packetSnr(), 1);
+  pantalla.print(" dB");
+  pantalla.display();
+}
+
+void setup() {
+  pantalla.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+  pantalla.setTextColor(SSD1306_WHITE);
+  pantalla.display();
+  LoRa.setPins(10, 9);
+  if (!LoRa.begin(433E6)) { pantalla.print("Sin radio"); pantalla.display(); while (true) delay(100); }
+  LoRa.setSpreadingFactor(FACTOR);
+  LoRa.enableCrc();
+}
+
+void loop() {
+  int largo = LoRa.parsePacket();
+  if (largo == 0) return;
+
+  char t[24];
+  byte n = 0;
+  while (LoRa.available() && n < sizeof(t) - 1) t[n++] = LoRa.read();
+  t[n] = 0;
+  if (strncmp(t, "E1;", 3) != 0) return;         // no es de mi estación
+
+  unsigned int numero = atoi(t + 3);
+  int p = 3;
+  while (t[p] != 0 && t[p] != ';') p++;
+  if (t[p] == 0) return;                         // mensaje incompleto
+  grados = atof(t + p + 1);
+  if (ultimo != 0 && numero > ultimo) perdidos += numero - ultimo - 1;
+  ultimo = numero;
+  mostrar();
+}
+`;
+  const { CATALOGO: PARTES } = typeof require === "function" ? require("./partes-electronica.js") : PartesElectronica, ROM = (n) => PARTES.ds18b20.numero(n).map((v) => `0x${v.toString(16).toUpperCase().padStart(2, "0")}`).join(", ");
+  const CRC8 = `
+byte crc8(const byte* datos, int n) {    // polinomio de Maxim: x8 + x5 + x4 + 1
+  byte crc = 0;
+  for (int i = 0; i < n; i++) {
+    byte v = datos[i];
+    for (int j = 0; j < 8; j++) {
+      byte mezcla = (crc ^ v) & 1;
+      crc >>= 1;
+      if (mezcla) crc ^= 0x8C;
+      v >>= 1;
+    }
+  }
+  return crc;
+}
+`, UNHILO_LISTA = `// ¿Quién está en el hilo? Lista el número de cada sensor
+#include <OneWire.h>
+
+OneWire bus(2);
+
+void setup() {
+  Serial.begin(9600);
+  byte id[8];
+  while (bus.search(id)) {
+    for (int i = 0; i < 8; i++) {
+      if (id[i] < 0x10) Serial.print("0");
+      Serial.print(id[i], HEX);
+      Serial.print(" ");
+    }
+    Serial.println();
+  }
+}
+
+void loop() {
+}
+`, UNHILO = `// Cuatro termómetros con nombre propio en un solo hilo
+#include <OneWire.h>
+
+OneWire bus(2);
+
+struct Punto {
+  const char* nombre;
+  byte id[8];
+};
+const Punto PUNTOS[] = {                 // el nombre va con el número, no con el orden
+  {"Nevera", {${ROM(1)}}},
+  {"Pieza", {${ROM(2)}}},
+  {"Patio", {${ROM(3)}}},
+  {"Tablero", {${ROM(4)}}}
+};
+const int N = 4;
+const unsigned long ESPERA = 760;        // ms que tarda medir con 12 bits
+
+float grados[N];
+int encontrados = 0, buenas = 0, malas = 0;
+int leyendo = -1;                        // -1: midiendo; 0 a 3: a cuál le toca
+unsigned long pedido = 0, parpadeo = 0;
+CRC8
+bool leer(const byte* id, float& t) {
+  byte d[9];
+  bus.reset();
+  bus.select(id);
+  bus.write(0xBE);                       // dame tu memoria
+  for (int i = 0; i < 9; i++) d[i] = bus.read();
+  if (crc8(d, 8) != d[8]) return false;
+  t = (int)(d[1] << 8 | d[0]) / 16.0;    // cada unidad es 1/16 de grado
+  return true;
+}
+
+void pedir() {
+  bus.reset();
+  bus.skip();                            // a todos
+  bus.write(0x44);                       // midan
+  pedido = millis();
+  leyendo = -1;
+}
+
+void setup() {
+  pinMode(LED_BUILTIN, OUTPUT);
+  Serial.begin(9600);
+  for (int i = 0; i < N; i++) grados[i] = NAN;
+  byte id[8];
+  while (bus.search(id)) {
+    encontrados++;
+    const char* nombre = "desconocido";
+    for (int i = 0; i < N; i++) if (memcmp(id, PUNTOS[i].id, 8) == 0) nombre = PUNTOS[i].nombre;
+    Serial.println(nombre);
+  }
+  pedir();
+}
+
+void loop() {
+  if (millis() - parpadeo >= 250) {      // esto nunca espera a los sensores
+    parpadeo += 250;
+    digitalWrite(LED_BUILTIN, !digitalRead(LED_BUILTIN));
+  }
+  if (leyendo < 0) {
+    if (millis() - pedido >= ESPERA) leyendo = 0;
+    return;
+  }
+  float t;
+  if (leer(PUNTOS[leyendo].id, t)) { grados[leyendo] = t; buenas++; }
+  else malas++;
+  if (++leyendo == N) pedir();           // uno por vuelta, y a medir de nuevo
+}
+`.replace("CRC8", CRC8.trim());
+
   return [
     {
       n: 41, id: "reloj", t: "Reloj con alarma", placa: 400,
@@ -789,6 +987,77 @@ void loop() {
         { t: "Quita las dos resistencias de 120 Ω. Aparecen errores.", hace: (b) => { b.quitarParte("r1"); b.quitarParte("r2"); } },
         { t: "Borra Serial.flush() en los equipos. Sueltan el bus antes de tiempo y cortan la respuesta.", hace: (b) => { ["u2", "u3"].forEach((u) => micro(b, u).cargar(b.sketch(u).replace("  Serial.flush();                // espera a que salga el último bit\n", ""))); } },
         { t: "Cruza A y B en el equipo 2. Lee todo al revés y no entiende nada.", hace: (b) => { ["x3.A", "x3.B"].forEach((k) => b.quitarCable(b.cables.find((w) => w.a === k))); return b.unir("x3.A", "c1.B3", "violeta") || b.unir("x3.B", "c1.A3", "amarillo"); } },
+      ],
+    },
+    {
+      n: 48, id: "lora", t: "Telemetría LoRa", placa: 400,
+      o: "Manda una temperatura a varios kilómetros, y cambia velocidad por alcance.",
+      partes: [["u1", "uno", { rotulo: "Estación" }], ["u2", "uno", { rotulo: "Base" }], ["g1", "mapa", { dist: 5 }], ["n1", "nivel", {}], ["n2", "nivel", {}], ["x1", "sx1278", { rotulo: "Antena de la estación" }], ["x2", "sx1278", { fija: true }], ["q1", "termo", { modelo: "TMP36" }], ["w1", "oled", { dir: 0x3c }]],
+      montaje: { q1: "d6", w1: "f19" }, controles: ["temp"], ambiente: { temp: 12 }, ritmos: [1, 4],
+      cables: [
+        ...[["u1", "n1", "x1", 1], ["u2", "n2", "x2", 2]].flatMap(([u, n, x]) => [[`${u}.5V`, `${n}.HV`, "rojo"], [`${u}.3V3`, `${n}.LV`, "naranjo"], [`${u}.GND`, `${n}.GND`, "negro"], [`${n}.LV`, `${x}.VCC`, "naranjo"], [`${u}.GND2`, `${x}.GND`, "negro"], [`${u}.10`, `${n}.H1`, "blanco"], [`${u}.13`, `${n}.H2`, "amarillo"], [`${u}.11`, `${n}.H3`, "azul"], [`${u}.9`, `${n}.H4`, "verde"], [`${n}.L1`, `${x}.NSS`, "blanco"], [`${n}.L2`, `${x}.SCK`, "amarillo"], [`${n}.L3`, `${x}.MOSI`, "azul"], [`${n}.L4`, `${x}.RST`, "verde"], [`${x}.MISO`, `${u}.12`, "violeta"]]),
+        ["n1.HV", "a6", "rojo"], ["u1.A0", "a7", "naranjo"], ["u1.GND3", "a8", "negro"], ["u2.GND3", "j19", "negro"], ["n2.HV", "j20", "rojo"], ["u2.SCL", "j21", "amarillo"], ["u2.SDA", "j22", "verde"],
+      ],
+      sketches: { u1: LORA_ESTACION, u2: LORA_BASE },
+      acciones: [
+        { t: "Subir el factor de dispersión en las dos placas", hace: (b) => { const f = Number((/FACTOR = (\d+)/.exec(micro(b).codigo) || [])[1]) || 7, n = f >= 12 ? 7 : f + 1; factor(b, n); return { dice: `Las dos placas usan ahora el factor ${n}.` }; } },
+        { t: "Poner o quitar un cerro entre medio", dice: "Cambió el camino de la señal.", hace: (b) => { const { o } = b.parte("g1"); o.cerro = !o.cerro; } },
+      ],
+      dato(b) { const p = b.parte("x1"), c = p.s.cfg; if (!c) return ""; const e = p.c.enlace(p, b), m = e.snr - p.c.MINIMA[c.sf]; return `Factor ${c.sf}: cada mensaje pasa ${p.s.aire ? cifra(p.s.aire, "s", 3) : "—"} en el aire. A ${coma(b.parte("g1").o.dist, 1)} km ${m > 0 ? `sobran ${coma(m, 1)} dB` : `faltan ${coma(-m, 1)} dB`}. Perdidos: ${micro(b, "u2").ver("perdidos") ?? 0}`; },
+      mide(b) {
+        const u = micro(b, "u2"), x = b.parte("x1"), y = b.parte("x2"), g = b.parte("g1").o, s = b.parte("w1").s, c = y.s.cfg; if (!x.m || !y.m) return; if (!b.lora || b.lora.v !== b.version) b.lora = { v: b.version }; const L = b.lora, llega = y.s.ultimo !== undefined && b.t - y.s.ultimo < 0.3;
+        sostiene(b, "nivel", x.m.alta > 2.8 && x.m.alta < 3.8 && y.m.alta > 2.8 && y.m.alta < 3.8, 0.5); if (llega && Math.abs(u.ver("grados") - b.ambiente.temp) < 0.9 && s.on && s.px.some(Boolean)) L.llega = true; if (u.ver("perdidos") > 0 && llega) L.perdidos = true; const lejos = g.dist >= 12 && g.cerro; if (lejos && c && c.sf <= 8 && x.s.mandados > (L.n ?? 1e9) + 1 && !llega) L.sin = true; if (!lejos || llega) L.n = x.s.mandados; if (L.sin && lejos && llega && c.sf >= 9) L.vuelve = true;
+      },
+      revision: [
+        { t: "La temperatura de la estación aparece en la pantalla de la base", ve: (b) => Boolean(b.lora && b.lora.llega), d: (b) => { const v = micro(b, "u2").ver("grados"); return v ? `${coma(v, 1)} °C` : ""; } },
+        { t: "Las entradas de las dos radios reciben 3,3 V, no 5", ve: (b) => visto(b, "nivel"), d: (b) => (b.parte("x1").m ? volts(b.parte("x1").m.alta || 0) : "") },
+        { t: "El contador muestra los mensajes perdidos", ve: (b) => Boolean(b.lora && b.lora.perdidos) },
+        { t: "A más de 12 km y con un cerro, subir el factor recupera el enlace", ve: (b) => Boolean(b.lora && b.lora.vuelve) },
+      ],
+      guion(b) { const g = b.parte("g1").o; b.avanzar(1500); g.dist = 15; g.cerro = true; b.avanzar(2600); g.dist = 5; g.cerro = false; b.avanzar(1500); g.dist = 15; g.cerro = true; b.avanzar(3300); factor(b, 10); b.avanzar(2600); },
+      ideas: [
+        "LoRa no manda ceros y unos con una portadora fija: cada símbolo es un barrido de frecuencia. El receptor lo reconoce aunque llegue por debajo del ruido.",
+        "El factor de dispersión va de 7 a 12. Cada punto más dobla el largo del símbolo: aguanta unos 2,5 dB más de pérdida y demora casi el doble en el aire.",
+        "Más tiempo en el aire gasta más batería y ocupa el canal. Por eso los mensajes son cortos: quién soy, qué número de mensaje es, y el dato.",
+        "El número de mensaje permite saber cuántos se perdieron, sin que nadie tenga que contestar.",
+        "El SX1278 trabaja a 3,3 V y no tolera 5 V en sus entradas. Va un adaptador de nivel en cada línea que sale del Uno.",
+        "Nunca transmitas sin antena. La potencia rebota y quema la salida.",
+        "La banda, la potencia y el tiempo de uso permitidos en Chile se confirman en la norma vigente de SUBTEL. Aquí no se citan.",
+      ],
+      prueba: [
+        { t: "Conecta NSS directo al pin 10, sin adaptador. La radio se daña.", hace: (b) => { b.quitarCable(b.cables.find((w) => w.a === "n1.L1")); return b.unir("u1.10", "x1.NSS", "blanco"); } },
+        { t: "Quita la antena de la estación y deja que transmita.", hace: (b) => { b.parte("x1").o.sinAntena = true; } },
+        { t: "Sube el factor en una sola placa. Dejan de oírse.", hace: (b) => { b.avanzar(100); micro(b).cargar(micro(b).codigo.replace(/FACTOR = \d+/, "FACTOR = 9")); } },
+      ],
+    },
+    {
+      n: 49, id: "one-wire", t: "Red 1-Wire", placa: 400,
+      o: "Lee varios termómetros por un solo hilo, sin detener el programa.",
+      partes: [["u1", "uno", {}], ["q1", "ds18b20", { n: 1, t: 4, rotulo: "Nevera" }], ["q2", "ds18b20", { n: 2, t: 21, rotulo: "Pieza" }], ["q3", "ds18b20", { n: 3, t: -2.5, rotulo: "Patio" }], ["q4", "ds18b20", { n: 4, t: 62, rotulo: "Tablero" }], ["q5", "ds18b20", { n: 5, t: 35, rotulo: "Uno nuevo" }], ["r1", "resistencia", { ohm: 4700 }]],
+      montaje: { q1: "d3", q2: "d8", q3: "d14", q4: "d20", q5: "d26", r1: "h9 h15" },
+      cables: [["u1.5V", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["a3", "B-2", "negro"], ["a5", "B+4", "rojo"], ["a8", "B-6", "negro"], ["a10", "B+8", "rojo"], ["a14", "B-11", "negro"], ["a16", "B+13", "rojo"], ["a20", "B-16", "negro"], ["a22", "B+18", "rojo"], ["a26", "B-21", "negro"], ["a28", "B+23", "rojo"], ["u1.2", "b4", "amarillo"], ["c4", "b9", "amarillo"], ["c9", "b15", "amarillo"], ["c15", "b21", "amarillo"], ["c21", "b27", "amarillo"], ["e9", "f9", "amarillo"], ["B+25", "j15", "rojo"]],
+      inicio: UNHILO_LISTA, sketch: UNHILO,
+      dato(b) { const g = micro(b).ver("grados"); return g ? `Encontrados: ${micro(b).ver("encontrados") ?? 0}. ${["Nevera", "Pieza", "Patio", "Tablero"].map((n, i) => `${n} ${Number.isNaN(g[i]) ? "—" : `${coma(g[i], 1)} °C`}`).join(", ")}` : ""; },
+      mide(b) { const m = micro(b), g = m.ver("grados"), q = ["q1", "q2", "q3", "q4"].map((k) => b.parte(k)), led = m.pines[13].nivel; if (!corre(b)) return; if (led !== b.ledOW) { b.ledOW = led; const d = b.t - (b.ledT || 0); b.ledT = b.t; b.ledN = d < 0.29 ? (b.ledN || 0) + 1 : 0; } if (b.t - (b.ledT || 0) > 0.29) b.ledN = 0; if (!g) return; sostiene(b, "cuatro", q.every((p, i) => Math.abs(g[i] - p.o.t) < 0.1), 0.3); if (b.ledN > 8) vio(b, "sigue"); if (m.ver("encontrados") === 5 && /desconocido/.test(m.monitor.texto) && visto(b, "cuatro")) vio(b, "nuevo"); if ((m.ver("malas") || 0) === 0 && (m.ver("buenas") || 0) >= 8) vio(b, "crc"); },
+      revision: [
+        { t: "Los cuatro sensores dan su temperatura, cada uno con su nombre", ve: (b) => visto(b, "cuatro") },
+        { t: "El LED de la placa parpadea parejo: el programa nunca se detiene", ve: (b) => visto(b, "sigue") },
+        { t: "Todas las lecturas pasan la verificación CRC", ve: (b) => visto(b, "crc"), d: (b) => (micro(b).ver("buenas") !== undefined ? `${micro(b).ver("buenas")} buenas, ${micro(b).ver("malas")} malas` : "") },
+        { t: "Un quinto sensor aparece como desconocido, y no cambia los otros nombres", ve: (b) => visto(b, "nuevo") },
+      ],
+      guion(b) { b.avanzar(3600); },
+      ideas: [
+        "Cada DS18B20 sale de fábrica con un número único de 64 bits. El Arduino llama por número, y contesta solo ese.",
+        "El orden en que aparecen depende de los números, no de dónde los pusiste. Si le pones nombre al «primero» y agregas otro sensor, los nombres se corren. Por eso el nombre va con el número.",
+        "El hilo descansa en alto gracias a una sola resistencia de 4,7 kΩ. Todos hablan bajándolo por turnos. Sin ella no contesta ninguno.",
+        "Medir con 12 bits demora 750 ms. Se pide la medición a todos juntos, el programa sigue en lo suyo, y vuelve después a buscar los datos.",
+        "Recién encendido, el sensor guarda 85 °C. Si ves un 85 exacto, leíste antes de medir.",
+        "El último byte es una verificación, el CRC. Con cables largos y ruido, permite descartar una lectura dañada.",
+      ],
+      prueba: [
+        { t: "Quita la resistencia de 4,7 kΩ. No aparece ningún sensor.", hace: (b) => { b.quitarParte("r1"); micro(b).reiniciar(); } },
+        { t: "Lee sin elegir a uno, con skip(). Contestan todos juntos y el CRC no calza.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("  bus.select(id);\n", "  bus.skip();\n")); } },
+        { t: "Lee de inmediato, sin esperar los 750 ms. La primera lectura es 85 °C.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("ESPERA = 760", "ESPERA = 0")); } },
       ],
     },
   ];

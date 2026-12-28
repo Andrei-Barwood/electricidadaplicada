@@ -146,7 +146,35 @@ const LibreriasArduino = (() => {
     };
   }
 
+  /* ---------- Radio LoRa SX1278, con las funciones de la librería LoRa ---------- */
+
+  function LoRa(m) {
+    const { R } = m; let ss = 10, rst = 9, sale = [], entra = [], ult = { rssi: 0, snr: 0 }; const chip = (us = 80) => { R.t += us; R.e = true; if (m.pines[13].modo !== 1) return null; return m.modulo("sx1278", { NSS: ss, SCK: 13, MOSI: 11, MISO: 12, RST: rst }); }, espera = function* (us) { R.t += us; while (R.t >= R.h) { yield; if (R.t < R.h) break; } m.ahora(); }, cfg = (k, v) => { const p = chip(); if (p && p.s.cfg) p.s.cfg[k] = v; };
+    const o = {
+      setPins(a, z) { ss = a; rst = z; }, *begin(f) { [ss, rst, 11, 13].forEach((n) => { if (n >= 0) m.H.pinMode(n, 1); }); [ss, rst].forEach((n) => { if (n >= 0) m.H.digitalWrite(n, 1); }); yield* espera(20000); const p = chip(); if (!p) return 0; p.s.cfg = { f, sf: 7, bw: 125e3, cr: 5, crc: false, pw: 17, clave: 0x12 }; p.s.rx = null; return 1; },
+      setSpreadingFactor(v) { cfg("sf", Math.max(6, Math.min(12, v))); }, setSignalBandwidth(v) { cfg("bw", v); }, setCodingRate4(v) { cfg("cr", Math.max(5, Math.min(8, v))); }, enableCrc() { cfg("crc", true); }, disableCrc() { cfg("crc", false); }, setTxPower(v) { cfg("pw", v); }, setSyncWord(v) { cfg("clave", v); },
+      beginPacket() { sale = []; return 1; }, print(t) { sale.push(...bytesDe(t)); R.t += t.length * 6; return t.length; }, write(v, n) { const l = bytesDe(v, n); sale.push(...l); return l.length; },
+      *endPacket() { const p = chip(), c = p && p.s.cfg; if (!c) return 0; const us = p.c.aire(c, sale.length) * 1e6; p.s.aire = us / 1e6; p.s.tx = true; if (p.tx) p.tx.on = true; m.b.cambio(); yield* espera(us); p.s.tx = false; if (p.tx) p.tx.on = false; m.b.cambio(); if (!p.dano) p.c.reparte(p, m.b, sale.slice(0, 255)); return 1; },
+      parsePacket() { const { e } = R, p = chip(30); if (!p || !p.s.rx) { R.e = e; return 0; } ult = p.s.rx; entra = p.s.rx.datos.slice(); p.s.rx = null; return entra.length; }, available: () => entra.length, read() { R.t += 10; return entra.length ? entra.shift() : -1; }, peek: () => (entra.length ? entra[0] : -1), packetRssi: () => Math.round(ult.rssi), packetSnr: () => Math.round(ult.snr * 4) / 4,
+    }; return o;
+  }
+
+  /* ---------- OneWire: un hilo, muchos equipos, cada uno con su número de 64 bits ---------- */
+
+  function OneWire(m, pin) {
+    const { R } = m; let elegido = null, orden = 0, cola = [], pide = [], i = 0; const cuesta = (us) => { R.t += us; R.e = true; };
+    // El hilo solo sube por su resistencia. Sin ella queda en bajo y nadie contesta
+    const vivo = () => { m.alDia(); const k = m.nodo(m.pines[pin]), { C } = m.b; return k !== undefined && !m.b.alAire(k) && C.x[k] - C.x[m.p.n.GND] > 3 && C.impedancia(k) < 12e3; }, equipos = () => { if (m.halladosW !== m.b.version) { m.halladosW = m.b.version; m.enHilo = m.b.puestas.filter((p) => p.c.unHilo && m.comparte(p, "DQ", pin)).sort((a, z) => { for (let k = 0; k < 8; k++) { const d = inv(a.c.rom(a)[k]) - inv(z.c.rom(z)[k]); if (d) return d; } return 0; }); } return m.enHilo.filter((p) => !p.dano && p.c.viva(p)); }, inv = (v) => { let r = 0; for (let k = 0; k < 8; k++) if (v & (1 << k)) r |= 128 >> k; return r; };
+    return {
+      reset() { cuesta(960); m.H.pinMode(pin, 0); elegido = null; orden = 0; cola = []; pide = []; return vivo() && equipos().length ? 1 : 0; }, reset_search() { i = 0; }, search(d) { cuesta(13500); const l = vivo() ? equipos() : []; if (i >= l.length) { i = 0; return false; } d.set(l[i++].c.rom(l[i - 1]).slice(0, 8)); return true; },
+      select(d) { cuesta(4700); const l = vivo() ? equipos() : []; elegido = l.filter((p) => p.c.rom(p).every((v, k) => v === d[k])); }, skip() { cuesta(560); elegido = vivo() ? equipos() : []; },
+      write(v) { cuesta(560); const l = elegido || []; if (!orden) { orden = v; if (v === 0x44) l.forEach((p) => p.c.convertir(p, m.b)); if (v === 0xbe) { const b = l.map((p) => p.c.memoria(p, m.b)); cola = b.length ? Array.from({ length: 9 }, (_, k) => b.reduce((a, x) => a & x[k], 255)) : []; } return; } if (orden === 0x4e) { pide.push(v); if (pide.length === 3) l.forEach((p) => p.c.precision(p, pide[2])); } }, read() { cuesta(560); return cola.length ? cola.shift() : 255; }, depower() {},
+    };
+  }
+
   const LISTA = [
+    { cabecera: "LoRa.h", necesita: ["SPI.h"], pasiva: true, ram: 30, clases: { LoRaClass: { ram: 0, imprime: true, metodos: { setPins: "void", begin: "int*", setSpreadingFactor: "void", setSignalBandwidth: "void", setCodingRate4: "void", enableCrc: "void", disableCrc: "void", setTxPower: "void", setSyncWord: "void", beginPacket: "int", endPacket: "int*", write: "unsigned int", parsePacket: "int", available: "int", read: "int", peek: "int", packetRssi: "int", packetSnr: "float" } } }, objetos: { LoRa: "LoRaClass" }, instala(H, m) { H.o.LoRa = LoRa(m); } },
+    { cabecera: "OneWire.h", pasiva: true, clases: { OneWire: { ram: 13, metodos: { reset: "byte", reset_search: "void", search: "bool", select: "void", skip: "void", write: "void", read: "byte", depower: "void" } } }, hace: { OneWire } },
     { cabecera: "RF24.h", necesita: ["SPI.h"], pasiva: true, constantes: { RF24_PA_MIN: 0, RF24_PA_LOW: 1, RF24_PA_HIGH: 2, RF24_PA_MAX: 3, RF24_1MBPS: 0, RF24_2MBPS: 1, RF24_250KBPS: 2 }, clases: { RF24: { ram: 48, metodos: { begin: "bool*", isChipConnected: "bool", setPALevel: "void", setDataRate: "bool", setChannel: "void", setRetries: "void", setPayloadSize: "void", enableDynamicPayloads: "void", openWritingPipe: "void", openReadingPipe: "void", startListening: "void", stopListening: "void", flush_rx: "void", write: "bool*", available: "bool", read: "void" } } }, hace: { RF24 } },
     { cabecera: "MFRC522.h", necesita: ["SPI.h"], pasiva: true, clases: { Uid: { ram: 0, campos: { size: "byte", uidByte: "byte[10]", sak: "byte" }, metodos: {} }, MFRC522: { ram: 14, campos: { uid: "Uid" }, metodos: { PCD_Init: "void", PICC_IsNewCardPresent: "bool", PICC_ReadCardSerial: "bool", PICC_HaltA: "byte", PCD_StopCrypto1: "void", PCD_DumpVersionToSerial: "void" } } }, hace: { MFRC522, Uid: () => ({ size: 0, uidByte: new Uint8Array(10), sak: 0 }) } },
     { cabecera: "SPI.h", pasiva: true, clases: { SPIClass: { ram: 0, metodos: { begin: "void", end: "void", setClockDivider: "void", transfer: "byte" } } }, objetos: { SPI: "SPIClass" }, instala(H, m) { H.o.SPI = { begin() { m.R.e = true; [10, 11, 13].forEach((n) => { if (m.pines[n].modo !== 1) H.pinMode(n, 1); }); }, end() {}, setClockDivider() {}, transfer: () => 0 }; } },

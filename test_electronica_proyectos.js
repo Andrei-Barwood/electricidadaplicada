@@ -246,6 +246,14 @@ const PROPIAS = {
     // La línea contra la cuenta a mano: terminada, un solo escalón; abierta, rebota con los coeficientes de reflexión
     b = armado(p); b.avanzar(5); const L = b.parte("c1"), prueba = (fin) => { L.fin = fin; const w = L.c.onda(8, [[1], [], []]), r = []; for (let k = 0; k < 60; k++) r.push(L.c.paso(L, w, 1)[2]); return r; }, V0 = (4 * 120) / 145; let r = prueba([1e9, 1e9, 120]); entre(r[8], V0 - 0.01, V0 + 0.01, "llega un escalón"); entre(r[50], V0 - 0.01, V0 + 0.01, "y no rebota"); r = prueba([1e9, 1e9, 1e9]); entre(r[8], 2 * V0 - 0.01, 2 * V0 + 0.01, "abierta, el doble"); entre(r[24], 2 * V0 * (1 - 95 / 145) - 0.01, 2 * V0 * (1 - 95 / 145) + 0.01, "y el primer eco");
   },
+  48(p) {
+    const c = require("./partes-electronica.js").CATALOGO.sx1278, base = { bw: 125e3, cr: 5, crc: true }; [[7, 10, 0.041216], [7, 51, 0.102656], [9, 10, 0.144384], [10, 10, 0.288768], [12, 10, 0.991232], [12, 51, 2.465792]].forEach(([sf, n, t]) => entre(c.aire({ ...base, sf }, n) / t, 0.9999, 1.0001, `SF${sf}, ${n} bytes`));
+    const y = (b) => b.parte("x2").s, u = (b) => b.parte("u2").micro; let b = armado(p); b.avanzar(5000); assert(y(b).recibidos >= 4 && u(b).ver("perdidos") === 0, `${y(b).recibidos}`); b = experimento(p, 0, 4000); dice(b, /SX1278 se dañó/); b = experimento(p, 1, 4000); dice(b, /salida de la radio se quemó/); b = experimento(p, 2, 3000); const n = y(b).recibidos || 0; b.avanzar(3000); assert.strictEqual(y(b).recibidos || 0, n, "distinto factor");
+  },
+  49(p) {
+    const m = (b) => b.parte("u1").micro; const c = require("./partes-electronica.js").CATALOGO.ds18b20; assert.strictEqual(c.crc([0x02, 0x1c, 0xb8, 0x01, 0, 0, 0]), 0xa2, "CRC-8 contra el ejemplo de la nota AN27 de Maxim"); let b = armado(p); b.avanzar(1500); [-20, -0.5, 0, 0.5, 85, 90].forEach((t) => { b.mover("q3", t); b.avanzar(1700); entre(m(b).ver("grados")[2], t - 0.01, t + 0.01, `${t} °C`); });
+    b = armado(p); b.quitarCable(b.cables.find((w) => w.a === "a8")); b.avanzar(3500); const g = m(b).ver("grados"); assert(Math.abs(g[0] - 4) < 0.1 && Math.abs(g[2] + 2.5) < 0.1 && Math.abs(g[3] - 62) < 0.1, "si uno falla, los otros siguen con su nombre"); b = experimento(p, 0, 2500); assert.strictEqual(m(b).ver("encontrados"), 0); b = experimento(p, 1, 3500); assert(m(b).ver("malas") > 3 && !m(b).ver("buenas"), `con skip: ${m(b).ver("buenas")}`); b = armado(p); b.parte("u1").micro.cargar(b.sketch("u1").replace("ESPERA = 760", "ESPERA = 0")); let vio85 = false; for (let i = 0; i < 60; i++) { b.avanzar(10); if (m(b).ver("grados")[0] === 85) vio85 = true; } assert(vio85, "85 °C"); b = armado(p); b.parte("u1").micro.cargar(p.inicio); b.avanzar(400); assert.strictEqual((m(b).monitor.texto.match(/28 FF/g) || []).length, 5, m(b).monitor.texto);
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */
