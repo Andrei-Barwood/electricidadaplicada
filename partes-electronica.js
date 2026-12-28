@@ -102,6 +102,21 @@ const PartesElectronica = (() => {
       mando: { tipo: "giro", clave: "pos", min: 0, max: 1, paso: 0.01, dice: (v) => `${Math.round(v * 100)} %` },
       lecturas: (p) => [["Giro", `${Math.round(p.o.pos * 100)} %`], ["De 1 al cursor", cifra(p.a.ohm, "Ω")], ["Del cursor a 3", cifra(p.b.ohm, "Ω")]],
     },
+    pulsador: {
+      nombre: () => "pulsador", patas: ["1a", "1b", "2a", "2b"], huella: [[0, 0], [0, -3], [2, 0], [2, -3]], marco: [0.8, 0.5], alto: 1,
+      // Por dentro, 1a con 1b y 2a con 2b están siempre unidas; el botón junta los dos pares
+      armar(p, n, C) { p.x = C.R(n["1a"], n["1b"], 0.05); p.y = C.R(n["2a"], n["2b"], 0.05); p.e = C.S(n["1a"], n["2a"], Boolean(p.o.apretado), 0.05); },
+      ajustar(p) { p.e.on = Boolean(p.o.apretado); }, tras(p) { p.m = { i: p.e.i, v: p.e.v }; },
+      porPata: (p) => ({ "1a": p.x.i + p.e.i, "1b": -p.x.i, "2a": p.y.i - p.e.i, "2b": -p.y.i }),
+      falla: (p, b) => b.tira(p.agujeros["1a"]) === b.tira(p.agujeros["2a"]) || b.tira(p.agujeros["1b"]) === b.tira(p.agujeros["2b"]) ? { t: "El pulsador está girado.", c: "Sus dos pares quedaron en las mismas columnas, así que conduce siempre, apretado o no. Gíralo 90° para que las patas crucen el canal del centro." } : null,
+      mando: { tipo: "boton", clave: "apretado" }, lecturas: (p) => [["Estado", p.o.apretado ? "apretado" : "suelto"], ["Corriente", amps(Math.abs(p.m.i))]],
+    },
+    sonda: {
+      nombre: () => "sonda lógica", patas: ["punta", "+", "-"], mesa: { w: 9, h: 5, bornes: [[1.5, 4], [5, 4], [7.5, 4]] }, textos: { punta: "punta" },
+      armar(p, n, C) { p.r = C.R(n.punta, n["-"], 1e8); p.a = C.R(n["+"], n["-"], 1e5); p.ref = n["-"]; }, porPata: (p) => ({ punta: p.r.i, "+": p.a.i, "-": -p.r.i - p.a.i }),
+      evaluar(p, b) { const v = p.a.v, q = leer(b, p.n.punta, p.n["-"], p.n["+"]); p.s.lee = v < 2 ? "" : q.flota ? "Z" : q.v > v * 0.6 ? "1" : q.v < v * 0.3 ? "0" : "?"; p.s.v = q.v; return false; },
+      tras(p) { p.m = { i: p.a.i, v: p.r.v }; }, lecturas: (p) => [["Lectura", { 1: "1, nivel alto", 0: "0, nivel bajo", Z: "al aire, sin nivel definido", "?": "entre medio, no es un nivel válido" }[p.s.lee] || "sin alimentación"], ["Tensión", p.s.lee === "Z" ? "—" : volts(p.m.v)]],
+    },
   };
 
   return { CATALOGO, LEDS, OHMS, cifra, volts, amps, conArticulo, bandas, colorBanda, nombreBanda, suave, castigo, salida, poner, leer, curvaLed, F, DIP };

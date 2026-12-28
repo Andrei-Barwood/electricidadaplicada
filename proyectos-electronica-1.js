@@ -8,7 +8,7 @@
 const ProyectosElectronica1 = (() => {
   "use strict";
   const { amps, volts } = typeof require === "function" ? require("./partes-electronica.js") : PartesElectronica;
-  const entre = (v, a, b) => v >= a && v <= b, tension = (b, id) => Math.abs(b.parte(id).m?.v || 0), salidaPot = (b) => b.v("p1.C", "p1.1"), encendidos = (b) => b.puestas.filter((p) => p.tipo === "led" && b.i(p.id) > 1e-3).length;
+  const entre = (v, a, b) => v >= a && v <= b, tension = (b, id) => Math.abs(b.parte(id).m?.v || 0), leeSonda = (b, l) => ({ 0: "0", 1: "1", Z: "Al aire", "?": "Entre medio" }[b.parte(l).s.lee] || ""), salidaPot = (b) => b.v("p1.C", "p1.1"), encendidos = (b) => b.puestas.filter((p) => p.tipo === "led" && b.i(p.id) > 1e-3).length;
 
   return [
     {
@@ -84,6 +84,32 @@ const ProyectosElectronica1 = (() => {
         { t: "Saca el cable de la carga con la perilla al medio: la salida vuelve a 2,5 V. Mídela con el multímetro.", hace: (b) => { b.mover("p1", 0.5); b.quitarCable(b.cables.find((w) => w.a === "a8")); } },
         { t: "Cambia la carga a 1 kΩ. Al medio quedan 0,7 V.", hace: (b) => { b.mover("p1", 0.5); b.cambiarValor("r1", "ohm", 1000); } },
         { t: "Une el cursor con el borne de 5 V y gira hacia 0 %. En el tope no queda resistencia entre 5 V y tierra.", hace: (b) => { b.mover("p1", 0.5); return b.unir("b8", "b10", "naranjo"); } },
+      ],
+    },
+    {
+      n: 4, id: "pull-up-down", t: "Pulsador con pull-up y pull-down", placa: 400,
+      o: "Consigue que cada pulsador dé siempre un 0 o un 1 claro, también cuando nadie lo toca.",
+      partes: [["f1", "fuente", { volt: 5 }], ["l1", "sonda", { rotulo: "Sonda A" }], ["l2", "sonda", { rotulo: "Sonda B" }], ["s1", "pulsador", { rotulo: "Pulsador A" }], ["r1", "resistencia", { ohm: 10e3 }], ["s2", "pulsador", { rotulo: "Pulsador B" }], ["r2", "resistencia", { ohm: 10e3 }]],
+      montaje: { s1: "e6", r1: "c8 c12", s2: "e20", r2: "c22 c26" }, sondas: ["l1.-", "l1.punta"],
+      cables: [["f1.+", "A+1", "rojo"], ["f1.-", "A-1", "negro"], ["A+5", "j6", "rojo"], ["A-11", "a12", "negro"], ["A-16", "j20", "negro"], ["A+22", "a26", "rojo"], ["l1.punta", "a8", "amarillo"], ["l1.+", "A+2", "rojo"], ["l1.-", "A-2", "negro"], ["l2.punta", "a22", "azul"], ["l2.+", "A+4", "rojo"], ["l2.-", "A-4", "negro"]],
+      revision: [
+        { t: "Pull-down, suelto: la sonda A lee 0", ve: (b) => !b.parte("s1").o.apretado && b.parte("l1").s.lee === "0", d: (b) => leeSonda(b, "l1") },
+        { t: "Pull-down, apretado: la sonda A lee 1", ve: (b) => b.parte("s1").o.apretado && b.parte("l1").s.lee === "1" },
+        { t: "Pull-up, suelto: la sonda B lee 1", ve: (b) => !b.parte("s2").o.apretado && b.parte("l2").s.lee === "1", d: (b) => leeSonda(b, "l2") },
+        { t: "Pull-up, apretado: la sonda B lee 0", ve: (b) => b.parte("s2").o.apretado && b.parte("l2").s.lee === "0" },
+        { t: "Ninguna entrada queda al aire", ok: (b) => ["l1", "l2"].every((l) => ["0", "1"].includes(b.parte(l).s.lee)) },
+      ],
+      guion(b) { b.avanzar(50); ["s1", "s2"].forEach((s) => { b.mover(s, true); b.avanzar(50); b.mover(s, false); b.avanzar(50); }); },
+      ideas: [
+        "Una entrada lógica casi no consume corriente. Si nada la conecta, queda al aire y toma cualquier valor, según el ruido que haya cerca.",
+        "Pull-down: una resistencia de 10 kΩ la lleva a 0 V, y el pulsador la sube a 5 V. Pull-up: la resistencia la lleva a 5 V, y el pulsador la baja a 0 V.",
+        "Al apretar, por la resistencia pasan 5 V / 10 kΩ = 0,5 mA. Es poco, y basta para fijar el nivel.",
+        "El pulsador tiene cuatro patas unidas de a pares. Puesto a través del canal del centro, cada par queda en una columna.",
+      ],
+      prueba: [
+        { t: "Saca la resistencia del pulsador A. Suelto, la sonda marca Z: la entrada queda al aire.", hace: (b) => { b.quitarParte("r1"); } },
+        { t: "Gira el pulsador A en 90°. Queda cerrado siempre y la sonda no cambia más de 1.", hace: (b) => { b.limpiar(); return b.colocar("s1", "d5 r1") || b.colocar("r1", "c8 c12") || b.unir("f1.+", "A+1") || b.unir("f1.-", "A-1") || b.unir("A+4", "a5", "rojo") || b.unir("A-11", "a12", "negro") || b.unir("l1.punta", "a8", "amarillo") || b.unir("l1.+", "A+6") || b.unir("l1.-", "A-6"); } },
+        { t: "Cambia las resistencias por 1 MΩ y por 1 kΩ. El nivel no cambia, pero sí la corriente al apretar: de 5 µA a 5 mA.", hace: (b) => { b.cambiarValor("r1", "ohm", 1e6); b.cambiarValor("r2", "ohm", 1000); } },
       ],
     },
   ];

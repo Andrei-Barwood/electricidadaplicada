@@ -31,12 +31,16 @@ const DibujosElectronica = (() => {
         ${texto("+", a.x + (a.x - x) * 0.55 + (a.y - y) * 0.6, a.y + (a.y - y) * 0.55 - (a.x - x) * 0.6 - 0.35, 0.85, TINTA, 'font-weight="600"')}${danada(p, x, y)}`;
     },
     potenciometro(p, [a, c, b]) { const x = c.x, y = c.y, dx = Math.sign(b.x - a.x), dy = Math.sign(b.y - a.y), ang = Math.atan2(dy, dx) * GRADO, giro = -135 + 270 * p.o.pos; return `<g transform="translate(${x} ${y}) rotate(${r2(ang)})">${[-2, 0, 2].map((q) => linea(q, 0, q, -0.6, PATA, 0.3)).join("")}${caja(-2.6, -4.6, 5.2, 4.2, 0.4, "#2f6fb5", 'stroke="#1f4c80" stroke-width=".1"')}${circulo(0, -2.5, 1.7, "#e9ecf2", 'stroke="#9aa2b1" stroke-width=".1"')}<g transform="rotate(${r2(giro)} 0 -2.5)">${linea(0, -2.5, 0, -3.85, "#23232e", 0.34)}</g></g>` + danada(p, x, y); },
+    pulsador(p, q) { const x = (q[0].x + q[2].x) / 2, y = (q[0].y + q[1].y) / 2, on = p.o.apretado, cx = (q[0].x + q[3].x) / 2, cy = (q[0].y + q[3].y) / 2; return `${q.map((h) => linea(h.x, h.y, h.x + (cx - h.x) * 0.45, h.y + (cy - h.y) * 0.45, PATA, 0.32)).join("")}${caja(cx - 1.25, cy - 1.25, 2.5, 2.5, 0.2, "#3b3d45", 'stroke="#1c1c22" stroke-width=".1"')}${circulo(cx, cy, 0.82, on ? "#8c1f16" : "#ED4329", `stroke="${on ? "#5a120c" : "#a92c19"}" stroke-width=".12"`)}${on ? "" : circulo(cx - 0.2, cy - 0.22, 0.26, "#fff", 'opacity=".35"')}`; },
+    sonda(p, q) { const { w, h } = p.c.mesa, l = p.s.lee, luz = (x, c, si, t) => `${circulo(x, 1.5, 0.55, si ? c : "#4a4d5a")}${texto(t, x, 2.75, 0.8, CLARA)}`; return `<g transform="translate(${q.x} ${q.y})">${caja(0, 0, w, h, 0.6, "#3a3f5c", 'stroke="#23263a" stroke-width=".15"')}${luz(1.8, "#4dff6a", l === "1", "1")}${luz(4.5, "#ff5a3c", l === "0", "0")}${luz(7.2, "#ffcf2e", l === "Z" || l === "?", "Z")}${[["punta", 1.5, "#CEB143"], ["+", 5, "#ED4329"], ["−", 7.5, "#14141c"]].map(([t, x, c]) => circulo(x, 4, 0.45, c, 'stroke="#d9dee8" stroke-width=".12"') + (t === "punta" ? "" : texto(t, x - 0.85, 4, 0.9, CLARA))).join("")}</g>`; },
   };
 
   const ESTADO = {
     fuente: (p) => `${p.s.corte}${p.o.apagada}${p.o.volt}`,
     led: (p) => Math.round(p.c.brillo(p) * 24),
     potenciometro: (p) => Math.round(p.o.pos * 100),
+    pulsador: (p) => Boolean(p.o.apretado),
+    sonda: (p) => p.s.lee,
   };
   // Defs compartidos: el resplandor de cada color
   const DEFS = Object.entries(LEDS).map(([n, [, , c]]) => `<radialGradient id="halo-${n}"><stop offset="0" stop-color="${c}" stop-opacity=".85"/><stop offset=".45" stop-color="${c}" stop-opacity=".32"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join("");

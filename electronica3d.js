@@ -53,6 +53,15 @@ const Electronica3D = (() => {
       const ang = -Math.atan2(b.z - a.z, b.x - a.x), azul = k.mat("#2f6fb5", 0, 0.5), eje = k.grupo(k.cilindro(k.M.blanco, 1.35, 2.2, 0, 1.1), k.cilindro(k.M.blanco, 1.35, 0.1, 0, 2.2), k.bloque(k.M.negro, 0.28, 0.12, 1.1, 0, 2.24, -0.65)), g = k.grupo(k.bloque(azul, 5.2, 2.1, 4.2, 0, 1.25, -2.5), k.cilindro(k.M.gris, 1.6, 0.3, 0, 2.4, -2.5), eje, ...[-2, 0, 2].map((x) => k.alambre([V(x, -1.2, 0), V(x, 0.7, 0), V(x, 0.7, -0.6)], k.M.pata, 0.13)));
       eje.position.set(0, 2.4, -2.5); g.position.set(c.x, CARA, c.z); g.rotation.y = ang; let antes = null; return { grupo: g, vivo(r) { if (r.o.pos === antes) return false; antes = r.o.pos; eje.rotation.y = ((135 - 270 * antes) * Math.PI) / 180; return true; } };
     },
+    pulsador(p, { k, q }) {
+      const c = q[0].clone().add(q[3]).multiplyScalar(0.5), boton = k.cilindro(k.M.rojo, 0.8, 0.9, 0, 1.75), g = k.grupo(k.bloque(k.mat("#3b3d45", 0, 0.5), 2.5, 1.35, 2.5, 0, 0.7), k.bloque(k.M.gris, 2.3, 0.08, 2.3, 0, 1.4), boton); g.position.set(c.x, CARA, c.z); const patas = q.map((h) => k.alambre([h.clone().setY(CARA - 1), h.clone().setY(CARA + 0.3), V(c.x + (h.x - c.x) * 0.6, CARA + 0.3, c.z + (h.z - c.z) * 0.6)], k.M.pata, 0.13));
+      let antes = null; return { grupo: k.grupo(g, patas), vivo(r) { const s = Boolean(r.o.apretado); if (s === antes) return false; antes = s; boton.position.y = s ? 1.4 : 1.75; return true; } };
+    },
+    sonda(p, m) { return MODELOS.cajita(p, m, "#3a3f5c"); },
+    // Caja de mesa con la cara dibujada igual que en el plano y sus bornes encima
+    cajita(p, { k, q, plano }, color, alto = 3.6) {
+      const { w, h } = p.c.mesa, cara = k.lamina(w, h, 0, 0, plano(p, { x: 0, y: 0 })), g = k.grupo(k.bloque(k.mat(color, 0, 0.55), w, alto, h, w / 2, alto / 2, h / 2), cara, p.c.mesa.bornes.map(([x, z]) => k.cilindro(k.M.oro, 0.32, 0.9, x, alto + 0.45, z))); cara.position.set(w / 2, alto + 0.02, h / 2); g.position.set(q.x, 0, q.y); let e = ""; return { grupo: g, vivo(r) { const n = D.ESTADO[r.tipo] ? String(D.ESTADO[r.tipo](r)) : ""; if (n !== e) { e = n; cara.userData.pintar(plano(r, { x: 0, y: 0 })); } } };
+    },
   };
 
   /* ---------- Escena ---------- */
