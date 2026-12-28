@@ -84,6 +84,11 @@ const PROPIAS = {
     const [l, a, c, d, g] = [con(9, 255, 60), con(9, 64), con(9, 128), con(9, 192), con(6, 128, 200)]; entre(a.medio / l.medio, 0.24, 0.262, "64 de 255"); entre(c.medio / l.medio, 0.49, 0.515, "128 de 255"); entre(d.medio / l.medio, 0.74, 0.765, "192 de 255"); entre(c.f, 485, 496, "frecuencia del pin 9"); entre(g.f, 965, 985, "frecuencia del pin 6");
     const b = experimento(p, 1, 2500); assert(b.parte("u1").micro.avisos.some((q) => /no tiene PWM/.test(q.t))); assert(!b.completo);
   },
+  15(p) {
+    const medios = (b) => b.parte("d1").s.medios; let b = armado(p); [1, 1, 1].forEach((v, i) => b.mover(`p${i + 1}`, v)); b.avanzar(400); medios(b).forEach((m, i) => entre(m, 0.0095, 0.0135, `color ${i} al máximo`)); b.mover("p2", 0.5); b.avanzar(400); entre(medios(b)[1], 0.0048, 0.0062, "verde a la mitad"); entre(medios(b)[0], 0.0095, 0.0135, "el rojo no cambia");
+    b = experimento(p, 0, 300); [1, 0, 0].forEach((v, i) => b.mover(`p${i + 1}`, v)); b.avanzar(300); assert(medios(b)[0] < 1e-3 && medios(b)[1] > 0.009, "ánodo común invierte"); b = experimento(p, 1, 300); [1, 0, 0].forEach((v, i) => b.mover(`p${i + 1}`, v)); b.avanzar(300); assert(medios(b)[0] > 0.009 && medios(b)[1] < 1e-3, "corregido"); b = experimento(p, 2, 600); assert(!b.parte("u1").micro.error);
+    b = armado(p); b.quitarParte("d1"); assert(!b.colocar("d1", "b23")); b.avanzar(300); assert(!probar(p, b).completo, "corrido una columna");
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

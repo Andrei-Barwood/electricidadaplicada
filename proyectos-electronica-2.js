@@ -5,6 +5,28 @@ const ProyectosElectronica2 = (() => {
   const { amps, volts } = typeof require === "function" ? require("./partes-electronica.js") : PartesElectronica;
   const entre = (v, a, b) => v >= a && v <= b, micro = (b) => b.parte("u1").micro, coma = (v, d = 0) => v.toLocaleString("es-CL", { maximumFractionDigits: d });
 
+  const ARCOIRIS = `// Recorre todos los colores sin tocar las perillas
+const int COLORES[] = {9, 10, 11};
+
+int rampa(int t) {            // sube, se mantiene y baja; t va de 0 a 1535
+  t = t % 1536;
+  if (t < 256) return t;
+  if (t < 768) return 255;
+  if (t < 1024) return 1023 - t;
+  return 0;
+}
+
+void setup() {
+  for (int i = 0; i < 3; i++) pinMode(COLORES[i], OUTPUT);
+}
+
+void loop() {
+  for (int t = 0; t < 1536; t++) {
+    for (int i = 0; i < 3; i++) analogWrite(COLORES[i], rampa(t + 512 * i));
+    delay(4);
+  }
+}
+`;
   // Fracción del tiempo que el pin pasa en alto, en el último ciclo. Quieto en 0 o 5 V también cuenta
   const trabajo = (b) => { const s = b.senales && b.senales.pwm; if (!s || s.version !== b.version) return null; const quieto = b.t - Math.max(s.sube || 0, s.baja || 0); return quieto > 0.005 ? (s.alto ? 1 : 0) : s.periodo ? Math.min(1, s.enAlto / s.periodo) : null; };
 
@@ -280,6 +302,44 @@ void loop() {
         { t: "Pon CORREGIR en false y compara cómo sube el brillo.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("CORREGIR = true", "CORREGIR = false")); } },
         { t: "Pasa el LED al pin 8, que no tiene PWM. Solo enciende o apaga, con el corte en 128.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("LED = 9", "LED = 8")); b.quitarCable(b.cables[0]); return b.unir("u1.8", "a8", "amarillo"); } },
         { t: "Pasa el LED al pin 6: el doble de frecuencia, el mismo brillo.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("LED = 9", "LED = 6")); b.quitarCable(b.cables[0]); return b.unir("u1.6", "a8", "amarillo"); } },
+      ],
+    },
+    {
+      n: 15, id: "rgb", t: "LED RGB con tres potenciómetros", placa: 400,
+      o: "Mezcla cualquier color con tres perillas.",
+      partes: [["u1", "uno", {}], ["p1", "potenciometro", { ohm: 10e3, pos: 0.8, rotulo: "Rojo" }], ["p2", "potenciometro", { ohm: 10e3, pos: 0.3, rotulo: "Verde" }], ["p3", "potenciometro", { ohm: 10e3, pos: 0.6, rotulo: "Azul" }], ["d1", "rgb", {}], ["r1", "resistencia", { ohm: 220 }], ["r2", "resistencia", { ohm: 150 }], ["r3", "resistencia", { ohm: 150 }]],
+      montaje: { p1: "c3", p2: "c10", p3: "c17", d1: "b24", r1: "d24 g24", r2: "d26 g26", r3: "d27 g27" },
+      cables: [["u1.5V", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["a3", "B-2", "negro"], ["a7", "B+5", "rojo"], ["u1.A0", "a5", "naranjo"], ["a10", "B-8", "negro"], ["a14", "B+11", "rojo"], ["u1.A1", "a12", "verde"], ["a17", "B-14", "negro"], ["a21", "B+17", "rojo"], ["u1.A2", "a19", "azul"], ["a25", "B-21", "negro"], ["u1.9", "j24", "rojo"], ["u1.10", "j26", "verde"], ["u1.11", "j27", "azul"]],
+      sketch: `// Cada potenciómetro manda un color
+const int PERILLAS[] = {A0, A1, A2};
+const int COLORES[] = {9, 10, 11};    // rojo, verde y azul: pines con ~
+
+void setup() {
+  for (int i = 0; i < 3; i++) pinMode(COLORES[i], OUTPUT);
+}
+
+void loop() {
+  for (int i = 0; i < 3; i++) {
+    int lectura = analogRead(PERILLAS[i]);   // de 0 a 1023
+    analogWrite(COLORES[i], lectura / 4);    // de 0 a 255
+  }
+  delay(10);
+}
+`,
+      revision: [
+        ...["rojo", "verde", "azul"].map((c, i) => ({ t: `La perilla del ${c} mueve solo el ${c}`, ve: (b) => { const m = b.parte("d1").s.medios, pos = ["p1", "p2", "p3"].map((q) => b.parte(q).o.pos); return m && pos[i] > 0.9 && pos.every((v, k) => k === i || v < 0.03) && m[i] > 0.006 && m.every((v, k) => k === i || v < 3e-4); }, d: (b) => (b.parte("d1").s.medios ? amps(b.parte("d1").s.medios[i]) : "") })),
+        { t: "Las tres al máximo dan blanco, sin pasar de 20 mA por color", ve: (b) => { const m = b.parte("d1").s.medios; return m && ["p1", "p2", "p3"].every((q) => b.parte(q).o.pos > 0.95) && m.every((v) => entre(v, 0.008, 0.02)); } },
+      ],
+      guion(b) { [[1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 1]].forEach((l) => { l.forEach((v, i) => b.mover(`p${i + 1}`, v)); b.avanzar(220); }); },
+      ideas: [
+        "Son tres LEDs en un solo encapsulado, con una pata en común. El ojo mezcla sus luces: rojo con verde se ve amarillo, y los tres juntos, blanco.",
+        "analogRead() entrega de 0 a 1023, y analogWrite() recibe de 0 a 255. Dividir por 4 pasa de una escala a la otra.",
+        "El rojo cae unos 2 V y el verde y el azul unos 3. Al rojo le sobra más tensión, así que lleva una resistencia mayor para que los tres reciban parecido.",
+      ],
+      prueba: [
+        { t: "Cambia el LED por uno de ánodo común, con la pata larga a 5 V. Con el mismo código todo queda invertido.", hace: (b) => { b.quitarCable(b.cables.find((w) => w.a === "a25")); b.cambiarValor("d1", "anodo", true); return b.unir("a25", "B+20", "rojo"); } },
+        { t: "Corrige ese caso en el código: analogWrite(pin, 255 - lectura / 4).", hace: (b) => { b.quitarCable(b.cables.find((w) => w.a === "a25")); b.cambiarValor("d1", "anodo", true); micro(b).cargar(b.sketch("u1").replace("lectura / 4", "255 - lectura / 4")); return b.unir("a25", "B+20", "rojo"); } },
+        { t: "Reemplaza el loop por un recorrido automático de colores, con tres rampas desfasadas.", hace: (b) => { micro(b).cargar(ARCOIRIS); } },
       ],
     },
   ];

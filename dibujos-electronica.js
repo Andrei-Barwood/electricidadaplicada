@@ -55,6 +55,7 @@ const DibujosElectronica = (() => {
       return `<g transform="translate(${q.x} ${q.y})">${caja(0, 0, w, h, 0.5, "#5d7a52")}${caja(4.5, 0, 6, h, 0, "#3c3e48")}${Array.from({ length: 5 }, (_, i) => caja(4.9 + i * 1.1, 7, 0.75, 2.2, 0, "#e9ebf0")).join("")}${caja(4.5, 6.3, 6, 0.25, 0, "#e9ebf0")}${auto(r2((y + 6) % 15), "#5A64BF")}
         ${circulo(1.6 + (s.peaton || 0) * 11.8, 8.1, 0.75, "#ffd08a", 'stroke="#7a4a25" stroke-width=".15"')}${caja(11.4, 1, 1.8, 4.6, 0.4, "#1b1c22")}${circulo(12.3, 1.9, 0.55, r ? "#ff3b25" : "#4a1f1a")}${circulo(12.3, 3.3, 0.55, a ? "#ffcf2e" : "#4a3e14")}${circulo(12.3, 4.7, 0.55, v ? "#4dff6a" : "#17401f")}${caja(1, 2.6, 1.8, 3.2, 0.4, "#1b1c22")}${circulo(1.9, 3.5, 0.55, pr ? "#ff3b25" : "#4a1f1a")}${circulo(1.9, 4.9, 0.55, pv ? "#4dff6a" : "#17401f")}</g>`;
     },
+    rgb(p, q) { const l = p.c.luz(p), c = l.map((v) => Math.round(40 + 215 * v)), on = Math.max(...l), color = `rgb(${c})`, x = (q[0].x + q[3].x) / 2, y = (q[0].y + q[3].y) / 2; return `${on ? `<circle cx="${r2(x)}" cy="${r2(y)}" r="${r2(1.6 + on * 2.6)}" fill="rgb(${l.map((v) => Math.round((v / on) * 255))})" opacity="${r2(on * 0.4)}"/>` : ""}${q.map((h) => circulo(h.x, h.y, 0.2, PATA)).join("")}${circulo(x, y, 1.12, p.dano ? "#2b2622" : on ? color : "#d9dde6", 'stroke="#00000055" stroke-width=".08"')}${on ? circulo(x, y, 0.42, "#fff", `opacity="${r2(on * 0.6)}"`) : circulo(x - 0.3, y - 0.3, 0.24, "#fff", 'opacity=".6"')}${danada(p, x, y)}`; },
   };
 
   const ESTADO = {
@@ -66,6 +67,7 @@ const DibujosElectronica = (() => {
     interruptor: (p) => Boolean(p.o.on),
     uno: (p) => { const m = p.micro, q = m.pines[13]; return `${p.m && p.m.v > 3}${q.nivel && q.modo === 1}${m.serie && m.serie.libre > 0 && m.serie.libre > m.R.t - 3e4}${Boolean(m.error)}`; },
     cruce: (p) => `${p.s.luces}${Math.round((p.s.autos || 0) * 5)}|${Math.round((p.s.peaton || 0) * 60)}`,
+    rgb: (p) => p.c.luz(p).map((v) => Math.round(v * 24)).join(),
   };
   // Defs compartidos: el resplandor de cada color
   const DEFS = Object.entries(LEDS).map(([n, [, , c]]) => `<radialGradient id="halo-${n}"><stop offset="0" stop-color="${c}" stop-opacity=".85"/><stop offset=".45" stop-color="${c}" stop-opacity=".32"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join("");

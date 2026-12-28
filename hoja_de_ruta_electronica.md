@@ -33,7 +33,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 12. Semáforo con cruce peatonal | Ordenar una secuencia con tiempos. |
 | [x] | 13. Pulsador con antirrebote | Leer un pulsador sin contar pulsos de más. |
 | [x] | 14. Atenuación de un LED por PWM | Variar la potencia con el ancho del pulso. |
-| [ ] | 15. LED RGB con tres potenciómetros | Leer entradas analógicas y mezclar luz. |
+| [x] | 15. LED RGB con tres potenciómetros | Leer entradas analógicas y mezclar luz. |
 | [ ] | 16. Luces secuenciales | Recorrer pines con arreglos y bucles. |
 | [ ] | 17. Lectura analógica y gráfico serial | Entender la conversión de 10 bits. |
 | [ ] | 18. Melodías con buzzer | Producir notas por frecuencia. |
@@ -2385,3 +2385,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 12 | Máquina de estados, cruce animado y 100 toques al azar sin dos verdes | Nada |
 | 13 | Contactos que rebotan, código inicial distinto de la solución y disparo del osciloscopio | Nada |
 | 14 | PWM con flancos reales, frecuencia por pin y corrección gamma | Nada |
+| 15 | LED RGB de cátodo y ánodo común, con el color que resulta de sus tres corrientes | Nada |

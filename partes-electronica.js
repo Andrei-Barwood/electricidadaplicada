@@ -227,6 +227,15 @@ const PartesElectronica = (() => {
       tras(p, dt, b) { p.m = { i: 0, v: 0 }; const s = p.s, on = (id) => b.i(id) > 0.002; if (s.autos === undefined) Object.assign(s, { autos: 0, peaton: 0, espera: 0 }); s.luces = p.o.luces.map((id) => on(id) ? 1 : 0).join(""); const [r, a, v, , pv] = [...s.luces].map(Number); if (v || a) s.autos = (s.autos + dt * (v ? 7 : 5)) % 30; else if (r || s.autos % 15 > 0.5) s.autos += (Math.min(1, dt * 4)) * ((s.autos % 15 > 7 ? 15 : 0) - (s.autos % 15)) ; if (pv || (s.peaton > 0.05 && s.peaton < 0.95)) s.peaton = Math.min(1, s.peaton + dt / 4.5); else if (s.peaton >= 1 && v) s.peaton = 0; },
       lecturas: () => [],
     },
+    rgb: {
+      nombre: (o) => `LED RGB de ${o.anodo ? "ánodo" : "cátodo"} común`, patas: ["R", "K", "G", "B"], textos: { R: "rojo", K: "común, la pata más larga", G: "verde", B: "azul" }, huella: F(0, 1, 2, 3), marco: [0.8, 1.2], alto: 2,
+      armar(p, n, C) { const s = p.o.anodo; p.d = [["R", 2], ["G", 3.1], ["B", 3.1]].map(([k, vf]) => (p.dano ? C.R(n[k], n.K, 1e9) : s ? C.D(n.K, n[k], curvaLed(vf)) : C.D(n[k], n.K, curvaLed(vf)))); },
+      tras(p, dt, b) { const m = (p.s.medios = p.s.medios || [0, 0, 0]), l = p.d.map((d) => d.i); l.forEach((i, k) => { m[k] = suave(m[k], Math.max(0, p.dano ? 0 : i), dt, 0.02); }); p.m = { i: l[0] + l[1] + l[2], v: p.d[0].v, l, inversa: Math.min(...p.d.map((d) => d.v)) }; if (p.dano) return; if (castigo(p, Math.max(...m) / LED_MAX, dt, 0.8, () => ({ t: "El LED RGB se quemó.", c: `Por uno de sus colores pasaban ${amps(Math.max(...m))} y el máximo es 30 mA.` }))) b.rearmar(); },
+      // Cada color, de 0 a 1, como lo percibe el ojo
+      luz: (p) => (p.dano ? [0, 0, 0] : (p.s.medios || [0, 0, 0]).map((i) => (i < 5e-6 ? 0 : Math.min(1, i / 0.012) ** 0.45))), porPata(p) { const [r, g, b1] = p.d.map((d) => (p.o.anodo ? -d.i : d.i)); return { R: r, G: g, B: b1, K: -r - g - b1 }; },
+      falla: (p) => !p.dano && p.m.inversa < -2.5 && p.m.i < 1e-5 && { t: "El LED RGB está al revés o corrido.", c: p.o.anodo ? "En uno de ánodo común, la pata más larga va a 5 V." : "En uno de cátodo común, la pata más larga va a tierra. Es la segunda, al lado del rojo.", suave: true }, valores: () => ["anodo", [false, true], (v) => (v ? "ánodo común" : "cátodo común")],
+      lecturas: (p) => [["Rojo", amps(p.s.medios[0])], ["Verde", amps(p.s.medios[1])], ["Azul", amps(p.s.medios[2])]],
+    },
   };
 
   return { CATALOGO, HC, LEDS, OHMS, cifra, volts, amps, conArticulo, bandas, colorBanda, nombreBanda, codigoCeramico, suave, castigo, salida, poner, leer, curvaLed, F, DIP };
