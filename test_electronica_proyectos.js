@@ -101,6 +101,10 @@ const PROPIAS = {
     let b = armado(p); b.avanzar(10900); const l = b.canto.l, i = 0, meta = [-5, -5, -4, -2, -2, -4, -5, -7, -9, -9, -7, -5, -5, -7, -7].map((n) => 440 * 2 ** (n / 12)); meta.forEach((f, k) => entre(l[i + k].f - f, -1, 1, `nota ${k}`)); entre(l[12].t - l[0].t, 5.99, 6.02, "doce negras");
     b = experimento(p, 0, 800); entre(b.canto.l[b.canto.l.length - 1].f, 493, 495, "una quinta arriba"); b = experimento(p, 1, 3000); entre(b.parte("z1").s.f || 2300, 2300, 2300, "el activo"); assert(b.canto.l.slice(1).every((q) => q.f === 2300)); assert(!b.completo);
   },
+  19(p) {
+    const m = (b) => b.parte("u1").micro; let b = experimento(p, 2, 4000); const n = [...m(b).monitor.texto.matchAll(/(\d): (\d+)/g)].map((q) => Number(q[2])); assert.strictEqual(n.length, 6, m(b).monitor.texto); assert.strictEqual(n.reduce((s, x) => s + x), 6000); n.forEach((x, i) => entre(x, 900, 1100, `cara ${i + 1}`));
+    const serie = (b1) => { const l = []; for (let i = 0; i < 6; i++) { b1.mover("s1", true); b1.avanzar(80); b1.mover("s1", false); b1.avanzar(1300); l.push(m(b1).ver("valor")); } return l.join(); }; b = experimento(p, 0, 20); const a = serie(b); m(b).semilla = 987; m(b).reiniciar(); assert.strictEqual(serie(b), a, "sin semilla se repite"); b = armado(p); b.avanzar(20); const c = serie(b); m(b).semilla = 987654; m(b).reiniciar(); assert.notStrictEqual(serie(b), c, "con semilla cambia"); assert(b.completo);
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

@@ -33,7 +33,7 @@ const PlacaArduino = (() => {
   /* ---------- Microcontrolador ---------- */
 
   class Micro {
-    constructor(p, b) { this.p = p; this.b = b; this.id = p.id; this.d = MODELOS[p.c.micro]; this.monitor = { texto: "", baud: 9600, version: 0 }; this.codigo = ""; this.error = null; this.avisos = []; this.pines = Array.from({ length: this.d.digitales }, (_, n) => ({ n, modo: 0, nivel: 0, onda: null, lee: 0, e: null })); this.R = { t: 0, h: 0 }; this.semilla = 1; }
+    constructor(p, b) { this.p = p; this.b = b; this.id = p.id; this.d = MODELOS[p.c.micro]; this.monitor = { texto: "", baud: 9600, version: 0 }; this.codigo = ""; this.error = null; this.avisos = []; this.pines = Array.from({ length: this.d.digitales }, (_, n) => ({ n, modo: 0, nivel: 0, onda: null, lee: 0, e: null })); this.R = { t: 0, h: 0 }; this.semilla = typeof document === "undefined" ? 1 : 1 + Math.floor(Math.random() * 2e9); }
     cargar(codigo) {
       this.codigo = codigo; this.error = null; this.avisos = []; this.programa = null; try { this.obra = compilar(codigo, { placa: this.d.chip, librerias: LIB(), base: [SERIE], constantes: this.d.constantes }); this.avisos = this.obra.avisos.slice(); } catch (e) { if (!(e instanceof ErrorSketch)) throw e; this.error = e; this.obra = null; } this.reiniciar(); return !this.error;
     }

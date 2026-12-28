@@ -37,7 +37,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 16. Luces secuenciales | Recorrer pines con arreglos y bucles. |
 | [x] | 17. Lectura analógica y gráfico serial | Entender la conversión de 10 bits. |
 | [x] | 18. Melodías con buzzer | Producir notas por frecuencia. |
-| [ ] | 19. Dado electrónico | Usar azar y agrupar salidas. |
+| [x] | 19. Dado electrónico | Usar azar y agrupar salidas. |
 | [ ] | 20. Varias tareas con millis() | Dejar de usar delay(). |
 | | **Bloque 3: Sensores y pantallas** | |
 | [ ] | 21. Termómetro con LM35 o TMP36 | Convertir una tensión en temperatura. |
@@ -2389,3 +2389,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 16 | Tres patrones con el mismo cableado y botón para repetir un grupo ya montado | Nada |
 | 17 | Conversor de 10 bits con ruido, monitor a velocidad equivocada y gráfico de varias series | Nada |
 | 18 | Tonos con Web Audio, buzzer activo y pasivo, y afinación medida nota por nota | Nada |
+| 19 | Siete LEDs en forma de dado, azar con semilla y conteo de tiradas | Nada |

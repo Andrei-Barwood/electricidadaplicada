@@ -7,6 +7,23 @@ const ProyectosElectronica2 = (() => {
 
   // Dónde empieza el tema dentro de las notas oídas, o −1
   const TEMA = [-5, -5, -4, -2, -2, -4, -5, -7, -9, -9, -7, -5, -5, -7, -7].map((n) => 440 * 2 ** (n / 12)), inicioTema = (b) => b.canto.l.findIndex((_, i) => TEMA.every((f, k) => b.canto.l[i + k] && Math.abs(b.canto.l[i + k].f - f) <= 1));
+  const CARA = [0, 0b0001000, 0b1000001, 0b1001001, 0b1010101, 0b1011101, 0b1110111], SEIS_MIL = `// ¿Es parejo el azar? Seis mil tiradas
+int veces[7];
+
+void setup() {
+  Serial.begin(9600);
+  randomSeed(analogRead(A5));
+  for (int i = 0; i < 6000; i++) veces[random(1, 7)]++;
+  for (int c = 1; c <= 6; c++) {
+    Serial.print(c);
+    Serial.print(": ");
+    Serial.println(veces[c]);
+  }
+}
+
+void loop() {
+}
+`;
   const ARCOIRIS = `// Recorre todos los colores sin tocar las perillas
 const int COLORES[] = {9, 10, 11};
 
@@ -515,6 +532,67 @@ void loop() {
         { t: "Transporta el tema una quinta arriba: suma 7 semitonos a cada nota.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("frecuencia(NOTAS[i])", "frecuencia(NOTAS[i] + 7)")); } },
         { t: "Cambia el buzzer por uno activo. Se oye el ritmo, pero no la melodía.", hace: (b) => { b.cambiarValor("z1", "activo", true); } },
         { t: "Afina el La en 432 Hz y compara.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("round(440", "round(432")); } },
+      ],
+    },
+    {
+      n: 19, id: "dado", t: "Dado electrónico", placa: 400,
+      o: "Arma un dado de siete LEDs que gira, frena y cae en un número al azar.",
+      partes: [["u1", "uno", {}], ["d1", "led", { color: "rojo" }], ["d2", "led", { color: "rojo" }], ["d3", "led", { color: "rojo" }], ["d4", "led", { color: "rojo" }], ["d5", "led", { color: "rojo" }], ["d6", "led", { color: "rojo" }], ["d7", "led", { color: "rojo" }], ...[1, 2, 3, 4, 5, 6, 7].map((i) => [`r${i}`, "resistencia", { ohm: 220 }]), ["s1", "pulsador", { rotulo: "Lanzar" }]],
+      montaje: { d1: "i4 i6", r1: "h6 A-5", d2: "f5 e5", r2: "a5 B-4", d3: "b4 b6", r3: "a6 B-5", d4: "f10 e10", r4: "a10 B-8", d5: "i14 i16", r5: "h16 A-13", d6: "f15 e15", r6: "a15 B-12", d7: "b14 b16", r7: "a16 B-13", s1: "e22" },
+      cables: [["u1.GND", "B-1", "negro"], ["A-25", "B-25", "negro"], ["u1.3", "j4", "amarillo"], ["u1.4", "j5", "verde"], ["u1.5", "c4", "azul"], ["u1.6", "j10", "naranjo"], ["u1.7", "j14", "amarillo"], ["u1.8", "j15", "verde"], ["u1.9", "c14", "azul"], ["u1.2", "a22", "blanco"], ["a24", "B-20", "negro"]],
+      sketch: `// Dado electrónico
+// Orden: izquierda de arriba a abajo, centro, derecha de arriba a abajo
+const int LEDS[] = {3, 4, 5, 6, 7, 8, 9};
+const int BOTON = 2;
+
+// Un bit por LED. La posición 0 no se usa
+const byte CARAS[] = {0, 0b0001000, 0b1000001, 0b1001001,
+                      0b1010101, 0b1011101, 0b1110111};
+int valor = 0;
+int tiradas = 0;
+
+void mostrar(int n) {
+  for (int i = 0; i < 7; i++) digitalWrite(LEDS[i], bitRead(CARAS[n], i));
+}
+
+void lanzar() {
+  for (int pausa = 40; pausa < 260; pausa = pausa * 5 / 4) {   // gira y va frenando
+    mostrar(random(1, 7));
+    delay(pausa);
+  }
+  valor = random(1, 7);        // de 1 a 6: el 7 no entra
+  mostrar(valor);
+  tiradas++;
+}
+
+void setup() {
+  for (int i = 0; i < 7; i++) pinMode(LEDS[i], OUTPUT);
+  pinMode(BOTON, INPUT_PULLUP);
+  randomSeed(analogRead(A5));  // el pin al aire capta ruido: cada vez parte distinto
+}
+
+void loop() {
+  if (digitalRead(BOTON) == LOW) lanzar();
+}
+`,
+      dato: (b) => { const c = b.caras; return c && c.total ? `Tiradas: ${c.total}. ${c.n.map((q, i) => `${i + 1}: ${q}`).join(" · ")}` : ""; },
+      mide(b) { const m = micro(b), c = b.caras && b.caras.t0 === m.t0 ? b.caras : (b.caras = { t0: m.t0, n: [0, 0, 0, 0, 0, 0], total: 0, bien: 0 }), k = m.ver("tiradas") || 0; if (k !== c.total && k === c.total + 1) { const v = m.ver("valor"); c.total = k; c.n[v - 1]++; let bits = 0; for (let i = 0; i < 7; i++) if (b.i(`d${i + 1}`) > 0.005) bits |= 1 << i; if (bits === CARA[v]) c.bien++; } },
+      revision: [
+        { t: "Al apretar, el dado gira y cae en un número", ve: (b) => b.caras.total >= 1, d: (b) => (b.caras && b.caras.total ? `salió ${micro(b).ver("valor")}` : "") },
+        { t: "Los LEDs dibujan la cara que corresponde, en cada tirada", ok: (b) => b.caras && b.caras.total >= 3 && b.caras.bien === b.caras.total, d: (b) => (b.caras ? `${b.caras.bien} de ${b.caras.total}` : "") },
+        { t: "Los siete LEDs llegan a encender", ve: (b) => { for (let i = 1; i <= 7; i++) if (b.i(`d${i}`) > 0.01) b.vieron = (b.vieronV === b.version ? b.vieron : 0) | (1 << i), b.vieronV = b.version; return b.vieronV === b.version && b.vieron === 254; } },
+      ],
+      guion(b) { for (let i = 0; i < 4; i++) { b.mover("s1", true); b.avanzar(80); b.mover("s1", false); b.avanzar(1300); } },
+      ideas: [
+        "Cada cara es un patrón de siete bits, uno por LED. El 5 es el 4 más el centro, y el 3 es el 2 más el centro.",
+        "random(1, 7) entrega de 1 a 6. El segundo número nunca sale.",
+        "El azar de una computadora es una cuenta: con la misma semilla, da siempre la misma serie. randomSeed() la parte de un valor distinto, tomado del ruido de un pin sin conectar.",
+        "Los LEDs opuestos encienden siempre juntos. Con cuatro pines alcanza: centro, una diagonal, la otra y el par del medio.",
+      ],
+      prueba: [
+        { t: "Borra la línea de randomSeed. Al reiniciar, salen los mismos números en el mismo orden.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace(/ {2}randomSeed.*\n/, "")); } },
+        { t: "Haz un dado cargado: que el 6 salga la mitad de las veces.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("valor = random(1, 7);        // de 1 a 6: el 7 no entra", "valor = random(2) ? 6 : random(1, 6);")); } },
+        { t: "Prueba 6000 tiradas de un golpe y mira en el monitor cuántas veces salió cada cara.", hace: (b) => { micro(b).cargar(SEIS_MIL); } },
       ],
     },
   ];
