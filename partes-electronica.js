@@ -167,7 +167,7 @@ const PartesElectronica = (() => {
       // Tipo GL5528: unos 15 kΩ a 10 lux, y baja con la luz según una potencia de 0,7
       ohm: (lux) => Math.min(1e6, 15e3 * (Math.max(lux, 0.01) / 10) ** -0.7),
       // Con «ve», le llega además la luz de un LED cercano, y la del ambiente tiembla un poco, como con nubes o ramas
-      luz(p, b) { const { lux } = b.ambiente; if (!p.o.ve) return lux; const d = b.parte(p.o.ve), c = p.o.cerca || 0; return lux * (1 + 0.09 * (p.s.tiembla || 0)) + 260 * c * c * (d.puesta && d.c.brillo ? d.c.brillo(d) : 0); },
+      luz(p, b) { const { lux } = b.ambiente; if (p.o.sombra) { const [id, k] = p.o.sombra, m = b.parte(id); return lux * 10 ** (-1.6 * (m.o[k] ?? 0)); } if (!p.o.ve) return lux; const d = b.parte(p.o.ve), c = p.o.cerca || 0; return lux * (1 + 0.09 * (p.s.tiembla || 0)) + 260 * c * c * (d.puesta && d.c.brillo ? d.c.brillo(d) : 0); },
       armar(p, n, C, b) { p.e = C.R(n[1], n[2], this.ohm(this.luz(p, b))); }, ajustar(p, b) { p.e.ohm = this.ohm(this.luz(p, b)); },
       tras(p, dt, b) { p.m = { i: p.e.i, v: p.e.v }; if (!p.o.ve || b.t < (p.s.sigue || 0)) return; p.s.sigue = b.t + 0.03; p.s.azar = ((p.s.azar || 77) * 16807) % 2147483647; p.s.tiembla = suave(p.s.tiembla || 0, (p.s.azar / 2147483647 - 0.5) * 2, 0.03, 0.04); this.ajustar(p, b); b.cambio(); },
       mandoSi: (o) => (o.ve ? { tipo: "giro", clave: "cerca", min: 0, max: 1, paso: 0.05, dice: (v) => (v < 0.03 ? "LED lejos" : `LED a ${Math.round(12 - 11 * v)} cm`) } : null),
@@ -640,6 +640,19 @@ const PartesElectronica = (() => {
       nombre: () => "adaptador USB a serie", patas: ["DTR", "RXD", "TXD", "VCC", "GND"], textos: { GND: "tierra", VCC: "5 V del USB", DTR: "reinicio", TXD: "transmite", RXD: "recibe" }, mesa: { w: 16, h: 9, altura: 1.4, paso: 1, bornes: [[15, 1.5], [15, 3], [15, 4.5], [15, 6], [15, 7.5]] }, mando: { tipo: "llave", clave: "apagada", textos: ["conectado", "desconectado"] },
       armar(p, n, C) { p.ref = n.GND; p.e = C.V(n.VCC, n.GND, 5, 0.3); p.e.on = !p.o.apagada; C.R(n.VCC, n.GND, 1e3); C.R(n.VCC, n.TXD, 470); C.R(n.VCC, n.DTR, 1000); C.R(n.RXD, n.GND, 1e6); }, ajustar(p) { p.e.on = !p.o.apagada; }, tras(p) { p.m = { i: -p.e.i, v: p.e.v }; }, porPata: (p) => ({ VCC: p.e.i, GND: -p.e.i }), falla: (p) => p.m.i > 0.6 && { t: "El USB está en corto.", c: "Los 5 V llegan a tierra con muy poca resistencia." }, lecturas: (p) => [["Entrega", amps(p.m.i)]],
     },
+    // Parlante chico de 8 Ω. Guarda la tensión que recibe, promediada a 22 050 muestras por segundo: eso es lo que se escucha
+    parlante: {
+      nombre: () => "parlante de 8 Ω", patas: ["+", "-"], textos: { "+": "positivo", "-": "negativo" }, mesa: { w: 12, h: 12, altura: 1.2, bornes: [[1, 4.5], [1, 7.5]] }, sonoro: true, FS: 22050,
+      armar(p, n, C) { p.e = C.R(n["+"], n["-"], 8); if (!p.s.audio) { p.s.audio = new Float32Array(16384); p.s.n = 0; p.s.suma = p.s.fase = 0; } },
+      tras(p, dt, b) {
+        const { s } = p, v = p.e.v, T = 1 / this.FS; p.m = { i: p.e.i, v }; s.rms = suave(s.rms || 0, v * v, dt, 0.05); for (let q = dt; q > 0;) { const d = Math.min(q, T - s.fase); s.suma += v * d; s.fase += d; q -= d; if (s.fase >= T - 1e-12) { s.audio[s.n++ % 16384] = s.suma / T; s.suma = s.fase = 0; } }
+        const alto = v > 0.05; if (alto !== s.alto) { s.alto = alto; if (alto) { if (s.sube !== undefined && b.t - s.sube < 0.05) { s.f = 1 / (b.t - s.sube); s.trabajo = (s.baja - s.sube) * s.f; } s.sube = b.t; } else s.baja = b.t; } if (s.f && b.t - s.sube > Math.max(0.004, 1.7 / s.f)) { s.f = 0; s.sube = undefined; }
+        if (!p.dano && castigo(p, s.rms / 8 / (p.o.watts || 0.5), dt, 1, () => ({ t: "El parlante se quemó.", c: `Recibía más de ${cifra(p.o.watts || 0.5, "W")}, que es lo que aguanta.` }))) b.rearmar();
+      },
+      flujo: (p) => ({ fs: 22050, datos: p.s.audio, n: p.s.n, gana: p.o.gana || 2.2 }), lecturas: (p) => [["Tensión eficaz", volts(Math.sqrt(p.s.rms || 0))], ["Potencia", cifra((p.s.rms || 0) / 8, "W", 2)], ["Frecuencia", p.s.f ? cifra(p.s.f, "Hz", 1) : "—"]],
+    },
+    // Dos manos sobre dos sensores de luz. 0 es la mano lejos y 1 tapando
+    manos: { nombre: () => "tus manos", patas: [], mesa: { w: 30, h: 14, altura: 0.6, bornes: [] }, armar() {}, tras(p) { p.m = { i: 0, v: 0 }; }, lecturas: () => [], ajustar(p, b) { b.puestas.forEach((q) => { if (q.o.sombra && q.e) q.c.ajustar(q, b); }); }, giros: () => [{ clave: "a", texto: "Mano de la altura", min: 0, max: 1, paso: 0.01, dice: (v) => `${Math.round(30 - 28 * v)} cm` }, { clave: "b", texto: "Mano del volumen", min: 0, max: 1, paso: 0.01, dice: (v) => `${Math.round(30 - 28 * v)} cm` }], toma(p, x, y) { p.s.cual = x < 15 ? "a" : "b"; return y > 1; }, arrastra(p, b, x, y) { b.girar(p.id, p.s.cual, Math.max(0, Math.min(1, (y - 2.5) / 7.5))); } },
   };
 
   // El de cuatro dígitos comparte los segmentos: cambia solo la forma y qué pata es cada cosa

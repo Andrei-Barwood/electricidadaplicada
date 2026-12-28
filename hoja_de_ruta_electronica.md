@@ -73,7 +73,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 49. Red 1-Wire | Conectar varios sensores en un solo hilo. |
 | [x] | 50. ATmega328P en protoboard | Hacer un Arduino propio. |
 | | **Bloque 6: Audio, música y geometría** | |
-| [ ] | 51. Teclado sintetizador | Leer muchas teclas y afinar. |
+| [x] | 51. Teclado sintetizador | Leer muchas teclas y afinar. |
 | [ ] | 52. Theremin óptico | Pasar de un sensor a una altura musical. |
 | [ ] | 53. Secuenciador de 8 pasos | Mantener un pulso firme. |
 | [ ] | 54. Controlador MIDI USB | Hablar con un DAW. |
@@ -2421,3 +2421,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 48 | Tiempo en el aire según Semtech, alcance por factor, adaptador de nivel y antena | La norma de SUBTEL queda por confirmar |
 | 49 | Búsqueda por número de 64 bits, CRC-8, medición sin espera y un quinto sensor | Nada |
 | 50 | Integrado suelto con fusibles, bootloader por ISP, carga por serie con DTR y fallas por diagnosticar | El programa ArduinoISP va en versión corta |
+| 51 | Escalera de 13 teclas en un pin, temporizador 1 con menos de 2 centésimas de error, y se toca desde el computador | Nada |

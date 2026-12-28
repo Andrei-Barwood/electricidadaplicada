@@ -143,6 +143,8 @@ const Electronica3D = (() => {
     atmega(p, m) { return MODELOS.chip(p, m); },
     cristal(p, { k, q: [a, b] }) { const g = k.grupo(k.bloque(k.mat("#c3c9d4", 0.7, 0.3), 3.2, 1.2, 1.3, 0, 0.9)); return { grupo: k.dosPatas(a, b, g, { alto: 0.4, dePie: true }) }; },
     usbserie(p, m) { return MODELOS.modulo(p, m, "#a3271f", [[4, 4.2, 2, 4.5, "gris"], [3.4, 3, 7.9, 4.5]], 1); },
+    parlante(p, { k, q }) { const cono = k.cilindro(k.M.negro, 4.1, 1.4, 7, 2.3, 6, 1.6, 28), g = k.grupo(k.bloque(k.mat("#23242b", 0, 0.6), 10.4, 2, 12, 6.8, 1, 6), k.cilindro(k.mat("#5b6070", 0.4, 0.5), 4.9, 0.4, 7, 2.1, 6, 4.9, 32), cono, k.esfera(k.mat("#5b6070", 0.2, 0.5), 1.5, 7, 2.4, 6), p.mesa.bornes.map(([x, z]) => k.cilindro(k.M.oro, 0.25, 1, x, 1.4, z))); g.position.set(q.x, 0, q.y); return { grupo: g, vivo(r) { const on = (r.s.rms || 0) > 1e-4; if (!on && cono.position.y === 2.3) return false; cono.position.y = on ? 2.3 + 0.14 * Math.sin(performance.now() / 18) : 2.3; return true; } }; },
+    manos(p, m) { const { k } = m, r = MODELOS.modulo(p, m, "#2d3040"), piel = k.mat("#e8b48c", 0, 0.7), mano = (x, s) => k.grupo(k.bloque(piel, 4.4, 0.9, 3.4, 0, 0, 0), [-1.2, -0.4, 0.4, 1.2].map((z) => k.bloque(piel, 3, 0.7, 0.65, s * 3.4, 0, z)), k.bloque(piel, 1.8, 0.7, 0.7, s * 0.8, 0, 2)), a = mano(7.5, 1), z = mano(22.5, -1), viva = r.vivo; r.grupo.add(a, z); return { grupo: r.grupo, vivo(q, dt) { viva(q, dt); const ya = 10 - 7 * (q.o.a ?? 0), yb = 10 - 7 * (q.o.b ?? 0); if (a.position.y === ya && z.position.y === yb) return false; a.position.set(7.5, ya, 9.5); z.position.set(22.5, yb, 9.5); return true; } }; },
   };
 
   /* ---------- Escena ---------- */

@@ -98,8 +98,8 @@ const PROPIAS = {
     b = experimento(p, 0, 400); assert(!/cruda/.test(m(b).monitor.texto) && m(b).monitor.texto.length > 5, "velocidad distinta"); assert(!b.completo); b = experimento(p, 2, 1000); entre(m(b).ver("promedio"), 1020, 1023, "sin tierra"); b = experimento(p, 1, 300); assert(/map:2 decimales:2\.[45]/.test(m(b).monitor.texto), m(b).monitor.texto.slice(0, 60));
   },
   18(p) {
-    let b = armado(p); b.avanzar(10900); const l = b.canto.l, i = 0, meta = [-5, -5, -4, -2, -2, -4, -5, -7, -9, -9, -7, -5, -5, -7, -7].map((n) => 440 * 2 ** (n / 12)); meta.forEach((f, k) => entre(l[i + k].f - f, -1, 1, `nota ${k}`)); entre(l[12].t - l[0].t, 5.99, 6.02, "doce negras");
-    b = experimento(p, 0, 800); entre(b.canto.l[b.canto.l.length - 1].f, 493, 495, "una quinta arriba"); b = experimento(p, 1, 3000); entre(b.parte("z1").s.f || 2300, 2300, 2300, "el activo"); assert(b.canto.l.slice(1).every((q) => q.f === 2300)); assert(!b.completo);
+    let b = armado(p); b.avanzar(10900); const l = b.canto.l, i = 0, meta = [-5, -5, -4, -2, -2, -4, -5, -7, -9, -9, -7, -5, -5, -7, -7].map((n) => 440 * 2 ** (n / 12)); meta.forEach((f, k) => entre(1200 * Math.log2(l[i + k].f / f), -10, 10, `nota ${k}, en centésimas`)); entre(l[12].t - l[0].t, 5.99, 6.02, "doce negras");
+    b = experimento(p, 0, 800); entre(b.canto.l[b.canto.l.length - 1].f, 492, 497, "una quinta arriba"); b = experimento(p, 1, 3000); entre(b.parte("z1").s.f || 2300, 2300, 2300, "el activo"); assert(b.canto.l.slice(1).every((q) => q.f === 2300)); assert(!b.completo);
   },
   19(p) {
     const m = (b) => b.parte("u1").micro; let b = experimento(p, 2, 4000); const n = [...m(b).monitor.texto.matchAll(/(\d): (\d+)/g)].map((q) => Number(q[2])); assert.strictEqual(n.length, 6, m(b).monitor.texto); assert.strictEqual(n.reduce((s, x) => s + x), 6000); n.forEach((x, i) => entre(x, 900, 1100, `cara ${i + 1}`));
@@ -260,6 +260,15 @@ const PROPIAS = {
     b = experimento(p, 0, 1500); dice(b, /no arranca/); assert(!u(b).micro.encendida); b = experimento(p, 1, 5000); dice(b, /se reinicia solo/); b = experimento(p, 2, 300); dice(b, /pidiendo un cristal/); b.colocar("y1", "c16 c17"); assert.strictEqual(graba(b), null, "se recupera al poner el cristal");
     // La correspondencia entre pines y patas: cada salida aparece en la suya
     b = armado(p); graba(b); const PATA = { 0: 2, 1: 3, 2: 4, 3: 5, 4: 6, 5: 11, 6: 12, 7: 13, 8: 14, 9: 15, 10: 16, 11: 17, 12: 18, 13: 19, 14: 23, 15: 24, 16: 25, 17: 26, 18: 27, 19: 28 }; Object.entries(PATA).forEach(([n, k]) => assert.strictEqual(u(b).micro.d.pata(Number(n)), String(k)));
+  },
+  51(p) {
+    const f = (b) => b.parte("k1").s.f, meta = (k, o) => 440 * 2 ** ((k - 9) / 12 + o - 4); let peor = 0; [[0.05, 3], [0.4, 4], [0.6, 5], [0.95, 6]].forEach(([pos, o]) => { const b = armado(p); b.mover("p1", pos); b.avanzar(50); for (let k = 0; k < 13; k++) { b.mover(`s${k + 1}`, true); b.avanzar(80); const c = 1200 * Math.log2(f(b) / meta(k, o)); assert(Math.abs(c) < 5, `octava ${o}, tecla ${k}: ${c}`); peor = Math.max(peor, Math.abs(c)); b.mover(`s${k + 1}`, false); b.avanzar(40); } }); assert(peor < 2, `peor ${peor}`);
+    // Con ruido y tolerancia de 1 %, las 13 se siguen distinguiendo
+    for (let v = 0; v < 13; v++) { const x = (1024 * 10) / (11 + v); [-3, 3].forEach((r) => assert.strictEqual(Math.round((1024 * 10) / (x + r) - 10) - 1, v, `tecla ${v} con ruido`)); } let b = experimento(p, 0, 200); entre(1200 * Math.log2(f(b) / meta(0, 4)), -5, 5, "Do gana"); b = experimento(p, 1, 200); assert(Math.abs(1200 * Math.log2(f(b) / meta(5, 4))) < 20 && f(b) > 0); b = experimento(p, 2, 1200); assert(!b.completo);
+  },
+  52(p) {
+    const s = (b) => b.parte("k1").s, calibra = (b) => { for (let i = 0; i <= 5; i++) { b.girar("m1", "a", i / 5); b.girar("m1", "b", i / 5); b.avanzar(450); } b.girar("m1", "a", 0); b.girar("m1", "b", 0); b.avanzar(2900); }; [20, 300, 3000].forEach((lux) => { const b = armado(p); b.ambientar("lux", lux); calibra(b); let antes = null; for (let i = 0; i <= 8; i++) { b.girar("m1", "a", i / 8); b.avanzar(900); const o = Math.log2(s(b).f / 110); entre(o, i / 2 - 0.1, i / 2 + 0.1, `${lux} lux, gesto ${i}`); if (antes !== null) entre(o - antes, 0.38, 0.62, "octavas por gesto"); antes = o; } });
+    let b = armado(p); calibra(b); b.parte("u1").micro.serie.recibir("3"); for (let i = 0; i <= 12; i++) { b.girar("m1", "a", i / 12); b.avanzar(900); const g = (((12 * Math.log2(s(b).f / 110)) % 12) + 12.02) % 12; assert([0, 2, 4, 7, 9, 12].some((x) => Math.abs(x - g) < 0.08), `pentatónica: ${g}`); } b = experimento(p, 1, 100); calibra(b); b.girar("m1", "a", 0.5); b.avanzar(900); assert(Math.abs(Math.log2(s(b).f / 110) - 2) > 0.5, "la recta no es pareja");
   },
 };
 

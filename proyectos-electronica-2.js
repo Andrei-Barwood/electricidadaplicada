@@ -6,7 +6,7 @@ const ProyectosElectronica2 = (() => {
   const entre = (v, a, b) => v >= a && v <= b, micro = (b) => b.parte("u1").micro, coma = (v, d = 0) => v.toLocaleString("es-CL", { maximumFractionDigits: d });
 
   // Dónde empieza el tema dentro de las notas oídas, o −1
-  const TEMA = [-5, -5, -4, -2, -2, -4, -5, -7, -9, -9, -7, -5, -5, -7, -7].map((n) => 440 * 2 ** (n / 12)), inicioTema = (b) => b.canto.l.findIndex((_, i) => TEMA.every((f, k) => b.canto.l[i + k] && Math.abs(b.canto.l[i + k].f - f) <= 1));
+  const TEMA = [-5, -5, -4, -2, -2, -4, -5, -7, -9, -9, -7, -5, -5, -7, -7].map((n) => 440 * 2 ** (n / 12)), inicioTema = (b) => b.canto.l.findIndex((_, i) => TEMA.every((f, k) => b.canto.l[i + k] && Math.abs(1200 * Math.log2(b.canto.l[i + k].f / f)) < 10));
   const CARA = [0, 0b0001000, 0b1000001, 0b1001001, 0b1010101, 0b1011101, 0b1110111], SEIS_MIL = `// ¿Es parejo el azar? Seis mil tiradas
 int veces[7];
 
@@ -519,12 +519,13 @@ void loop() {
       mide(b) { const f = Math.round(b.parte("z1").s.f || 0), l = b.canto && b.canto.v === b.version && b.canto.t0 === micro(b).t0 ? b.canto : (b.canto = { v: b.version, t0: micro(b).t0, l: [], f: 0 }); if (Math.abs(f - l.f) < 2) return; l.f = f; if (f) { l.l.push({ f, t: b.t }); if (l.l.length > 60) l.l.shift(); } },
       revision: [
         { t: "El buzzer suena desde el pin 8", ve: (b) => b.parte("z1").s.f > 100, d: (b) => (b.parte("z1").s.f ? `${coma(b.parte("z1").s.f)} Hz` : "") },
-        { t: "Las 15 notas del tema salen afinadas, con menos de 1 Hz de error", ve: (b) => inicioTema(b) >= 0 },
+        { t: "Las 15 notas del tema salen en orden, a menos de 10 centésimas de semitono", ve: (b) => inicioTema(b) >= 0 },
         { t: "La melodía dura lo que dicen sus tiempos: 8 segundos a 120", ve: (b) => { const i = inicioTema(b), l = b.canto.l; return i >= 0 && l[i + 15] && entre(l[i + 15].t - l[i].t, 9.8, 10.3); } },
       ],
       guion(b) { b.avanzar(10900); },
       ritmos: [1, 4],
       ideas: [
+        "tone() cuenta con 8 bits, así que no alcanza cualquier frecuencia: entrega la más cercana que puede, casi siempre un poco alta. En el proyecto 51 se afina mejor, con un temporizador de 16 bits.",
         "Una nota es una vibración. tone() enciende y apaga el pin a la frecuencia pedida, y la membrana del buzzer la sigue.",
         "Cada octava duplica la frecuencia y se divide en 12 semitonos iguales. Por eso cada semitono multiplica por la raíz doceava de 2: f = 440 · 2^(n/12).",
         "Entre dos notas iguales hace falta un silencio corto. Sin él se oirían como una sola nota larga.",

@@ -3,7 +3,7 @@
 const AyudasElectronica = (() => {
   "use strict";
   const entre = (v, a, b) => v >= a && v <= b, micro = (b, id = "u1") => b.parte(id).micro, coma = (v, d = 0) => v.toLocaleString("es-CL", { maximumFractionDigits: d }), corre = (b, id) => Boolean(micro(b, id).it) && !micro(b, id).error && micro(b, id).encendida;
-  const libro = (b) => { const l = b.vistas, m = b.micros; if (l && l.v === b.version && l.t0.length === m.length) { let igual = true; for (let i = 0; igual && i < m.length; i++) igual = l.t0[i] === m[i].t0; if (igual) return l; } return (b.vistas = { v: b.version, t0: m.map((q) => q.t0) }); };
+  const libro = (b) => { const l = b.vistas, m = b.micros; if (l && l._version === b.version && l._inicios.length === m.length) { let igual = true; for (let i = 0; igual && i < m.length; i++) igual = l._inicios[i] === m[i].t0; if (igual) return l; } return (b.vistas = { _version: b.version, _inicios: m.map((q) => q.t0) }); };
   const vio = (b, clave) => { libro(b)[clave] = true; }, visto = (b, ...claves) => { const l = libro(b); return claves.every((c) => l[c]); };
   // La condición tiene que mantenerse un rato: una lectura al aire puede acertar por casualidad
   const sostiene = (b, clave, cumple, seg = 0.4) => { const m = (b.desde = b.desde || {}); if (!cumple) { m[clave] = null; return; } if (m[clave] === null || m[clave] === undefined) m[clave] = b.t; if (b.t - m[clave] >= seg) vio(b, clave); };

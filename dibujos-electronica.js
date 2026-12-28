@@ -139,6 +139,8 @@ const DibujosElectronica = (() => {
     atmega(p, q) { return DIBUJOS.chip(p, q, "ATmega328P"); },
     cristal(p, [a, b]) { return entre(a, b, `${caja(-1.7, -0.75, 3.4, 1.5, 0.75, "#c3c9d4", 'stroke="#7d8594" stroke-width=".1"')}${texto("16.000", 0, 0.05, 0.62, "#23232e", 'font-weight="600"')}`); },
     usbserie(p, q) { const { w, h, bornes } = p.mesa; return `<g transform="translate(${q.x} ${q.y})">${caja(1.8, 0, w - 1.8, h, 0.4, "#a3271f", 'stroke="#5c130e" stroke-width=".12"')}${caja(0, 2.4, 4, 4.2, 0.2, "#c3c9d4", 'stroke="#7d8594" stroke-width=".12"')}${caja(6.2, 3, 3.4, 3, 0.1, "#17181d")}${texto("USB a serie", 7.6, 1.4, 0.9, "#fff")}${circulo(5.4, 7.4, 0.35, p.o.apagada ? "#4a2620" : "#4dff6a")}${p.c.patas.map((t, i) => circulo(15, bornes[i][1], 0.3, "#c9a227") + `<text x="14.4" y="${bornes[i][1]}" font-size=".8" fill="#fff" text-anchor="end" dominant-baseline="central">${t}</text>`).join("")}</g>`; },
+    parlante(p, q) { const { w, h } = p.mesa, on = (p.s.rms || 0) > 1e-4, k = on ? 0.12 * Math.sin((p.s.n || 0) / 40) : 0; return `<g transform="translate(${q.x} ${q.y})">${caja(1.6, 0, w - 1.6, h, 0.6, "#23242b", 'stroke="#0d0d12" stroke-width=".15"')}${circulo(7, 6, 4.9, "#3a3d48")}${circulo(7, 6, r2(4.1 + k), "#1b1c22")}${circulo(7, 6, r2(1.7 + k), "#5b6070")}${[["+", 4.5, "#ED4329"], ["−", 7.5, "#23232e"]].map(([t, y, c]) => linea(1, y, 2.6, y, c, 0.4) + circulo(1, y, 0.35, "#c9a227") + texto(t, 1, y - 0.8, 0.9, CLARA)).join("")}${on ? `<path d="M12.6 3.4A4.6 4.6 0 0 1 12.6 8.6M13.8 2.2A6.6 6.6 0 0 1 13.8 9.8" fill="none" stroke="#0ED1FF" stroke-width=".25"/>` : ""}${danada(p, 7, 6)}</g>`; },
+    manos(p, q) { const { w, h } = p.mesa, mano = (x, v, izq) => { const y = 2.5 + v * 7.5; return `${circulo(x, 11.4, 1.5, "#d9b48a", 'stroke="#8f6a3e" stroke-width=".12"')}<path d="M${x - 0.9} 11.8q.45 -1 .9 0t.9 0" fill="none" stroke="#7a4a25" stroke-width=".18"/><ellipse cx="${x}" cy="11.4" rx="${r2(1 + 3 * v)}" ry="${r2(0.7 + 1.6 * v)}" fill="#0d0d12" opacity="${r2(0.15 + 0.5 * v)}"/><g transform="translate(${x} ${r2(y)}) scale(${izq ? 1 : -1} 1)" style="cursor:grab"><path d="M-3.4 .2C-3.4 -1 -2.4 -1.5 -1 -1.5L2.9 -1.4C3.6 -1.3 3.6 -.6 2.9 -.5L1.6 -.4L3.4 -.1C4 0 4 .7 3.4 .7L1.6 .6L2.8 1C3.3 1.3 3.1 1.8 2.5 1.7L-1 1.4C-2.6 1.4 -3.4 1.2 -3.4 .2Z" fill="#e8b48c" stroke="#9c6a44" stroke-width=".14"/></g>`; }; return `<g transform="translate(${q.x} ${q.y})">${caja(0, 0, w, h, 0.5, "#2d3040")}${linea(15, 1, 15, h - 1, "#5b6070", 0.1)}${mano(7.5, p.o.a ?? 0, true)}${mano(22.5, p.o.b ?? 0, false)}${texto("altura", 7.5, 13.3, 0.95, "#ADBAD1")}${texto("volumen", 22.5, 13.3, 0.95, "#ADBAD1")}</g>`; },
   };
 
   const ESTADO = {
@@ -188,6 +190,8 @@ const DibujosElectronica = (() => {
     sx1278: (p) => `${p.s.tx}|${p.o.sinAntena}`,
     mapa: (p) => `${p.o.dist}|${p.o.cerro}|${p.s.tx}`,
     usbserie: (p) => String(Boolean(p.o.apagada)),
+    parlante: (p) => ((p.s.rms || 0) > 1e-4 ? Math.floor((p.s.n || 0) / 1500) : "-"),
+    manos: (p) => `${p.o.a}|${p.o.b}`,
   };
   // Defs compartidos: el resplandor de cada color
   const DEFS = Object.entries(LEDS).map(([n, [, , c]]) => `<radialGradient id="halo-${n}"><stop offset="0" stop-color="${c}" stop-opacity=".85"/><stop offset=".45" stop-color="${c}" stop-opacity=".32"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join("");
