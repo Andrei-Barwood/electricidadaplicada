@@ -112,15 +112,16 @@ const BancoElectronica = (() => {
     fisica(fin) {
       const revisar = (dt) => { let f = 1; for (const p of this.conCruce) f = Math.min(f, p.c.cruce(p, this)); return f; }; if (this.sucio) { this.armar(); this.estabilizar(); }
       for (;;) {
-        while (this.proximo <= this.t + 1e-9) this.agenda.pop().f(); if (fin - this.t <= 1e-9) { if (this.pendiente && !this.C.reactivos.length) this.estabilizar(); return; } if (this.sucio) this.armar(); const { C } = this, tope = Math.max(1e-9, Math.min(fin, this.proximo, this.t + 0.01) - this.t); let dt;
+        while (this.proximo <= this.t + 1e-9) this.agenda.pop().f(); if (fin - this.t <= 1e-9) { if (this.pendiente && !this.C.reactivos.length) { this.estabilizar(); this.contar(0); } return; } if (this.sucio) this.armar(); const { C } = this, tope = Math.max(1e-9, Math.min(fin, this.proximo, this.t + 0.01) - this.t); let dt;
         // Una entrada al aire cambia sola: se vuelve a leer cada tanto, y solo se resuelve de nuevo si movió una salida
         if (this.aire && !this.pendiente && this.t > (this.proximoAire || 0)) { this.aire = false; this.proximoAire = this.t + 0.015; if (this.evaluar()) this.pendiente = true; }
-        if (!C.reactivos.length) { if (this.pendiente) this.estabilizar(); dt = tope; }
+        if (!C.reactivos.length) { if (this.pendiente) { this.estabilizar(); this.contar(0); } dt = tope; } // contar(0): quien mide ve el cambio en su instante exacto
         else if (C.quieto && !this.pendiente) dt = tope;
         else { if (this.pendiente) { C.salto = true; this.pendiente = false; } dt = C.paso(tope, this.conCruce.length ? revisar : null); if (this.evaluar()) this.pendiente = true; }
-        this.t += dt; for (const p of this.puestas) if (p.c.tras) p.c.tras(p, dt, this); this.anotar(dt); this.mirar(dt);
+        this.t += dt; this.contar(dt);
       }
     }
+    contar(dt) { for (const p of this.puestas) if (p.c.tras) p.c.tras(p, dt, this); this.anotar(dt); this.mirar(dt); }
     avanzar(ms) { this.hasta(this.t + ms / 1000); return this; }
     // Puntos de la revisión que basta con ver una vez, como «al apretar, enciende»
     mirar(dt) { if (this.proyecto.mide) this.proyecto.mide(this, dt); this.proyecto.revision.forEach((r, i) => { if (r.ve && !this.vistos.has(i) && r.ve(this)) this.vistos.add(i); }); }

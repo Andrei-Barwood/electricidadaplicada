@@ -137,7 +137,7 @@ const Laboratorio = (() => {
   // Todo lo que se mueve con la mano queda siempre a la vista: perillas, pulsadores, llaves y el ambiente
   const AMBIENTE = { lux: { t: "Luz ambiente", min: 0, max: 4, paso: 0.02, ida: (v) => 10 ** v, vuelta: Math.log10, dice: (v) => `${Math.round(v).toLocaleString("es-CL")} lux` } };
   function pintarMandos() {
-    const { b, p } = app, caja = $("mandos"), l = b.puestas.filter((q) => q.c.mando), amb = p.controles || [], clave = `${p.id}|${l.map((q) => q.id + (q.c.mando.tipo === "llave" ? q.o[q.c.mando.clave] : "")).join()}`; if (caja._clave === clave) return; caja._clave = clave; caja.replaceChildren(); let cuantos = {}; l.forEach((q) => { const n = q.c.nombre(q.o); cuantos[n] = (cuantos[n] || 0) + 1; }); const van = {}, titulo = (q) => { const n = q.c.nombre(q.o); van[n] = (van[n] || 0) + 1; return q.o.rotulo || mayus(n) + (cuantos[n] > 1 ? ` ${van[n]}` : ""); };
+    const { b, p } = app, caja = $("mandos"), l = b.puestas.filter((q) => q.c.mando), amb = p.controles || [], clave = `${p.id}|${l.map((q) => q.id + (q.c.mando.tipo === "llave" ? q.o[q.c.mando.clave] : "")).join()}`; if (caja._clave === clave) return; caja._clave = clave; caja.replaceChildren(); if ([...b.partes.values()].some((q) => q.c.sonoro)) { const e = boton(app.sonido ? "Sonido encendido" : "Sonido apagado", () => { sonar(!app.sonido); e.textContent = app.sonido ? "Sonido encendido" : "Sonido apagado"; e.setAttribute("aria-pressed", String(Boolean(app.sonido))); }); e.setAttribute("aria-pressed", String(Boolean(app.sonido))); caja.append(e); } let cuantos = {}; l.forEach((q) => { const n = q.c.nombre(q.o); cuantos[n] = (cuantos[n] || 0) + 1; }); const van = {}, titulo = (q) => { const n = q.c.nombre(q.o); van[n] = (van[n] || 0) + 1; return q.o.rotulo || mayus(n) + (cuantos[n] > 1 ? ` ${van[n]}` : ""); };
     const perilla = (t, m, v, cambia) => { const e = document.createElement("label"), r = document.createElement("input"), s = document.createElement("output"), dice = m.dice || ((x) => String(x)); r.type = "range"; Object.assign(r, { min: m.min, max: m.max, step: m.paso }); r.value = m.vuelta ? m.vuelta(v) : v; s.textContent = dice(v); r.addEventListener("input", () => { const x = m.ida ? m.ida(Number(r.value)) : Number(r.value); s.textContent = dice(x); cambia(x); }); r.addEventListener("change", guardar); e.append(t, r, s); caja.append(e); };
     if (p.ritmos) { const e = document.createElement("label"), x = document.createElement("select"); p.ritmos.forEach((r) => { const o = document.createElement("option"); o.value = r; o.textContent = r === 1 ? "Tiempo real" : r > 1 ? `${r} veces más rápido` : `${Math.round(1 / r)} veces más lento`; o.selected = r === app.ritmo; x.append(o); }); x.addEventListener("change", () => { app.ritmo = Number(x.value); }); e.append("Tiempo", x); caja.append(e); }
     amb.forEach((k) => perilla(AMBIENTE[k].t, AMBIENTE[k], b.ambiente[k], (v) => b.ambientar(k, v)));
@@ -155,6 +155,16 @@ const Laboratorio = (() => {
     if (listo && !guardado.hechos.includes(app.p.id)) { guardado.hechos.push(app.p.id); guardar(); rotular(); if (!app.mano) decir(pista()); }
   }
   function rotular() { document.querySelectorAll("#proyecto option").forEach((o) => { const p = PROYECTOS.find((q) => q.id === o.value); o.textContent = `${p.n}. ${p.t}${guardado.hechos.includes(p.id) ? " ✓" : ""}`; }); $("avance").textContent = `${guardado.hechos.filter((id) => PROYECTOS.some((p) => p.id === id)).length} de ${PROYECTOS.length} proyectos completos`; }
+
+  /* ---------- Sonido: solo si la persona lo enciende ---------- */
+
+  let audio = null; const voces = new Map();
+  function sonar(si) { app.sonido = si; if (si && !audio) { const A = window.AudioContext || window.webkitAudioContext; if (!A) { decir("Este navegador no puede reproducir sonido."); app.sonido = false; return; } audio = new A(); audio.salida = audio.createGain(); audio.salida.gain.value = 0.12; audio.salida.connect(audio.destination); } if (audio) audio[si ? "resume" : "suspend"](); }
+  function oir() {
+    if (!audio || !app.sonido) return; const vivas = new Set(), t = audio.currentTime;
+    app.b.puestas.forEach((p) => { const s = p.c.suena && p.c.suena(p, app.b); if (!s || s.f < 20 || s.f > 16000) return; vivas.add(p.id); let v = voces.get(p.id); if (!v) { const o = audio.createOscillator(), g = audio.createGain(); o.type = s.forma || "square"; g.gain.value = 0; o.connect(g); g.connect(audio.salida); o.start(); voces.set(p.id, (v = { o, g })); } if (v.f !== s.f) { v.f = s.f; v.o.frequency.setValueAtTime(s.f * app.ritmo, t); } v.g.gain.setTargetAtTime(s.vol, t, 0.004); });
+    voces.forEach((v, id) => { if (vivas.has(id)) return; v.g.gain.setTargetAtTime(0, t, 0.006); v.o.stop(t + 0.08); voces.delete(id); });
+  }
 
   /* ---------- Osciloscopio y curvas de cada proyecto ---------- */
 
@@ -174,7 +184,7 @@ const Laboratorio = (() => {
     // Si el equipo no alcanza, avanza lo que puede y lo dice
     const meta = b.t + dt * app.ritmo, tope = performance.now() + 14; while (b.t < meta - 1e-9 && performance.now() < tope) b.hasta(Math.min(meta, b.t + 0.002)); if (b.t < meta) ritmo += ((1 - (meta - b.t) / dt / app.ritmo) - ritmo) * 0.1; else ritmo += (1 - ritmo) * 0.1;
     if (!app.vista3d || !app.vista3d.activa) svg.querySelectorAll(".partes > g").forEach((n) => { const p = b.parte(n.dataset.parte), e = estadoDe(p); if (e !== n._estado) { n._estado = e; n.innerHTML = D.DIBUJOS[p.tipo](p, puntosDe(p), b); } });
-    if ((app.p.controles || []).includes("lux")) svg.querySelector(".penumbra").setAttribute("opacity", D.penumbra(b.ambiente.lux));
+    oir(); if ((app.p.controles || []).includes("lux")) svg.querySelector(".penumbra").setAttribute("opacity", D.penumbra(b.ambiente.lux));
     if (ahora - ultimoTexto > 160) { ultimoTexto = ahora; pintarTextos(); refrescarFicha(); pintarInstrumentos(); if (app.modo === "medir") medir(); correr(); $("ritmo").hidden = ritmo > 0.9; if (ritmo <= 0.9) $("ritmo").textContent = `Va a ${Math.round(ritmo * 100)} % de la velocidad real`; }
     if (app.vista3d && app.vista3d.activa) app.vista3d.cuadro(dt);
   }
@@ -222,7 +232,9 @@ const Laboratorio = (() => {
   /* ---------- Página ---------- */
 
   function marcarModo() { document.querySelectorAll("[data-modo]").forEach((q) => { const si = q.dataset.modo === app.modo; q.classList.toggle("active", si); q.setAttribute("aria-pressed", String(si)); }); svg.classList.toggle("borrando", app.modo === "borrar"); }
+  document.addEventListener("visibilitychange", () => { if (audio) audio[document.hidden || !app.sonido ? "suspend" : "resume"](); });
   function abrir(id) {
+    voces.forEach((v) => v.o.stop()); voces.clear();
     const p = PROYECTOS.find((q) => q.id === id) || PROYECTOS.find((q) => q.id === guardado.ultimo) || PROYECTOS[0]; app.p = p; app.b = new Banco(p); historia = []; soltar(); app.elegida = null; app.sondas = { negra: null, roja: null }; app.sobre = app.cursor = null; app.modo = "montar"; app.propuesta = null; app.ritmo = 1; vista = null; const g = guardado.mesas[p.id]; if (g) try { app.b.revelar(g); } catch (e) { app.b = new Banco(p); }
     const bloque = Math.ceil(p.n / 10); document.querySelectorAll(".tier-tabs button").forEach((q) => q.setAttribute("aria-pressed", String(Number(q.dataset.bloque) === bloque))); $("proyecto").value = p.id; $("titulo").textContent = `${p.n}. ${p.t}`; $("objetivo").textContent = p.o; const lista = (c, l, e) => c.replaceChildren(...l.map((t) => { const n = document.createElement(e); n.textContent = t; return n; })); $("prueba").replaceChildren(...p.prueba.map((q) => { const n = document.createElement("li"); n.textContent = q.t || q; if (q.hace) n.append(" ", boton("Hazlo", () => { app.elegida = null; soltar(); if (cambiar(() => { app.b.resolver(); const e = q.hace(app.b); if (editor) editor.refrescar(); return typeof e === "string" ? e : null; })) { decir(q.t); $("banco").scrollIntoView({ block: "nearest", behavior: "smooth" }); } }, "hazlo")); return n; })); lista($("ideas"), p.ideas, "p"); $("proximo").hidden = p === PROYECTOS[PROYECTOS.length - 1];
     history.replaceState(null, "", `#${p.id}`); marcarModo(); $("mandos")._clave = ""; montarInstrumentos(); app.b.avanzar(20); pintar(); decir(pista());

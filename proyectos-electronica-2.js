@@ -5,6 +5,8 @@ const ProyectosElectronica2 = (() => {
   const { amps, volts } = typeof require === "function" ? require("./partes-electronica.js") : PartesElectronica;
   const entre = (v, a, b) => v >= a && v <= b, micro = (b) => b.parte("u1").micro, coma = (v, d = 0) => v.toLocaleString("es-CL", { maximumFractionDigits: d });
 
+  // Dónde empieza el tema dentro de las notas oídas, o −1
+  const TEMA = [-5, -5, -4, -2, -2, -4, -5, -7, -9, -9, -7, -5, -5, -7, -7].map((n) => 440 * 2 ** (n / 12)), inicioTema = (b) => b.canto.l.findIndex((_, i) => TEMA.every((f, k) => b.canto.l[i + k] && Math.abs(b.canto.l[i + k].f - f) <= 1));
   const ARCOIRIS = `// Recorre todos los colores sin tocar las perillas
 const int COLORES[] = {9, 10, 11};
 
@@ -456,6 +458,63 @@ void loop() {
         { t: "Cambia la velocidad del monitor a 115200 y mira lo que llega.", hace: (b) => { const { monitor } = micro(b); monitor.baud = 115200; monitor.texto = ""; monitor.version++; } },
         { t: "Compara map() con la cuenta en decimales. map() corta: llega a 5 solo en el tope.", hace: (b) => { micro(b).cargar("// map() trabaja con enteros y corta los decimales\nvoid setup() {\n  Serial.begin(9600);\n}\n\nvoid loop() {\n  int x = analogRead(A0);\n  Serial.print(\"map:\");\n  Serial.print(map(x, 0, 1023, 0, 5));\n  Serial.print(\" decimales:\");\n  Serial.println(x * 5.0 / 1023);\n  delay(50);\n}\n"); } },
         { t: "Desconecta la tierra del potenciómetro. La lectura queda pegada en 1023.", hace: (b) => { b.quitarCable(b.cables.find((w) => w.a === "u1.GND")); } },
+      ],
+    },
+    {
+      n: 18, id: "melodia", t: "Melodías con buzzer", placa: 400,
+      o: "Toca el «Himno a la alegría» calculando la frecuencia de cada nota.",
+      partes: [["u1", "uno", {}], ["r1", "resistencia", { ohm: 100 }], ["z1", "buzzer", {}]],
+      montaje: { r1: "c6 c10", z1: "d10 d14" }, cables: [["u1.8", "a6", "amarillo"], ["u1.GND", "B-9", "negro"], ["a14", "B-11", "negro"]],
+      sketch: `// Himno a la alegría, de Beethoven. Cada nota se calcula
+const int BUZZER = 8;
+const int PULSO = 120;       // negras por minuto
+
+// Semitonos que hay desde el La de 440 Hz
+const int DO_ = -9, RE = -7, MI = -5, FA = -4, SOL = -2;
+const int NOTAS[] = {MI, MI, FA, SOL,  SOL, FA, MI, RE,
+                     DO_, DO_, RE, MI,  MI, RE, RE};
+const float TIEMPOS[] = {1, 1, 1, 1,  1, 1, 1, 1,
+                         1, 1, 1, 1,  1.5, 0.5, 2};   // en negras
+const int N = sizeof(NOTAS) / sizeof(NOTAS[0]);
+
+int frecuencia(int semitonos) {
+  return round(440 * pow(2, semitonos / 12.0));
+}
+
+void setup() {
+  pinMode(BUZZER, OUTPUT);
+}
+
+void loop() {
+  for (int i = 0; i < N; i++) {
+    float dura = 60000.0 / PULSO * TIEMPOS[i];
+    tone(BUZZER, frecuencia(NOTAS[i]));
+    delay(dura * 0.9);
+    noTone(BUZZER);            // un silencio breve separa las notas iguales
+    delay(dura * 0.1);
+  }
+  delay(2000);
+}
+`,
+      dato: (b) => { const { f } = b.parte("z1").s; if (!f) return "En silencio"; const s = Math.round(12 * Math.log2(f / 440)); return `Suena ${["La", "La♯", "Si", "Do", "Do♯", "Re", "Re♯", "Mi", "Fa", "Fa♯", "Sol", "Sol♯"][((s % 12) + 12) % 12]}, ${coma(f)} Hz`; },
+      mide(b) { const f = Math.round(b.parte("z1").s.f || 0), l = b.canto && b.canto.v === b.version && b.canto.t0 === micro(b).t0 ? b.canto : (b.canto = { v: b.version, t0: micro(b).t0, l: [], f: 0 }); if (Math.abs(f - l.f) < 2) return; l.f = f; if (f) { l.l.push({ f, t: b.t }); if (l.l.length > 60) l.l.shift(); } },
+      revision: [
+        { t: "El buzzer suena desde el pin 8", ve: (b) => b.parte("z1").s.f > 100, d: (b) => (b.parte("z1").s.f ? `${coma(b.parte("z1").s.f)} Hz` : "") },
+        { t: "Las 15 notas del tema salen afinadas, con menos de 1 Hz de error", ve: (b) => inicioTema(b) >= 0 },
+        { t: "La melodía dura lo que dicen sus tiempos: 8 segundos a 120", ve: (b) => { const i = inicioTema(b), l = b.canto.l; return i >= 0 && l[i + 15] && entre(l[i + 15].t - l[i].t, 9.8, 10.3); } },
+      ],
+      guion(b) { b.avanzar(10900); },
+      ritmos: [1, 4],
+      ideas: [
+        "Una nota es una vibración. tone() enciende y apaga el pin a la frecuencia pedida, y la membrana del buzzer la sigue.",
+        "Cada octava duplica la frecuencia y se divide en 12 semitonos iguales. Por eso cada semitono multiplica por la raíz doceava de 2: f = 440 · 2^(n/12).",
+        "Entre dos notas iguales hace falta un silencio corto. Sin él se oirían como una sola nota larga.",
+        "Hay dos tipos de buzzer. El pasivo suena a la frecuencia que le mandan. El activo trae su propio oscilador y siempre da el mismo pitido.",
+      ],
+      prueba: [
+        { t: "Transporta el tema una quinta arriba: suma 7 semitonos a cada nota.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("frecuencia(NOTAS[i])", "frecuencia(NOTAS[i] + 7)")); } },
+        { t: "Cambia el buzzer por uno activo. Se oye el ritmo, pero no la melodía.", hace: (b) => { b.cambiarValor("z1", "activo", true); } },
+        { t: "Afina el La en 432 Hz y compara.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("round(440", "round(432")); } },
       ],
     },
   ];

@@ -236,6 +236,13 @@ const PartesElectronica = (() => {
       falla: (p) => !p.dano && p.m.inversa < -2.5 && p.m.i < 1e-5 && { t: "El LED RGB está al revés o corrido.", c: p.o.anodo ? "En uno de ánodo común, la pata más larga va a 5 V." : "En uno de cátodo común, la pata más larga va a tierra. Es la segunda, al lado del rojo.", suave: true }, valores: () => ["anodo", [false, true], (v) => (v ? "ánodo común" : "cátodo común")],
       lecturas: (p) => [["Rojo", amps(p.s.medios[0])], ["Verde", amps(p.s.medios[1])], ["Azul", amps(p.s.medios[2])]],
     },
+    buzzer: {
+      nombre: (o) => (o.activo ? "buzzer activo" : "buzzer pasivo"), patas: ["+", "-"], textos: { "+": "positivo", "-": "negativo" }, flexible: [2, 4], marco: [1.4, 2.4], alto: 2, sonoro: true,
+      armar(p, n, C) { p.e = C.R(n["+"], n["-"], p.o.activo ? 170 : 1000); },
+      // El pasivo suena a la frecuencia que recibe; el activo trae su propio oscilador y solo pide tensión
+      tras(p, dt, b) { const s = p.s, v = p.e.v; p.m = { i: p.e.i, v }; if (p.o.activo) { s.nivel = suave(s.nivel || 0, Math.max(0, v), dt, 0.004); s.f = s.nivel > 2 ? 2300 : 0; return; } const alto = v > 1.5; if (alto && !s.alto) { if (s.sube !== undefined && b.t - s.sube < 0.034) s.f = 1 / (b.t - s.sube); s.sube = b.t; } s.alto = alto; if (s.f && b.t - s.sube > Math.max(0.004, 1.6 / s.f)) { s.f = 0; s.sube = undefined; } },
+      suena: (p) => (p.s.f ? { f: p.s.f, vol: 0.5 } : null), valores: () => ["activo", [false, true], (v) => (v ? "buzzer activo" : "buzzer pasivo")], lecturas: (p) => [["Tono", p.s.f ? `${Math.round(p.s.f).toLocaleString("es-CL")} Hz` : "en silencio"], ["Corriente", amps(Math.abs(p.m.i))]],
+    },
   };
 
   return { CATALOGO, HC, LEDS, OHMS, cifra, volts, amps, conArticulo, bandas, colorBanda, nombreBanda, codigoCeramico, suave, castigo, salida, poner, leer, curvaLed, F, DIP };

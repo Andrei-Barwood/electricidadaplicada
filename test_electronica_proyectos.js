@@ -97,6 +97,10 @@ const PROPIAS = {
     const m = (b) => b.parte("u1").micro; for (const pos of [0.1, 0.37, 0.8]) { const b = armado(p); b.mover("p1", pos); b.avanzar(800); entre((m(b).ver("promedio") * 5) / 1023 - b.v("p1.C", "p1.1"), -0.0098, 0.0098, `lectura con ${pos}, dos pasos`); } let b = armado(p); b.avanzar(1500); const c = [...m(b).monitor.texto.matchAll(/cruda:(\d+)/g)].map((q) => Number(q[1])).slice(20); entre(Math.max(...c) - Math.min(...c), 1, 4, "ruido de la lectura");
     b = experimento(p, 0, 400); assert(!/cruda/.test(m(b).monitor.texto) && m(b).monitor.texto.length > 5, "velocidad distinta"); assert(!b.completo); b = experimento(p, 2, 1000); entre(m(b).ver("promedio"), 1020, 1023, "sin tierra"); b = experimento(p, 1, 300); assert(/map:2 decimales:2\.[45]/.test(m(b).monitor.texto), m(b).monitor.texto.slice(0, 60));
   },
+  18(p) {
+    let b = armado(p); b.avanzar(10900); const l = b.canto.l, i = 0, meta = [-5, -5, -4, -2, -2, -4, -5, -7, -9, -9, -7, -5, -5, -7, -7].map((n) => 440 * 2 ** (n / 12)); meta.forEach((f, k) => entre(l[i + k].f - f, -1, 1, `nota ${k}`)); entre(l[12].t - l[0].t, 5.99, 6.02, "doce negras");
+    b = experimento(p, 0, 800); entre(b.canto.l[b.canto.l.length - 1].f, 493, 495, "una quinta arriba"); b = experimento(p, 1, 3000); entre(b.parte("z1").s.f || 2300, 2300, 2300, "el activo"); assert(b.canto.l.slice(1).every((q) => q.f === 2300)); assert(!b.completo);
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */
