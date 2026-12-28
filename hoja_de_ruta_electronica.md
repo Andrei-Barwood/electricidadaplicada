@@ -30,7 +30,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 10. Semisumador con compuertas | Pasar de una tabla de verdad a un circuito. |
 | | **Bloque 2: Primeros pasos con Arduino** | |
 | [x] | 11. Blink | Cargar el primer programa y mandar una salida. |
-| [ ] | 12. Semáforo con cruce peatonal | Ordenar una secuencia con tiempos. |
+| [x] | 12. Semáforo con cruce peatonal | Ordenar una secuencia con tiempos. |
 | [ ] | 13. Pulsador con antirrebote | Leer un pulsador sin contar pulsos de más. |
 | [ ] | 14. Atenuación de un LED por PWM | Variar la potencia con el ancho del pulso. |
 | [ ] | 15. LED RGB con tres potenciómetros | Leer entradas analógicas y mezclar luz. |
@@ -2382,3 +2382,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 9 | Pulso medido, disparo sostenido y acople por condensador | Nada |
 | 10 | Familia 74HC, entradas al aire, y el sumador completo como experimento | Nada |
 | 11 | Compilador de sketches con tipos reales, placa Uno, editor, monitor y graficador serial | Los registros de temporizadores se agregan en el proyecto 37 |
+| 12 | Máquina de estados, cruce animado y 100 toques al azar sin dos verdes | Nada |

@@ -71,6 +71,10 @@ const PROPIAS = {
     b = armado(p); b.unir("A+2", "A-2"); b.unir("u1.5V", "A+3"); b.unir("A-4", "B-3"); b.avanzar(500); dice(b, /USB cortó/); b.quitarCable(b.cables[b.cables.length - 1]); b.avanzar(3000); assert(b.completo, "vuelve al quitar el corto");
     b = armado(p); b.parte("u1").micro.cargar("void setup() {\n  pinMode(8, OUTPUT)\n}\nvoid loop() {}"); assert.strictEqual(b.parte("u1").micro.error.linea, 2); b.avanzar(50); assert(!b.completo); b.parte("u1").micro.cargar("int v[3];\nint i = 0;\nvoid setup() {}\nvoid loop() { v[i++] = 1; }"); b.avanzar(50); assert(/posición 3/.test(b.parte("u1").micro.error.message), "error en marcha");
   },
+  12(p) {
+    let b = armado(p); b.avanzar(6000); assert.strictEqual(b.parte("u1").micro.ver("estado"), 0, "sin pedido no cambia"); let s = 7, veces = 0; const azar = () => (s = (s * 16807) % 2147483647) / 2147483647; while (veces < 100) { b.mover("s1", true); b.avanzar(20 + azar() * 60); b.mover("s1", false); b.avanzar(azar() * 1500); veces++; assert(!b.semaforo.choque, `dos verdes tras ${veces} toques`); } assert(b.semaforo.l.filter((q) => q.luz === "A").length >= 3, "varios ciclos");
+    b = experimento(p, 2, 9000); assert(b.semaforo.l.some((q) => q.luz === "A"), "al aire se pide solo");
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

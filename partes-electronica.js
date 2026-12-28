@@ -50,8 +50,8 @@ const PartesElectronica = (() => {
   /* ---------- Ayudas ---------- */
 
   const suave = (viejo, nuevo, dt, tau) => nuevo + (viejo - nuevo) * Math.exp(-dt / tau);
-  // Se calienta mientras se pasa del máximo y se enfría si no. Al llegar a 1, se daña.
-  function castigo(p, exceso, dt, tau, dano) { const s = p.s; s.calor = Math.max(0, (s.calor || 0) + (exceso > 1 ? ((exceso * exceso - 1) * dt) / tau : -dt / 2)); if (s.calor >= 1 && !p.dano) { p.dano = dano; return true; } return false; }
+  // Se calienta mientras se pasa del máximo y se enfría si no. Al llegar a 1, se daña. El texto se arma solo entonces
+  function castigo(p, exceso, dt, tau, dano) { const s = p.s; s.calor = Math.max(0, (s.calor || 0) + (exceso > 1 ? ((exceso * exceso - 1) * dt) / tau : -dt / 2)); if (s.calor >= 1 && !p.dano) { p.dano = dano(); return true; } return false; }
 
   // Salida lógica CMOS: un interruptor hacia la alimentación y otro hacia tierra
   function salida(C, nodo, vcc, gnd, ron = 50) { return { sube: C.S(vcc, nodo, false, ron), baja: C.S(nodo, gnd, false, ron), nivel: null }; }
@@ -88,7 +88,7 @@ const PartesElectronica = (() => {
     resistencia: {
       nombre: (o) => `resistencia de ${cifra(o.ohm, "Ω")}`, patas: ["1", "2"], flexible: [3, 12], simetrica: true,
       armar(p, n, C) { p.e = C.R(n[1], n[2], p.dano ? 1e9 : p.o.ohm); },
-      tras(p, dt, b) { const w = p.e.v * p.e.i; p.m = { i: p.e.i, v: p.e.v, w }; p.s.w = suave(p.s.w || 0, w, dt, 0.05); if (castigo(p, p.s.w / 0.5, dt, 1.5, { t: `La resistencia de ${cifra(p.o.ohm, "Ω")} se quemó.`, c: `Disipaba ${cifra(p.s.w, "W")} y aguanta 1/4 W.` })) b.rearmar(); },
+      tras(p, dt, b) { const w = p.e.v * p.e.i; p.m = { i: p.e.i, v: p.e.v, w }; p.s.w = suave(p.s.w || 0, w, dt, 0.05); if (castigo(p, p.s.w / 0.5, dt, 1.5, () => ({ t: `La resistencia de ${cifra(p.o.ohm, "Ω")} se quemó.`, c: `Disipaba ${cifra(p.s.w, "W")} y aguanta 1/4 W.` }))) b.rearmar(); },
       valores: () => ["ohm", OHMS, (v) => cifra(v, "Ω")],
       lecturas: (p) => [["Corriente", amps(Math.abs(p.m.i))], ["Tensión", volts(Math.abs(p.m.v))], ["Potencia", cifra(Math.abs(p.m.w), "W", 2)], ["Bandas", bandas(p.o.ohm).map(nombreBanda).join(", ")]],
     },
@@ -97,7 +97,7 @@ const PartesElectronica = (() => {
       armar(p, n, C) { p.e = p.dano ? C.R(n.A, n.K, 1e9) : C.D(n.A, n.K, curvaLed(LEDS[p.o.color][0])); },
       tras(p, dt, b) {
         const i = p.e.i; p.m = { i, v: p.e.v }; p.s.medio = suave(p.s.medio || 0, Math.max(0, p.dano ? 0 : i), dt, 0.02); if (p.dano) return;
-        if (castigo(p, Math.max(p.s.medio / LED_MAX, i / 0.3), dt, 0.8, { t: `El LED ${p.o.color} se quemó.`, c: `Pasaban ${amps(Math.max(p.s.medio, i))} y su máximo es 30 mA. Le falta resistencia en serie.` })) b.rearmar();
+        if (castigo(p, Math.max(p.s.medio / LED_MAX, i / 0.3), dt, 0.8, () => ({ t: `El LED ${p.o.color} se quemó.`, c: `Pasaban ${amps(Math.max(p.s.medio, i))} y su máximo es 30 mA. Le falta resistencia en serie.` }))) b.rearmar();
       },
       // Brillo percibido de 0 a 1
       brillo: (p) => (p.dano ? 0 : Math.min(1, (p.s.medio || 0) / 0.02) ** 0.45 * ((p.s.medio || 0) > 5e-6 ? 1 : 0)),
@@ -109,7 +109,7 @@ const PartesElectronica = (() => {
       nombre: (o) => `potenciómetro de ${cifra(o.ohm, "Ω")}`, patas: ["1", "C", "3"], huella: F(0, 2, 4), marco: [1, 2.4], alto: 1,
       armar(p, n, C) { const k = p.dano ? 1e6 : 1; p.a = C.R(n[1], n.C, 1); p.b = C.R(n.C, n[3], 1); p.k = k; this.ajustar(p); },
       ajustar(p) { const { ohm, pos } = p.o; p.a.ohm = Math.max(1, ohm * pos) * p.k; p.b.ohm = Math.max(1, ohm * (1 - pos)) * p.k; },
-      tras(p, dt, b) { const i = Math.max(Math.abs(p.a.i), Math.abs(p.b.i)); p.m = { i, v: p.b.v }; if (castigo(p, i / 0.03, dt, 1.2, { t: `El ${this.nombre(p.o)} se quemó.`, c: `Por su pista pasaban ${amps(i)}. Cerca de un tope queda muy poca resistencia.` })) b.rearmar(); },
+      tras(p, dt, b) { const i = Math.max(Math.abs(p.a.i), Math.abs(p.b.i)); p.m = { i, v: p.b.v }; if (castigo(p, i / 0.03, dt, 1.2, () => ({ t: `El ${this.nombre(p.o)} se quemó.`, c: `Por su pista pasaban ${amps(i)}. Cerca de un tope queda muy poca resistencia.` }))) b.rearmar(); },
       porPata: (p) => ({ 1: p.a.i, C: p.b.i - p.a.i, 3: -p.b.i }),
       mando: { tipo: "giro", clave: "pos", min: 0, max: 1, paso: 0.01, dice: (v) => `${Math.round(v * 100)} %` },
       lecturas: (p) => [["Giro", `${Math.round(p.o.pos * 100)} %`], ["De 1 al cursor", cifra(p.a.ohm, "Ω")], ["Del cursor a 3", cifra(p.b.ohm, "Ω")]],
@@ -141,7 +141,7 @@ const PartesElectronica = (() => {
       armar(p, n, C) { if (p.dano) { p.e = null; p.x = C.R(n.C, n.E, 1e8); p.y = C.R(n.B, n.E, 1e8); } else p.e = C.Q(n.C, n.B, n.E, { bf: p.o.bf || 200 }); },
       tras(p, dt, b) {
         if (!p.e) { p.m = { i: 0, v: p.x.v, ib: 0, vbe: p.y.v, zona: "dañado" }; return; } const { ic, ib, vbe, vce } = p.e; p.m = { i: ic, v: vce, ib, vbe, zona: zona(p.e) }; const w = Math.abs(vce * ic) + Math.abs(vbe * ib);
-        if (castigo(p, Math.max(w / 0.9, Math.abs(ib) / 0.1), dt, 0.8, { t: `El ${this.nombre(p.o)} se quemó.`, c: Math.abs(ib) > 0.1 ? `Por la base pasaban ${amps(ib)}. La unión de base se comporta como un diodo: siempre lleva una resistencia.` : `Disipaba ${cifra(w, "W")}, más de lo que aguanta su encapsulado.` })) b.rearmar();
+        if (castigo(p, Math.max(w / 0.9, Math.abs(ib) / 0.1), dt, 0.8, () => ({ t: `El ${this.nombre(p.o)} se quemó.`, c: Math.abs(ib) > 0.1 ? `Por la base pasaban ${amps(ib)}. La unión de base se comporta como un diodo: siempre lleva una resistencia.` : `Disipaba ${cifra(w, "W")}, más de lo que aguanta su encapsulado.` }))) b.rearmar();
       },
       porPata: (p) => (p.e ? { C: p.e.ic, B: p.e.ib, E: -p.e.ic - p.e.ib } : {}),
       falla: (p) => p.e && p.m.v < -0.5 && p.m.i < -1e-5 && { t: "El transistor tiene el colector y el emisor cambiados.", c: "Conduce un poco, pero casi no amplifica. Con la cara plana hacia ti, las patas de un 2N2222 en TO-92 son emisor, base y colector. Algunos fabricantes las cambian: manda la hoja de datos.", suave: true },
@@ -171,7 +171,7 @@ const PartesElectronica = (() => {
         // Sin el condensador oscila a cientos de kHz, más de lo que tiene sentido seguir: cambia en ráfagas y lo avisa
         if (q !== p.s.q) { const c = (p.s.cambios = p.s.cambios || []); c.push(b.t); if (c.length > 40) c.shift(); p.s.loco = c.length === 40 && b.t - c[0] < 0.004; if (p.s.loco) { p.s.espera = b.t + 0.02; c.length = 0; p.s.aviso = b.t; } } p.s.q = q; return this.salidas(p, q); },
       cruce(p, b) { if (!p.i || !p.s.antes || b.t < (p.s.espera || 0)) return 1; const a = p.s.antes, l = this.mirar(p, b), f = (x, y) => Math.abs(x) / (Math.abs(x) + Math.abs(y) || 1); if (!p.s.q && a.dispara > 0 && l.dispara < 0) return f(a.dispara, l.dispara); if (p.s.q && a.umbral < 0 && l.umbral > 0 && l.dispara > 0) return f(a.umbral, l.umbral); return 1; },
-      tras(p, dt, b) { if (!p.i) { p.m = { i: 0, v: 0 }; return; } const l = (p.s.antes = this.mirar(p, b)); p.m = { i: p.i.i, v: l.vcc, q: p.s.q, reset: l.reset, sale: -p.sube.i - p.baja.i }; if (castigo(p, Math.max(p.inv.i / 0.1, Math.abs(p.m.sale) / 0.35, l.vcc / 17), dt, 0.3, { t: "El NE555 se dañó.", c: p.inv.i > 0.1 ? "La alimentación estaba al revés: la pata 8 va al positivo y la 1 al negativo. La muesca marca el lado de esas dos patas." : "Su salida entregaba más corriente de la que aguanta." })) b.rearmar(); },
+      tras(p, dt, b) { if (!p.i) { p.m = { i: 0, v: 0 }; return; } const l = (p.s.antes = this.mirar(p, b)); p.m = { i: p.i.i, v: l.vcc, q: p.s.q, reset: l.reset, sale: -p.sube.i - p.baja.i }; if (castigo(p, Math.max(p.inv.i / 0.1, Math.abs(p.m.sale) / 0.35, l.vcc / 17), dt, 0.3, () => ({ t: "El NE555 se dañó.", c: p.inv.i > 0.1 ? "La alimentación estaba al revés: la pata 8 va al positivo y la 1 al negativo. La muesca marca el lado de esas dos patas." : "Su salida entregaba más corriente de la que aguanta." }))) b.rearmar(); },
       porPata(p) { if (!p.i) return {}; const o = p.m.sale; return { 3: -o, 8: p.r[0].i + p.i.i - p.inv.i - p.sube.i, 7: p.des.i, 5: p.r[1].i - p.r[0].i, 1: -(p.r[2].i + p.i.i - p.inv.i + p.baja.i + p.des.i) }; },
       falla: (p, b) => p.i && p.m.v > 3 && (b.t - (p.s.aviso ?? -9) < 0.5 ? { t: "El NE555 oscila sin control.", c: "Cambia cientos de miles de veces por segundo porque no hay un condensador que marque el tiempo en las patas 2 y 6.", suave: true } : p.m.reset < 0.7 && { t: "La pata 4 (reset) está en bajo.", c: "Con el reset a tierra el NE555 mantiene su salida en cero. Únela al positivo.", suave: true }),
       lecturas: (p) => [["Salida", p.m.q ? "alta" : "baja"], ["Alimentación", volts(p.m.v)], ["Entrega", amps(p.m.sale || 0)]],
@@ -191,7 +191,7 @@ const PartesElectronica = (() => {
         if (!p.sueltas) p.sueltas = p.g.filter((g) => !g.usa).flatMap(({ q }) => q.slice(0, -1).filter((k) => leer(b, n[k], n[7], n[14]).flota)); b.aire = alAire;
         const r = p.g.filter((g) => g.usa).map(({ q, s }) => { const e = q.slice(0, -1).map((k) => { const l = leer(b, n[k], n[7], n[14]); if (l.flota) aire.push(k); return l.nivel; }); return poner(s, f(...e)); }).some(Boolean); p.aire = [...aire, ...p.sueltas]; return r;
       },
-      tras(p, dt, b) { const m = Math.max(...p.g.map(({ s }) => Math.max(Math.abs(s.sube.i), Math.abs(s.baja.i)))), inv = p.inv ? p.inv.i : 0; p.m = { i: p.i.i, v: p.i.v, sale: m }; if (p.dano) return; if (castigo(p, Math.max(m / 0.035, inv / 0.1, p.i.v / 7.5), dt, 0.5, { t: `El ${p.o.modelo} se dañó.`, c: inv > 0.1 ? "La alimentación estaba al revés: la pata 14 va al positivo y la 7 al negativo." : p.i.v > 7.5 ? "La familia HC aguanta hasta 7 V." : `Una salida llevaba ${amps(m)}, y cada una aguanta 25 mA.` })) b.rearmar(); },
+      tras(p, dt, b) { const m = Math.max(...p.g.map(({ s }) => Math.max(Math.abs(s.sube.i), Math.abs(s.baja.i)))), inv = p.inv ? p.inv.i : 0; p.m = { i: p.i.i, v: p.i.v, sale: m }; if (p.dano) return; if (castigo(p, Math.max(m / 0.035, inv / 0.1, p.i.v / 7.5), dt, 0.5, () => ({ t: `El ${p.o.modelo} se dañó.`, c: inv > 0.1 ? "La alimentación estaba al revés: la pata 14 va al positivo y la 7 al negativo." : p.i.v > 7.5 ? "La familia HC aguanta hasta 7 V." : `Una salida llevaba ${amps(m)}, y cada una aguanta 25 mA.` }))) b.rearmar(); },
       porPata(p) { const r = { 14: p.i.i - (p.inv ? p.inv.i : 0), 7: -p.i.i + (p.inv ? p.inv.i : 0) }; p.g.forEach(({ q, s }) => { r[q[q.length - 1]] = s.baja.i - s.sube.i; r[14] += s.sube.i; r[7] -= s.baja.i; }); return r; },
       // Solo avisa de las entradas al aire en compuertas que se usan; las demás van en las lecturas
       falla(p, b) { if (!p.m || p.m.v < 1.8) return null; const usadas = p.aire.filter((k) => { const g = p.g.find((x) => x.q.includes(k)); return g.usa || g.q.some((j) => j !== k && conectada(b, p, j)); }); return usadas.length ? { t: `${p.o.modelo}: la pata ${usadas[0]} está al aire.`, c: "Una entrada CMOS sin conectar no vale 0 ni 1: toma cualquier valor, según el ruido. Llévala siempre a un nivel definido." } : null; },
@@ -216,6 +216,12 @@ const PartesElectronica = (() => {
         if (p.m.pines > 0.205) return { t: `Los pines entregan ${amps(p.m.pines)} en total.`, c: "El máximo de toda la placa es 200 mA. Para más, usa transistores." }; return null;
       },
       lecturas: (p) => [["Consumo", amps(p.m.i)], ["Por los pines", amps(p.m.pines)], ["Riel de 5 V", volts(p.m.v)]],
+    },
+    // Maqueta de un cruce: mira los LEDs del proyecto y mueve los autos y al peatón
+    cruce: {
+      nombre: () => "cruce", patas: [], mesa: { w: 15, h: 11, altura: 0.6, bornes: [] }, armar() {},
+      tras(p, dt, b) { p.m = { i: 0, v: 0 }; const s = p.s, on = (id) => b.i(id) > 0.002; if (s.autos === undefined) Object.assign(s, { autos: 0, peaton: 0, espera: 0 }); s.luces = p.o.luces.map((id) => on(id) ? 1 : 0).join(""); const [r, a, v, , pv] = [...s.luces].map(Number); if (v || a) s.autos = (s.autos + dt * (v ? 7 : 5)) % 30; else if (r || s.autos % 15 > 0.5) s.autos += (Math.min(1, dt * 4)) * ((s.autos % 15 > 7 ? 15 : 0) - (s.autos % 15)) ; if (pv || (s.peaton > 0.05 && s.peaton < 0.95)) s.peaton = Math.min(1, s.peaton + dt / 4.5); else if (s.peaton >= 1 && v) s.peaton = 0; },
+      lecturas: () => [],
     },
   };
 

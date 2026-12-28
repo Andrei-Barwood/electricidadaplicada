@@ -50,6 +50,11 @@ const DibujosElectronica = (() => {
         ${tira(7.4, 1, 10)}${tira(18, 1, 8)}${tira(11, 20, 8)}${tira(20, 20, 6)}${pin}${texto("UNO", 21.4, 7.5, 2.2, "#ffffff", 'font-weight="600" letter-spacing=".1"')}
         ${luz(12.4, 4.6, "#ffb13b", viva && m && m.pines[13].nivel === 1 && m.pines[13].modo === 1, "L")}${luz(12.4, 6, "#ffd23b", viva && m && m.serie && m.serie.libre > m.R.t - 3e4 && m.serie.libre > 0, "TX")}${luz(24.6, 9.4, "#5dff6a", viva, "ON")}${m && m.error ? texto("Programa detenido", 18.5, 10.8, 1, "#ffd9d2", 'font-weight="600"') : ""}</g>`;
     },
+    cruce(p, q) {
+      const { w, h } = p.c.mesa, s = p.s, [r, a, v, pr, pv] = [...(s.luces || "00000")].map(Number), y = (s.autos || 0) % 15, auto = (y0, c) => { const yy = y0 - 3; return yy > -3 && yy < h ? `<g transform="translate(6.4 ${r2(Math.max(0.1, Math.min(h - 3.3, yy)))})">${caja(0, 0, 2.2, 3.2, 0.5, c)}${caja(0.3, 0.7, 1.6, 0.7, 0.2, "#cfe4f5")}</g>` : ""; };
+      return `<g transform="translate(${q.x} ${q.y})">${caja(0, 0, w, h, 0.5, "#5d7a52")}${caja(4.5, 0, 6, h, 0, "#3c3e48")}${Array.from({ length: 5 }, (_, i) => caja(4.9 + i * 1.1, 7, 0.75, 2.2, 0, "#e9ebf0")).join("")}${caja(4.5, 6.3, 6, 0.25, 0, "#e9ebf0")}${auto(r2((y + 6) % 15), "#5A64BF")}
+        ${circulo(1.6 + (s.peaton || 0) * 11.8, 8.1, 0.75, "#ffd08a", 'stroke="#7a4a25" stroke-width=".15"')}${caja(11.4, 1, 1.8, 4.6, 0.4, "#1b1c22")}${circulo(12.3, 1.9, 0.55, r ? "#ff3b25" : "#4a1f1a")}${circulo(12.3, 3.3, 0.55, a ? "#ffcf2e" : "#4a3e14")}${circulo(12.3, 4.7, 0.55, v ? "#4dff6a" : "#17401f")}${caja(1, 2.6, 1.8, 3.2, 0.4, "#1b1c22")}${circulo(1.9, 3.5, 0.55, pr ? "#ff3b25" : "#4a1f1a")}${circulo(1.9, 4.9, 0.55, pv ? "#4dff6a" : "#17401f")}</g>`;
+    },
   };
 
   const ESTADO = {
@@ -60,6 +65,7 @@ const DibujosElectronica = (() => {
     sonda: (p) => p.s.lee,
     interruptor: (p) => Boolean(p.o.on),
     uno: (p) => { const m = p.micro, q = m.pines[13]; return `${p.m && p.m.v > 3}${q.nivel && q.modo === 1}${m.serie && m.serie.libre > 0 && m.serie.libre > m.R.t - 3e4}${Boolean(m.error)}`; },
+    cruce: (p) => `${p.s.luces}${Math.round((p.s.autos || 0) * 5)}|${Math.round((p.s.peaton || 0) * 60)}`,
   };
   // Defs compartidos: el resplandor de cada color
   const DEFS = Object.entries(LEDS).map(([n, [, , c]]) => `<radialGradient id="halo-${n}"><stop offset="0" stop-color="${c}" stop-opacity=".85"/><stop offset=".45" stop-color="${c}" stop-opacity=".32"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join("");

@@ -158,7 +158,7 @@ const Laboratorio = (() => {
     const c = $("instrumentos"), { p } = app; c.replaceChildren(); onda = curva = null; curvaDe = ""; const marco = () => { const d = document.createElement("section"); d.className = "status-card instrumento"; c.append(d); return d; }; if (p.onda) onda = InstrumentosElectronica.osciloscopio(marco(), p); if (p.curva) curva = InstrumentosElectronica.crear(marco(), p.curva.titulo); c.hidden = !c.childElementCount; const e = $("programa"); e.replaceChildren(); e.hidden = !app.b.micros.length; editor = app.b.micros.length ? EditorElectronica.crear(e, app.b, { alCargar: () => { app.b.vistos.clear(); app.b.avanzar(1); guardar(); pintar(); decir(pista()); } }) : null;
   }
   function pintarInstrumentos() {
-    const { p, b } = app; if (onda) onda.latir(b); if (editor) editor.latir(); if (!curva) return; const k = `${p.id}${b.version}${p.curva.clave ? p.curva.clave(b) : ""}`; if (k !== curvaDe) { curvaDe = k; app.series = p.curva.series(b); } curva.mostrar({ x: p.curva.x, y: p.curva.y, series: app.series, punto: p.curva.punto(b), pie: p.curva.pie, marcas: p.curva.marcas });
+    const { p, b } = app, t = p.dato ? p.dato(b) : ""; $("dato").hidden = !t; if (t && $("dato").textContent !== t) $("dato").textContent = t; if (onda) onda.latir(b); if (editor) editor.latir(); if (!curva) return; const k = `${p.id}${b.version}${p.curva.clave ? p.curva.clave(b) : ""}`; if (k !== curvaDe) { curvaDe = k; app.series = p.curva.series(b); } curva.mostrar({ x: p.curva.x, y: p.curva.y, series: app.series, punto: p.curva.punto(b), pie: p.curva.pie, marcas: p.curva.marcas });
   }
 
   /* ---------- Reloj ---------- */

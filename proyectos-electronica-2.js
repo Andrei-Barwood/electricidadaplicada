@@ -47,6 +47,98 @@ void loop() {
         { t: "Quita la resistencia y une el pin directo al LED. Pasan unos 100 mA: el LED se quema, y el pin trabajó a más del doble de su máximo.", hace: (b) => { b.quitarParte("r1"); return b.unir("b8", "b14", "naranjo"); } },
       ],
     },
+    {
+      n: 12, id: "semaforo", t: "Semáforo con cruce peatonal", placa: 400,
+      o: "Ordena los tiempos de un semáforo que espera a que alguien quiera cruzar.",
+      partes: [["u1", "uno", {}], ["m1", "cruce", { luces: ["d1", "d2", "d3", "d4", "d5"] }], ["d1", "led", { color: "rojo" }], ["r1", "resistencia", { ohm: 220 }], ["d2", "led", { color: "amarillo" }], ["r2", "resistencia", { ohm: 220 }], ["d3", "led", { color: "verde" }], ["r3", "resistencia", { ohm: 220 }], ["d4", "led", { color: "rojo" }], ["r4", "resistencia", { ohm: 220 }], ["d5", "led", { color: "verde" }], ["r5", "resistencia", { ohm: 220 }], ["s1", "pulsador", { rotulo: "Quiero cruzar" }]],
+      montaje: { d1: "d3 d4", r1: "a4 B-3", d2: "d7 d8", r2: "a8 B-6", d3: "d10 d11", r3: "a11 B-9", d4: "d14 d15", r4: "a15 B-12", d5: "d17 d18", r5: "a18 B-15", s1: "e24" },
+      cables: [["u1.GND", "B-1", "negro"], ["u1.10", "b3", "rojo"], ["u1.9", "b7", "amarillo"], ["u1.8", "b10", "verde"], ["u1.7", "b14", "naranjo"], ["u1.6", "b17", "azul"], ["u1.2", "a24", "blanco"], ["a26", "B-21", "negro"]],
+      sketch: `// Semáforo con cruce peatonal, como máquina de estados
+const int AUTO_ROJO = 10, AUTO_AMARILLO = 9, AUTO_VERDE = 8;
+const int PEATON_ROJO = 7, PEATON_VERDE = 6;
+const int BOTON = 2;
+
+enum Estado { PASAN_AUTOS, AMARILLO, DESPEJE, CRUZAN, PARPADEO, VUELTA };
+Estado estado = PASAN_AUTOS;
+unsigned long desde = 0;   // cuándo empezó este estado
+bool pedido = false;       // alguien apretó el botón
+
+void luces(bool rojo, bool amarillo, bool verde, bool pRojo, bool pVerde) {
+  digitalWrite(AUTO_ROJO, rojo);
+  digitalWrite(AUTO_AMARILLO, amarillo);
+  digitalWrite(AUTO_VERDE, verde);
+  digitalWrite(PEATON_ROJO, pRojo);
+  digitalWrite(PEATON_VERDE, pVerde);
+}
+
+void pasarA(Estado nuevo) {
+  estado = nuevo;
+  desde = millis();
+}
+
+void setup() {
+  for (int pin = PEATON_VERDE; pin <= AUTO_ROJO; pin++) pinMode(pin, OUTPUT);
+  pinMode(BOTON, INPUT_PULLUP);   // suelto lee HIGH; apretado, LOW
+}
+
+void loop() {
+  if (digitalRead(BOTON) == LOW) pedido = true;
+  unsigned long lleva = millis() - desde;
+
+  switch (estado) {
+    case PASAN_AUTOS:
+      luces(0, 0, 1, 1, 0);
+      if (pedido && lleva >= 4000) pasarA(AMARILLO);
+      break;
+    case AMARILLO:
+      luces(0, 1, 0, 1, 0);
+      if (lleva >= 3000) pasarA(DESPEJE);
+      break;
+    case DESPEJE:                       // todos en rojo un segundo
+      luces(1, 0, 0, 1, 0);
+      if (lleva >= 1000) { pedido = false; pasarA(CRUZAN); }
+      break;
+    case CRUZAN:
+      luces(1, 0, 0, 0, 1);
+      if (lleva >= 6000) pasarA(PARPADEO);
+      break;
+    case PARPADEO:                      // queda poco: apúrate
+      luces(1, 0, 0, 0, (lleva / 250) % 2);
+      if (lleva >= 3000) pasarA(VUELTA);
+      break;
+    case VUELTA:
+      luces(1, 0, 0, 1, 0);
+      if (lleva >= 1000) pasarA(PASAN_AUTOS);
+      break;
+  }
+}
+`,
+      dato: (b) => { const e = ["pasan los autos", "amarillo", "todos en rojo", "cruzan los peatones", "queda poco para cruzar", "todos en rojo"][micro(b).ver("estado")]; return e ? `Estado: ${e}` : ""; },
+      mide(b) {
+        const on = (id) => b.i(id) > 0.004, s = b.semaforo && b.semaforo.v === b.version ? b.semaforo : (b.semaforo = { v: b.version, l: [], choque: false }), luz = `${on("d1") ? "R" : ""}${on("d2") ? "A" : ""}${on("d3") ? "V" : ""}${on("d5") ? "p" : ""}`; if (on("d3") && on("d5")) s.choque = true; let u = s.l[s.l.length - 1]; if (u && u.luz !== luz && b.t - u.t < 0.002) { s.l.pop(); u = s.l[s.l.length - 1]; } // el programa cambia las luces una por una, en microsegundos
+        if (!u || u.luz !== luz) { s.l.push({ luz, t: b.t }); if (s.l.length > 60) s.l.shift(); }
+      },
+      revision: [
+        { t: "Sin nadie esperando, los autos tienen verde y el peatón, rojo", ve: (b) => b.i("d3") > 0.01 && b.i("d4") > 0.01 && b.i("d1") < 1e-4 && b.i("d5") < 1e-4 },
+        { t: "Al pedir el cruce: amarillo de 3 s y 1 s con todo en rojo", ve: (b) => { const l = b.semaforo.l, i = l.findIndex((q, k) => q.luz === "A" && l[k + 1]?.luz === "R" && l[k + 2]?.luz === "Rp"); return i >= 0 && entre(l[i + 1].t - l[i].t, 2.9, 3.1) && entre(l[i + 2].t - l[i + 1].t, 0.9, 1.1); } },
+        { t: "El peatón tiene 6 s de verde y después parpadea", ve: (b) => { const l = b.semaforo.l, i = l.findIndex((q, k) => q.luz === "Rp" && l[k + 1] && l[k + 1].t - q.t > 5.5); return i >= 0 && entre(l[i + 1].t - l[i].t, 5.9, 6.3) && l.slice(i).filter((q) => q.luz === "Rp").length > 4; } },
+        { t: "Vuelve el verde de los autos", ve: (b) => { const l = b.semaforo.l; return l.some((q, k) => q.luz === "V" && l.slice(0, k).some((r) => r.luz === "Rp")); } },
+        { t: "Nunca hay verde para autos y peatones a la vez", ok: (b) => !b.semaforo.choque && b.semaforo.l.length > 1, d: (b) => (b.semaforo && b.semaforo.choque ? "¡Hubo dos verdes!" : "") },
+      ],
+      guion(b) { b.avanzar(4200); b.mover("s1", true); b.avanzar(100); b.mover("s1", false); b.avanzar(14600); },
+      ritmos: [1, 4],
+      ideas: [
+        "Una máquina de estados está siempre en una sola situación: pasan los autos, amarillo, todos en rojo. Cada una sabe qué luces enciende y qué tiene que pasar para seguir a la próxima.",
+        "Así es imposible que queden dos verdes: no existe un estado que los encienda juntos.",
+        "El programa nunca se detiene en un delay(). Compara millis() con la hora en que empezó el estado, y por eso alcanza a ver el botón en cualquier momento.",
+        "INPUT_PULLUP activa una resistencia dentro del microcontrolador, de 20 a 50 kΩ. El pulsador va directo a tierra, y apretado se lee LOW.",
+      ],
+      prueba: [
+        { t: "Cambia el tiempo de cruce a 10 segundos, para quienes caminan más lento.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("lleva >= 6000", "lleva >= 10000")); } },
+        { t: "Quita el estado DESPEJE: el peatón recibe verde apenas termina el amarillo. ¿Qué pasa con el auto que venía justo?", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("pasarA(DESPEJE)", "{ pedido = false; pasarA(CRUZAN); }")); } },
+        { t: "Borra PULLUP y deja solo INPUT. El pin queda al aire y el semáforo cree que alguien aprieta todo el tiempo.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("INPUT_PULLUP", "INPUT")); } },
+      ],
+    },
   ];
 })();
 if (typeof module !== "undefined") module.exports = ProyectosElectronica2;
