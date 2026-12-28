@@ -105,6 +105,11 @@ const PROPIAS = {
     const m = (b) => b.parte("u1").micro; let b = experimento(p, 2, 4000); const n = [...m(b).monitor.texto.matchAll(/(\d): (\d+)/g)].map((q) => Number(q[2])); assert.strictEqual(n.length, 6, m(b).monitor.texto); assert.strictEqual(n.reduce((s, x) => s + x), 6000); n.forEach((x, i) => entre(x, 900, 1100, `cara ${i + 1}`));
     const serie = (b1) => { const l = []; for (let i = 0; i < 6; i++) { b1.mover("s1", true); b1.avanzar(80); b1.mover("s1", false); b1.avanzar(1300); l.push(m(b1).ver("valor")); } return l.join(); }; b = experimento(p, 0, 20); const a = serie(b); m(b).semilla = 987; m(b).reiniciar(); assert.strictEqual(serie(b), a, "sin semilla se repite"); b = armado(p); b.avanzar(20); const c = serie(b); m(b).semilla = 987654; m(b).reiniciar(); assert.notStrictEqual(serie(b), c, "con semilla cambia"); assert(b.completo);
   },
+  20(p) {
+    const per = (b, i) => b.senales[`l${i}`].periodo * 1000, m = (b) => b.parte("u1").micro; let b = armado(p); b.avanzar(9000); [300, 700, 1100].forEach((T, i) => entre(per(b, i + 1), T * 0.998, T * 1.002, `LED ${i + 1}`)); for (let i = 0; i < 12; i++) { b.mover("s1", true); b.avanzar(90 + i * 13); b.mover("s1", false); b.avanzar(170); entre(b.respuesta, 0, 0.003, "respuesta con millis()"); }
+    b = experimento(p, 1, 9000); assert(m(b).H.millis() < 1e4, "dio la vuelta"); [300, 700, 1100].forEach((T, i) => entre(per(b, i + 1), T * 0.98, T * 1.02, `LED ${i + 1} tras el desborde`)); b = experimento(p, 2, 9000); assert(per(b, 1) < 100 || b.senales.l1.veces < 25 || per(b, 1) > 320, `mal escrita: ${per(b, 1)} ms`);
+    b = experimento(p, 0, 400); b.mover("s1", true); b.avanzar(2500); assert(b.respuesta > 0.3, `con delay ${b.respuesta}`); assert(!b.completo);
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

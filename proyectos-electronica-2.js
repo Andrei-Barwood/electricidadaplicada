@@ -24,6 +24,8 @@ void setup() {
 void loop() {
 }
 `;
+  // Deja millis() a 4 segundos de volver a cero, como si el programa hubiera corrido todo ese tiempo: las tareas también avanzan
+  const alBorde = (b) => { const m = micro(b), falta = 4294967296 - 4000 - m.H.millis(); m.saltoMs += falta; const a = m.ver("antes"); if (a) a.forEach((v, i) => { a[i] = v + falta; }); };
   const ARCOIRIS = `// Recorre todos los colores sin tocar las perillas
 const int COLORES[] = {9, 10, 11};
 
@@ -593,6 +595,82 @@ void loop() {
         { t: "Borra la línea de randomSeed. Al reiniciar, salen los mismos números en el mismo orden.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace(/ {2}randomSeed.*\n/, "")); } },
         { t: "Haz un dado cargado: que el 6 salga la mitad de las veces.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("valor = random(1, 7);        // de 1 a 6: el 7 no entra", "valor = random(2) ? 6 : random(1, 6);")); } },
         { t: "Prueba 6000 tiradas de un golpe y mira en el monitor cuántas veces salió cada cara.", hace: (b) => { micro(b).cargar(SEIS_MIL); } },
+      ],
+    },
+    {
+      n: 20, id: "millis", t: "Varias tareas con millis()", placa: 400,
+      o: "Haz parpadear tres LEDs a ritmos distintos sin que el programa deje de atender el botón.",
+      partes: [["u1", "uno", {}], ["d1", "led", { color: "rojo" }], ["r1", "resistencia", { ohm: 220 }], ["d2", "led", { color: "amarillo" }], ["r2", "resistencia", { ohm: 220 }], ["d3", "led", { color: "verde" }], ["r3", "resistencia", { ohm: 220 }], ["s1", "pulsador", { rotulo: "Pausa" }]],
+      montaje: { d1: "d4 d5", r1: "a5 B-4", d2: "d10 d11", r2: "a11 B-9", d3: "d16 d17", r3: "a17 B-14", s1: "e24" },
+      cables: [["u1.GND", "B-1", "negro"], ["u1.7", "b4", "amarillo"], ["u1.6", "b10", "verde"], ["u1.5", "b16", "azul"], ["u1.2", "a24", "blanco"], ["a26", "B-21", "negro"]],
+      inicio: `// Tres LEDs y un botón... con delay(). ¿Responde el botón?
+const int LEDS[] = {7, 6, 5};
+const int BOTON = 2;
+bool pausado = false;
+
+void setup() {
+  for (int i = 0; i < 3; i++) pinMode(LEDS[i], OUTPUT);
+  pinMode(LED_BUILTIN, OUTPUT);
+  pinMode(BOTON, INPUT_PULLUP);
+}
+
+void loop() {
+  bool apretado = digitalRead(BOTON) == LOW;
+  digitalWrite(LED_BUILTIN, apretado);     // el LED de la placa avisa que lo vio
+  for (int i = 0; i < 3; i++) {
+    digitalWrite(LEDS[i], HIGH);
+    delay(300);
+    digitalWrite(LEDS[i], LOW);
+    delay(300);
+  }
+}
+`,
+      sketch: `// Tres LEDs a su propio ritmo y un botón que responde al instante
+const int LEDS[] = {7, 6, 5};
+const unsigned long PERIODOS[] = {300, 700, 1100};   // ms de un ciclo entero
+const int BOTON = 2;
+
+unsigned long antes[] = {0, 0, 0};    // cuándo cambió cada LED por última vez
+bool prendido[] = {false, false, false};
+
+void setup() {
+  for (int i = 0; i < 3; i++) pinMode(LEDS[i], OUTPUT);
+  pinMode(LED_BUILTIN, OUTPUT);
+  pinMode(BOTON, INPUT_PULLUP);
+}
+
+void loop() {
+  unsigned long ahora = millis();
+  for (int i = 0; i < 3; i++) {
+    if (ahora - antes[i] >= PERIODOS[i] / 2) {   // la resta aguanta el desborde
+      antes[i] += PERIODOS[i] / 2;               // sin acumular atraso
+      prendido[i] = !prendido[i];
+      digitalWrite(LEDS[i], prendido[i]);
+    }
+  }
+  bool apretado = digitalRead(BOTON) == LOW;
+  digitalWrite(LED_BUILTIN, apretado);           // el LED de la placa avisa que lo vio
+}
+`,
+      acciones: [{ t: "Adelantar el reloj 49,7 días", dice: "millis() está a 4 segundos de volver a cero.", hace: (b) => { alBorde(b); } }],
+      dato: (b) => (b.respuesta ? `El botón tardó ${coma(b.respuesta * 1000, 1)} ms en ser atendido` : ""),
+      mide(b) { [1, 2, 3].forEach((i) => b.pulsos(`l${i}`, b.i(`d${i}`), 0.005)); const m = micro(b), on = Boolean(b.parte("s1").o.apretado); if (on && !b.eran) b.toque = b.t; b.eran = on; if (b.toque && m.pines[13].nivel) { b.respuesta = b.t - b.toque; b.toque = 0; b.peor = Math.max(b.peorV === b.version + m.t0 ? b.peor : 0, b.respuesta); b.peorV = b.version + m.t0; } },
+      revision: [
+        ...[300, 700, 1100].map((T, i) => ({ t: `El LED ${["rojo", "amarillo", "verde"][i]} parpadea cada ${coma(T)} ms`, ve: (b) => { const s = b.senales[`l${i + 1}`]; return s.veces >= 1 && Math.abs(s.periodo * 1000 / T - 1) < 0.01; }, d: (b) => (b.senales && b.senales[`l${i + 1}`].periodo ? `${coma(b.senales[`l${i + 1}`].periodo * 1000)} ms` : "") })),
+        { t: "El botón se atiende en menos de 20 ms", ve: (b) => b.peorV === b.version + micro(b).t0 && b.peor < 0.02, d: (b) => (b.respuesta ? `${coma(b.respuesta * 1000, 1)} ms` : "") },
+      ],
+      guion(b) { b.avanzar(1700); b.mover("s1", true); b.avanzar(120); b.mover("s1", false); b.avanzar(1700); },
+      onda: { titulo: "Cada tarea en el tiempo", ventana: 4, rango: [0, 5.2], carriles: true, canales: [{ t: "LED rojo", v: (b) => b.v("u1.7", "u1.GND") }, { t: "LED amarillo", v: (b) => b.v("u1.6", "u1.GND") }, { t: "LED verde", v: (b) => b.v("u1.5", "u1.GND") }, { t: "Botón", v: (b) => b.v("u1.2", "u1.GND") }] },
+      ideas: [
+        "delay() detiene el programa entero. Mientras espera, no puede mirar el botón ni mover otro LED.",
+        "Con millis() el programa nunca espera: en cada vuelta mira el reloj y pregunta si a alguna tarea ya le toca. Da miles de vueltas por segundo.",
+        "Sumar el periodo a antes[i], en vez de igualarlo a la hora actual, evita que los pequeños atrasos se acumulen.",
+        "millis() vuelve a cero a los 49,7 días. ahora - antes sigue dando bien, porque la resta sin signo también da la vuelta. Comparar ahora >= antes + periodo, en cambio, falla.",
+      ],
+      prueba: [
+        { t: "Vuelve al primer programa, con delay(), y aprieta el botón: tarda casi dos segundos en enterarse.", hace: (b) => { micro(b).cargar(b.inicial("u1")); } },
+        { t: "Adelanta el reloj hasta el borde de los 49,7 días. Los LEDs siguen sin inmutarse.", hace: (b) => { b.avanzar(50); alBorde(b); } },
+        { t: "Haz lo mismo con la comparación mal escrita: al dar la vuelta, los LEDs se vuelven locos.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("ahora - antes[i] >= PERIODOS[i] / 2", "ahora >= antes[i] + PERIODOS[i] / 2")); b.avanzar(50); alBorde(b); } },
       ],
     },
   ];
