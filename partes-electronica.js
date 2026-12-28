@@ -458,6 +458,28 @@ const PartesElectronica = (() => {
       sigue(p, b) { const { s } = p, meta = Math.round(p.o.giro || 0) * 4; if (s.anda || s.fase === meta) return; s.anda = true; const paso = () => { if (!p.a) { s.anda = false; return; } const m = Math.round(p.o.giro || 0) * 4; if (s.fase === m) { s.anda = false; return; } const antes = [p.a.on, p.b.on]; s.fase += Math.sign(m - s.fase); this.fase(p); b.cambio(); const e = p.a.on !== antes[0] ? p.a : p.b, v = e.on; s.azar = ((s.azar || 91) * 16807) % 2147483647; if (s.azar % 3) { b.en(b.t + 9e-5, () => { e.on = !v; b.cambio(); }); b.en(b.t + 1.9e-4, () => { e.on = v; b.cambio(); }); } s.pos = Math.floor(s.fase / 4 + 0.5); b.en(b.t + this.CLIC / 4, paso); }; paso(); },
       tras(p) { p.m = { i: p.i.i, v: p.i.v }; }, porPata: () => ({}), mando: { tipo: "giro", clave: "giro", min: 0, max: 60, paso: 1, dice: (v) => `clic ${v}` }, lecturas: (p) => [["Posición", `clic ${p.s.pos}`], ["CLK y DT", `${p.a.on ? 0 : 1} y ${p.b.on ? 0 : 1}`]],
     },
+    // Control remoto de 21 teclas con protocolo NEC. Lo que emite llega a cualquier receptor con tensión
+    remoto: {
+      nombre: () => "control remoto", patas: [], mesa: { w: 13, h: 25, altura: 1.6, bornes: [] }, COLUMNAS: 3, armar() {}, tras(p) { p.m = { i: 0, v: 0 }; }, lecturas: (p) => [["Última tecla", p.s.ultima || "ninguna"]],
+      CODIGOS: { "CH−": 0x45, CH: 0x46, "CH+": 0x47, "⏮": 0x44, "⏭": 0x40, "⏯": 0x43, "−": 0x07, "+": 0x15, EQ: 0x09, 0: 0x16, "100+": 0x19, "200+": 0x0d, 1: 0x0c, 2: 0x18, 3: 0x5e, 4: 0x08, 5: 0x1c, 6: 0x5a, 7: 0x42, 8: 0x52, 9: 0x4a }, ORDEN: ["CH−", "CH", "CH+", "⏮", "⏭", "⏯", "−", "+", "EQ", "0", "100+", "200+", "1", "2", "3", "4", "5", "6", "7", "8", "9"],
+      teclas() { return this.ORDEN.map((t, i) => ({ id: t, t, x: 3 + (i % 3) * 3.5, y: 5 + Math.floor(i / 3) * 2.8, w: 2.9, h: 2.2 })); },
+      tecla(p, b, id, on) { const { s } = p; if (!on) { s.aprieta = null; s.version = (s.version || 0) + 1; return; } s.aprieta = s.ultima = id; const v = (s.version = (s.version || 0) + 1); this.emite(b, this.CODIGOS[id]); const repite = () => { if (s.version !== v) return; b.receptores((r) => r.c.recibe(r, b, [[9000, 1], [2250, 0], [562, 1]])); b.en(b.t + 0.108, repite); }; b.en(b.t + 0.108, repite); },
+      // 9 ms, pausa de 4,5 y 32 bits: dirección, su complemento, orden y su complemento. El 1 se distingue por una pausa más larga
+      emite(b, orden, daña = 0) { const bits = (0x00 | (0xff << 8) | (orden << 16) | ((orden ^ 0xff) << 24)) ^ daña, l = [[9000, 1], [4500, 0]]; for (let i = 0; i < 32; i++) l.push([562, 1], [(bits >>> i) & 1 ? 1687 : 562, 0]); l.push([562, 1]); b.receptores((r) => r.c.recibe(r, b, l)); },
+    },
+    irx: {
+      nombre: () => "receptor VS1838B", patas: ["OUT", "GND", "VCC"], textos: { OUT: "salida", GND: "tierra", VCC: "alimentación" }, huella: F(0, 1, 2), marco: [0.9, 1.5], alto: 2, viva: (p) => Boolean(p.m && p.m.v > 2.6),
+      armar(p, n, C) { p.ref = n.GND; p.i = C.R(n.VCC, n.GND, 8000); p.q = salida(C, n.OUT, n.VCC, n.GND, 400); poner(p.q, 1); }, tras(p) { p.m = { i: p.i.i, v: p.i.v }; }, porPata: (p) => ({ VCC: p.i.i + p.q.sube.i, GND: -p.i.i - p.q.baja.i, OUT: p.q.baja.i - p.q.sube.i }),
+      // Entrega la señal invertida: en bajo mientras ve infrarrojo de 38 kHz
+      recibe(p, b, l) { if (!this.viva(p)) return; let t = b.t; const v = (p.s.trama = (p.s.trama || 0) + 1); l.forEach(([us, luz]) => { b.en(t, () => { if (p.s.trama === v && p.q) { poner(p.q, luz ? 0 : 1); b.cambio(); } }); t += us / 1e6; }); b.en(t, () => { if (p.s.trama === v && p.q) { poner(p.q, 1); b.cambio(); } }); }, lecturas: (p) => [["Alimentación", volts(p.m.v)]],
+    },
+    teclado: {
+      nombre: () => "teclado de 4x4", patas: ["F1", "F2", "F3", "F4", "C1", "C2", "C3", "C4"], mesa: { w: 22, h: 23, altura: 0.6, paso: 1, bornes: Array.from({ length: 8 }, (_, i) => [5.5 + i * 1.6, 1]) }, COLUMNAS: 4, ORDEN: ["1", "2", "3", "A", "4", "5", "6", "B", "7", "8", "9", "C", "*", "0", "#", "D"],
+      teclas() { return this.ORDEN.map((t, i) => ({ id: t, t, x: 3.8 + (i % 4) * 4.8, y: 5.2 + Math.floor(i / 4) * 4.6, w: 4.2, h: 4 })); }, armar(p, n, C) { p.x = this.ORDEN.map((t, i) => C.S(n[`F${Math.floor(i / 4) + 1}`], n[`C${(i % 4) + 1}`], p.s.aprieta === t, 60)); }, tras(p) { p.m = { i: 0, v: 0 }; },
+      tecla(p, b, id, on) { const e = p.x && p.x[this.ORDEN.indexOf(id)]; p.s.aprieta = on ? id : null; if (e) { e.on = on; b.cambio(); } }, porPata(p) { const r = {}; p.x.forEach((e, i) => { const f = `F${Math.floor(i / 4) + 1}`, c = `C${(i % 4) + 1}`; r[f] = (r[f] || 0) + e.i; r[c] = (r[c] || 0) - e.i; }); return r; }, lecturas: (p) => [["Tecla", p.s.aprieta || "ninguna"]],
+    },
+    // Una puerta con su cerrojo, movido por el servo que se le indique
+    puerta: { nombre: () => "puerta", patas: [], mesa: { w: 12, h: 14, altura: 0.6, bornes: [] }, armar() {}, tras(p, dt, b) { p.m = { i: 0, v: 0 }; const s = b.parte(p.o.servo).s; p.s.abre = Math.max(0, Math.min(1, ((s.ang ?? 90) - 10) / 80)); }, lecturas: (p) => [["Cerrojo", p.s.abre > 0.7 ? "abierto" : "cerrado"]] },
   };
 
   // El de cuatro dígitos comparte los segmentos: cambia solo la forma y qué pata es cada cosa

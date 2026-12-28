@@ -194,6 +194,18 @@ const PROPIAS = {
     const m = (b) => b.parte("u1").micro, k = (b) => b.parte("k1"); let b = armado(p); b.avanzar(100); for (let i = 0; i < 10; i++) { b.mover("k1", 100); b.avanzar(780); b.mover("k1", 0); b.avanzar(780); } b.mover("k1", 0); b.avanzar(100); assert.strictEqual(k(b).s.pos, 0); assert.strictEqual(m(b).ver("posicion"), 0, "2000 clics de ida y vuelta"); b.mover("k1", 1000); b.avanzar(7400); assert.strictEqual(k(b).s.pos, 1000); b.avanzar(60); assert.strictEqual(m(b).ver("posicion"), 1000, "1000 clics rápidos");
     b = experimento(p, 0, 100); b.mover("k1", 40); b.avanzar(500); assert(Math.abs(m(b).ver("posicion")) < 35, `por sondeo cuenta ${m(b).ver("posicion")}`); b = experimento(p, 1, 100); b.mover("k1", 9); b.avanzar(300); assert.strictEqual(m(b).ver("posicion"), -9, "cruzados cuenta al revés");
   },
+  39(p) {
+    const r = (b) => b.parte("m1"), m = (b) => b.parte("u1").micro, toca = (b, k) => { r(b).c.tecla(r(b), b, k, true); b.avanzar(85); r(b).c.tecla(r(b), b, k, false); b.avanzar(60); }; let b = armado(p); b.avanzar(50); r(b).c.ORDEN.forEach((k) => { toca(b, k); assert.strictEqual(m(b).ver("ultima"), r(b).c.CODIGOS[k], `tecla ${k}`); }); assert.strictEqual(m(b).ver("malas"), 0);
+    // Cualquier bit cambiado en la orden o en su control se rechaza
+    const n = m(b).ver("buenas"); for (let i = 16; i < 32; i++) { r(b).c.emite(b, 0x0c, 1 << i); b.avanzar(110); } assert.strictEqual(m(b).ver("malas"), 16); assert.strictEqual(m(b).ver("buenas"), n); b = experimento(p, 0, 900); assert(/sigue apretada/.test(m(b).monitor.texto)); b = armado(p); b.quitarCable(b.cables.find((w) => w.a === "a7")); b.avanzar(50); toca(b, "1"); assert(!m(b).ver("buenas"), "sin alimentación");
+  },
+  40(p) {
+    const m = (b) => b.parte("u1").micro, escribe = (b, t) => { const k = b.parte("k1"); [...t].forEach((c) => { k.c.tecla(k, b, c, true); b.avanzar(70); k.c.tecla(k, b, c, false); b.avanzar(70); }); }, abierta = (b) => b.parte("m2").s.abre > 0.8, tx = (b) => b.parte("l1").c.texto(b.parte("l1")).join("|");
+    let b = armado(p); b.avanzar(700); escribe(b, "1234#"); b.avanzar(500); assert(abierta(b), tx(b)); escribe(b, "A"); b.avanzar(100); escribe(b, "5678#"); b.avanzar(7000); assert(!abierta(b)); m(b).reiniciar(); b.avanzar(900); escribe(b, "1234#"); b.avanzar(500); assert(!abierta(b), "la clave vieja ya no sirve"); b.avanzar(1500); escribe(b, "5678#"); b.avanzar(500); assert(abierta(b), "la nueva sobrevive al corte");
+    // El bloqueo dura un minuto y no se salta reiniciando
+    b = armado(p); b.avanzar(700); for (let i = 0; i < 3; i++) { escribe(b, "0000#"); b.avanzar(1700); } assert(/^Bloqueada/.test(tx(b)), tx(b)); b.avanzar(30000); m(b).reiniciar(); b.avanzar(35000); escribe(b, "1234#"); b.avanzar(400); assert(!abierta(b), "reiniciar no lo salta"); b.mover("s1", true); b.avanzar(400); b.mover("s1", false); assert(abierta(b), "por dentro abre igual"); b.avanzar(36000); escribe(b, "1234#"); b.avanzar(500); assert(abierta(b), `al minuto se libera: ${tx(b)}`);
+    "0123456789".split("").forEach((c) => { const q = armado(p); q.avanzar(700); escribe(q, c); assert.strictEqual(m(q).ver("largo"), 1, `tecla ${c}`); }); b = experimento(p, 1, 900); m(b).reiniciar(); b.avanzar(900); const g = b.parte("u1").s.gasto; assert(!g || g[5] >= 1);
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

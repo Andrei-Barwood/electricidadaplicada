@@ -144,6 +144,7 @@ const BancoElectronica = (() => {
 
     /* Medidas */
 
+    receptores(f) { this.puestas.filter((p) => p.tipo === "irx").forEach(f); }
     // Señal rápida (más de 5 kHz) que llega a un punto: { f, trabajo } o null
     rapida(punto) { const r = this.red(punto); for (const m of this.micros) for (const q of m.pines) if (q.onda && q.onda.rapida && this.red(this.dePata(m.p, m.d.pata(q.n))) === r) return q.onda.rapida; return null; }
     // Sigue una señal cuadrada: periodo, tiempo en alto y cuándo cambió por última vez. Se llama en cada paso desde mide(b)

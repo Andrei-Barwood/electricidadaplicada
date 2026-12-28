@@ -3,6 +3,147 @@ const ProyectosElectronica4 = (() => {
   "use strict";
   const { amps, volts, cifra } = typeof require === "function" ? require("./partes-electronica.js") : PartesElectronica, { entre, micro, coma, corre, vio, visto, sostiene, unidos, estable } = typeof require === "function" ? require("./ayudas-electronica.js") : AyudasElectronica;
 
+  const r21 = (b) => b.parte("m1").c.ORDEN;
+  // En la cerradura lo visto sobrevive a un reinicio de la placa, que es parte de la prueba; se borra si cambia el montaje o el programa
+  const libroC = (b) => { const k = b.version + micro(b).codigo.length; return b.cerr && b.cerr.k === k ? b.cerr : (b.cerr = { k }); }, vioDe = (b, c) => { libroC(b)[c] = true; }, deCerradura = (b, ...l) => l.every((c) => libroC(b)[c]);
+  const CERRADURA = `// Cerradura con clave en EEPROM
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+#include <Servo.h>
+#include <EEPROM.h>
+
+const int FILAS[] = {2, 3, 4, 5}, COLUMNAS[] = {6, 7, 8, 11};
+const char TECLAS[4][5] = {"123A", "456B", "789C", "*0#D"};
+const int SERVO = 9, BUZZER = 10, INTERIOR = A0;
+const int CERRADO = 10, ABIERTO = 90;
+const unsigned long CASTIGO = 60000;          // un minuto
+
+// EEPROM: 0 marca de iniciada, 1 a 4 la clave, 5 bloqueo
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+Servo cerrojo;
+char escrito[5];
+int largo = 0, fallas = 0;
+bool cambiando = false;
+
+char leerTecla() {                            // barre las filas de a una
+  char hallada = 0;
+  for (int f = 0; f < 4; f++) {
+    digitalWrite(FILAS[f], LOW);
+    for (int c = 0; c < 4; c++)
+      if (digitalRead(COLUMNAS[c]) == LOW) hallada = TECLAS[f][c];
+    digitalWrite(FILAS[f], HIGH);
+  }
+  return hallada;
+}
+
+char tecla() {                                // una sola vez por toque
+  static char antes = 0;
+  char t = leerTecla();
+  if (t == antes) return 0;
+  delay(15);
+  if (leerTecla() != t) return 0;             // era un rebote
+  antes = t;
+  if (t) tone(BUZZER, 1500, 30);
+  return t;
+}
+
+void mensaje(const char* a, const char* b) {
+  lcd.clear();
+  lcd.print(a);
+  lcd.setCursor(0, 1);
+  lcd.print(b);
+}
+
+void pedir() {
+  largo = 0;
+  mensaje(cambiando ? "Clave nueva y #" : "Clave y #", "");
+}
+
+bool correcta() {
+  byte mal = 0;
+  for (int i = 0; i < 4; i++) mal |= escrito[i] ^ EEPROM.read(1 + i);   // siempre las cuatro
+  return mal == 0 && largo == 4;
+}
+
+void abrir() {
+  mensaje("Abierto", "A: cambiar clave");
+  cerrojo.write(ABIERTO);
+  unsigned long desde = millis();
+  while (millis() - desde < 5000) {
+    if (tecla() == 'A') { cambiando = true; break; }
+  }
+  if (!cambiando) cerrojo.write(CERRADO);
+  pedir();
+}
+
+void bloquear() {                             // la marca queda en EEPROM: reiniciar no la borra
+  EEPROM.update(5, 1);
+  mensaje("Bloqueada", "Espera un minuto");
+  unsigned long desde = millis();
+  while (millis() - desde < CASTIGO) {
+    if (digitalRead(INTERIOR) == LOW) { abrir(); mensaje("Bloqueada", "Espera un minuto"); }
+    delay(20);
+  }
+  EEPROM.update(5, 0);
+  fallas = 0;
+  pedir();
+}
+
+void setup() {
+  for (int i = 0; i < 4; i++) {
+    pinMode(FILAS[i], OUTPUT);
+    digitalWrite(FILAS[i], HIGH);
+    pinMode(COLUMNAS[i], INPUT_PULLUP);
+  }
+  pinMode(INTERIOR, INPUT_PULLUP);
+  pinMode(BUZZER, OUTPUT);
+  cerrojo.attach(SERVO);
+  cerrojo.write(CERRADO);
+  lcd.init();
+  lcd.backlight();
+  if (EEPROM.read(0) != 0x5A) {               // primera vez: clave de fábrica
+    for (int i = 0; i < 4; i++) EEPROM.update(1 + i, '1' + i);
+    EEPROM.update(5, 0);
+    EEPROM.update(0, 0x5A);
+  }
+  if (EEPROM.read(5) == 1) bloquear();
+  pedir();
+}
+
+void loop() {
+  if (digitalRead(INTERIOR) == LOW) { abrir(); return; }
+  char t = tecla();
+  if (t == 0) return;
+  if (t == '*') { pedir(); return; }
+  if (t >= '0' && t <= '9' && largo < 4) {
+    escrito[largo++] = t;
+    lcd.setCursor(largo - 1, 1);
+    lcd.print('*');
+  }
+  if (t != '#') return;
+
+  if (cambiando) {
+    if (largo == 4) {
+      for (int i = 0; i < 4; i++) EEPROM.update(1 + i, escrito[i]);
+      cambiando = false;
+      cerrojo.write(CERRADO);
+      mensaje("Clave guardada", "");
+      delay(1000);
+    }
+    pedir();
+  } else if (correcta()) {
+    fallas = 0;
+    abrir();
+  } else if (++fallas >= 3) {
+    bloquear();
+  } else {
+    mensaje("Clave mala", "");
+    tone(BUZZER, 300, 400);
+    delay(1200);
+    pedir();
+  }
+}
+`;
   const PASOS = (n) => `// Vueltas exactas con un motor paso a paso
 #include <Stepper.h>
 
@@ -546,6 +687,119 @@ void loop() {
       prueba: [
         { t: "Lee la perilla por sondeo, mirándola una vez por vuelta de loop(). Gira rápido: se pierden clics.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("  attachInterrupt(digitalPinToInterrupt(CLK_), girar, CHANGE);\n  attachInterrupt(digitalPinToInterrupt(DT), girar, CHANGE);\n", "").replace("void loop() {\n", "void loop() {\n  girar();\n")); } },
         { t: "Cruza CLK y DT. Cuenta igual, pero al revés.", hace: (b) => { ["u1.2", "u1.3"].forEach((q) => b.quitarCable(b.cables.find((w) => w.a === q))); return b.unir("u1.2", "b6", "verde") || b.unir("u1.3", "b5", "azul"); } },
+      ],
+    },
+    {
+      n: 39, id: "infrarrojo", t: "Mando infrarrojo", placa: 400,
+      o: "Entiende lo que dice un control remoto, bit por bit, y úsalo para mandar luces.",
+      partes: [["u1", "uno", {}], ["m1", "remoto", {}], ["q1", "irx", {}], ["d1", "led", { color: "rojo" }], ["r1", "resistencia", { ohm: 220 }], ["d2", "led", { color: "amarillo" }], ["r2", "resistencia", { ohm: 220 }], ["d3", "led", { color: "verde" }], ["r3", "resistencia", { ohm: 220 }]],
+      montaje: { q1: "d5", d1: "d13 d14", r1: "a14 B-11", d2: "d19 d20", r2: "a20 B-16", d3: "d25 d26", r3: "a26 B-21" },
+      cables: [["u1.5V", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["u1.2", "a5", "blanco"], ["a6", "B-5", "negro"], ["a7", "B+6", "rojo"], ["u1.5", "b13", "naranjo"], ["u1.6", "b19", "amarillo"], ["u1.7", "b25", "azul"]],
+      sketch: `// Receptor del protocolo NEC, hecho a mano
+const int RECEPTOR = 2;
+const int LEDS[] = {5, 6, 7};
+
+volatile unsigned long antes = 0;
+volatile unsigned long trama = 0;
+volatile int bits = 0;
+volatile bool lista = false, repite = false;
+byte ultima = 0;                    // última orden recibida
+int buenas = 0, malas = 0;
+
+// Cada bajada del receptor es el inicio de un destello. El tiempo entre dos dice todo
+void destello() {
+  unsigned long ahora = micros();
+  unsigned long us = ahora - antes;
+  antes = ahora;
+  if (us > 12500 && us < 14500) { trama = 0; bits = 0; }        // 9 + 4,5 ms: comienza
+  else if (us > 10500 && us < 12000) repite = true;             // 9 + 2,25 ms: sigue apretada
+  else if (bits < 32 && us > 900 && us < 2600) {
+    if (us > 1700) trama |= 1UL << bits;                        // pausa larga: un 1
+    if (++bits == 32) lista = true;
+  }
+}
+
+void mandar(byte orden) {
+  if (orden == 0x0C) digitalWrite(LEDS[0], !digitalRead(LEDS[0]));   // tecla 1
+  if (orden == 0x18) digitalWrite(LEDS[1], !digitalRead(LEDS[1]));   // tecla 2
+  if (orden == 0x5E) digitalWrite(LEDS[2], !digitalRead(LEDS[2]));   // tecla 3
+  if (orden == 0x16) for (int i = 0; i < 3; i++) digitalWrite(LEDS[i], LOW);   // tecla 0
+}
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(RECEPTOR, INPUT);
+  for (int i = 0; i < 3; i++) pinMode(LEDS[i], OUTPUT);
+  attachInterrupt(digitalPinToInterrupt(RECEPTOR), destello, FALLING);
+}
+
+void loop() {
+  if (repite) { repite = false; Serial.println("  ...sigue apretada"); }
+  if (!lista) return;
+  lista = false;
+  byte orden = trama >> 16;
+  byte control = trama >> 24;       // la misma orden, con los bits al revés
+  if ((orden ^ control) != 0xFF) {
+    malas++;
+    Serial.println("Trama con error: se descarta");
+    return;
+  }
+  buenas++;
+  ultima = orden;
+  Serial.print("Orden 0x");
+  Serial.println(orden, HEX);
+  mandar(orden);
+}
+`,
+      acciones: [{ t: "Mandar una trama con un bit cambiado", dice: "Salió la tecla 1 con un bit dañado.", hace: (b) => { const r = b.parte("m1"); r.s.version = (r.s.version || 0) + 1; r.c.emite(b, 0x0c, 1 << 18); } }],
+      dato: (b) => { const r = b.parte("m1"), u = micro(b).ver("ultima"); return r.s.ultima ? `Tecla ${r.s.ultima}, código 0x${r.c.CODIGOS[r.s.ultima].toString(16).toUpperCase().padStart(2, "0")}. La placa entendió 0x${(u || 0).toString(16).toUpperCase().padStart(2, "0")}` : ""; },
+      mide(b) { const m = micro(b), r = b.parte("m1"), n = m.ver("buenas") || 0, id = r.s.ultima, on = ["d1", "d2", "d3"].map((q) => b.i(q) > 0.005); if (!corre(b)) return; if (n !== b.irAntes) { if (n > (b.irAntes || 0) && id !== undefined && m.ver("ultima") === r.c.CODIGOS[id]) vio(b, `k${id}`); b.irAntes = n; } on.forEach((v, i) => { if (v && visto(b, `k${i + 1}`)) vio(b, `luz${i}`); }); if (/sigue apretada/.test(m.monitor.texto)) vio(b, "repite"); if (m.ver("malas") > 0) vio(b, "error"); },
+      revision: [
+        { t: "La placa reconoce la tecla que aprietas", ve: (b) => r21(b).some((k) => visto(b, `k${k}`)), d: (b) => `${r21(b).filter((k) => visto(b, `k${k}`)).length} de 21 probadas` },
+        { t: "Las teclas 1, 2 y 3 mandan cada una su LED", ve: (b) => visto(b, "luz0", "luz1", "luz2") },
+        { t: "Al mantener una tecla, llega el código de repetición", ve: (b) => visto(b, "repite") },
+        { t: "Una trama dañada se descarta", ve: (b) => visto(b, "error") },
+      ],
+      guion(b) { const m = b.parte("m1"), toca = (k, ms = 90) => { m.c.tecla(m, b, k, true); b.avanzar(ms); m.c.tecla(m, b, k, false); b.avanzar(130); }; b.avanzar(60); toca("1"); toca("2"); toca("3", 260); this.acciones[0].hace(b); b.avanzar(200); },
+      onda: { titulo: "Osciloscopio: la trama en el receptor", ventana: 0.075, rango: [0, 5.2], disparo: { nivel: 2.5, flanco: -1, antes: 0.05 }, canales: [{ t: "Salida del receptor", v: (b) => b.v("u1.2", "u1.GND") }] },
+      ideas: [
+        "El control parpadea 38 000 veces por segundo mientras emite. El receptor solo ve esa frecuencia, y así no lo confunden el sol ni las lámparas. Su salida está invertida: baja cuando hay luz.",
+        "En el protocolo NEC cada bit es un destello de 562 µs y una pausa. Si la pausa es corta es un 0; si dura el triple, es un 1.",
+        "Una trama trae la dirección, la dirección al revés, la orden y la orden al revés. Si la orden y su inverso no calzan, algo se dañó en el camino y se descarta.",
+        "Midiendo solo el tiempo entre una bajada y la siguiente se distinguen el inicio, los ceros, los unos y la repetición.",
+      ],
+      prueba: [
+        { t: "Mantén apretada la tecla + y mira el monitor: después de la orden solo llega la señal de repetición.", hace: (b) => { const m = b.parte("m1"); b.avanzar(30); m.c.tecla(m, b, "+", true); b.en(b.t + 0.7, () => m.c.tecla(m, b, "+", false)); } },
+        { t: "Quita la revisión del error. Una trama dañada puede mandar cualquier cosa.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("if ((orden ^ control) != 0xFF)", "if (false)")); } },
+      ],
+    },
+    {
+      n: 40, id: "cerradura", t: "Cerradura con teclado y clave", placa: 400,
+      o: "Haz una cerradura que recuerde su clave, se bloquee si fallas y nunca deje a nadie encerrado.",
+      partes: [["u1", "uno", {}], ["k1", "teclado", {}], ["l1", "lcd", { dir: 0x27, contraste: 0.5 }], ["f1", "fuente", { volt: 5, max: 2 }], ["m1", "servo", {}], ["m2", "puerta", { servo: "m1" }], ["r1", "resistencia", { ohm: 100 }], ["z1", "buzzer", {}], ["s1", "pulsador", { rotulo: "Abrir por dentro" }]],
+      montaje: { r1: "c6 c10", z1: "d10 d14", s1: "e20" },
+      cables: [["u1.5V", "l1.VCC", "rojo"], ["u1.GND", "B-1", "negro"], ["l1.GND", "B-2", "negro"], ["l1.SDA", "u1.A4", "verde"], ["l1.SCL", "u1.A5", "amarillo"], ["f1.+", "m1.+", "rojo"], ["f1.-", "B-3", "negro"], ["m1.-", "B-4", "negro"], ["m1.S", "u1.9", "amarillo"], ["u1.10", "a6", "naranjo"], ["a14", "B-11", "negro"], ["u1.A0", "a20", "blanco"], ["a22", "B-18", "negro"], ["k1.F1", "u1.2", "azul"], ["k1.F2", "u1.3", "azul"], ["k1.F3", "u1.4", "azul"], ["k1.F4", "u1.5", "azul"], ["k1.C1", "u1.6", "violeta"], ["k1.C2", "u1.7", "violeta"], ["k1.C3", "u1.8", "violeta"], ["k1.C4", "u1.11", "violeta"]],
+      sketch: CERRADURA,
+      dato: (b) => { const { s } = b.parte("u1"), g = s.gasto ? Math.max(...s.gasto) : 0; return `Clave de fábrica: 1234 y #. Con la puerta abierta, A cambia la clave. Celda más escrita: ${g} de 100.000`; },
+      mide(b) { const m = micro(b), abre = b.parte("m2").s.abre > 0.8, t = b.parte("l1").c.texto(b.parte("l1")).join("|"), { s } = b.parte("u1"); if (!corre(b)) return; const luz = b.parte("l1").s.lcd.luz; if (abre && !b.abria) { if (/^Abierto/.test(t)) (b.tocoBoton && b.t - b.tocoBoton < 1.5 ? vioDe(b, "boton") : vioDe(b, "clave")); } b.abria = abre; if (b.parte("s1").o.apretado) b.tocoBoton = b.t; if (/^Clave mala/.test(t) && luz) vioDe(b, "mala"); if (/^Bloqueada/.test(t)) { vioDe(b, "bloqueo"); if (b.bloqT0 !== undefined && b.bloqT0 !== m.t0) vioDe(b, "persiste"); b.bloqT0 = m.t0; } if (/^Clave nueva/.test(t)) vioDe(b, "nueva"); if (s.eeprom && s.eeprom[0] === 0x5a && s.gasto[1] > 0) vioDe(b, "guarda"); },
+      revision: [
+        { t: "Con la clave correcta el cerrojo abre", ve: (b) => deCerradura(b, "clave") },
+        { t: "Con una mala no abre, y avisa", ve: (b) => deCerradura(b, "mala") },
+        { t: "Tres fallas seguidas la bloquean, y el bloqueo sigue después de reiniciar la placa", ve: (b) => deCerradura(b, "bloqueo", "persiste") },
+        { t: "El botón interior abre siempre, también bloqueada", ve: (b) => deCerradura(b, "boton") },
+        { t: "La clave queda guardada en la EEPROM", ve: (b) => deCerradura(b, "guarda") },
+      ],
+      guion(b) { const k = b.parte("k1"), escribe = (t) => [...t].forEach((c) => { k.c.tecla(k, b, c, true); b.avanzar(70); k.c.tecla(k, b, c, false); b.avanzar(70); }); b.avanzar(700); escribe("1234#"); b.avanzar(6000); for (let i = 0; i < 3; i++) { escribe("9999#"); b.avanzar(1600); } b.avanzar(500); micro(b).reiniciar(); b.avanzar(900); b.mover("s1", true); b.avanzar(200); b.mover("s1", false); b.avanzar(900); },
+      ideas: [
+        "El teclado une una fila con una columna. El programa baja las filas de a una y mira qué columna baja también: así lee 16 teclas con 8 pines.",
+        "La EEPROM guarda la clave aunque se corte la luz. Cada celda aguanta unas 100 000 escrituras, y por eso update() escribe solo si el valor cambió.",
+        "Si el bloqueo viviera en una variable, bastaría reiniciar para saltárselo. Guardado en la EEPROM, la espera parte de nuevo al encender.",
+        "La comparación recorre siempre los cuatro dígitos. Si se detuviera en el primero malo, el tiempo de respuesta iría diciendo cuántos van bien.",
+        "Una puerta tiene que poder abrirse desde adentro sin clave y sin luz. Aquí el botón manda sobre todo; en una puerta real, además, el cerrojo lleva una manilla mecánica.",
+      ],
+      prueba: [
+        { t: "Abre con 1234, aprieta A y escribe una clave nueva terminada en #. Reinicia la placa y pruébala.", hace: (b) => { b.avanzar(700); const k = b.parte("k1"); [..."1234#"].forEach((c) => { k.c.tecla(k, b, c, true); b.avanzar(70); k.c.tecla(k, b, c, false); b.avanzar(70); }); } },
+        { t: "Cambia update() por write() y mira crecer el desgaste con cada encendido.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace(/EEPROM\.update/g, "EEPROM.write")); } },
       ],
     },
   ];
