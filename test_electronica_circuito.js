@@ -28,6 +28,10 @@ caso("RL y RLC", () => {
 caso("converge en cualquier salto", () => { // un transistor con un LED en el colector, de cualquier punto a cualquier otro
   const c = new Circuito(7); c.V(1, 0, 5); const a = c.R(1, 2, 26e3), l = c.R(2, 0, 1e3), r = c.R(1, 3, 150); c.D(3, 4, { ...ROJO, is: ROJO.is * 1e-10 }); const q = c.Q(4, 2, 0); c.R(5, 6, 1); let malos = 0; const v = [80, 600, 2e3, 3.4e3, 3.8e3, 4.2e3, 5e3, 9e3, 3e4, 1e6]; [1e3, 11e3, 26e3, 5e4].forEach((ra) => v.forEach((x) => v.forEach((y) => { a.ohm = ra; l.ohm = x; c.resolver(); l.ohm = y; c.resolver(); if (!c.converge || Math.abs(q.ic + q.ib - q.ib - r.i) > 1e-6) malos++; }))); assert.strictEqual(malos, 0, `${malos} sin converger`);
 });
+caso("la memoria de estados da lo mismo que resolver", () => {
+  const arma = () => { const c = new Circuito(12); c.V(1, 0, 5); const l = []; for (let i = 0; i < 5; i++) { l.push(c.S(1, 2 + i, false, 25)); c.R(2 + i, 7 + i, 220 + 40 * i); c.D(7 + i, 0, ROJO); } return [c, l]; }, [a, sa] = arma(), [b, sb] = arma(); let k = 7;
+  for (let i = 0; i < 400; i++) { k = (k * 16807) % 2147483647; const j = k % 5, on = k % 3 > 0; sa[j].on = sb[j].on = on; if (i === 200) a.lineales[2].ohm = b.lineales[2].ohm = 1000; a.estatico(); b.resolver(); for (let n = 1; n < 12; n++) assert(Math.abs(a.x[n] - b.x[n]) < 1e-6, `nodo ${n} en ${i}`); if (i % 50 === 0) assert(Math.abs(a.impedancia(3) / b.impedancia(3) - 1) < 1e-3); } assert(a.memoria.size <= 32);
+});
 caso("nodo al aire", () => { const c = new Circuito(4); c.V(1, 0, 5); c.R(1, 2, 10e3); c.S(3, 0); c.resolver(); assert(c.impedancia(2) < 2e4); assert(c.impedancia(3) > 1e8); });
 caso("velocidad", () => { const c = new Circuito(30); c.V(1, 0, 5); for (let i = 2; i < 30; i += 2) { c.R(1, i, 220); if (i + 1 < 30) { c.D(i, i + 1, ROJO); c.S(i + 1, 0, true); } } const t = process.hrtime.bigint(); for (let i = 0; i < 1000; i++) { c.elementos[3].on = i % 2 === 0; c.resolver(); } const ms = Number(process.hrtime.bigint() - t) / 1e6; assert(ms < 1500, `${ms} ms`); console.log(`  1000 soluciones de 30 nodos: ${ms.toFixed(0)} ms`); });
 console.log(`Motor de circuitos: ${n} casos correctos.`);

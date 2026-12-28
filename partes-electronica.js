@@ -64,7 +64,7 @@ const PartesElectronica = (() => {
   function poner(q, nivel) { if (q.nivel === nivel) return false; q.nivel = nivel; q.sube.on = nivel === 1; q.baja.on = nivel === 0; return true; }
   // Lee una entrada respecto de su tierra. Al aire, la lectura baila.
   function leer(b, nodo, gnd, vcc) {
-    const { C } = b, v = C.x[nodo] - C.x[gnd], flota = C.impedancia(nodo) > 3e6; if (flota) b.aire = true; if (flota) return { v, flota, nivel: Math.sin(b.t * 377 + nodo * 1.7) + Math.sin(b.t * 91) > 0.4 ? 1 : 0 };
+    const { C } = b, v = C.x[nodo] - C.x[gnd], flota = b.alAire(nodo); if (flota) b.aire = true; if (flota) return { v, flota, nivel: Math.sin(b.t * 377 + nodo * 1.7) + Math.sin(b.t * 91) > 0.4 ? 1 : 0 };
     return { v, flota, nivel: v > (C.x[vcc] - C.x[gnd]) / 2 ? 1 : 0 };
   }
 

@@ -81,7 +81,7 @@ const BancoElectronica = (() => {
     cambio() { this.pendiente = true; }
 
     armar() {
-      this.sucio = false; this.pendiente = true; const nodos = new Map(), partes = this.puestas, uso = (p) => (pata) => { const r = this.red(this.dePata(p, pata)); if (!nodos.has(r)) nodos.set(r, nodos.size + 1); return nodos.get(r); };
+      this.sucio = false; this.pendiente = true; this.sello = -1; const nodos = new Map(), partes = this.puestas, uso = (p) => (pata) => { const r = this.red(this.dePata(p, pata)); if (!nodos.has(r)) nodos.set(r, nodos.size + 1); return nodos.get(r); };
       // El nodo 0 es la referencia del motor; cada circuito separado se le une después en un solo punto
       const cuantas = new Map(); partes.forEach((p) => { const mias = new Set(); p.c.patas.forEach((k) => mias.add(this.red(this.dePata(p, k)))); mias.forEach((r) => cuantas.set(r, (cuantas.get(r) || 0) + 1)); });
       // Una placa tiene muchos pines: solo gastan nodo los que llegan a otra parte
@@ -96,7 +96,7 @@ const BancoElectronica = (() => {
     /* Tiempo */
 
     // Resuelve hasta que las partes lógicas dejan de cambiar
-    estabilizar() { let k = 0; do { this.pendiente = false; this.C.resolver(); k++; } while ((this.evaluar() || this.pendiente) && k < 60); this.pendiente = false; }
+    estabilizar() { let k = 0; const fijo = !this.C.reactivos.length; do { this.pendiente = false; if (fijo) this.C.estatico(); else this.C.resolver(); k++; } while ((this.evaluar() || this.pendiente) && k < 60); this.pendiente = false; }
     evaluar() { let cambio = false; for (const p of this.logicas) if (p.c.evaluar(p, this)) cambio = true; return cambio; }
     // Con placas, el programa y el circuito avanzan por turnos cortos
     hasta(fin) {

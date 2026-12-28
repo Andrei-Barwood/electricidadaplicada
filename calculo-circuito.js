@@ -130,9 +130,21 @@ const CalculoCircuito = (() => {
       for (let i = n - 1; i > 0; i--) { let s = y[i]; for (let j = i + 1; j < n; j++) s -= G[i * n + j] * y[j]; y[i] = s / (G[i * n + i] || 1e-30); }
     }
 
+    // Sin condensadores ni bobinas, el mismo juego de interruptores y valores da siempre la misma solución. Un display multiplexado
+    // o un PWM vuelven miles de veces a los mismos estados: se guardan y no se resuelven de nuevo
+    clave() {
+      let s = "", i = 0, cambio = false; const v = this.valores || (this.valores = []);
+      for (const e of this.lineales) { if (e.on !== undefined) s += e.on ? "1" : "0"; const q = e.ohm !== undefined ? e.ohm : e.volt !== undefined ? e.volt : e.amp !== undefined ? e.amp : e.ron; if (v[i] !== q) { v[i] = q; cambio = true; } i++; if (e.rs !== undefined) { if (v[i] !== e.rs) { v[i] = e.rs; cambio = true; } i++; } }
+      if (cambio || !this.memoria || this.memoria.size > 600) this.memoria = new Map(); return s;
+    }
+    estatico() {
+      if (this.n !== this.tamano) { this.dimensionar(); this.memoria = null; } const k = this.clave(), x = this.memoria.get(k); if (!x) { this.resolver(); if (this.converge) this.memoria.set(k, this.x.slice()); return; }
+      this.x.set(x); this.dt = Infinity; this.solves++; this.atrasada = true; for (const e of this.elementos) { e.v = x[e.a] - x[e.b]; e.clase.medir(e, Infinity, this); }
+    }
+
     // Resuelve el circuito para un paso dt. Con Infinity, los condensadores quedan abiertos y las bobinas son su resistencia.
     resolver(dt = Infinity) {
-      if (this.n !== this.tamano) this.dimensionar(); const { n, x, y, G, G0, z, z0 } = this; this.dt = dt; this.solves++;
+      if (this.n !== this.tamano) this.dimensionar(); const { n, x, y, G, G0, z, z0 } = this; this.dt = dt; this.solves++; this.atrasada = false;
       G.fill(0); z.fill(0); for (let i = 1; i < n; i++) G[i * n + i] = GMIN; for (const e of this.lineales) e.clase.sellar(this, e, dt);
       const hay = this.noLineales.length; if (hay) { G0.set(G); z0.set(z); }
       this.converge = !hay;
@@ -166,7 +178,7 @@ const CalculoCircuito = (() => {
     }
 
     // Resistencia vista desde un nodo hacia la referencia: distingue una entrada definida de una al aire
-    impedancia(nodo) { if (!nodo) return 0; this.aux.fill(0); this.aux[nodo] = 1; this.despejar(this.aux, this.y); return this.y[nodo]; }
+    impedancia(nodo) { if (!nodo) return 0; if (this.atrasada) { const s = this.solves; this.resolver(); this.solves = s; } this.aux.fill(0); this.aux[nodo] = 1; this.despejar(this.aux, this.y); return this.y[nodo]; }
   }
   Circuito.TOLERANCIA = 2e-3; Circuito.MINIMO = 1e-7;
 
