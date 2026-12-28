@@ -55,7 +55,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 32. Motor DC con MOSFET | Mandar una carga inductiva. |
 | [x] | 33. Inversión de giro con puente H | Cambiar el sentido de un motor. |
 | [ ] | 34. Motor paso a paso | Posicionar sin sensor. |
-| [ ] | 35. Relé con carga de 12 V | Separar mando y potencia. |
+| [x] | 35. Relé con carga de 12 V | Separar mando y potencia. |
 | [ ] | 36. Riego automático | Cerrar un lazo con tiempos lentos. |
 | [ ] | 37. Ventilador según temperatura | Configurar un temporizador a mano. |
 | [ ] | 38. Encoder rotatorio | Leer cuadratura por interrupciones. |
@@ -2404,3 +2404,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 31 | Servo con velocidad real, picos de corriente, tierra común y tope mecánico | Nada |
 | 32 | Motor con inercia y fuerza contraelectromotriz, picos inductivos y MOSFET a medio abrir | Nada |
 | 33 | TB6612 y L298N con sus pérdidas, freno, rueda libre y rampa | Nada |
+| 35 | Relé con optoacoplador, golpe al encender y circuitos aislados | El clic del relé no suena todavía |

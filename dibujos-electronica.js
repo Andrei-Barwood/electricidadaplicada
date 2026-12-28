@@ -97,6 +97,14 @@ const DibujosElectronica = (() => {
       return `<g transform="translate(${q.x} ${q.y})">${caja(0, 0, w, h, 0.4, l ? "#a3271f" : "#1d2c5e", 'stroke="#0d1430" stroke-width=".12"')}${p.c.patas.map((t, i) => { const [x, y] = bornes[i]; return circulo(x, y, 0.3, "#c9a227") + `<text x="${x < 7 ? x + 0.6 : x - 0.6}" y="${y}" font-size=".78" fill="#fff" text-anchor="${x < 7 ? "start" : "end"}" dominant-baseline="central">${t}</text>`; }).join("")}
         <g transform="translate(7 6.6)">${linea(-1.7, -2.5, 1.7, -2.5, "#ED4329", 0.16)}${linea(-1.7, 2.5, 1.7, 2.5, "#ADBAD1", 0.16)}${sw(-1.7, -1.7, 0)}${sw(1.7, -1.7, 1)}${sw(-1.7, 1.7, 2)}${sw(1.7, 1.7, 3)}${linea(-1.7, -0.9, -1.7, 0.9, CLARA, 0.14)}${linea(1.7, -0.9, 1.7, 0.9, CLARA, 0.14)}${linea(-1.7, 0, 1.7, 0, CLARA, 0.14)}${circulo(0, 0, 0.85, "#3672d4", 'stroke="#fff" stroke-width=".1"')}${texto("M", 0, 0.03, 0.9, "#fff")}${m === "adelante" ? texto("→", 0, -1.4, 1.3, "#4dff6a") : m === "atras" ? texto("←", 0, -1.4, 1.3, "#4dff6a") : m === "freno" ? texto("freno", 0, 1.5, 0.75, "#ffcf2e") : ""}</g>${texto(l ? "L298N" : "TB6612", 7, 11.6, 1, "#fff")}${danada(p, 7, 6.6)}</g>`;
     },
+    pasos(p, q) {
+      const { w, h, bornes } = p.mesa, b = p.s.bits || 0, a = ((p.s.vueltas || 0) * 360) % 360, r = ((p.s.pos || 0) / 8) * 360; return `<g transform="translate(${q.x} ${q.y})">${caja(0, 0, 9.5, h, 0.4, "#1f7a48", 'stroke="#14532f" stroke-width=".12"')}${p.c.patas.map((t, i) => circulo(bornes[i][0], bornes[i][1], 0.32, "#c9a227") + `<text x="1.7" y="${bornes[i][1]}" font-size=".8" fill="#fff" dominant-baseline="central">${t === "-" ? "−" : t}</text>`).join("")}${caja(4.4, 5, 4, 2, 0.15, "#23242b")}${[0, 1, 2, 3].map((k) => circulo(4.8 + k * 1.1, 2.6, 0.42, (b >> k) & 1 ? "#ff5a3c" : "#4a2620") + texto(String.fromCharCode(65 + k), 4.8 + k * 1.1, 3.7, 0.7, "#fff")).join("")}
+        ${circulo(17, h / 2, 5.7, "#b9c0cc", 'stroke="#7d8594" stroke-width=".18"')}${circulo(17, h / 2, 4.6, "#dfe4ec")}${[0, 1, 2, 3].map((k) => { const t = (k * Math.PI) / 2 - Math.PI / 2; return `<g transform="translate(${r2(17 + Math.cos(t) * 3.6)} ${r2(h / 2 + Math.sin(t) * 3.6)}) rotate(${k * 90})">${caja(-0.9, -0.45, 1.8, 0.9, 0.15, (b >> k) & 1 ? "#ff5a3c" : "#8a92a1")}</g>`; }).join("")}
+        <g transform="translate(17 ${h / 2}) rotate(${r2(r)})">${caja(-0.32, -2.5, 0.64, 2.5, 0.2, "#ED4329")}${caja(-0.32, 0, 0.64, 2.5, 0.2, "#5A64BF")}</g><g transform="translate(17 ${h / 2}) rotate(${r2(a)})"><path d="M0 -5.6L-.6 -4.5H.6Z" fill="#23232e"/></g>${circulo(17, h / 2, 0.6, "#c9a227")}</g>`;
+    },
+    rele(p, q) { const { w, h, bornes } = p.mesa, d = p.s.dentro; return `<g transform="translate(${q.x} ${q.y})">${caja(0, 0, w, h, 0.4, "#1d2c5e", 'stroke="#0d1430" stroke-width=".12"')}${caja(5, 1, 7.6, 7, 0.3, "#2f6fd4", 'stroke="#1f4a94" stroke-width=".12"')}${caja(15.4, 0.8, 2.6, 7.6, 0.2, "#3E9B4F")}${p.c.patas.map((t, i) => { const [x, y] = bornes[i]; return circulo(x, y, 0.36, "#c9a227") + `<text x="${i < 3 ? 1.7 : 14.9}" y="${y}" font-size=".85" fill="#fff" text-anchor="${i < 3 ? "start" : "end"}" dominant-baseline="central">${t}</text>`; }).join("")}${circulo(4, 8, 0.4, p.b && p.b.on ? "#ff5a3c" : "#4a2620")}
+        ${circulo(7, 4.5, 0.3, CLARA)}${linea(7, 4.5, 10.6, d ? 6.3 : 2.7, CLARA, 0.3)}${circulo(10.8, 2.5, 0.3, d ? "#ADBAD1" : "#4dff6a")}${circulo(10.8, 6.5, 0.3, d ? "#4dff6a" : "#ADBAD1")}</g>`; },
+    lampara(p, q) { const l = p.c.luz(p); return `<g transform="translate(${q.x} ${q.y})">${l ? `<circle cx="5.6" cy="4.5" r="${r2(3 + l * 3)}" fill="#ffcf2e" opacity="${r2(l * 0.4)}"/>` : ""}${linea(1, 3, 3, 3.9, "#ED4329", 0.35)}${linea(1, 6, 3, 5.1, "#23232e", 0.35)}${circulo(5.6, 4.5, 3, l ? `rgb(255,${Math.round(190 + 50 * l)},${Math.round(90 + 110 * l)})` : "#d5dbe6", 'stroke="#7d8594" stroke-width=".15"')}<path d="M4.4 5.2L5 3.7 5.6 5.2 6.2 3.7 6.8 5.2" fill="none" stroke="${l > 0.05 ? "#fff6d8" : "#5c4a3a"}" stroke-width=".22"/>${[3, 6].map((y, i) => circulo(1, y, 0.35, "#c9a227") + texto(i + 1, 1, y - 0.75, 0.8, CLARA)).join("")}</g>`; },
   };
 
   const ESTADO = {
@@ -123,6 +131,9 @@ const DibujosElectronica = (() => {
     servo: (p) => Math.round(p.s.ang ?? 90),
     motor: (p) => (Math.abs(p.s.rpm || 0) > 400 ? "r" : Math.round((p.s.giro || 0) * 8)),
     puente: (p) => `${p.s.modo}|${p.o.modelo}`,
+    pasos: (p) => `${p.s.bits}|${Math.round((p.s.pos || 0) * 2)}`,
+    rele: (p) => `${p.s.dentro}|${p.b && p.b.on}`,
+    lampara: (p) => Math.round(p.c.luz(p) * 20),
   };
   // Defs compartidos: el resplandor de cada color
   const DEFS = Object.entries(LEDS).map(([n, [, , c]]) => `<radialGradient id="halo-${n}"><stop offset="0" stop-color="${c}" stop-opacity=".85"/><stop offset=".45" stop-color="${c}" stop-opacity=".32"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join("");

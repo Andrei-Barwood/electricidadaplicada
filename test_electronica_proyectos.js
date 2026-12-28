@@ -172,6 +172,14 @@ const PROPIAS = {
     const detiene = (cuerpo) => { const q = armado(p); q.parte("u1").micro.cargar(`void setup() { pinMode(8, OUTPUT); pinMode(7, OUTPUT); pinMode(9, OUTPUT); digitalWrite(9, HIGH); digitalWrite(8, HIGH); delay(900); ${cuerpo} }\nvoid loop() {}`); q.avanzar(905); let k = 0; while (r(q) > 1000 && k < 4000) { q.avanzar(5); k += 5; } return k; }; const fr = detiene("digitalWrite(7, HIGH);"), li = detiene("digitalWrite(8, LOW);"); assert(fr * 3 < li, `freno ${fr} ms, libre ${li} ms`);
     b = experimento(p, 0, 100); toca(b, "s1", 1300); b.tope = 0; b.mover("s2", true); let pico = 0; for (let i = 0; i < 100; i++) { b.avanzar(1); pico = Math.max(pico, Math.abs(b.parte("m1").m.i)); } assert(pico > 2, `inversión de golpe: ${pico} A`); b = experimento(p, 1, 1700); entre(r(b), 5000, 7600, "con L298N"); b = experimento(p, 2, 300); dice(b, /en espera/);
   },
+  34(p) {
+    const s = (b) => b.parte("m1").s; let b = armado(p); b.mover("p1", 1); b.avanzar(56000); const v = b.parte("u1").micro.ver("vueltas"); assert(v >= 10, `${v} vueltas`); entre((s(b).vueltas - 10) * 360 - (v - 10) * 360, -3, 200, "diez vueltas"); b = armado(p); b.parte("u1").micro.cargar(p.inicio); b.mover("p1", 1); b.avanzar(17000); entre(b.error, 1.7, 1.9, "con 2048 se pasa 1,8° por vuelta"); assert(!b.completo);
+    b = experimento(p, 0, 5000); assert(Math.abs(s(b).vueltas) < 0.05, "orden equivocado"); b = experimento(p, 1, 6000); assert(Math.abs(s(b).vueltas) < b.t * 25 / 60 * 0.7, `pierde pasos: ${s(b).vueltas}`); b = experimento(p, 2, 70000); assert(s(b).temp > 45, `temperatura ${s(b).temp}`);
+  },
+  35(p) {
+    const l = (b) => b.parte("h1").c.luz(b.parte("h1")), k = (b) => b.parte("k1"); let b = armado(p); b.avanzar(600); assert.strictEqual(k(b).s.golpes || 0, 0, "sin golpes al partir"); b.mover("s1", true); b.avanzar(20); entre(k(b).m.i, 0.065, 0.075, "bobina"); assert(l(b) < 0.9); b.avanzar(400); entre(b.parte("h1").m.w, 5.5, 6.5, "potencia"); assert(b.v("f1.+", "u1.GND") === null, "aislados");
+    b = experimento(p, 0, 700); assert(b.kMal && !b.completo, "el golpe se detecta"); b = experimento(p, 1, 700); assert(l(b) > 0.8, "en NC enciende sin mando"); b.mover("s1", true); b.avanzar(300); assert(l(b) < 0.05);
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

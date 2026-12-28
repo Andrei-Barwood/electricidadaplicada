@@ -405,6 +405,28 @@ const PartesElectronica = (() => {
       porPata(p) { const s = (k) => p.x[k].baja.i - p.x[k].sube.i + p.x[k].da.i - p.x[k].db.i; return { VCC: p.i.i, VM: p.iv.i + p.x.AO1.sube.i + p.x.AO2.sube.i - p.x.AO1.da.i - p.x.AO2.da.i, AO1: s("AO1"), AO2: s("AO2"), GND: -p.i.i - p.iv.i - p.x.AO1.baja.i - p.x.AO2.baja.i + p.x.AO1.db.i + p.x.AO2.db.i }; },
       falla: (p) => p.s.modo === "espera" && p.i.v > 2.5 && p.iv.v > 4 && !p.l298 && { t: "El puente está en espera.", c: "Con STBY en bajo o sin conectar, el TB6612 suelta sus salidas. Llévalo a 5 V.", suave: true }, valores: () => ["modelo", ["TB6612", "L298N"], (v) => v], lecturas: (p) => [["Estado", { adelante: "adelante", atras: "atrás", freno: "freno", libre: "rueda libre", espera: "en espera" }[p.s.modo] || "—"], ["Corriente", amps(p.s.medio || 0)], ["Tensión que se pierde", volts(p.m.cae)], ["Temperatura", `${Math.round(p.s.temp)} °C`]],
     },
+    // 28BYJ-48 con su módulo ULN2003. La posición va en medios pasos del rotor; la caja reduce 63,68 a 1
+    pasos: {
+      nombre: () => "motor 28BYJ-48 con ULN2003", patas: ["IN1", "IN2", "IN3", "IN4", "-", "+"], mesa: { w: 24, h: 13, altura: 1.4, paso: 1, bornes: [[1, 2.5], [1, 4], [1, 5.5], [1, 7], [1, 9], [1, 10.5]] }, VUELTA: 64 * 63.68395, RAPIDO: 1120, PATRON: { 1: 0, 3: 1, 2: 2, 6: 3, 4: 4, 12: 5, 8: 6, 9: 7 },
+      armar(p, n, C) { p.ref = n["-"]; p.r = C.R(n["+"], n["-"], 5e3); [1, 2, 3, 4].forEach((k) => C.R(n[`IN${k}`], n["-"], 2700)); p.s.pos = p.s.pos || 0; },
+      evaluar(p, b) { const x = b.C.x, g = x[p.n["-"]]; let bits = 0; for (let k = 0; k < 4; k++) if (x[p.n[`IN${k + 1}`]] - g > 2) bits |= 1 << k; if (bits === p.s.bits) return false; p.s.bits = bits; const n = [0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4][bits], ohm = n ? 52 / n : 5e3; if (p.r.ohm !== ohm) { p.r.ohm = ohm; return true; } return false; },
+      // El rotor va hacia el equilibrio más cercano de las bobinas encendidas, a lo más con cierta rapidez. Si lo apuran, se salta
+      tras(p, dt, b) { const { s } = p, viva = p.r.v > 3.4, meta = viva ? this.PATRON[s.bits] : undefined; p.m = { i: p.r.i, v: p.r.v }; if (meta !== undefined) { const falta = ((((meta - s.pos) % 8) + 12) % 8) - 4; if (Math.abs(falta) < 3.99) s.pos += Math.sign(falta) * Math.min(Math.abs(falta), this.RAPIDO * dt); } s.vueltas = s.pos / this.VUELTA; s.temp = suave(s.temp || b.ambiente.temp, b.ambiente.temp + p.r.i * p.r.v * 42, dt, 25); },
+      porPata: (p) => ({ "+": p.r.i, "-": -p.r.i }), lecturas: (p) => [["Eje de salida", `${(p.s.vueltas || 0).toLocaleString("es-CL", { maximumFractionDigits: 3 })} vueltas`], ["Bobinas", [0, 1, 2, 3].map((k) => ((p.s.bits >> k) & 1 ? "●" : "○")).join(" ")], ["Corriente", amps(p.m.i)], ["Temperatura", `${Math.round(p.s.temp || 20)} °C`]],
+    },
+    rele: {
+      nombre: () => "módulo de relé", patas: ["VCC", "GND", "IN", "NC", "COM", "NA"], textos: { NC: "normalmente cerrado", COM: "común", NA: "normalmente abierto" }, mesa: { w: 18, h: 9, altura: 1.4, bornes: [[1, 2.5], [1, 4.5], [1, 6.5], [17, 2], [17, 4.5], [17, 7]] },
+      armar(p, n, C) { p.ref = n.GND; const m = C.nodo(); p.led = C.D(n.VCC, m, { is: 1e-14, n: 1.6, rs: 10 }); C.R(m, n.IN, 1000); p.b = C.S(n.VCC, n.GND, false, 70); p.nc = C.S(n.COM, n.NC, true, 0.05); p.na = C.S(n.COM, n.NA, false, 0.05); this.contacto(p); }, contacto(p) { p.na.on = Boolean(p.s.dentro); p.nc.on = !p.s.dentro; },
+      // El optoacoplador enciende la bobina cuando IN baja; el contacto demora unos 7 ms en pasar de un lado al otro
+      evaluar(p, b) { const on = p.led.i > 0.0008 && p.b.v > 3.4; if (on === p.b.on) return false; p.b.on = on; const v = (p.s.orden = (p.s.orden || 0) + 1); b.en(b.t + 0.007, () => { if (p.s.orden !== v || p.s.dentro === on) return; p.s.dentro = on; p.s.golpes = (p.s.golpes || 0) + 1; if (p.na) { this.contacto(p); b.cambio(); } }); return true; },
+      tras(p) { p.m = { i: p.b.i, v: p.b.v }; }, porPata: (p) => ({ VCC: p.led.i + p.b.i, IN: -p.led.i, GND: -p.b.i, COM: p.na.i + p.nc.i, NA: -p.na.i, NC: -p.nc.i }), sonoro: true, suena: () => null,
+      lecturas: (p) => [["Contacto", p.s.dentro ? "COM con NA" : "COM con NC"], ["Bobina", p.b.on ? amps(p.b.i) : "sin corriente"], ["Mando", amps(p.led.i)]],
+    },
+    lampara: {
+      nombre: () => "lámpara de 12 V", patas: ["1", "2"], mesa: { w: 9, h: 9, altura: 1, bornes: [[1, 3], [1, 6]] },
+      armar(p, n, C) { p.e = C.R(n[1], n[2], p.s.ohm || 2.4); }, // el filamento frío resiste diez veces menos
+      tras(p, dt, b) { const w = p.e.v * p.e.i, { s } = p; s.calor = suave(s.calor || 0, Math.min(1.4, w / 6), dt, 0.06); const ohm = 2.4 + 21.6 * Math.min(1, Math.max(0, s.calor)) ** 0.5; p.m = { i: p.e.i, v: p.e.v, w }; if (Math.abs(ohm / p.e.ohm - 1) > 0.03) { s.ohm = p.e.ohm = ohm; b.cambio(); } }, luz: (p) => Math.max(0, Math.min(1, ((p.s.calor || 0) - 0.12) / 0.8)), lecturas: (p) => [["Potencia", cifra(p.m.w, "W", 2)], ["Corriente", amps(Math.abs(p.m.i))]],
+    },
   };
 
   // El de cuatro dígitos comparte los segmentos: cambia solo la forma y qué pata es cada cosa

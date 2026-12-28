@@ -76,7 +76,15 @@ const LibreriasArduino = (() => {
     return { attach(n, a, z) { q = m.pines[n]; if (a !== undefined) { min = a; max = z; } if (n === 9 || n === 10) m.avisar("La librería Servo ocupa el temporizador 1: analogWrite() deja de servir en los pines 9 y 10."); pone(); return 0; }, detach() { if (q) { m.ahora(); m.callar(q); m.poner(q, 0); } q = null; m.R.e = true; }, write(v) { us = v < 200 ? Math.trunc(min + ((max - min) * Math.max(0, Math.min(180, v))) / 180) : Math.max(min, Math.min(max, v)); pone(); }, writeMicroseconds(v) { us = v; pone(); }, read: () => Math.round(((us - min) * 180) / (max - min)), readMicroseconds: () => us, attached: () => Boolean(q) };
   }
 
+  /* ---------- Stepper: secuencia de cuatro pasos, como la librería del IDE ---------- */
+
+  function Stepper(m, vuelta, a, b, c, d) {
+    const pines = [a, b, c, d], { R } = m; let us = 1000, n = 0, antes = 0, listo = false; const SEC = [[1, 0, 1, 0], [0, 1, 1, 0], [0, 1, 0, 1], [1, 0, 0, 1]], prepara = () => { if (!listo) { pines.forEach((q) => m.H.pinMode(q, 1)); listo = true; } };
+    return { setSpeed(rpm) { us = 60e6 / vuelta / rpm; }, *step(k) { prepara(); let faltan = Math.abs(k); while (faltan > 0) { const falta = antes + us - R.t; if (falta > 0) { R.t += falta; if (R.t >= R.h) yield; } antes = R.t; n = (n + (k > 0 ? 1 : vuelta - 1)) % vuelta; SEC[n % 4].forEach((v, i) => m.H.digitalWrite(pines[i], v)); faltan--; R.e = true; } } };
+  }
+
   const LISTA = [
+    { cabecera: "Stepper.h", pasiva: true, clases: { Stepper: { ram: 28, metodos: { setSpeed: "void", step: "void*" } } }, hace: { Stepper } },
     { cabecera: "Servo.h", pasiva: true, ram: 51, clases: { Servo: { ram: 3, metodos: { attach: "byte", detach: "void", write: "void", writeMicroseconds: "void", read: "int", readMicroseconds: "int", attached: "bool" } } }, hace: { Servo } },
     { cabecera: "Adafruit_GFX.h", pasiva: true, ram: 0 },
     { cabecera: "Adafruit_SSD1306.h", necesita: ["Wire.h", "Adafruit_GFX.h"], pasiva: true, ram: 1024, constantes: { SSD1306_SWITCHCAPVCC: 2, SSD1306_EXTERNALVCC: 1, SSD1306_WHITE: 1, SSD1306_BLACK: 0, SSD1306_INVERSE: 2, WHITE: 1, BLACK: 0, INVERSE: 2 }, clases: { Adafruit_SSD1306: { ram: 52, imprime: true, metodos: { ...GFX, begin: "bool", clearDisplay: "void", display: "void", invertDisplay: "void", dim: "void", getPixel: "bool", setRotation: "void", ssd1306_command: "void" } } }, hace: { Adafruit_SSD1306: (m, w, h) => new Oled(m, w, h) } },

@@ -3,6 +3,32 @@ const ProyectosElectronica4 = (() => {
   "use strict";
   const { amps, volts, cifra } = typeof require === "function" ? require("./partes-electronica.js") : PartesElectronica, { entre, micro, coma, corre, vio, visto, sostiene, unidos, estable } = typeof require === "function" ? require("./ayudas-electronica.js") : AyudasElectronica;
 
+  const PASOS = (n) => `// Vueltas exactas con un motor paso a paso
+#include <Stepper.h>
+
+const int PERILLA = A0;
+const int VUELTA = ${n};                    // pasos de una vuelta del eje
+Stepper motor(VUELTA, 8, 10, 9, 11);       // orden: IN1, IN3, IN2, IN4
+int vueltas = 0;
+
+void soltar() {                            // quieto y suelto no se calienta
+  for (int pin = 8; pin <= 11; pin++) digitalWrite(pin, LOW);
+}
+
+void setup() {
+}
+
+void loop() {
+  int rpm = map(analogRead(PERILLA), 0, 1023, 4, 14);   // sobre 15 pierde pasos
+  motor.setSpeed(rpm);
+  motor.step(VUELTA);
+  vueltas++;
+  delay(100);
+  soltar();
+  delay(1000);
+}
+`;
+
   return [
     {
       n: 31, id: "servo", t: "Servo con potenciómetro", placa: 400,
@@ -156,6 +182,102 @@ void loop() {
         { t: "Pon PASO en 255: invierte de golpe. Mira la corriente máxima.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("PASO = 5", "PASO = 255")); } },
         { t: "Cambia el puente por un L298N. Pierde cerca de 2 V en sus transistores y el motor va más lento.", hace: (b) => { b.cambiarValor("h1", "modelo", "L298N"); b.mover("s1", true); } },
         { t: "Desconecta STBY. El puente queda en espera.", hace: (b) => { b.quitarCable(b.cables.find((w) => w.a === "h1.STBY")); } },
+      ],
+    },
+    {
+      n: 34, id: "paso-a-paso", t: "Motor paso a paso", placa: 400,
+      o: "Gira vueltas exactas sin ningún sensor, solo contando pasos.",
+      partes: [["u1", "uno", {}], ["f1", "fuente", { volt: 5, max: 1 }], ["m1", "pasos", {}], ["p1", "potenciometro", { ohm: 10e3, pos: 0.8, rotulo: "Velocidad" }]],
+      montaje: { p1: "c10" }, ritmos: [1, 5],
+      cables: [["u1.5V", "a14", "rojo"], ["u1.GND", "B-1", "negro"], ["a10", "B-8", "negro"], ["u1.A0", "a12", "naranjo"], ["f1.+", "m1.+", "rojo"], ["f1.-", "B-2", "negro"], ["m1.-", "B-3", "negro"], ["u1.8", "m1.IN1", "azul"], ["u1.9", "m1.IN2", "violeta"], ["u1.10", "m1.IN3", "amarillo"], ["u1.11", "m1.IN4", "naranjo"]],
+      inicio: PASOS(2048), sketch: PASOS(2038),
+      dato: (b) => { const s = b.parte("m1").s, v = micro(b).ver("vueltas") || 0; return `El programa lleva ${v} ${v === 1 ? "vuelta" : "vueltas"}. El eje, ${coma(s.vueltas || 0, 3)}`; },
+      mide(b) { const m = micro(b), s = b.parte("m1").s, v = m.ver("vueltas"); if (b.ejeT0 !== m.t0) { b.ejeT0 = m.t0; b.eje0 = s.vueltas || 0; b.vAntes = 0; } if (!corre(b)) return; if (v !== b.vAntes) { b.vAntes = v; b.vDesde = b.t; } if (v >= 1 && b.t - b.vDesde > 0.3 && b.t - b.vDesde < 0.9) { b.error = ((s.vueltas - b.eje0 - v) * 360) / v; if (Math.abs(s.vueltas - b.eje0) > 0.9 * v) vio(b, "gira"); if (v >= 2 && Math.abs(b.error) < 0.3) vio(b, "exacta"); if (b.parte("m1").m.i < 0.02) vio(b, "descansa"); } },
+      revision: [
+        { t: "El motor da vueltas completas, sin quedarse vibrando", ve: (b) => visto(b, "gira"), d: (b) => `${coma(b.parte("m1").s.vueltas || 0, 2)} vueltas` },
+        { t: "Cada vuelta termina donde empezó, con menos de 0,3° de error", ve: (b) => visto(b, "exacta"), d: (b) => (b.error !== undefined ? `${coma(b.error, 2)}° por vuelta` : "") },
+        { t: "En reposo no gasta corriente ni se calienta", ve: (b) => visto(b, "descansa"), d: (b) => (b.parte("m1").m ? amps(b.parte("m1").m.i) : "") },
+      ],
+      guion(b) { b.avanzar(16500); },
+      ideas: [
+        "El motor tiene cuatro bobinas. Al encenderlas en orden, el rotor salta de una a la siguiente. Contando los saltos se sabe dónde está, sin medir nada.",
+        "Los datos del fabricante dicen que la caja reduce 64 a 1, y saldrían 2048 pasos por vuelta. La relación verdadera es 63,68 a 1: son 2038. Con 2048 el eje se pasa 1,8° en cada vuelta.",
+        "La librería Stepper pide las bobinas en el orden IN1, IN3, IN2, IN4. En otro orden los saltos se contradicen, y el motor zumba sin girar.",
+        "Quieto y energizado gasta igual que en marcha, y todo se va en calor. Si nada lo empuja, conviene soltarlo.",
+      ],
+      prueba: [
+        { t: "Declara los pines en el orden natural: IN1, IN2, IN3, IN4. Vibra y no avanza.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("motor(VUELTA, 8, 10, 9, 11)", "motor(VUELTA, 8, 9, 10, 11)")); } },
+        { t: "Pídele 25 rpm. El rotor no alcanza a seguir las bobinas y pierde pasos.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("map(analogRead(PERILLA), 0, 1023, 4, 14)", "25")); } },
+        { t: "Quita la llamada a soltar() y mira cómo sube la temperatura en las pausas.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("  soltar();\n", "").replace("delay(1000)", "delay(60000)")); } },
+      ],
+    },
+    {
+      n: 35, id: "rele", t: "Relé con carga de 12 V", placa: 400,
+      o: "Manda una lámpara de 12 V desde la placa, sin que los dos circuitos se toquen.",
+      partes: [["u1", "uno", {}], ["f1", "fuente", { volt: 12, max: 6 }], ["k1", "rele", {}], ["h1", "lampara", {}], ["s1", "pulsador", { rotulo: "Lámpara", rebota: true }]],
+      montaje: { s1: "e14" },
+      cables: [["u1.5V", "k1.VCC", "rojo"], ["u1.GND", "B-1", "negro"], ["k1.GND", "B-2", "negro"], ["u1.7", "k1.IN", "amarillo"], ["f1.+", "k1.COM", "rojo"], ["k1.NA", "h1.1", "rojo"], ["h1.2", "f1.-", "negro"], ["u1.2", "a14", "blanco"], ["a16", "B-13", "negro"]],
+      inicio: `// Una lámpara con un botón. ¿Qué hace al encender la placa?
+const int RELE = 7, BOTON = 2;
+bool prendida = false;
+
+void setup() {
+  pinMode(RELE, OUTPUT);          // el pin parte en LOW... y LOW activa el módulo
+  pinMode(BOTON, INPUT_PULLUP);
+  delay(300);                     // como si aquí se prepararan otras cosas
+  digitalWrite(RELE, HIGH);       // apagado
+}
+
+void loop() {
+  if (digitalRead(BOTON) == LOW) {
+    prendida = !prendida;
+    digitalWrite(RELE, prendida ? LOW : HIGH);
+    delay(50);
+    while (digitalRead(BOTON) == LOW) delay(5);
+    delay(50);
+  }
+}
+`,
+      sketch: `// Una lámpara con un botón, sin golpe al encender la placa
+const int RELE = 7, BOTON = 2;
+bool prendida = false;
+
+void setup() {
+  digitalWrite(RELE, HIGH);       // primero el nivel que lo deja apagado...
+  pinMode(RELE, OUTPUT);          // ...y recién después lo vuelve salida
+  pinMode(BOTON, INPUT_PULLUP);
+  delay(300);
+}
+
+void loop() {
+  if (digitalRead(BOTON) == LOW) {
+    prendida = !prendida;
+    digitalWrite(RELE, prendida ? LOW : HIGH);   // el módulo se activa con LOW
+    delay(50);
+    while (digitalRead(BOTON) == LOW) delay(5);
+    delay(50);
+  }
+}
+`,
+      mide(b) { const m = micro(b), k = b.parte("k1").s, l = b.parte("h1"), luz = l.c.luz(l), on = m.ver("prendida"); if (b.kT0 !== m.t0) { b.kT0 = m.t0; b.k0 = k.golpes || 0; b.kMal = false; } if (!corre(b) || !b.parte("k1").m || b.parte("k1").b.v < 4) return; const edad = m.R.t - m.t0; if (edad < 4e5 && (k.golpes || 0) > b.k0) b.kMal = true; if (edad > 4e5 && !b.kMal) vio(b, "limpio"); if (on && luz > 0.8) vio(b, "prende"); if (visto(b, "prende") && !on && luz < 0.02) vio(b, "apaga"); },
+      revision: [
+        { t: "Un toque enciende la lámpara", ve: (b) => visto(b, "prende"), d: (b) => { const m = b.parte("h1").m; return m ? cifra(m.w, "W", 2) : ""; } },
+        { t: "Otro toque la apaga", ve: (b) => visto(b, "apaga") },
+        { t: "Al encender la placa, el relé no da ningún golpe", ve: (b) => visto(b, "limpio"), d: (b) => (b.kMal ? "Hubo un golpe" : "") },
+        { t: "La lámpara va en el contacto normalmente abierto", ok: (b) => b.nodo("k1.NA") !== undefined && [b.nodo("h1.1"), b.nodo("h1.2")].includes(b.nodo("k1.NA")) },
+        { t: "Los 12 V no se juntan con el circuito de la placa", ok: (b) => b.nodo("f1.-") !== undefined && b.nodo("f1.-") !== b.nodo("u1.GND") && b.nodo("f1.+") !== b.nodo("u1.5V") && b.v("f1.+", "u1.GND") === null },
+      ],
+      guion(b) { b.avanzar(700); [0, 1].forEach(() => { b.mover("s1", true); b.avanzar(120); b.mover("s1", false); b.avanzar(500); }); },
+      ideas: [
+        "Un relé es un interruptor movido por un electroimán. La bobina va en un circuito y el contacto en otro: entre ambos no hay ninguna conexión eléctrica.",
+        "La bobina pide 70 mA, más de lo que da un pin. El módulo trae un transistor que la mueve, un diodo que recibe su pico al cortar y un optoacoplador que separa la señal.",
+        "Muchos módulos se activan con nivel bajo. Un pin recién declarado como salida parte en LOW, y el relé da un golpe al encender. Si fuera un motor o un portón, sería peligroso.",
+        "El contacto normalmente abierto deja la carga apagada si falta el mando. Es la misma lógica del 13-14 de un contactor.",
+        "Aquí se conmutan 12 V. Para 220 V, el lado de los contactos va en caja, con su protección y aislación, y nunca en la protoboard.",
+      ],
+      prueba: [
+        { t: "Vuelve al primer programa y reinicia: la lámpara destella sola.", hace: (b) => { micro(b).cargar(b.inicial("u1")); } },
+        { t: "Pasa la lámpara al contacto NC. Funciona al revés: encendida sin mando.", hace: (b) => { b.quitarCable(b.cables.find((w) => w.a === "k1.NA")); return b.unir("k1.NC", "h1.1", "rojo"); } },
       ],
     },
   ];
