@@ -406,6 +406,58 @@ void loop() {
         { t: "Recorre hasta i <= N. El arreglo no tiene posición 8, y el programa se detiene con el aviso.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("for (int i = 0; i < N; i++) digitalWrite", "for (int i = 0; i <= N; i++) digitalWrite")); } },
       ],
     },
+    {
+      n: 17, id: "adc", t: "Lectura analógica y gráfico serial", placa: 400,
+      o: "Convierte una tensión en un número y míralo en el monitor y en el gráfico serial.",
+      partes: [["u1", "uno", {}], ["p1", "potenciometro", { ohm: 10e3, pos: 0.5, rotulo: "Perilla" }]],
+      montaje: { p1: "c10" }, sondas: ["p1.1", "p1.C"],
+      cables: [["u1.5V", "a14", "rojo"], ["u1.GND", "a10", "negro"], ["u1.A0", "a12", "naranjo"]],
+      sketch: `// Lee la perilla y suaviza la lectura con un promedio móvil
+const int PERILLA = A0;
+const int N = 16;            // muestras que se promedian
+int muestras[N];
+int lugar = 0;
+long suma = 0;
+float promedio = 0;
+
+void setup() {
+  Serial.begin(9600);
+}
+
+void loop() {
+  suma -= muestras[lugar];                 // sale la más vieja
+  muestras[lugar] = analogRead(PERILLA);   // entra la nueva
+  suma += muestras[lugar];
+  promedio = suma / (float)N;
+
+  Serial.print("cruda:");
+  Serial.print(muestras[lugar]);
+  Serial.print(" promedio:");
+  Serial.println(promedio);
+
+  lugar = (lugar + 1) % N;
+  delay(20);
+}
+`,
+      dato: (b) => { const v = b.v("p1.C", "p1.1"), q = micro(b).ver("promedio"); return v === null || !q ? "" : `En el cursor hay ${volts(v)}. La placa calcula ${volts((q * 5) / 1023)}`; },
+      revision: [
+        { t: "Llega texto legible al monitor, a la misma velocidad que el código", ok: (b) => /cruda:\d+ promedio:\d/.test(micro(b).monitor.texto) && micro(b).monitor.baud === 9600 },
+        { t: "La perilla recorre desde casi 0 hasta casi 1023", ve: (b) => { const q = micro(b).ver("promedio"); if (q < 8 && b.parte("p1").o.pos < 0.01 && micro(b).R.t - micro(b).t0 > 5e5) b.bajo = b.version; if (q > 1012) b.sube = b.version; return b.bajo === b.version && b.sube === b.version; }, d: (b) => `${coma(micro(b).ver("promedio") || 0)}` },
+        { t: "Lo que calcula la placa coincide con el multímetro", ok: (b) => { const v = b.v("p1.C", "p1.1"), q = micro(b).ver("promedio"); return v !== null && q > 0 && Math.abs((q * 5) / 1023 - v) < 0.012; }, d: (b) => { const v = b.v("p1.C", "p1.1"), q = micro(b).ver("promedio"); return v === null || !q ? "" : `difieren ${coma(Math.abs((q * 5) / 1023 - v) * 1000)} mV`; } },
+      ],
+      guion(b) { [0, 1, 0.5].forEach((v) => { b.mover("p1", v); b.avanzar(650); }); },
+      ideas: [
+        "El conversor parte los 5 V en 1024 escalones, de 0 a 1023. Cada uno vale 5 / 1024 ≈ 4,9 mV: más fino que eso no distingue.",
+        "La lectura siempre baila una o dos cuentas por el ruido. Al promediar las últimas 16, el valor queda quieto y sigue respondiendo rápido.",
+        "Serial.begin(9600) y el monitor tienen que ir a la misma velocidad. Si no, llegan símbolos sin sentido.",
+        "Cada línea con el formato nombre:valor se convierte en una serie del gráfico. Toca «Ver gráfico» y mueve la perilla.",
+      ],
+      prueba: [
+        { t: "Cambia la velocidad del monitor a 115200 y mira lo que llega.", hace: (b) => { const { monitor } = micro(b); monitor.baud = 115200; monitor.texto = ""; monitor.version++; } },
+        { t: "Compara map() con la cuenta en decimales. map() corta: llega a 5 solo en el tope.", hace: (b) => { micro(b).cargar("// map() trabaja con enteros y corta los decimales\nvoid setup() {\n  Serial.begin(9600);\n}\n\nvoid loop() {\n  int x = analogRead(A0);\n  Serial.print(\"map:\");\n  Serial.print(map(x, 0, 1023, 0, 5));\n  Serial.print(\" decimales:\");\n  Serial.println(x * 5.0 / 1023);\n  delay(50);\n}\n"); } },
+        { t: "Desconecta la tierra del potenciómetro. La lectura queda pegada en 1023.", hace: (b) => { b.quitarCable(b.cables.find((w) => w.a === "u1.GND")); } },
+      ],
+    },
   ];
 })();
 if (typeof module !== "undefined") module.exports = ProyectosElectronica2;

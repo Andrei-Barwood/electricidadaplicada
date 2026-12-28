@@ -35,7 +35,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 14. Atenuación de un LED por PWM | Variar la potencia con el ancho del pulso. |
 | [x] | 15. LED RGB con tres potenciómetros | Leer entradas analógicas y mezclar luz. |
 | [x] | 16. Luces secuenciales | Recorrer pines con arreglos y bucles. |
-| [ ] | 17. Lectura analógica y gráfico serial | Entender la conversión de 10 bits. |
+| [x] | 17. Lectura analógica y gráfico serial | Entender la conversión de 10 bits. |
 | [ ] | 18. Melodías con buzzer | Producir notas por frecuencia. |
 | [ ] | 19. Dado electrónico | Usar azar y agrupar salidas. |
 | [ ] | 20. Varias tareas con millis() | Dejar de usar delay(). |
@@ -2387,3 +2387,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 14 | PWM con flancos reales, frecuencia por pin y corrección gamma | Nada |
 | 15 | LED RGB de cátodo y ánodo común, con el color que resulta de sus tres corrientes | Nada |
 | 16 | Tres patrones con el mismo cableado y botón para repetir un grupo ya montado | Nada |
+| 17 | Conversor de 10 bits con ruido, monitor a velocidad equivocada y gráfico de varias series | Nada |

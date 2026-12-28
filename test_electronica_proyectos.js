@@ -93,6 +93,10 @@ const PROPIAS = {
     let b = experimento(p, 0, 2000); const l = b.fila.l.map((q) => q.bits); assert([24, 36, 66, 129].every((q) => l.includes(q)) && l.slice(1).every((q) => [24, 36, 66, 129].includes(q)), `desde el centro: ${l}`); b = experimento(p, 1, 3000); const c = b.fila.l.map((q) => q.bits).slice(2); assert(c.length > 25 && c.every((q, i) => !i || q === c[i - 1] + 1), `contador: ${c}`); b = experimento(p, 2, 500); assert(/posición 8/.test(b.parte("u1").micro.error.message));
     b = armado(p); b.parte("u1").micro.cargar("void setup() { for (int i = 2; i < 10; i++) { pinMode(i, OUTPUT); digitalWrite(i, HIGH); } }\nvoid loop() {}"); b.avanzar(400); entre(b.parte("u1").m.pines, 0.095, 0.115, "los ocho a la vez"); assert.strictEqual(b.fallas().length, 0);
   },
+  17(p) {
+    const m = (b) => b.parte("u1").micro; for (const pos of [0.1, 0.37, 0.8]) { const b = armado(p); b.mover("p1", pos); b.avanzar(800); entre((m(b).ver("promedio") * 5) / 1023 - b.v("p1.C", "p1.1"), -0.0098, 0.0098, `lectura con ${pos}, dos pasos`); } let b = armado(p); b.avanzar(1500); const c = [...m(b).monitor.texto.matchAll(/cruda:(\d+)/g)].map((q) => Number(q[1])).slice(20); entre(Math.max(...c) - Math.min(...c), 1, 4, "ruido de la lectura");
+    b = experimento(p, 0, 400); assert(!/cruda/.test(m(b).monitor.texto) && m(b).monitor.texto.length > 5, "velocidad distinta"); assert(!b.completo); b = experimento(p, 2, 1000); entre(m(b).ver("promedio"), 1020, 1023, "sin tierra"); b = experimento(p, 1, 300); assert(/map:2 decimales:2\.[45]/.test(m(b).monitor.texto), m(b).monitor.texto.slice(0, 60));
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */
