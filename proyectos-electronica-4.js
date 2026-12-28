@@ -10,6 +10,7 @@ const int PERILLA = A0;
 const int VUELTA = ${n};                    // pasos de una vuelta del eje
 Stepper motor(VUELTA, 8, 10, 9, 11);       // orden: IN1, IN3, IN2, IN4
 int vueltas = 0;
+int rpm = 0;
 
 void soltar() {                            // quieto y suelto no se calienta
   for (int pin = 8; pin <= 11; pin++) digitalWrite(pin, LOW);
@@ -19,7 +20,7 @@ void setup() {
 }
 
 void loop() {
-  int rpm = map(analogRead(PERILLA), 0, 1023, 4, 14);   // sobre 15 pierde pasos
+  rpm = map(analogRead(PERILLA), 0, 1023, 4, 14);       // sobre 15 pierde pasos
   motor.setSpeed(rpm);
   motor.step(VUELTA);
   vueltas++;
@@ -192,13 +193,14 @@ void loop() {
       cables: [["u1.5V", "a14", "rojo"], ["u1.GND", "B-1", "negro"], ["a10", "B-8", "negro"], ["u1.A0", "a12", "naranjo"], ["f1.+", "m1.+", "rojo"], ["f1.-", "B-2", "negro"], ["m1.-", "B-3", "negro"], ["u1.8", "m1.IN1", "azul"], ["u1.9", "m1.IN2", "violeta"], ["u1.10", "m1.IN3", "amarillo"], ["u1.11", "m1.IN4", "naranjo"]],
       inicio: PASOS(2048), sketch: PASOS(2038),
       dato: (b) => { const s = b.parte("m1").s, v = micro(b).ver("vueltas") || 0; return `El programa lleva ${v} ${v === 1 ? "vuelta" : "vueltas"}. El eje, ${coma(s.vueltas || 0, 3)}`; },
-      mide(b) { const m = micro(b), s = b.parte("m1").s, v = m.ver("vueltas"); if (b.ejeT0 !== m.t0) { b.ejeT0 = m.t0; b.eje0 = s.vueltas || 0; b.vAntes = 0; } if (!corre(b)) return; if (v !== b.vAntes) { b.vAntes = v; b.vDesde = b.t; } if (v >= 1 && b.t - b.vDesde > 0.3 && b.t - b.vDesde < 0.9) { b.error = ((s.vueltas - b.eje0 - v) * 360) / v; if (Math.abs(s.vueltas - b.eje0) > 0.9 * v) vio(b, "gira"); if (v >= 2 && Math.abs(b.error) < 0.3) vio(b, "exacta"); if (b.parte("m1").m.i < 0.02) vio(b, "descansa"); } },
+      mide(b) { const m = micro(b), s = b.parte("m1").s, v = m.ver("vueltas"); estable(b, "pos", b.parte("p1").o.pos); if (b.ejeT0 !== m.t0) { b.ejeT0 = m.t0; b.eje0 = s.vueltas || 0; b.vAntes = 0; } if (!corre(b)) return; if (v !== b.vAntes) { b.vAntes = v; b.vDesde = b.t; } if (v >= 1 && b.t - b.vDesde > 0.3 && b.t - b.vDesde < 0.9) { const pos = b.parte("p1").o.pos, r = m.ver("rpm"); if (pos > 0.7 && r > 10) vio(b, "rapida"); if (pos < 0.3 && r > 3 && r < 8 && estable(b, "pos", pos) > 6) vio(b, "lenta"); b.error = ((s.vueltas - b.eje0 - v) * 360) / v; if (Math.abs(s.vueltas - b.eje0) > 0.9 * v) vio(b, "gira"); if (v >= 2 && Math.abs(b.error) < 0.3) vio(b, "exacta"); if (b.parte("m1").m.i < 0.02) vio(b, "descansa"); } },
       revision: [
         { t: "El motor da vueltas completas, sin quedarse vibrando", ve: (b) => visto(b, "gira"), d: (b) => `${coma(b.parte("m1").s.vueltas || 0, 2)} vueltas` },
         { t: "Cada vuelta termina donde empezó, con menos de 0,3° de error", ve: (b) => visto(b, "exacta"), d: (b) => (b.error !== undefined ? `${coma(b.error, 2)}° por vuelta` : "") },
         { t: "En reposo no gasta corriente ni se calienta", ve: (b) => visto(b, "descansa"), d: (b) => (b.parte("m1").m ? amps(b.parte("m1").m.i) : "") },
+        { t: "La perilla regula la velocidad, de rápida a lenta", ve: (b) => visto(b, "rapida", "lenta"), d: (b) => (micro(b).ver("rpm") ? `${micro(b).ver("rpm")} rpm` : "") },
       ],
-      guion(b) { b.avanzar(16500); },
+      guion(b) { b.mover("p1", 0.9); b.avanzar(14000); b.mover("p1", 0.25); b.avanzar(16000); },
       ideas: [
         "El motor tiene cuatro bobinas. Al encenderlas en orden, el rotor salta de una a la siguiente. Contando los saltos se sabe dónde está, sin medir nada.",
         "Los datos del fabricante dicen que la caja reduce 64 a 1, y saldrían 2048 pasos por vuelta. La relación verdadera es 63,68 a 1: son 2038. Con 2048 el eje se pasa 1,8° en cada vuelta.",
