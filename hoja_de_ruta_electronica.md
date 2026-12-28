@@ -46,7 +46,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 24. Medidor de distancia | Medir por tiempo de vuelo. |
 | [x] | 25. Contador de 7 segmentos con 74HC595 | Ganar salidas con un registro de desplazamiento. |
 | [x] | 26. Display de 4 dígitos multiplexado | Mostrar varios dígitos con los mismos pines. |
-| [ ] | 27. Alarma de movimiento PIR | Combinar un sensor digital con estados. |
+| [x] | 27. Alarma de movimiento PIR | Combinar un sensor digital con estados. |
 | [ ] | 28. Humedad de suelo | Calibrar un sensor. |
 | [ ] | 29. Gráficos en OLED | Dibujar en una pantalla de puntos. |
 | [ ] | 30. Matriz LED 8x8 con texto | Manejar un integrado por SPI. |
@@ -2397,3 +2397,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 24 | Ultrasonido con tiempo de vuelo, objeto móvil y frente de onda en cámara lenta | Mover el objeto arrastrándolo sobre el dibujo; hoy se mueve con su perilla |
 | 25 | Registro de desplazamiento modelado por flancos, display y cámara lenta de los bits | Nada |
 | 26 | Barrido de dígitos con transistores, fantasmas medidos y cronómetro | Nada |
+| 27 | Sensor con minuto de estabilización, cono de detección y máquina de estados | Los ajustes de sensibilidad y tiempo del módulo quedaron fijos |

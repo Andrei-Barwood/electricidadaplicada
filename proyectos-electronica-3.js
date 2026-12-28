@@ -462,6 +462,95 @@ void loop() {
         { t: "Pon APAGAR en false. Cada dígito muestra por un instante los segmentos del anterior: son los fantasmas.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("APAGAR = true", "APAGAR = false")); } },
       ],
     },
+    {
+      n: 27, id: "pir", t: "Alarma de movimiento PIR", placa: 400,
+      o: "Arma una alarma que se activa sola, suena si alguien se mueve y se calla con un botón.",
+      partes: [["u1", "uno", {}], ["m1", "pieza", { x: -80, rotulo: "Persona" }], ["q1", "pir", {}], ["r1", "resistencia", { ohm: 100 }], ["z1", "buzzer", {}], ["d1", "led", { color: "rojo" }], ["r2", "resistencia", { ohm: 220 }], ["s1", "pulsador", { rotulo: "Botón", rebota: true }]],
+      montaje: { q1: "g9", r1: "c3 c7", z1: "d7 d11", d1: "d17 d18", r2: "a18 B-15", s1: "e24" }, ritmos: [1, 10],
+      cables: [["u1.GND", "B-1", "negro"], ["u1.5V", "f9", "rojo"], ["f11", "e14", "negro"], ["a14", "B-11", "negro"], ["u1.3", "f10", "amarillo"], ["u1.8", "a3", "naranjo"], ["a11", "B-9", "negro"], ["u1.7", "b17", "azul"], ["u1.2", "a24", "blanco"], ["a26", "B-21", "negro"]],
+      sketch: `// Alarma con sensor PIR, como máquina de estados
+const int SENSOR = 3, BUZZER = 8, LED = 7, BOTON = 2;
+
+enum Estado { DESARMADA, ARMANDO, ARMADA, ALARMA, SILENCIADA };
+Estado estado = DESARMADA;
+unsigned long desde = 0;
+
+bool estable = HIGH, anterior = HIGH;
+unsigned long cambio = 0;
+
+bool tocado() {                       // un solo aviso por toque
+  bool lectura = digitalRead(BOTON);
+  if (lectura != anterior) { anterior = lectura; cambio = millis(); }
+  if (lectura != estable && millis() - cambio > 30) {
+    estable = lectura;
+    return estable == LOW;
+  }
+  return false;
+}
+
+void pasarA(Estado nuevo) {
+  estado = nuevo;
+  desde = millis();
+  noTone(BUZZER);
+}
+
+void setup() {
+  pinMode(SENSOR, INPUT);
+  pinMode(LED, OUTPUT);
+  pinMode(BOTON, INPUT_PULLUP);
+}
+
+void loop() {
+  bool toque = tocado();
+  unsigned long lleva = millis() - desde;
+
+  switch (estado) {
+    case DESARMADA:
+      digitalWrite(LED, LOW);
+      if (toque) pasarA(ARMANDO);
+      break;
+    case ARMANDO:                     // 10 s para salir, y el sensor pide un minuto
+      digitalWrite(LED, (lleva / 500) % 2);
+      if (toque) pasarA(DESARMADA);
+      else if (lleva >= 10000 && millis() >= 62000) pasarA(ARMADA);
+      break;
+    case ARMADA:
+      digitalWrite(LED, HIGH);
+      if (toque) pasarA(DESARMADA);
+      else if (digitalRead(SENSOR) == HIGH) pasarA(ALARMA);
+      break;
+    case ALARMA:
+      digitalWrite(LED, (lleva / 100) % 2);
+      tone(BUZZER, (lleva / 250) % 2 ? 1200 : 800);
+      if (toque) pasarA(SILENCIADA);
+      break;
+    case SILENCIADA:                  // callada, pero recuerda que hubo alguien
+      digitalWrite(LED, (lleva / 1000) % 2);
+      if (toque) pasarA(DESARMADA);
+      break;
+  }
+}
+`,
+      dato: (b) => { const e = ["desarmada", "armando", "armada", "¡alarma!", "silenciada"][micro(b).ver("estado")], s = b.parte("q1").s.edad || 0; return e ? `Alarma: ${e}${s < 60 ? `. El sensor se estabiliza en ${Math.ceil(60 - s)} s` : ""}` : ""; },
+      mide(b) { const m = micro(b), e = m.ver("estado"), suena = b.parte("z1").s.f > 500, alto = b.v("u1.3", "u1.GND") > 3; if (e === 0 && alto && !suena && b.parte("q1").s.edad > 60) sostiene(b, "libre", true, 0.3); if (e === 2 && b.i("d1") > 0.005) vio(b, "armada"); if (visto(b, "armada") && e === 3) sostiene(b, "suena", suena, 0.3); if (visto(b, "suena") && e === 4 && !suena) sostiene(b, "calla", true, 0.3); if (e === 3 && !alto && b.estAntes === 2) vio(b, "falsa"); b.estAntes = e; },
+      revision: [
+        { t: "Desarmada, alguien se mueve y no suena", ve: (b) => visto(b, "libre") },
+        { t: "Con un toque se arma sola a los 10 s, con el LED fijo", ve: (b) => visto(b, "armada") },
+        { t: "Armada, el movimiento hace sonar la sirena", ve: (b) => visto(b, "suena") },
+        { t: "Otro toque la calla", ve: (b) => visto(b, "calla") },
+      ],
+      guion(b) { const toca = () => { b.mover("s1", true); b.avanzar(120); b.mover("s1", false); b.avanzar(200); }, camina = () => [-40, -20, 0, 20, 60].forEach((x) => { b.mover("m1", x); b.avanzar(200); }); b.avanzar(62500); camina(); b.avanzar(4500); toca(); b.avanzar(10500); camina(); b.avanzar(900); toca(); b.avanzar(500); },
+      ideas: [
+        "El PIR no ve personas: ve cambios de calor. Su lente reparte el campo en franjas, y quien se mueve pasa de una a otra. Si te quedas quieto, desapareces.",
+        "Al darle tensión necesita cerca de un minuto para acostumbrarse a la temperatura de la pieza. Mientras tanto da avisos falsos, así que el programa no la arma antes.",
+        "Su salida es de 3,3 V, y el Uno lee un 1 desde los 3 V. Funciona, pero con poco margen: un cable largo o un divisor lo harían fallar.",
+        "La máquina de estados decide qué hace el mismo botón en cada momento: armar, callar o desarmar.",
+      ],
+      prueba: [
+        { t: "Quita la espera de 62 segundos y arma apenas enciendes. Los avisos falsos del sensor la hacen sonar.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace(" && millis() >= 62000", "")); b.reponer("q1"); } },
+        { t: "Deja a la persona quieta dentro del cono. A los 3 segundos el sensor deja de verla.", hace: (b) => { b.mover("m1", 0); } },
+      ],
+    },
   ];
 })();
 if (typeof module !== "undefined") module.exports = ProyectosElectronica3;

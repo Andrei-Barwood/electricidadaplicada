@@ -137,6 +137,10 @@ const PROPIAS = {
     // La corriente de cada segmento, en su momento
     c = armado(p); c.parte("u1").micro.cargar("void setup() { for (int i = 2; i < 11; i++) { pinMode(i, OUTPUT); digitalWrite(i, i != 9); } }\nvoid loop() {}"); c.avanzar(300); const l = c.parte("x1").s.medios[0]; entre(l[0], 0.0075, 0.0095, "segmento a"); entre(c.parte("q1").m.v, 0, 0.35, "transistor saturado");
   },
+  27(p) {
+    const m = (b) => b.parte("u1").micro, toca = (b) => { b.mover("s1", true); b.avanzar(120); b.mover("s1", false); b.avanzar(150); }; let b = armado(p); b.avanzar(2000); toca(b); assert.strictEqual(m(b).ver("estado"), 1, "armando"); b.avanzar(30000); assert.strictEqual(m(b).ver("estado"), 1, "no se arma con el sensor frío"); b.avanzar(31000); assert.strictEqual(m(b).ver("estado"), 2, "armada"); b.avanzar(20000); assert.strictEqual(m(b).ver("estado"), 2, "sin movimiento no suena"); b.mover("m1", 10); b.avanzar(300); assert.strictEqual(m(b).ver("estado"), 3); entre(b.v("u1.3", "u1.GND"), 3.2, 3.35, "salida del PIR"); toca(b); assert.strictEqual(m(b).ver("estado"), 4); toca(b); assert.strictEqual(m(b).ver("estado"), 0);
+    b = experimento(p, 0, 500); toca(b); b.avanzar(24000); assert(m(b).ver("estado") === 3, "aviso falso"); b = armado(p); b.avanzar(61000); b.mover("m1", 5); b.avanzar(1000); assert(b.parte("q1").s.alto); b.avanzar(5000); assert(!b.parte("q1").s.alto, "quieta no la ve");
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

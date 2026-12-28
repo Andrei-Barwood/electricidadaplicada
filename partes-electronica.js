@@ -312,6 +312,29 @@ const PartesElectronica = (() => {
       ve(p, j = 0) { const l = (p.s.medios || [])[j]; if (!l) return 0; const tope = Math.max(...l); return tope < 3e-4 ? 0 : l.reduce((s, i, k) => s | (i > tope * 0.4 ? 1 << k : 0), 0); }, porPata(p) { const r = {}; p.d.forEach((l, j) => l.forEach((d, i) => { const q = this.MAPA[i], k = this.COMUN[j]; r[q] = (r[q] || 0) + d.i; r[k] = (r[k] || 0) - d.i; })); if (p.u) { r[3] = (r[3] || 0) + p.u.i; r[8] = -p.u.i; } return r; },
       lecturas: (p) => [["Corriente", amps(p.m.i)]],
     },
+    pir: {
+      nombre: () => "sensor PIR HC-SR501", patas: ["VCC", "OUT", "GND"], textos: { VCC: "alimentación", OUT: "salida", GND: "tierra" }, huella: F(0, 1, 2), marco: [5.6, 5], alto: 3, CALIENTA: 60, MANTIENE: 3, viva: (p) => Boolean(p.m && p.m.v > 4.4),
+      armar(p, n, C) { p.ref = n.GND; p.i = C.R(n.VCC, n.GND, 9e4); p.e = C.V(n.OUT, n.GND, 0, 900); p.e.on = false; },
+      // Ve cambios de calor, no presencia: quien se queda quieto desaparece. El primer minuto da avisos falsos
+      tras(p, dt, b) {
+        const s = p.s, viva = p.i.v > 4.4; p.m = { i: p.i.i, v: p.e.v }; if (!viva) { s.edad = 0; s.hasta = 0; if (p.e.on) { p.e.on = false; b.cambio(); } return; } s.edad = (s.edad || 0) + dt; const pieza = b.puestas.find((q) => q.tipo === "pieza"), x = pieza ? pieza.o.x : 999, mueve = pieza && Math.abs(x) <= 45 && pieza.s.quieto < 0.6; s.falso = s.edad < this.CALIENTA && [8, 21, 39].some((t) => s.edad > t && s.edad < t + 2);
+        if (mueve && s.edad > this.CALIENTA && b.t > (s.ciega || 0)) s.hasta = b.t + this.MANTIENE; const alto = s.falso || b.t < (s.hasta || 0), volt = alto ? 3.3 : 0; if (s.alto && !alto) s.ciega = b.t + 0.3; s.alto = alto; if (!p.e.on || p.e.volt !== volt) { p.e.on = true; p.e.volt = volt; b.cambio(); }
+      },
+      porPata: (p) => ({ VCC: p.i.i, OUT: p.e.i, GND: -p.i.i - p.e.i }), lecturas: (p) => [["Salida", volts(p.m.v)], ["Estado", (p.s.edad || 0) < 60 ? `estabilizándose, faltan ${Math.ceil(60 - (p.s.edad || 0))} s` : p.s.alto ? "ve movimiento" : "sin movimiento"]],
+    },
+    // Una pieza vista desde arriba, con el cono del sensor y una persona que se mueve con la perilla
+    pieza: {
+      nombre: () => "persona", patas: [], mesa: { w: 25, h: 13, altura: 0.6, bornes: [] }, armar() {}, tras(p, dt) { const s = p.s; p.m = { i: 0, v: 0 }; if (s.x === undefined) { s.x = p.o.x; s.quieto = 9; } if (s.x !== p.o.x) { s.x = p.o.x; s.quieto = 0; } else s.quieto += dt; }, lecturas: () => [],
+      mando: { tipo: "giro", clave: "x", min: -100, max: 100, paso: 1, dice: (v) => (Math.abs(v) <= 45 ? "dentro del cono" : v < 0 ? "a la izquierda" : "a la derecha") },
+    },
+    // Maceta con un sensor de humedad de suelo. El capacitivo entrega menos tensión mientras más agua hay
+    maceta: {
+      nombre: (o) => `sensor ${o.resistivo ? "resistivo" : "capacitivo"} de suelo`, patas: ["GND", "VCC", "AOUT"], textos: { AOUT: "salida analógica" }, mesa: { w: 14, h: 15, altura: 5, bornes: [[5.5, 1], [7, 1], [8.5, 1]] }, viva: (p) => Boolean(p.m && p.m.v > 3),
+      volt(p) { const h = p.o.hum / 100; return p.o.resistivo ? 4.6 - 3.4 * h * (1 - 0.7 * Math.min(1, (p.s.oxido || 0) / 60)) : 2.85 - 1.65 * h ** 0.92; },
+      armar(p, n, C) { p.ref = n.GND; p.i = C.R(n.VCC, n.GND, 1000); p.e = C.V(n.AOUT, n.GND, this.volt(p), 1500); p.e.on = false; }, ajustar(p) { p.e.volt = this.volt(p); }, evaluar(p) { const on = p.i.v > 3; if (on === p.e.on) return false; p.e.on = on; return true; },
+      tras(p, dt, b) { p.m = { i: p.i.i, v: p.i.v }; if (p.o.resistivo && p.i.v > 3) { p.s.oxido = (p.s.oxido || 0) + dt; if (b.t > (p.s.revisa || 0)) { p.s.revisa = b.t + 0.5; p.e.volt = this.volt(p); b.cambio(); } } }, porPata: (p) => ({ VCC: p.i.i, AOUT: p.e.i, GND: -p.i.i - p.e.i }),
+      mando: { tipo: "giro", clave: "hum", min: 0, max: 100, paso: 1, dice: (v) => (v < 3 ? "seca" : v > 97 ? "en agua" : `${v} % de humedad`) }, valores: () => ["resistivo", [false, true], (v) => (v ? "sensor resistivo" : "sensor capacitivo")], lecturas: (p) => [["Salida", volts(p.e.v)], ...(p.o.resistivo ? [["Corrosión", `${Math.round(Math.min(1, (p.s.oxido || 0) / 60) * 100)} %`]] : [])],
+    },
   };
 
   // El de cuatro dígitos comparte los segmentos: cambia solo la forma y qué pata es cada cosa
