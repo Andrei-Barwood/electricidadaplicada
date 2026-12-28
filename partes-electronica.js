@@ -117,6 +117,13 @@ const PartesElectronica = (() => {
       evaluar(p, b) { const v = p.a.v, q = leer(b, p.n.punta, p.n["-"], p.n["+"]); p.s.lee = v < 2 ? "" : q.flota ? "Z" : q.v > v * 0.6 ? "1" : q.v < v * 0.3 ? "0" : "?"; p.s.v = q.v; return false; },
       tras(p) { p.m = { i: p.a.i, v: p.r.v }; }, lecturas: (p) => [["Lectura", { 1: "1, nivel alto", 0: "0, nivel bajo", Z: "al aire, sin nivel definido", "?": "entre medio, no es un nivel válido" }[p.s.lee] || "sin alimentación"], ["Tensión", p.s.lee === "Z" ? "—" : volts(p.m.v)]],
     },
+    electrolitico: {
+      nombre: (o) => `condensador de ${cifra(o.f, "F")}`, patas: ["+", "-"], textos: { "+": "positivo, la pata larga", "-": "negativo, el lado de la franja" }, flexible: [1, 3], marco: [1.6, 1.9], alto: 2,
+      armar(p, n, C) { p.e = p.dano ? C.R(n["+"], n["-"], 1e7) : C.C(n["+"], n["-"], p.o.f, { v0: p.s.vc || 0, esr: 0.1, fuga: 1e-9 }); },
+      tras(p, dt, b) { p.m = { i: p.e.i, v: p.e.v }; if (p.dano) return; p.s.vc = p.e.vc; p.s.mal = p.e.v < -1 ? (p.s.mal || 0) + dt : 0; if (p.s.mal > 0.8) { p.dano = { t: "El condensador electrolítico se hinchó.", c: "Tiene polaridad: la pata larga va al positivo y la franja marca el negativo. Al revés se calienta, se abre y queda inservible." }; b.rearmar(); } },
+      valores: () => ["f", [10e-6, 22e-6, 47e-6, 100e-6, 220e-6, 470e-6, 1000e-6], (v) => cifra(v, "F")],
+      lecturas: (p) => [["Tensión", volts(p.m.v)], ["Corriente", amps(p.m.i)]],
+    },
   };
 
   return { CATALOGO, LEDS, OHMS, cifra, volts, amps, conArticulo, bandas, colorBanda, nombreBanda, suave, castigo, salida, poner, leer, curvaLed, F, DIP };

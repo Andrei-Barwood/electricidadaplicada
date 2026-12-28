@@ -22,7 +22,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 2. LEDs en serie y en paralelo | Ver cómo se reparten la tensión y la corriente. |
 | [x] | 3. Divisor de tensión con potenciómetro | Obtener una tensión intermedia y entender el efecto de carga. |
 | [x] | 4. Pulsador con pull-up y pull-down | Dejar una entrada lógica siempre definida. |
-| [ ] | 5. Carga y descarga RC | Ver la constante de tiempo τ = RC. |
+| [x] | 5. Carga y descarga RC | Ver la constante de tiempo τ = RC. |
 | [ ] | 6. Transistor NPN como interruptor | Distinguir corte, zona activa y saturación. |
 | [ ] | 7. Interruptor crepuscular | Mandar una carga con un sensor de luz, sin programa. |
 | [ ] | 8. 555 astable | Generar una oscilación y calcular su frecuencia. |
@@ -2372,3 +2372,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 2 | Ramas serie y paralelo; experimentos con botón «Hazlo» y partes extra | Nada |
 | 3 | Potenciómetro, graficador con tabla y panel de mandos | Nada |
 | 4 | Pulsador de cuatro patas y sonda lógica que distingue una entrada al aire | Nada |
+| 5 | Condensador con polaridad, osciloscopio y tiempo acelerado | Nada |

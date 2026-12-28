@@ -37,6 +37,10 @@ const PROPIAS = {
     b = experimento(p, 1); dice(b, /girado/); assert.strictEqual(b.parte("l1").s.lee, "1", "girado conduce siempre");
     b = armado(p); b.quitarParte("r1"); b.unir("a10", "A-9"); b.unir("b8", "b10"); b.avanzar(50); b.mover("s1", true); b.avanzar(500); dice(b, /cortocircuito/, "pulsador entre 5 V y tierra");
   },
+  5(p) {
+    let b = armado(p); b.mover("s1", true); b.avanzar(4700); entre(b.v("c1.+", "c1.-"), 3.13, 3.19, "a una τ"); let peor = 0; b = armado(p); b.mover("s1", true); for (let i = 0; i < 40; i++) { b.avanzar(500); peor = Math.max(peor, Math.abs(b.v("c1.+", "c1.-") - 5 * (1 - Math.exp(-b.t / 4.7)))); } entre(peor, 0, 0.05, "error contra la exponencial");
+    b = armado(p); b.cambiarValor("r1", "ohm", 22e3); b.mover("s1", true); b.avanzar(10340); entre(b.v("c1.+", "c1.-"), 3.1, 3.22, "con 22 kΩ"); b = experimento(p, 2); b.mover("s1", true); b.avanzar(9000); dice(b, /hinchó/); assert(b.ondas[0].length > 100, "el osciloscopio anota");
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

@@ -10,6 +10,13 @@ const ProyectosElectronica1 = (() => {
   const { amps, volts } = typeof require === "function" ? require("./partes-electronica.js") : PartesElectronica;
   const entre = (v, a, b) => v >= a && v <= b, tension = (b, id) => Math.abs(b.parte(id).m?.v || 0), leeSonda = (b, l) => ({ 0: "0", 1: "1", Z: "Al aire", "?": "Entre medio" }[b.parte(l).s.lee] || ""), salidaPot = (b) => b.v("p1.C", "p1.1"), encendidos = (b) => b.puestas.filter((p) => p.tipo === "led" && b.i(p.id) > 1e-3).length;
 
+  const tensionC = (b) => b.v("c1.+", "c1.-");
+  // Desde que se aprieta «Cargar», cuánto demora en completar el 63,2 % de lo que faltaba
+  function medirTau(b) {
+    const v = tensionC(b), on = b.parte("s1").o.apretado; if (v === null || !on) { b.carga = null; return b.tau || 0; } if (!b.carga) { b.carga = { t: b.t, v }; b.tau = 0; }
+    if (!b.tau && b.carga.v < 4.5 && v >= b.carga.v + 0.632 * (5 - b.carga.v)) b.tau = b.t - b.carga.t; return b.tau;
+  }
+
   return [
     {
       n: 1, id: "led-resistencia", t: "LED con resistencia limitadora", placa: 400,
@@ -110,6 +117,30 @@ const ProyectosElectronica1 = (() => {
         { t: "Saca la resistencia del pulsador A. Suelto, la sonda marca Z: la entrada queda al aire.", hace: (b) => { b.quitarParte("r1"); } },
         { t: "Gira el pulsador A en 90°. Queda cerrado siempre y la sonda no cambia más de 1.", hace: (b) => { b.limpiar(); return b.colocar("s1", "d5 r1") || b.colocar("r1", "c8 c12") || b.unir("f1.+", "A+1") || b.unir("f1.-", "A-1") || b.unir("A+4", "a5", "rojo") || b.unir("A-11", "a12", "negro") || b.unir("l1.punta", "a8", "amarillo") || b.unir("l1.+", "A+6") || b.unir("l1.-", "A-6"); } },
         { t: "Cambia las resistencias por 1 MΩ y por 1 kΩ. El nivel no cambia, pero sí la corriente al apretar: de 5 µA a 5 mA.", hace: (b) => { b.cambiarValor("r1", "ohm", 1e6); b.cambiarValor("r2", "ohm", 1000); } },
+      ],
+    },
+    {
+      n: 5, id: "rc", t: "Carga y descarga RC", placa: 400,
+      o: "Carga un condensador por una resistencia, descárgalo en un LED y mide su constante de tiempo.",
+      partes: [["f1", "fuente", { volt: 5 }], ["s1", "pulsador", { rotulo: "Cargar" }], ["r1", "resistencia", { ohm: 10e3 }], ["c1", "electrolitico", { f: 470e-6 }], ["s2", "pulsador", { rotulo: "Descargar" }], ["r2", "resistencia", { ohm: 1000 }], ["d1", "led", { color: "rojo" }]],
+      montaje: { s1: "e4", r1: "c6 c10", c1: "d10 d12", s2: "e15", r2: "c17 c21", d1: "d21 d23" }, sondas: ["c1.-", "c1.+"], ritmos: [1, 4],
+      cables: [["f1.+", "A+1", "rojo"], ["f1.-", "A-1", "negro"], ["A+3", "j4", "rojo"], ["A-10", "a12", "negro"], ["a10", "a15", "amarillo"], ["A-19", "a23", "negro"]],
+      revision: [
+        { t: "En una constante de tiempo se completa el 63 % de lo que falta", ve: (b) => entre(medirTau(b), 4.2, 5.2), d: (b) => (b.tau ? `${b.tau.toLocaleString("es-CL", { maximumFractionDigits: 1 })} s` : "") },
+        { t: "Tras 3 constantes de tiempo supera los 4,7 V", ve: (b) => tensionC(b) > 4.7, d: (b) => (tensionC(b) === null ? "" : volts(tensionC(b))) },
+        { t: "Al descargar, el LED enciende con unos 3 mA y se apaga de a poco", ve: (b) => { const i = b.i("d1"); if (i > 0.0024) b.pico = b.version; return b.pico === b.version && i < 0.0008 && i > 1e-5; }, d: (b) => amps(b.i("d1")) },
+      ],
+      guion(b) { b.mover("s1", true); b.avanzar(16000); b.mover("s1", false); b.avanzar(100); b.mover("s2", true); b.avanzar(2500); b.mover("s2", false); b.avanzar(50); },
+      onda: { titulo: "Osciloscopio: tensión del condensador", ventana: 20, rango: [0, 5.2], canales: [{ t: "Condensador", v: (b) => tensionC(b) }], marcas: [{ y: 3.16, t: "63 %, una τ" }, { y: 4.75, t: "95 %, tres τ" }] },
+      ideas: [
+        "Al principio el condensador está vacío y toda la tensión cae en la resistencia: la corriente es máxima. A medida que se llena, queda menos tensión para empujar y la carga va cada vez más lento.",
+        "La constante de tiempo es τ = R · C = 10 kΩ · 470 µF = 4,7 s. En una τ llega al 63 % (3,16 V), en tres al 95 % y en cinco al 99 %.",
+        "La descarga pasa por 1 kΩ y el LED. Es más rápida, y termina cerca de 1,7 V: con menos que eso el LED ya no conduce.",
+      ],
+      prueba: [
+        { t: "Cambia R1 por 22 kΩ. La constante de tiempo pasa a 10 s.", hace: (b) => b.cambiarValor("r1", "ohm", 22e3) },
+        { t: "Cambia el condensador por uno de 100 µF: carga en 1 s y el LED apenas alcanza a brillar.", hace: (b) => b.cambiarValor("c1", "f", 100e-6) },
+        { t: "Pon el condensador al revés y cárgalo. A los pocos segundos se hincha.", hace: (b) => b.colocar("c1", "d12 d10") },
       ],
     },
   ];

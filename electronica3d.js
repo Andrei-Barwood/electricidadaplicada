@@ -62,6 +62,9 @@ const Electronica3D = (() => {
     cajita(p, { k, q, plano }, color, alto = 3.6) {
       const { w, h } = p.c.mesa, cara = k.lamina(w, h, 0, 0, plano(p, { x: 0, y: 0 })), g = k.grupo(k.bloque(k.mat(color, 0, 0.55), w, alto, h, w / 2, alto / 2, h / 2), cara, p.c.mesa.bornes.map(([x, z]) => k.cilindro(k.M.oro, 0.32, 0.9, x, alto + 0.45, z))); cara.position.set(w / 2, alto + 0.02, h / 2); g.position.set(q.x, 0, q.y); let e = ""; return { grupo: g, vivo(r) { const n = D.ESTADO[r.tipo] ? String(D.ESTADO[r.tipo](r)) : ""; if (n !== e) { e = n; cara.userData.pintar(plano(r, { x: 0, y: 0 })); } } };
     },
+    electrolitico(p, { k, q: [a, b] }) {
+      const r = p.o.f > 9e-4 ? 1.9 : p.o.f > 1.5e-4 ? 1.6 : 1.15, h = r * 2.5, g = k.grupo(k.cilindro(k.mat(p.dano ? "#3a2c26" : "#26334f", 0, 0.4), r, h, 0, h / 2), k.cilindro(k.M.pata, r * 0.86, 0.06, 0, h + 0.02)), franja = k.malla(new THREE.CylinderGeometry(r * 1.01, r * 1.01, h * 0.94, 12, 1, true, Math.PI / 2 - 0.45, 0.9), k.mat("#d5dbe6", 0, 0.5, { side: THREE.DoubleSide }), 0, h / 2); g.add(franja); if (p.dano) g.add(k.esfera(k.M.quemado, r * 0.7, 0, h)); return { grupo: k.dosPatas(a, b, g, { alto: 0.35, dePie: true }) };
+    },
   };
 
   /* ---------- Escena ---------- */
