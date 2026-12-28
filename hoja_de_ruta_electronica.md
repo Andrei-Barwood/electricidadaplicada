@@ -45,7 +45,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 23. Luz nocturna con histéresis | Evitar que una salida oscile cerca del umbral. |
 | [x] | 24. Medidor de distancia | Medir por tiempo de vuelo. |
 | [x] | 25. Contador de 7 segmentos con 74HC595 | Ganar salidas con un registro de desplazamiento. |
-| [ ] | 26. Display de 4 dígitos multiplexado | Mostrar varios dígitos con los mismos pines. |
+| [x] | 26. Display de 4 dígitos multiplexado | Mostrar varios dígitos con los mismos pines. |
 | [ ] | 27. Alarma de movimiento PIR | Combinar un sensor digital con estados. |
 | [ ] | 28. Humedad de suelo | Calibrar un sensor. |
 | [ ] | 29. Gráficos en OLED | Dibujar en una pantalla de puntos. |
@@ -2396,3 +2396,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 23 | Umbral doble, luz que tiembla y realimentación entre el LED y la LDR | Nada |
 | 24 | Ultrasonido con tiempo de vuelo, objeto móvil y frente de onda en cámara lenta | Mover el objeto arrastrándolo sobre el dibujo; hoy se mueve con su perilla |
 | 25 | Registro de desplazamiento modelado por flancos, display y cámara lenta de los bits | Nada |
+| 26 | Barrido de dígitos con transistores, fantasmas medidos y cronómetro | Nada |

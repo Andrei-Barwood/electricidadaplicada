@@ -132,6 +132,11 @@ const PROPIAS = {
     // El modelo contra la tabla del integrado: 200 bytes al azar
     b = armado(p); b.parte("u1").micro.cargar("byte v = 7;\nvoid setup() { pinMode(4, OUTPUT); pinMode(5, OUTPUT); pinMode(6, OUTPUT); }\nvoid loop() { v = v * 13 + 5; digitalWrite(6, LOW); shiftOut(4, 5, MSBFIRST, v); digitalWrite(6, HIGH); delay(2); }"); let v = 7; for (let i = 0; i < 200; i++) { b.avanzar(1); const w = b.parte("u1").micro.ver("v"); if (w !== v && b.parte("u2").s.sal === b.parte("u2").s.reg) { v = w; assert.strictEqual(b.parte("u2").s.sal, w, "registro"); } }
   },
+  26(p) {
+    const b = armado(p), m = b.parte("u1").micro; b.avanzar(400); m.saltoMs += 598e3; b.avanzar(700); entre(m.ver("decimas") - Math.floor(m.H.millis() / 100), -1, 0, "a los diez minutos no se atrasa"); let c = experimento(p, 0, 600); assert(!c.completo && c.senales.digito.periodo > 0.2, "barrido visible"); c = experimento(p, 1, 2600); assert(c.fantasma > 1e-5, `fantasmas ${c.fantasma}`); assert(!c.completo);
+    // La corriente de cada segmento, en su momento
+    c = armado(p); c.parte("u1").micro.cargar("void setup() { for (int i = 2; i < 11; i++) { pinMode(i, OUTPUT); digitalWrite(i, i != 9); } }\nvoid loop() {}"); c.avanzar(300); const l = c.parte("x1").s.medios[0]; entre(l[0], 0.0075, 0.0095, "segmento a"); entre(c.parte("q1").m.v, 0, 0.35, "transistor saturado");
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

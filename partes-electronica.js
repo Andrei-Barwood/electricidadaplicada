@@ -314,6 +314,9 @@ const PartesElectronica = (() => {
     },
   };
 
+  // El de cuatro dígitos comparte los segmentos: cambia solo la forma y qué pata es cada cosa
+  CATALOGO.seg7x4 = { ...CATALOGO.seg7, nombre: () => "display de 4 dígitos", patas: Array.from({ length: 12 }, (_, i) => String(i + 1)), textos: { 12: "dígito 1", 9: "dígito 2", 8: "dígito 3", 6: "dígito 4" }, huella: Array.from({ length: 12 }, (_, i) => (i < 6 ? [i, 0] : [11 - i, -6])), marco: [7.6, 0.8], MAPA: [11, 7, 4, 2, 1, 10, 5, 3], COMUN: [12, 9, 8, 6] };
+
   return { CATALOGO, HC, LEDS, OHMS, cifra, volts, amps, conArticulo, bandas, colorBanda, nombreBanda, codigoCeramico, letra, suave, castigo, salida, poner, leer, curvaLed, F, DIP };
 })();
 if (typeof module !== "undefined") module.exports = PartesElectronica;

@@ -100,6 +100,7 @@ const Electronica3D = (() => {
     regla(p, m) { const { k } = m, { w, h } = p.c.mesa, r = MODELOS.modulo(p, m, "#2d3040"), caja3 = k.bloque(k.mat("#d98a3a", 0, 0.6), 1.2, 4, 3.6, 0, 3.2, 3); r.grupo.add(caja3); const viva = r.vivo; return { grupo: r.grupo, vivo(q, dt) { viva(q, dt); const x = 2.5 + (Math.min(450, q.o.dist) / 450) * 30 + 0.55; if (caja3.position.x === x) return false; caja3.position.x = x; return true; } }; },
     hc595(p, m) { return MODELOS.chip(p, m); },
     seg7(p, { k, q, plano }) { const xs = q.map((h) => h.x), zs = q.map((h) => h.z), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2, W = p.c.COMUN.length === 1 ? 5 : 19.8, dib = (r) => plano(r, q.map((h) => ({ x: h.x - cx, y: h.z - cz }))), cara = k.lamina(W, 7.5, -W / 2, -3.75, dib(p), 44, { roughness: 0.35 }), g = k.grupo(k.bloque(k.mat("#17181d", 0, 0.4), W, 3, 7.5, 0, 1.6), cara, q.map((h) => k.bloque(k.M.pata, 0.2, 1.6, 0.2, h.x - cx, -0.4, h.z - cz))); cara.position.y = 3.12; cara.material.emissive = new THREE.Color("#ffffff"); cara.material.emissiveMap = cara.material.map; cara.material.emissiveIntensity = 0.35; g.position.set(cx, CARA, cz); let e = ""; return { grupo: g, vivo(r) { const n = D.ESTADO[r.tipo](r); if (n !== e) { e = n; cara.userData.pintar(dib(r)); } } }; },
+    seg7x4(p, m) { return MODELOS.seg7(p, m); },
   };
 
   /* ---------- Escena ---------- */

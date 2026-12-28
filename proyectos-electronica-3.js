@@ -397,6 +397,71 @@ void loop() {
         { t: "Quita el cable de la pata 13, que habilita las salidas.", hace: (b) => { b.quitarCable(b.cables.find((w) => w.a === "j8")); } },
       ],
     },
+    {
+      n: 26, id: "cuatro-digitos", t: "Display de 4 dígitos multiplexado", placa: 830,
+      o: "Muestra cuatro cifras a la vez encendiendo una sola en cada instante.",
+      partes: [["u1", "uno", {}], ["x1", "seg7x4", {}], ...Array.from({ length: 8 }, (_, i) => [`r${i + 1}`, "resistencia", { ohm: 330 }]), ...[1, 2, 3, 4].flatMap((i) => [[`q${i}`, "npn", {}], [`rb${i}`, "resistencia", { ohm: 1000 }]])],
+      montaje: { x1: "d50", ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`r${i + 1}`, `d${3 + i} g${3 + i}`])), ...Object.fromEntries([15, 21, 27, 33].flatMap((c, i) => [[`q${i + 1}`, `b${c}`], [`rb${i + 1}`, `d${c + 1} g${c + 1}`]])) },
+      cables: [["u1.GND", "B-1", "negro"], ...Array.from({ length: 8 }, (_, i) => [`u1.${2 + i}`, `j${3 + i}`, ["azul", "amarillo", "verde", "naranjo"][i % 4]]), ["a3", "j51", "azul"], ["b4", "j55", "amarillo"], ["a5", "a53", "verde"], ["b6", "a51", "naranjo"], ["a7", "a50", "azul"], ["b8", "j52", "amarillo"], ["a9", "a54", "verde"], ["b10", "a52", "naranjo"],
+        ...[[15, 11, "j50"], [21, 16, "j53"], [27, 21, "j54"], [33, 26, "a55"]].flatMap(([c, k, d], i) => [[`a${c}`, `B-${k}`, "negro"], [`u1.${10 + i}`, `j${c + 1}`, "blanco"], [`c${c + 2}`, d, "violeta"]])],
+      repite: { partes: ["x1", "r1", "q1", "rb1"], cables: [0, 1, 9, 17, 18, 19], texto: "Repetir en los demás dígitos y segmentos" },
+      sketch: `// Cronómetro con décimas en cuatro dígitos que comparten segmentos
+const int SEG[] = {2, 3, 4, 5, 6, 7, 8, 9};   // a, b, c, d, e, f, g y punto
+const int DIG[] = {10, 11, 12, 13};           // de izquierda a derecha
+const byte NUMEROS[] = {0x3F, 0x06, 0x5B, 0x4F, 0x66,
+                        0x6D, 0x7D, 0x07, 0x7F, 0x6F};
+const int ESPERA = 2;          // ms que dura encendido cada dígito
+const bool APAGAR = true;      // borrar antes de cambiar evita fantasmas
+unsigned int decimas = 0;
+
+void segmentos(byte b) {
+  for (int i = 0; i < 8; i++) digitalWrite(SEG[i], bitRead(b, i));
+}
+
+void setup() {
+  for (int i = 0; i < 8; i++) pinMode(SEG[i], OUTPUT);
+  for (int i = 0; i < 4; i++) pinMode(DIG[i], OUTPUT);
+}
+
+void loop() {
+  decimas = millis() / 100 % 10000;
+  int cifras[] = {decimas / 1000, decimas / 100 % 10,
+                  decimas / 10 % 10, decimas % 10};
+  for (int d = 0; d < 4; d++) {
+    byte b = NUMEROS[cifras[d]];
+    if (d == 2) bitSet(b, 7);               // el punto, antes de las décimas
+    if (APAGAR) segmentos(0);
+    digitalWrite(DIG[(d + 3) % 4], LOW);    // apaga el dígito anterior
+    digitalWrite(DIG[d], HIGH);
+    segmentos(b);
+    delay(ESPERA);
+  }
+}
+`,
+      mide(b) {
+        const m = micro(b), x = b.parte("x1"), s = b.pulsos("digito", b.v("u1.10", "u1.GND"), 2.5), n = m.ver("decimas"); if (!x.puesta || !x.s.medios || !corre(b)) return; const c = [Math.floor(n / 1000), Math.floor(n / 100) % 10, Math.floor(n / 10) % 10, n % 10].map((v, i) => HEXA[v] | (i === 2 ? 128 : 0)); if (n !== b.decAntes) { b.decAntes = n; b.decDesde = b.t; }
+        if (b.t - b.decDesde > 0.06 && n >= 20) sostiene(b, "hora", c.every((v, j) => x.c.ve(x, j) === v), 0.3); if (s.version === b.version && s.periodo > 0 && s.periodo < 0.0167) vio(b, "rapido");
+        // Fantasma: un segmento que debería estar apagado y recibe algo de corriente
+        if (b.t - b.decDesde > 0.07 && n % 10) { let peor = 0; x.s.medios.slice(0, 3).forEach((l, j) => l.forEach((i, k) => { if (!((c[j] >> k) & 1)) peor = Math.max(peor, i); })); b.fantasma = peor; sostiene(b, "limpio", visto(b, "hora") && peor < 1e-5, 0.02); }
+      },
+      revision: [
+        { t: "Las cuatro cifras muestran el tiempo, con el punto en su lugar", ve: (b) => visto(b, "hora"), d: (b) => (micro(b).ver("decimas") !== undefined ? `${coma(micro(b).ver("decimas") / 10, 1)} s` : "") },
+        { t: "Cada dígito se repasa más de 60 veces por segundo", ve: (b) => visto(b, "rapido"), d: (b) => (b.senales && b.senales.digito.periodo ? `${coma(1 / b.senales.digito.periodo)} veces` : "") },
+        { t: "No hay fantasmas: los segmentos apagados no reciben nada", ve: (b) => visto(b, "limpio"), d: (b) => (b.fantasma > 1e-6 ? amps(b.fantasma) : "") },
+      ],
+      guion(b) { b.avanzar(2700); },
+      onda: { titulo: "Los cuatro dígitos se turnan", ventana: 0.024, rango: [0, 5.2], carriles: true, disparo: { nivel: 2.5, antes: 0.05 }, canales: [10, 11, 12, 13].map((k, i) => ({ t: `Dígito ${i + 1}, pin ${k}`, v: (b) => b.v(`u1.${k}`, "u1.GND") })) },
+      ideas: [
+        "Los segmentos iguales de los cuatro dígitos están unidos: 12 patas en vez de 32. En cada instante hay un solo dígito conectado a tierra, y solo ese enciende.",
+        "Cambiando cada 2 ms, los cuatro se repasan 125 veces por segundo. El ojo no alcanza a ver el cambio y los junta en un solo número.",
+        "Por el común de un dígito pasan hasta 60 mA, demasiado para un pin. Por eso cada uno lleva su transistor.",
+        "Cada dígito está encendido la cuarta parte del tiempo, así que brilla menos que uno fijo con la misma resistencia.",
+      ],
+      prueba: [
+        { t: "Sube ESPERA a 60 ms y descubre el truco: los dígitos encienden de a uno.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("ESPERA = 2", "ESPERA = 60")); } },
+        { t: "Pon APAGAR en false. Cada dígito muestra por un instante los segmentos del anterior: son los fantasmas.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("APAGAR = true", "APAGAR = false")); } },
+      ],
+    },
   ];
 })();
 if (typeof module !== "undefined") module.exports = ProyectosElectronica3;

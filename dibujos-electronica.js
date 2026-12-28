@@ -76,6 +76,7 @@ const DibujosElectronica = (() => {
     // Un dígito con sus ocho segmentos; luz(i) va de 0 a 1
     digito(x, y, k, luz) { const s = { a: [0.35, 0, 2.3, 0.5], b: [2.65, 0.35, 0.5, 2.3], c: [2.65, 3.05, 0.5, 2.3], d: [0.35, 5.2, 2.3, 0.5], e: [-0.15, 3.05, 0.5, 2.3], f: [-0.15, 0.35, 0.5, 2.3], g: [0.35, 2.6, 2.3, 0.5] }; return `<g transform="translate(${r2(x)} ${r2(y)}) scale(${k}) skewX(-6)">${Object.values(s).map(([a, b, w, h], i) => { const l = luz(i); return caja(a, b, w, h, 0.22, l > 0.02 ? `rgb(${Math.round(90 + 165 * l)},${Math.round(24 + 40 * l)},${Math.round(20 + 24 * l)})` : "#3b2422"); }).join("")}${circulo(3.75, 5.5, 0.34, luz(7) > 0.02 ? `rgb(${Math.round(90 + 165 * luz(7))},60,44)` : "#3b2422")}</g>`; },
     seg7(p, q) { const c = p.c.COMUN.length, x0 = Math.min(...q.map((h) => h.x)), x1 = Math.max(...q.map((h) => h.x)), y0 = Math.min(...q.map((h) => h.y)), y1 = Math.max(...q.map((h) => h.y)), m = p.s.medios || [], luz = (j) => (i) => (p.dano ? 0 : Math.min(1, ((m[j] || [])[i] || 0) / 0.006) ** 0.45), W = c === 1 ? 5 : 19.8, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; return `${q.map((h) => circulo(h.x, h.y, 0.2, PATA)).join("")}${caja(cx - W / 2, cy - 3.75, W, 7.5, 0.2, "#17181d", 'stroke="#000" stroke-width=".1"')}${Array.from({ length: c }, (_, j) => DIBUJOS.digito(cx - W / 2 + (W / c) * j + (c === 1 ? 0.95 : 0.95), cy - 2.75, 0.96, luz(j))).join("")}${danada(p, cx, cy)}`; },
+    seg7x4(p, q) { return DIBUJOS.seg7(p, q); },
   };
 
   const ESTADO = {
@@ -93,6 +94,7 @@ const DibujosElectronica = (() => {
     regla: (p) => `${p.o.dist}|${Math.round((p.s.va ?? -1) / 6)}`,
     hc595: () => "",
     seg7: (p) => (p.s.medios || []).map((l) => l.map((i) => Math.round(Math.min(1, i / 0.006) ** 0.45 * 12)).join(",")).join("|"),
+    seg7x4: (p) => ESTADO.seg7(p),
   };
   // Defs compartidos: el resplandor de cada color
   const DEFS = Object.entries(LEDS).map(([n, [, , c]]) => `<radialGradient id="halo-${n}"><stop offset="0" stop-color="${c}" stop-opacity=".85"/><stop offset=".45" stop-color="${c}" stop-opacity=".32"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join("");
