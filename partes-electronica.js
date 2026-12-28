@@ -338,7 +338,7 @@ const PartesElectronica = (() => {
       mando: { tipo: "giro", clave: "hum", min: 0, max: 100, paso: 1, dice: (v) => (v < 3 ? "seca" : v > 97 ? "en agua" : `${v} % de humedad`) }, valores: () => ["resistivo", [false, true], (v) => (v ? "sensor resistivo" : "sensor capacitivo")], lecturas: (p) => [["Salida", volts(p.e.v)], ...(p.o.resistivo ? [["Corrosión", `${Math.round(Math.min(1, (p.s.oxido || 0) / 60) * 100)} %`]] : [])],
     },
     oled: {
-      nombre: () => "pantalla OLED", patas: ["GND", "VCC", "SCL", "SDA"], textos: { GND: "tierra", VCC: "alimentación" }, huella: F(0, 1, 2, 3), marco: [3.8, 1], alto: 1, PUNTOS: [128, 64], viva: (p) => Boolean(p.m && p.m.v > 2.8), i2c: { dir: (p) => p.o.dir || 0x3c, recibe() {}, entrega: (p, n) => Array(n).fill(0) },
+      nombre: () => "pantalla OLED", patas: ["GND", "VCC", "SCL", "SDA"], textos: { GND: "tierra", VCC: "alimentación" }, huella: F(0, 1, 2, 3), silueta: [-5.3, -0.9, 5.3, 9.7], marco: [3.8, 1], alto: 1, PUNTOS: [128, 64], viva: (p) => Boolean(p.m && p.m.v > 2.8), i2c: { dir: (p) => p.o.dir || 0x3c, recibe() {}, entrega: (p, n) => Array(n).fill(0) },
       armar(p, n, C) { const s = p.s; if (!s.px) { s.px = new Uint8Array(8192); s.version = 1; } p.i = C.R(n.VCC, n.GND, 420); p.a = C.R(n.VCC, n.SDA, 4700); p.b = C.R(n.VCC, n.SCL, 4700); p.ref = n.GND; }, tras(p) { p.m = { i: p.i.i, v: p.i.v }; if (p.i.v < 2.5 && p.s.on) { p.s.on = false; p.s.px.fill(0); p.s.version++; } }, porPata: (p) => ({ VCC: p.i.i + p.a.i + p.b.i, SDA: -p.a.i, SCL: -p.b.i, GND: -p.i.i }),
       pantalla(p) { const d = new ImageData(128, 64), si = p.s.on && this.viva(p); for (let i = 0; i < 8192; i++) { const on = si && Boolean(p.s.px[i]) !== Boolean(p.s.inverso); d.data[i * 4] = on ? 190 : 4; d.data[i * 4 + 1] = on ? 232 : 6; d.data[i * 4 + 2] = on ? 255 : 12; d.data[i * 4 + 3] = 255; } return d; },
       valores: () => ["dir", [0x3c, 0x3d], (v) => `dirección 0x${v.toString(16).toUpperCase()}`], lecturas: (p) => [["Dirección", `0x${(p.o.dir || 0x3c).toString(16).toUpperCase()}`], ["Alimentación", volts(p.m.v)]],
@@ -431,7 +431,7 @@ const PartesElectronica = (() => {
     },
     // Una maceta con su sensor, una bomba de 5 V en un estanque y un interruptor de nivel. Aquí un día dura 20 segundos
     jardin: {
-      nombre: () => "maceta con bomba", patas: ["VCC", "GND", "AOUT", "B+", "B-", "N1", "N2"], textos: { AOUT: "sensor", "B+": "bomba +", "B-": "bomba −", N1: "nivel", N2: "nivel" }, mesa: { w: 28, h: 15, altura: 1.4, bornes: [[2, 1], [4.5, 1], [7, 1], [13, 1], [15.5, 1], [20, 1], [22.5, 1]] },
+      nombre: () => "maceta con bomba", patas: ["VCC", "GND", "AOUT", "B+", "B-", "N1", "N2"], textos: { AOUT: "sensor", "B+": "bomba +", "B-": "bomba −", N1: "nivel", N2: "nivel" }, mesa: { w: 28, h: 15, altura: 1.4, bornes: [[2, 2.2], [4.5, 2.2], [7, 2.2], [13, 2.2], [15.5, 2.2], [20, 2.2], [22.5, 2.2]] },
       armar(p, n, C) { const s = p.s; if (s.hum === undefined) Object.assign(s, { hum: p.o.hum ?? 42, arriba: 0, agua: 1500 }); p.ref = n.GND; p.i = C.R(n.VCC, n.GND, 1000); p.e = C.V(n.AOUT, n.GND, this.volt(p), 1500); p.e.on = false; p.b = C.L(n["B+"], n["B-"], 0.002, { r: 24, i0: s.ib || 0, escala: 0.05 }); p.nivel = C.S(n.N1, n.N2, s.agua > 60, 0.1); }, volt: (p) => 2.85 - 1.65 * (p.o.fuera ? 0 : p.s.hum / 100) ** 0.92,
       evaluar(p) { const on = p.i.v > 3; if (on === p.e.on) return false; p.e.on = on; return true; },
       tras(p, dt, b) { const { s } = p, i = p.b.i, anda = i > 0.12 && s.agua > 0; s.ib = p.b.il; s.anda = anda; p.m = { i, v: p.b.v }; const ml = anda ? 20 * dt : 0; s.agua = Math.max(0, s.agua - ml); s.arriba += ml / 10; const baja = s.arriba * (1 - Math.exp(-dt / 4)); s.arriba -= baja; s.hum = Math.max(2, Math.min(100, s.hum + baja - 0.25 * dt)); s.dado = (s.dado || 0) + ml; const v = this.volt(p); if (Math.abs(v - p.e.volt) > 0.004) { p.e.volt = v; b.cambio(); } if (p.nivel.on !== s.agua > 60) { p.nivel.on = s.agua > 60; b.cambio(); } },
@@ -451,7 +451,7 @@ const PartesElectronica = (() => {
     },
     // Perilla KY-040. Cada clic pasa por cuatro estados; los contactos rebotan en cada flanco
     encoder: {
-      nombre: () => "encoder KY-040", patas: ["CLK", "DT", "SW", "+", "GND"], huella: F(0, 1, 2, 3, 4), marco: [2, 9.6], alto: 2, CLIC: 0.0072,
+      nombre: () => "encoder KY-040", patas: ["CLK", "DT", "SW", "+", "GND"], huella: F(0, 1, 2, 3, 4), silueta: [-3.8, -10.4, 3.8, -0.4], marco: [2, 9.6], alto: 2, CLIC: 0.0072,
       armar(p, n, C) { const s = p.s; if (s.pos === undefined) { s.pos = 0; s.fase = 0; } p.ref = n.GND; ["CLK", "DT", "SW"].forEach((k) => C.R(n[k], n["+"], 10e3)); p.i = C.R(n["+"], n.GND, 1e5); p.a = C.S(n.CLK, n.GND, false, 1); p.b = C.S(n.DT, n.GND, false, 1); p.w = C.S(n.SW, n.GND, Boolean(p.o.apretado), 1); this.fase(p); }, fase(p) { const q = ((p.s.fase % 4) + 4) % 4; p.a.on = q === 1 || q === 2; p.b.on = q === 2 || q === 3; },
       ajustar(p, b) { p.w.on = Boolean(p.o.apretado); b.cambio(); this.sigue(p, b); },
       // Avanza de a un cuarto hasta la posición pedida

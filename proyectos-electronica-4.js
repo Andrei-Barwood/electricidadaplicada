@@ -589,8 +589,8 @@ void loop() {
       n: 38, id: "encoder", t: "Encoder rotatorio", placa: 400,
       o: "Lee una perilla sin fin por interrupciones y úsala para moverte por un menú.",
       partes: [["u1", "uno", {}], ["k1", "encoder", { giro: 0, rotulo: "Girar la perilla" }], ["x1", "oled", { dir: 0x3c }]],
-      montaje: { k1: "a5", x1: "j19" },
-      cables: [["u1.2", "b5", "verde"], ["u1.3", "b6", "azul"], ["u1.4", "b7", "blanco"], ["u1.5V", "A+1", "rojo"], ["u1.GND", "A-1", "negro"], ["b8", "A+7", "rojo"], ["b9", "A-8", "negro"], ["A-16", "h19", "negro"], ["A+17", "h20", "rojo"], ["u1.SCL", "f21", "amarillo"], ["u1.SDA", "f22", "verde"]],
+      montaje: { k1: "e5", x1: "f19" },
+      cables: [["u1.2", "a5", "verde"], ["u1.3", "a6", "azul"], ["u1.4", "a7", "blanco"], ["u1.5V", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["a8", "B+6", "rojo"], ["a9", "B-7", "negro"], ["B+25", "A+25", "rojo"], ["B-25", "A-25", "negro"], ["A-15", "j19", "negro"], ["A+16", "j20", "rojo"], ["u1.SCL", "j21", "amarillo"], ["u1.SDA", "j22", "verde"]],
       sketch: `// Perilla sin fin leída por interrupciones, con un menú en pantalla
 #include <Wire.h>
 #include <Adafruit_GFX.h>
@@ -687,7 +687,7 @@ void loop() {
       ],
       prueba: [
         { t: "Lee la perilla por sondeo, mirándola una vez por vuelta de loop(). Gira rápido: se pierden clics.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("  attachInterrupt(digitalPinToInterrupt(CLK_), girar, CHANGE);\n  attachInterrupt(digitalPinToInterrupt(DT), girar, CHANGE);\n", "").replace("void loop() {\n", "void loop() {\n  girar();\n")); } },
-        { t: "Cruza CLK y DT. Cuenta igual, pero al revés.", hace: (b) => { ["u1.2", "u1.3"].forEach((q) => b.quitarCable(b.cables.find((w) => w.a === q))); return b.unir("u1.2", "b6", "verde") || b.unir("u1.3", "b5", "azul"); } },
+        { t: "Cruza CLK y DT. Cuenta igual, pero al revés.", hace: (b) => { ["u1.2", "u1.3"].forEach((q) => b.quitarCable(b.cables.find((w) => w.a === q))); return b.unir("u1.2", "a6", "verde") || b.unir("u1.3", "a5", "azul"); } },
       ],
     },
     {

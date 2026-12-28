@@ -742,8 +742,8 @@ void loop() {
       n: 29, id: "oled", t: "Gráficos en OLED", placa: 400,
       o: "Dibuja en una pantalla de 128 x 64 puntos la tensión de un potenciómetro.",
       partes: [["u1", "uno", {}], ["p1", "potenciometro", { ohm: 10e3, pos: 0.6, rotulo: "Señal" }], ["x1", "oled", { dir: 0x3c }]],
-      montaje: { p1: "c4", x1: "j17" },
-      cables: [["u1.5V", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["a4", "B-3", "negro"], ["a8", "B+6", "rojo"], ["u1.A0", "a6", "naranjo"], ["B+25", "A+25", "rojo"], ["B-25", "A-25", "negro"], ["A-14", "h17", "negro"], ["A+15", "h18", "rojo"], ["u1.SCL", "f19", "amarillo"], ["u1.SDA", "f20", "verde"]],
+      montaje: { p1: "c4", x1: "f17" },
+      cables: [["u1.5V", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["a4", "B-3", "negro"], ["a8", "B+6", "rojo"], ["u1.A0", "a6", "naranjo"], ["B+25", "A+25", "rojo"], ["B-25", "A-25", "negro"], ["A-14", "j17", "negro"], ["A+15", "j18", "rojo"], ["u1.SCL", "j19", "amarillo"], ["u1.SDA", "j20", "verde"]],
       sketch: `// Osciloscopio lento en una pantalla OLED
 #include <Wire.h>
 #include <Adafruit_GFX.h>
