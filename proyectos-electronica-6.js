@@ -99,7 +99,7 @@ const byte ESCALAS[3][8] = {               // semitonos; 12 cierra la octava
 };
 int modo = 0;
 float minimo[2] = {99, 99}, maximo[2] = {-99, -99};
-float nota = 0;                            // en semitonos sobre GRAVE
+float nota = 0, fija = -99;                // en semitonos sobre GRAVE
 bool calibrado = false;
 
 float luz(int pin) {                       // logaritmo de la resistencia: parejo con la distancia
@@ -116,7 +116,9 @@ float ajustar(float s) {                   // a la nota más cercana de la escal
   float resto = s - 12 * octava, mejor = 0;
   for (int i = 0; i < 8; i++)
     if (fabs(ESCALAS[modo - 1][i] - resto) < fabs(mejor - resto)) mejor = ESCALAS[modo - 1][i];
-  return 12 * octava + mejor;
+  float nueva = 12 * octava + mejor;
+  if (fabs(s - nueva) + 0.3 < fabs(s - fija)) fija = nueva;   // no salta por un temblor de la mano
+  return fija;
 }
 
 void sonar(float f, float fuerza) {
@@ -147,7 +149,7 @@ void loop() {
   }
   if (Serial.available()) {
     char c = Serial.read();
-    if (c >= '0' && c <= '3') modo = c - '0';
+    if (c >= '0' && c <= '3') { modo = c - '0'; fija = -99; }
   }
 
   float meta = posicion(0, ALTURA) * 12 * OCTAVAS;   // la misma mano, los mismos semitonos
