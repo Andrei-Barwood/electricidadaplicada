@@ -283,7 +283,7 @@ const PROPIAS = {
     b = experimento(p, 0, 2000); assert(s(b).n > 20, `sin histéresis ${s(b).n}`); b = experimento(p, 1, 500); assert.strictEqual(Object.keys(s(b).notas).length, 1, "nota pegada");
   },
   55(p) {
-    const esc = (b) => p.curva.series(b)[0].pts.map((q) => q[1]); let b = armado(p); let l = esc(b); assert.strictEqual(l.length, 256); l.forEach((v, i) => entre(v - (5 * i) / 256, -0.03, 0.03, `nivel ${i}`)); [0.01].forEach((e) => { sortear(b, e); l = esc(b); l.forEach((v, i) => { if (i) assert(v > l[i - 1], `1 %: retrocede en ${i}`); }); }); b = experimento(p, 0, 20); l = esc(b); assert(l.some((v, i) => i && v < l[i - 1]), "con 5 % retrocede"); assert(l[128] < l[127], "justo en 128");
+    const esc = (b) => p.curva.series(b.avanzar(0.05))[0].pts.map((q) => q[1]); let b = armado(p); let l = esc(b); assert.strictEqual(l.length, 256); l.forEach((v, i) => entre(v - (5 * i) / 256, -0.03, 0.03, `nivel ${i}`)); [0.01].forEach((e) => { sortear(b, e); l = esc(b); l.forEach((v, i) => { if (i) assert(v > l[i - 1], `1 %: retrocede en ${i}`); }); }); b = experimento(p, 0, 20); l = esc(b); assert(l.some((v, i) => i && v < l[i - 1]), "con 5 % retrocede"); assert(l[128] < l[127], "justo en 128");
     // Frecuencia contra el acumulador de fase
     b = armado(p); b.mover("p1", 0.8); b.avanzar(80); const m = b.parte("u1").micro; entre((m.ver("paso") * 20000) / 2 ** 32 / m.ver("hz"), 0.99999, 1.00001, "paso"); b = experimento(p, 1, 60); assert(!b.completo);
   },

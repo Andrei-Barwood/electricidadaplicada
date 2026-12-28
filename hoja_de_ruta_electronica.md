@@ -77,7 +77,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 52. Theremin óptico | Pasar de un sensor a una altura musical. |
 | [x] | 53. Secuenciador de 8 pasos | Mantener un pulso firme. |
 | [x] | 54. Controlador MIDI USB | Hablar con un DAW. |
-| [ ] | 55. Generador de funciones R-2R | Construir un convertidor digital a analógico. |
+| [x] | 55. Generador de funciones R-2R | Construir un convertidor digital a analógico. |
 | [x] | 56. Afinador cromático | Encontrar la frecuencia de un sonido. |
 | [ ] | 57. Analizador de espectro | Ver un sonido por frecuencias. |
 | [ ] | 58. Tanpura electrónica | Sostener un bordón en afinación justa. |
@@ -2426,3 +2426,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 54 | Pro Micro con MIDIUSB, histéresis, pánico, monitor con bits y salida a un DAW con Web MIDI | La salida a un DAW real no se probó: aquí no hay puertos MIDI |
 | 53 | Multiplexor y registro, pulso sin deriva, silencio, ligadura, swing, seis modos y patrón en EEPROM | Nada |
 | 56 | Autocorrelación con menos de 3 centésimas de 80 a 1000 Hz, conversor libre con ISR, tres instrumentos y micrófono opcional | El micrófono real no se probó: aquí no hay uno |
+| 55 | Escalera de 8 bits en el puerto D, cuatro ondas por acumulador de fase, seguidor, filtro y tolerancias | Corre más lento que el tiempo real: parte en cámara lenta |
