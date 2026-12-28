@@ -63,7 +63,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 40. Cerradura con teclado y clave | Guardar datos y pensar en seguridad. |
 | | **Bloque 5: Comunicación, memoria y microcontrolador** | |
 | [x] | 41. Reloj con alarma | Mantener la hora sin energía. |
-| [ ] | 42. Datalogger en tarjeta SD | Guardar mediciones para analizarlas. |
+| [x] | 42. Datalogger en tarjeta SD | Guardar mediciones para analizarlas. |
 | [ ] | 43. Control de acceso RFID | Identificar tarjetas y conocer sus límites. |
 | [ ] | 44. Control por Bluetooth | Recibir órdenes por un puerto serie. |
 | [ ] | 45. Enlace nRF24L01 | Unir dos placas por radio. |
@@ -2412,3 +2412,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 39 | Protocolo NEC decodificado a mano, 21 teclas y tramas con error | Nada |
 | 40 | Teclado por barrido, EEPROM con desgaste, bloqueo que sobrevive al reinicio y salida libre | La EEPROM se borra al recargar la página |
 | 41 | DS3231 por registros BCD con pila, atraso de millis(), alarma con repetición y dos equipos en el bus | Nada |
+| 42 | Archivos 8.3 que se bajan, cortes que pierden a lo más una fila y tarjeta fuera o llena | Nada |
