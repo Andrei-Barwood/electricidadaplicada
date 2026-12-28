@@ -15,6 +15,7 @@
      mando          qué mueve la persona; valores(o): alternativas que se pueden elegir; lecturas(p): qué se mide */
 const PartesElectronica = (() => {
   "use strict";
+  const { zona } = typeof require === "function" ? require("./calculo-circuito.js") : CalculoCircuito;
 
   /* ---------- Cifras ---------- */
 
@@ -123,6 +124,17 @@ const PartesElectronica = (() => {
       tras(p, dt, b) { p.m = { i: p.e.i, v: p.e.v }; if (p.dano) return; p.s.vc = p.e.vc; p.s.mal = p.e.v < -1 ? (p.s.mal || 0) + dt : 0; if (p.s.mal > 0.8) { p.dano = { t: "El condensador electrolítico se hinchó.", c: "Tiene polaridad: la pata larga va al positivo y la franja marca el negativo. Al revés se calienta, se abre y queda inservible." }; b.rearmar(); } },
       valores: () => ["f", [10e-6, 22e-6, 47e-6, 100e-6, 220e-6, 470e-6, 1000e-6], (v) => cifra(v, "F")],
       lecturas: (p) => [["Tensión", volts(p.m.v)], ["Corriente", amps(p.m.i)]],
+    },
+    npn: {
+      nombre: (o) => `transistor ${o.modelo || "2N2222"}`, patas: ["E", "B", "C"], textos: { E: "emisor", B: "base", C: "colector" }, huella: F(0, 1, 2), marco: [0.8, 1.3], alto: 2,
+      armar(p, n, C) { if (p.dano) { p.e = null; p.x = C.R(n.C, n.E, 1e8); p.y = C.R(n.B, n.E, 1e8); } else p.e = C.Q(n.C, n.B, n.E, { bf: p.o.bf || 200 }); },
+      tras(p, dt, b) {
+        if (!p.e) { p.m = { i: 0, v: p.x.v, ib: 0, vbe: p.y.v, zona: "dañado" }; return; } const { ic, ib, vbe, vce } = p.e; p.m = { i: ic, v: vce, ib, vbe, zona: zona(p.e) }; const w = Math.abs(vce * ic) + Math.abs(vbe * ib);
+        if (castigo(p, Math.max(w / 0.9, Math.abs(ib) / 0.1), dt, 0.8, { t: `El ${this.nombre(p.o)} se quemó.`, c: Math.abs(ib) > 0.1 ? `Por la base pasaban ${amps(ib)}. La unión de base se comporta como un diodo: siempre lleva una resistencia.` : `Disipaba ${cifra(w, "W")}, más de lo que aguanta su encapsulado.` })) b.rearmar();
+      },
+      porPata: (p) => (p.e ? { C: p.e.ic, B: p.e.ib, E: -p.e.ic - p.e.ib } : {}),
+      falla: (p) => p.e && p.m.v < -0.5 && p.m.i < -1e-5 && { t: "El transistor tiene el colector y el emisor cambiados.", c: "Conduce un poco, pero casi no amplifica. Con la cara plana hacia ti, las patas de un 2N2222 en TO-92 son emisor, base y colector. Algunos fabricantes las cambian: manda la hoja de datos.", suave: true },
+      lecturas: (p) => [["Zona", p.m.zona], ["Colector", amps(p.m.i)], ["Base", amps(p.m.ib)], ["Vce", volts(p.m.v)], ["Vbe", volts(p.m.vbe)]],
     },
   };
 

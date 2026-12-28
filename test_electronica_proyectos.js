@@ -41,6 +41,11 @@ const PROPIAS = {
     let b = armado(p); b.mover("s1", true); b.avanzar(4700); entre(b.v("c1.+", "c1.-"), 3.13, 3.19, "a una τ"); let peor = 0; b = armado(p); b.mover("s1", true); for (let i = 0; i < 40; i++) { b.avanzar(500); peor = Math.max(peor, Math.abs(b.v("c1.+", "c1.-") - 5 * (1 - Math.exp(-b.t / 4.7)))); } entre(peor, 0, 0.05, "error contra la exponencial");
     b = armado(p); b.cambiarValor("r1", "ohm", 22e3); b.mover("s1", true); b.avanzar(10340); entre(b.v("c1.+", "c1.-"), 3.1, 3.22, "con 22 kΩ"); b = experimento(p, 2); b.mover("s1", true); b.avanzar(9000); dice(b, /hinchó/); assert(b.ondas[0].length > 100, "el osciloscopio anota");
   },
+  6(p) {
+    let b = armado(p); b.avanzar(20); assert.strictEqual(b.parte("q1").m.zona, "corte"); b.mover("s1", true); b.avanzar(50); let m = b.parte("q1").m; assert(m.v < 0.3 && m.zona === "saturación", `Vce ${m.v}`); entre(m.ib, 0.42e-3, 0.44e-3, "base"); entre(m.i, 0.013, 0.0145, "colector");
+    b = experimento(p, 0); m = b.parte("q1").m; assert.strictEqual(m.zona, "activa"); entre(m.i, 0.0015, 0.0025, "activa"); b = experimento(p, 1); dice(b, /cambiados/); entre(b.i("d1"), 1e-4, 0.004, "al revés casi no amplifica"); b = experimento(p, 2); b.mover("s1", true); b.avanzar(500); dice(b, /2N2222 se quemó/);
+    const [c] = p.curva.series(armado(p)); entre(c.pts[3][1] / c.pts[3][0], 0.19, 0.22, "pendiente de la zona activa");
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

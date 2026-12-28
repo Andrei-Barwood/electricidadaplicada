@@ -65,6 +65,9 @@ const Electronica3D = (() => {
     electrolitico(p, { k, q: [a, b] }) {
       const r = p.o.f > 9e-4 ? 1.9 : p.o.f > 1.5e-4 ? 1.6 : 1.15, h = r * 2.5, g = k.grupo(k.cilindro(k.mat(p.dano ? "#3a2c26" : "#26334f", 0, 0.4), r, h, 0, h / 2), k.cilindro(k.M.pata, r * 0.86, 0.06, 0, h + 0.02)), franja = k.malla(new THREE.CylinderGeometry(r * 1.01, r * 1.01, h * 0.94, 12, 1, true, Math.PI / 2 - 0.45, 0.9), k.mat("#d5dbe6", 0, 0.5, { side: THREE.DoubleSide }), 0, h / 2); g.add(franja); if (p.dano) g.add(k.esfera(k.M.quemado, r * 0.7, 0, h)); return { grupo: k.dosPatas(a, b, g, { alto: 0.35, dePie: true }) };
     },
+    npn(p, { k, q: [e, b, c] }) {
+      const s = new THREE.Shape(); s.moveTo(-0.92, 0.42); s.lineTo(0.92, 0.42); s.absarc(0, 0, 1.01, Math.asin(0.42), Math.PI - Math.asin(0.42), true); const geo = new THREE.ExtrudeGeometry(s, { depth: 1.8, bevelEnabled: false, curveSegments: 20 }); geo.rotateX(Math.PI / 2); const cuerpo = k.malla(geo, k.mat(p.dano ? "#3a2c26" : "#23242b", 0, 0.45), 0, 3.4, 0), g = k.grupo(cuerpo, [-1, 0, 1].map((x) => k.alambre([V(x, -1, 0), V(x, 0.7, 0), V(x * 0.5, 1.7, 0)], k.M.pata, 0.1))); g.position.set(b.x, CARA, b.z); g.rotation.y = -Math.atan2(c.z - e.z, c.x - e.x); return { grupo: g };
+    },
   };
 
   /* ---------- Escena ---------- */

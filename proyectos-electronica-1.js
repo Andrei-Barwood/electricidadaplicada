@@ -143,6 +143,34 @@ const ProyectosElectronica1 = (() => {
         { t: "Pon el condensador al revés y cárgalo. A los pocos segundos se hincha.", hace: (b) => b.colocar("c1", "d12 d10") },
       ],
     },
+    {
+      n: 6, id: "npn-interruptor", t: "Transistor NPN como interruptor", placa: 400,
+      o: "Manda un LED con un transistor y reconoce sus tres zonas de trabajo.",
+      partes: [["f1", "fuente", { volt: 5 }], ["s1", "pulsador", {}], ["r1", "resistencia", { ohm: 10e3, rotulo: "Resistencia de base" }], ["q1", "npn", {}], ["d1", "led", { color: "rojo" }], ["r2", "resistencia", { ohm: 220 }]],
+      montaje: { s1: "e6", r1: "c8 c15", q1: "d14", d1: "d21 d19", r2: "c25 c21" }, sondas: ["q1.E", "q1.C"],
+      cables: [["f1.+", "A+1", "rojo"], ["f1.-", "A-1", "negro"], ["A+5", "j6", "rojo"], ["A-11", "a14", "negro"], ["A+20", "a25", "rojo"], ["a19", "a16", "azul"]],
+      revision: [
+        { t: "Suelto: corte. No pasa corriente por el LED", ve: (b) => { const m = b.parte("q1").m; return !b.parte("s1").o.apretado && m && m.zona === "corte" && m.v > 2.5; }, d: (b) => (b.parte("q1").m ? `Vce ${volts(b.parte("q1").m.v)}` : "") },
+        { t: "Apretado: saturación, con Vce bajo 0,3 V", ve: (b) => { const m = b.parte("q1").m; return b.parte("s1").o.apretado && m && m.zona === "saturación" && m.v < 0.3 && m.v > 0; } },
+        { t: "Una base de menos de 1 mA manda al menos 10 mA", ve: (b) => { const m = b.parte("q1").m; return m && m.ib > 1e-4 && m.ib < 1e-3 && b.i("d1") > 0.01; }, d: (b) => (b.parte("q1").m && b.parte("q1").m.ib > 1e-6 ? `${amps(b.parte("q1").m.ib)} mandan ${amps(b.parte("q1").m.i)}` : "") },
+      ],
+      guion(b) { b.avanzar(50); b.mover("s1", true); b.avanzar(100); b.mover("s1", false); b.avanzar(50); },
+      curva: {
+        titulo: "Corriente del LED según la corriente de base", x: { t: "Base", u: "µA", min: 0, max: 500 }, y: { t: "Colector", u: "mA", min: 0, max: 16 }, pie: "La recta de la izquierda es la zona activa. Donde se aplana, el transistor satura y ya manda la resistencia del LED.",
+        series(b) { if (["r1", "q1", "d1", "r2"].some((q) => !b.parte(q).puesta)) return []; const q = b.copia(), l = [[0, 0]]; q.mover("s1", true); [2e6, 1e6, 47e4, 22e4, 15e4, 1e5, 82e3, 68e3, 56e3, 47e3, 33e3, 22e3, 15e3, 1e4, 8.6e3].forEach((ohm) => { q.cambiarValor("r1", "ohm", ohm); q.mover("s1", true); q.avanzar(2); const { m } = q.parte("q1"); l.push([m.ib * 1e6, m.i * 1e3]); }); return [{ t: "Corriente de colector", pts: l }]; },
+        punto: (b) => { const m = b.parte("q1").m; return [m ? m.ib * 1e6 : 0, m && m.ib * 1e6 < 500 ? m.i * 1e3 : null]; },
+      },
+      ideas: [
+        "La base y el emisor forman un diodo: con unos 0,7 V empieza a conducir. Por 10 kΩ entran (5 − 0,7) / 10 kΩ = 0,43 mA.",
+        "En zona activa, el colector deja pasar unas 200 veces la corriente de base. Con 0,43 mA permitiría 86 mA, pero el LED con 220 Ω no pide más de 14.",
+        "Como sobra base, el transistor se cierra por completo: eso es saturación. Vce queda bajo 0,3 V y casi no se calienta. Para usarlo de interruptor se busca siempre esta zona.",
+      ],
+      prueba: [
+        { t: "Cambia la resistencia de base por 470 kΩ y mantén apretado. Entran 9 µA, el colector entrega unos 2 mA y sobra tensión en el transistor: zona activa.", hace: (b) => { b.cambiarValor("r1", "ohm", 470e3); b.mover("s1", true); } },
+        { t: "Pon el transistor girado, con emisor y colector cambiados. Apretado, el LED apenas enciende.", hace: (b) => { const e = b.colocar("q1", "d16 r2"); b.mover("s1", true); return e; } },
+        { t: "Reemplaza la resistencia de base por un cable y aprieta. La base recibe toda la corriente y el transistor se quema.", hace: (b) => { b.quitarParte("r1"); return b.unir("a8", "a15", "naranjo"); } },
+      ],
+    },
   ];
 })();
 if (typeof module !== "undefined") module.exports = ProyectosElectronica1;
