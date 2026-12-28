@@ -86,11 +86,13 @@ const PlacaArduino = (() => {
     nodo(q) { return this.p.n && this.p.n[this.d.pata(q.n)]; }
     aplicar(q) { const { e } = q; if (!e) return; const sale = q.modo === 1; e.sube.on = sale && Boolean(q.nivel); e.baja.on = sale && !q.nivel; e.pull.on = !sale && (q.modo === 2 || Boolean(q.nivel)); if (e.media) { const r = sale && q.onda && q.onda.rapida; e.media.on = Boolean(r); if (r) { e.media.volt = r.trabajo * this.d.volt; e.sube.on = e.baja.on = false; } } this.b.pendiente = true; }
     poner(q, v) { v = v ? 1 : 0; if (q.nivel === v) return; q.nivel = v; this.aplicar(q); }
+    // Lleva el circuito hasta t. Si hay interrupciones, por tramos cortos: se atienden aunque el programa esté ocupado en algo largo
+    lleva(t) { const { b } = this; if (!this.vigila.size || this.enISR || t - b.t < 2e-4) { b.fisica(t); if (this.cola.length) this.atender(); return; } while (b.t < t - 1e-9) { b.fisica(Math.min(t, b.t + 2e-4)); if (this.cola.length) this.atender(); } }
     // El circuito se pone al día solo si algo puede haber cambiado
-    alDia() { const { b, R } = this, t = (b.micros.length > 1 ? Math.min(R.t, R.h) : R.t) / 1e6; if (t > b.t && !b.reposo(t)) { b.fisica(t); if (this.cola.length) this.atender(); } if (b.sucio || b.pendiente) b.fisica(b.t); }
+    alDia() { const { b, R } = this, t = (b.micros.length > 1 ? Math.min(R.t, R.h) : R.t) / 1e6; if (t > b.t && !b.reposo(t)) this.lleva(t); if (b.sucio || b.pendiente) b.fisica(b.t); }
     // Antes de escribir, el circuito avanza hasta el instante del programa: el cambio ocurre justo ahí
     // Con varias placas, ninguna empuja el circuito más allá de su turno: las otras aún no llegan a ese instante
-    ahora() { const { b, R } = this, t = (b.micros.length > 1 ? Math.min(R.t, R.h) : R.t) / 1e6; if (t > b.t) b.fisica(t); else if (b.sucio || b.pendiente) b.fisica(b.t); if (this.cola.length) this.atender(); }
+    ahora() { const { b, R } = this, t = (b.micros.length > 1 ? Math.min(R.t, R.h) : R.t) / 1e6; if (t > b.t) this.lleva(t); else if (b.sucio || b.pendiente) b.fisica(b.t); if (this.cola.length) this.atender(); }
     nivelDe(q) { const { b, p } = this, k = this.nodo(q); if (k === undefined) return q.modo === 1 ? q.nivel : q.modo === 2 ? 1 : (Math.sin(b.t * 377 + q.n) > 0.3 ? 1 : 0); const x = b.C.x, g = x[p.n.GND], v = x[k] - g, a = x[p.n["5V"] ?? p.n["3V3"]] - g; if (q.modo !== 1 && !(q.e && q.e.pull.on) && b.alAire(k)) { q.lee = Math.sin(b.t * 377 + q.n) + Math.sin(b.t * 91) > 0.4 ? 1 : 0; q.aire = true; return q.lee; } q.aire = false; if (v > a * 0.6) q.lee = 1; else if (v < a * 0.3) q.lee = 0; return q.lee; }
     callar(q) { if (q.onda) { const r = q.onda.rapida; q.onda.viva = false; q.onda = null; if (r) this.aplicar(q); } }
     // Señal periódica en un pin: PWM, tono o pulsos de servo. Vale para todo lo que el hardware genera solo. cuando dura no es null, se apaga
