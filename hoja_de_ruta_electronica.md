@@ -66,7 +66,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 42. Datalogger en tarjeta SD | Guardar mediciones para analizarlas. |
 | [x] | 43. Control de acceso RFID | Identificar tarjetas y conocer sus límites. |
 | [x] | 44. Control por Bluetooth | Recibir órdenes por un puerto serie. |
-| [ ] | 45. Enlace nRF24L01 | Unir dos placas por radio. |
+| [x] | 45. Enlace nRF24L01 | Unir dos placas por radio. |
 | [x] | 46. Dos Arduinos por I2C | Entender maestro y esclavo. |
 | [ ] | 47. Bus RS-485 | Comunicar equipos a distancia con ruido. |
 | [ ] | 48. Telemetría LoRa | Cambiar velocidad por alcance. |
@@ -2416,3 +2416,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 43 | RC522 a 3,3 V, tarjetas que se arrastran, maestra y lista en EEPROM | Nada |
 | 44 | Puerto serie bit a bit, divisor hacia RXD, teléfono con terminal y ráfaga de 100 órdenes | Nada |
 | 46 | Esclavo con interrupciones, resistencias que suben el bus, trama con sus bits y dirección repetida | Nada |
+| 45 | Dos placas por radio con reintentos, caída de tensión al transmitir, distancia, WiFi vecino y posición segura | Nada |
