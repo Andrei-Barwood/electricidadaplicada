@@ -141,6 +141,10 @@ const PROPIAS = {
     const m = (b) => b.parte("u1").micro, toca = (b) => { b.mover("s1", true); b.avanzar(120); b.mover("s1", false); b.avanzar(150); }; let b = armado(p); b.avanzar(2000); toca(b); assert.strictEqual(m(b).ver("estado"), 1, "armando"); b.avanzar(30000); assert.strictEqual(m(b).ver("estado"), 1, "no se arma con el sensor frío"); b.avanzar(31000); assert.strictEqual(m(b).ver("estado"), 2, "armada"); b.avanzar(20000); assert.strictEqual(m(b).ver("estado"), 2, "sin movimiento no suena"); b.mover("m1", 10); b.avanzar(300); assert.strictEqual(m(b).ver("estado"), 3); entre(b.v("u1.3", "u1.GND"), 3.2, 3.35, "salida del PIR"); toca(b); assert.strictEqual(m(b).ver("estado"), 4); toca(b); assert.strictEqual(m(b).ver("estado"), 0);
     b = experimento(p, 0, 500); toca(b); b.avanzar(24000); assert(m(b).ver("estado") === 3, "aviso falso"); b = armado(p); b.avanzar(61000); b.mover("m1", 5); b.avanzar(1000); assert(b.parte("q1").s.alto); b.avanzar(5000); assert(!b.parte("q1").s.alto, "quieta no la ve");
   },
+  28(p) {
+    const m = (b) => b.parte("u1").micro, lee = (b, h) => { b.mover("m1", h); b.avanzar(450); return m(b).ver("humedad"); }; let b = armado(p); for (let h = 0; h <= 100; h += 10) { const v = lee(b, h); entre(v - h, -5, 5, `a ${h} %`); assert(v >= 0 && v <= 100); } b = armado(p); m(b).cargar(p.inicio); assert(Math.abs(lee(b, 0) - 0) > 20, "sin calibrar"); assert(!b.completo);
+    b = experimento(p, 1, 100); assert(lee(b, 0) > 95 && lee(b, 100) < 5, "al revés"); b = experimento(p, 0, 100); const a = lee(b, 80); b.avanzar(55000); const z = lee(b, 80); assert(a - z > 15, `corrosión: ${a} → ${z}`);
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

@@ -551,6 +551,66 @@ void loop() {
         { t: "Deja a la persona quieta dentro del cono. A los 3 segundos el sensor deja de verla.", hace: (b) => { b.mover("m1", 0); } },
       ],
     },
+    {
+      n: 28, id: "humedad-suelo", t: "Humedad de suelo", placa: 400,
+      o: "Calibra un sensor en dos puntos y convierte su lectura en un porcentaje.",
+      partes: [["u1", "uno", {}], ["m1", "maceta", { hum: 40, rotulo: "Tierra" }], ["d1", "rgb", {}], ["r1", "resistencia", { ohm: 220 }], ["r2", "resistencia", { ohm: 150 }], ["r3", "resistencia", { ohm: 150 }]],
+      montaje: { d1: "b20", r1: "d20 g20", r2: "d22 g22", r3: "d23 g23" },
+      cables: [["u1.GND", "B-1", "negro"], ["u1.5V", "m1.VCC", "rojo"], ["m1.GND", "B-2", "negro"], ["m1.AOUT", "u1.A0", "amarillo"], ["a21", "B-17", "negro"], ["u1.9", "j20", "rojo"], ["u1.10", "j22", "verde"], ["u1.11", "j23", "azul"]],
+      inicio: `// Humedad de suelo. Falta calibrar: anota la lectura en seco y en agua
+const int SENSOR = A0;
+const int ROJO = 9, VERDE = 10, AZUL = 11;
+
+const int EN_SECO = 1023;    // cámbialo por lo que leas con la tierra seca
+const int EN_AGUA = 0;       // y por lo que leas en agua
+
+int cruda = 0, humedad = 0;
+
+void color(int r, int v, int a) {
+  analogWrite(ROJO, r);
+  analogWrite(VERDE, v);
+  analogWrite(AZUL, a);
+}
+
+void setup() {
+  Serial.begin(9600);
+}
+
+void loop() {
+  cruda = analogRead(SENSOR);
+  humedad = constrain(map(cruda, EN_SECO, EN_AGUA, 0, 100), 0, 100);
+
+  if (humedad < 30) color(255, 0, 0);          // sed
+  else if (humedad < 75) color(0, 120, 0);     // bien
+  else color(0, 0, 255);                       // demasiada agua
+
+  Serial.print("lectura:");
+  Serial.print(cruda);
+  Serial.print(" humedad:");
+  Serial.println(humedad);
+  delay(200);
+}
+`,
+      get sketch() { return this.inicio.replace("// Humedad de suelo. Falta calibrar: anota la lectura en seco y en agua", "// Humedad de suelo, calibrada en dos puntos").replace("EN_SECO = 1023;    // cámbialo por lo que leas con la tierra seca", "EN_SECO = 583;     // lo que midió este sensor en tierra seca").replace("EN_AGUA = 0;       // y por lo que leas en agua", "EN_AGUA = 247;     // y en agua. Cada sensor da valores distintos"); },
+      dato: (b) => (micro(b).ver("cruda") !== undefined && corre(b) ? `Lectura ${micro(b).ver("cruda")}. El programa dice ${micro(b).ver("humedad")} %` : ""),
+      mide(b) { const h = b.parte("m1").o.hum, v = micro(b).ver("humedad"), m = b.parte("d1").s.medios || [0, 0, 0], solo = (k) => m[k] > 0.003 && m.every((x, i) => i === k || x < 2e-4); if (h !== b.humAntes) { b.humAntes = h; b.humDesde = b.t; } if (b.t - b.humDesde < 0.45 || !corre(b)) return; sostiene(b, "seco", h < 3 && v < 5 && solo(0), 0.3); sostiene(b, "agua", h > 97 && v > 95 && solo(2), 0.3); sostiene(b, "medio", h >= 35 && h <= 70 && Math.abs(v - h) <= 5 && solo(1), 0.3); },
+      revision: [
+        { t: "Con la tierra seca marca menos de 5 %, y el LED va en rojo", ve: (b) => visto(b, "seco") },
+        { t: "En agua marca más de 95 %, y el LED va en azul", ve: (b) => visto(b, "agua") },
+        { t: "Entre medio sigue la humedad con 5 puntos de error o menos", ve: (b) => visto(b, "medio"), d: (b) => (corre(b) ? `${micro(b).ver("humedad")} %` : "") },
+      ],
+      guion(b) { [0, 100, 50].forEach((h) => { b.mover("m1", h); b.avanzar(1000); }); },
+      ideas: [
+        "El sensor capacitivo mide cuánta agua hay a su alrededor sin que el metal la toque. Su salida baja cuando sube la humedad: en seco da cerca de 2,8 V y en agua, 1,2.",
+        "Cada unidad es distinta, así que se calibra. Se anota la lectura en los dos extremos y map() reparte lo de en medio. Sirve aunque el primer número sea mayor que el segundo.",
+        "constrain() corta lo que se pasa: sin él, un poco de ruido daría −1 % o 102 %.",
+        "El sensor resistivo es más barato, pero pasa corriente por la tierra. En pocos días la electrólisis se come sus pistas y la lectura cambia sola.",
+      ],
+      prueba: [
+        { t: "Cambia al sensor resistivo y espera un minuto. Aquí el desgaste va acelerado: la misma tierra parece cada vez más seca.", hace: (b) => { b.cambiarValor("m1", "resistivo", true); } },
+        { t: "Escribe los dos valores al revés, 247 y 583. Marca lo contrario de lo que hay.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("EN_SECO = 583", "EN_SECO = 247").replace("EN_AGUA = 247", "EN_AGUA = 583")); } },
+      ],
+    },
   ];
 })();
 if (typeof module !== "undefined") module.exports = ProyectosElectronica3;

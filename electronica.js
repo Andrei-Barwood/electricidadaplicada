@@ -18,21 +18,21 @@ const Laboratorio = (() => {
   /* ---------- Lugares: la protoboard al centro y las partes de mesa alrededor ---------- */
 
   function disponer() {
-    const { b } = app, mesa = b.puestas.filter((p) => p.c.mesa), P = b.placa; app.lugares.clear(); app.vertical = $("banco").clientWidth < 760; const AIRE = 2.6;
-    if (app.vertical) { let x = 0; const alto = Math.max(0, ...mesa.map((p) => p.c.mesa.h)), ancho = mesa.reduce((s, p) => s + p.c.mesa.w + 2, -2); x = Math.max(0, (P.ancho - ancho) / 2); mesa.forEach((p) => { app.lugares.set(p.id, { x, y: -AIRE - alto + (alto - p.c.mesa.h) }); x += p.c.mesa.w + 2; }); if (P.ancho < ancho) { const corre = (P.ancho - ancho) / 2; app.lugares.forEach((l) => { l.x += corre; }); } }
+    const { b } = app, mesa = b.puestas.filter((p) => p.mesa), P = b.placa; app.lugares.clear(); app.vertical = $("banco").clientWidth < 760; const AIRE = 2.6;
+    if (app.vertical) { let x = 0; const alto = Math.max(0, ...mesa.map((p) => p.mesa.h)), ancho = mesa.reduce((s, p) => s + p.mesa.w + 2, -2); x = Math.max(0, (P.ancho - ancho) / 2); mesa.forEach((p) => { app.lugares.set(p.id, { x, y: -AIRE - alto + (alto - p.mesa.h) }); x += p.mesa.w + 2; }); if (P.ancho < ancho) { const corre = (P.ancho - ancho) / 2; app.lugares.forEach((l) => { l.x += corre; }); } }
     else {
-      const ancha = (p) => p.c.mesa.w >= p.c.mesa.h * 1.7 && p.c.mesa.w > 12, izquierda = mesa.filter((p) => !ancha(p)), arriba = mesa.filter(ancha); let x = 0, tope = 0; arriba.forEach((p) => { if (x && x + p.c.mesa.w > P.ancho + 2) { x = 0; tope -= p.c.mesa.h + 2; } app.lugares.set(p.id, { x, y: tope - AIRE - p.c.mesa.h }); x += p.c.mesa.w + 2; }); const cima = arriba.length ? Math.min(...arriba.map((p) => app.lugares.get(p.id).y)) : 0;
-      const alto = izquierda.reduce((s, p) => s + p.c.mesa.h + 2, -2), medio = (P.alto + cima) / 2; let y = alto < P.alto - cima ? cima : medio - alto / 2; izquierda.forEach((p) => { app.lugares.set(p.id, { x: -AIRE - p.c.mesa.w, y }); y += p.c.mesa.h + 2; });
+      const ancha = (p) => p.mesa.w >= p.mesa.h * 1.7 && p.mesa.w > 12, izquierda = mesa.filter((p) => !ancha(p)), arriba = mesa.filter(ancha); let x = 0, tope = 0; arriba.forEach((p) => { if (x && x + p.mesa.w > P.ancho + 2) { x = 0; tope -= p.mesa.h + 2; } app.lugares.set(p.id, { x, y: tope - AIRE - p.mesa.h }); x += p.mesa.w + 2; }); const cima = arriba.length ? Math.min(...arriba.map((p) => app.lugares.get(p.id).y)) : 0;
+      const alto = izquierda.reduce((s, p) => s + p.mesa.h + 2, -2), medio = (P.alto + cima) / 2; let y = alto < P.alto - cima ? cima : medio - alto / 2; izquierda.forEach((p) => { app.lugares.set(p.id, { x: -AIRE - p.mesa.w, y }); y += p.mesa.h + 2; });
     }
-    const x0 = Math.min(-0.6, ...mesa.map((p) => app.lugares.get(p.id).x - (p.c.mesa.saliente || 0))), y0 = Math.min(-1.3, ...[...app.lugares.values()].map((l) => l.y)), x1 = Math.max(P.ancho + 0.6, ...mesa.map((p) => app.lugares.get(p.id).x + p.c.mesa.w)), y1 = Math.max(P.alto + 1.3, ...mesa.map((p) => app.lugares.get(p.id).y + p.c.mesa.h));
+    const x0 = Math.min(-0.6, ...mesa.map((p) => app.lugares.get(p.id).x - (p.mesa.saliente || 0))), y0 = Math.min(-1.3, ...[...app.lugares.values()].map((l) => l.y)), x1 = Math.max(P.ancho + 0.6, ...mesa.map((p) => app.lugares.get(p.id).x + p.mesa.w)), y1 = Math.max(P.alto + 1.3, ...mesa.map((p) => app.lugares.get(p.id).y + p.mesa.h));
     app.marco = { x: x0 - 0.9, y: y0 - 0.9, w: x1 - x0 + 1.8, h: y1 - y0 + 1.8 };
   }
   // Lugar de un agujero o de un borne de mesa
-  function lugar(punto) { const h = app.b.placa.agujeros.get(punto); if (h) return h; const [id, pata] = partir(punto), p = app.b.parte(id); if (p.agujeros) return app.b.placa.agujeros.get(p.agujeros[pata]); const l = app.lugares.get(id), [x, y] = p.c.mesa.bornes[p.c.patas.indexOf(pata)]; return { id: punto, x: l.x + x, y: l.y + y }; }
+  function lugar(punto) { const h = app.b.placa.agujeros.get(punto); if (h) return h; const [id, pata] = partir(punto), p = app.b.parte(id); if (p.agujeros) return app.b.placa.agujeros.get(p.agujeros[pata]); const l = app.lugares.get(id), [x, y] = p.mesa.bornes[p.c.patas.indexOf(pata)]; return { id: punto, x: l.x + x, y: l.y + y }; }
   function puntoCerca(x, y, radio = dedo.matches ? 1.15 : 0.62) {
     const meta = app.metas.map((m) => [Math.hypot(lugar(m).x - x, lugar(m).y - y), m]).sort((a, b) => a[0] - b[0])[0]; if (meta && meta[0] < Math.max(radio, 1.3)) return meta[1];
     let mejor = null, d = radio; const ver = (id, px, py, extra = 0) => { const q = Math.hypot(px - x, py - y) - extra; if (q < d) { d = q; mejor = id; } };
-    app.b.placa.agujeros.forEach((h) => ver(h.id, h.x, h.y)); app.b.puestas.forEach((p) => { if (p.c.mesa) p.c.patas.forEach((k) => { const q = lugar(`${p.id}.${k}`); ver(`${p.id}.${k}`, q.x, q.y, p.c.mesa.paso ? 0 : 0.4); }); }); return mejor;
+    app.b.placa.agujeros.forEach((h) => ver(h.id, h.x, h.y)); app.b.puestas.forEach((p) => { if (p.mesa) p.c.patas.forEach((k) => { const q = lugar(`${p.id}.${k}`); ver(`${p.id}.${k}`, q.x, q.y, p.mesa.paso ? 0 : 0.4); }); }); return mejor;
   }
 
   /* ---------- Acciones: las mismas para el plano, el 3D y el teclado ---------- */
@@ -64,10 +64,10 @@ const Laboratorio = (() => {
     const libre = libreEn(punto); if (!libre) { decir("Esa columna ya no tiene agujeros libres."); return; } app.mano = { a: libre }; app.elegida = null; pintarEncima(); pintarFicha(); decir(pista());
   }
   function tocarParte(id) {
-    const { b } = app, p = b.parte(id); if (app.modo === "borrar") { if (p.c.mesa) { decir("Esa parte es fija en este proyecto."); return; } if (app.elegida === id) app.elegida = null; cambiar(() => b.quitarParte(id)); return; }
-    soltar(); app.elegida = app.elegida === id && !(p.mando && p.mando.tipo === "llave" && !p.c.mesa) ? null : id; if (p.mando && p.mando.tipo === "llave" && !p.c.mesa) { mandar(id, !p.o[p.mando.clave]); return; } pintarBandeja(); pintarEncima(); pintarFicha(); decir(pista());
+    const { b } = app, p = b.parte(id); if (app.modo === "borrar") { if (p.mesa) { decir("Esa parte es fija en este proyecto."); return; } if (app.elegida === id) app.elegida = null; cambiar(() => b.quitarParte(id)); return; }
+    soltar(); app.elegida = app.elegida === id && !(p.mando && p.mando.tipo === "llave" && !p.mesa) ? null : id; if (p.mando && p.mando.tipo === "llave" && !p.mesa) { mandar(id, !p.o[p.mando.clave]); return; } pintarBandeja(); pintarEncima(); pintarFicha(); decir(pista());
   }
-  function mandar(id, valor) { app.b.mover(id, valor); if (!app.b.parte(id).c.mesa) app.elegida = id; guardar(); app.b.avanzar(1); pintar(); }
+  function mandar(id, valor) { app.b.mover(id, valor); if (!app.b.parte(id).mesa) app.elegida = id; guardar(); app.b.avanzar(1); pintar(); }
   function apretar(id, si) { const p = app.b.parte(id); if (p.o[p.mando.clave] === si) return; app.b.mover(id, si); const f = $("mandos").querySelector(`[data-de="${id}"]`); if (f) f.classList.toggle("dentro", si); }
   function fondo() { soltar(); app.elegida = null; pintarBandeja(); pintarEncima(); pintarFicha(); decir(pista()); }
 
@@ -95,7 +95,7 @@ const Laboratorio = (() => {
   function limitar() { const mx = todo.w - vista.w, my = todo.h - vista.h; vista.x = clamp(vista.x, todo.x, todo.x + mx); vista.y = clamp(vista.y, todo.y, todo.y + my); ponerVista(); }
   const alPlano = (e) => { const r = svg.getBoundingClientRect(); return { x: vista.x + ((e.clientX - r.left) / r.width) * vista.w, y: vista.y + ((e.clientY - r.top) / r.height) * vista.h }; };
 
-  function puntosDe(p) { if (p.c.mesa) return app.lugares.get(p.id); return p.c.patas.map((k) => app.b.placa.agujeros.get(p.agujeros[k])); }
+  function puntosDe(p) { if (p.mesa) return app.lugares.get(p.id); return p.c.patas.map((k) => app.b.placa.agujeros.get(p.agujeros[k])); }
   const estadoDe = (p) => `${D.ESTADO[p.tipo] ? D.ESTADO[p.tipo](p, app.b) : ""}|${p.dano ? 1 : 0}`;
   function pintarPlano() {
     const { b } = app; svg.innerHTML = `<defs>${D.DEFS}</defs><g class="placa">${D.placa(b.placa)}</g><rect class="penumbra" x="-50" y="-50" width="200" height="200" fill="#0b0c18" opacity="0"/><g class="uniones"></g><g class="tiras"></g><g class="partes"></g><g class="cables"></g><g class="encima"></g>`;
@@ -111,7 +111,7 @@ const Laboratorio = (() => {
     if (mano && mano.id && app.sobre && !b.parte(mano.id).c.flexible) { const h = b.huella(b.parte(mano.id), app.sobre, mano.giro || 0); if (h) Object.values(h).forEach((q) => anillo(q, "elegida", 0.45)); }
     if (mano && app.cursor && (mano.a || mano.primera)) { const a = lugar(mano.a || mano.primera); s += `<path class="fantasma" d="M${a.x} ${a.y}L${app.cursor.x} ${app.cursor.y}" stroke="#0a8fb0" stroke-width=".3" stroke-linecap="round" stroke-dasharray=".6 .5"/>`; }
     if (app.cableMalo) s += `<path class="fantasma" d="${D.trazoCable(lugar(app.cableMalo.a), lugar(app.cableMalo.b), b.cables.indexOf(app.cableMalo))}" stroke="#ED4329" stroke-width="1" fill="none"/>`;
-    if (app.elegida && b.parte(app.elegida).puesta) { const p = b.parte(app.elegida), n = svg.querySelector(`[data-parte="${p.id}"]`); if (n) { const c = p.c.mesa ? { ...app.lugares.get(p.id), width: p.c.mesa.w, height: p.c.mesa.h } : cajaDe(p); s += `<rect class="elegida" x="${c.x - 0.35}" y="${c.y - 0.35}" width="${c.width + 0.7}" height="${c.height + 0.7}" rx=".6"/>`; } }
+    if (app.elegida && b.parte(app.elegida).puesta) { const p = b.parte(app.elegida), n = svg.querySelector(`[data-parte="${p.id}"]`); if (n) { const c = p.mesa ? { ...app.lugares.get(p.id), width: p.mesa.w, height: p.mesa.h } : cajaDe(p); s += `<rect class="elegida" x="${c.x - 0.35}" y="${c.y - 0.35}" width="${c.width + 0.7}" height="${c.height + 0.7}" rx=".6"/>`; } }
     ["negra", "roja"].forEach((k) => { const q = app.sondas[k]; if (app.modo === "medir" && q && b.existe(q)) { const l = lugar(q); s += `<path class="sonda" d="M${l.x} ${l.y}l.55 -1.5a.6 .6 0 0 1 1 .4z" fill="${k === "roja" ? "#ED4329" : "#14141c"}"/><circle class="sonda" cx="${l.x}" cy="${l.y}" r=".34" fill="${k === "roja" ? "#ED4329" : "#14141c"}"/>`; } });
     g.innerHTML = s; svg.querySelector(".tiras").innerHTML = [...tiras].map((q) => { const t = b.tira(q), l = [...b.placa.agujeros.values()].filter((h) => h.tira === t); return l.length ? `<path class="tira" d="M${l[0].x} ${l[0].y}L${l[l.length - 1].x} ${l[l.length - 1].y}"/>` : ""; }).join(""); if (app.vista3d) app.vista3d.encima();
   }
@@ -135,7 +135,7 @@ const Laboratorio = (() => {
     if (!p || !p.puesta) return; f.hidden = false; const n = document.createElement("strong"); n.textContent = mayus(p.c.nombre(p.o)); f.append(n);
     if (p.c.lecturas) { const dl = document.createElement("dl"); dl.id = "lecturas"; f.append(dl); }
     if (p.c.valores) { const [clave, lista, dice] = p.c.valores(p.o), l = document.createElement("label"), s = document.createElement("select"); l.append("Cambiar por", s); lista.forEach((v, i) => { const o = document.createElement("option"); o.value = i; o.textContent = dice(v); o.selected = v === p.o[clave]; s.append(o); }); s.addEventListener("change", () => cambiar(() => { b.cambiarValor(p.id, clave, lista[s.value]); })); f.append(l); }
-    if (p.dano || (p.m && p.c.falla && (p.c.falla(p, b) || {}).repone)) f.append(boton("Poner una nueva", () => cambiar(() => { b.reponer(p.id); }), "button ready")); if (!p.c.mesa) f.append(boton("Quitar", () => { app.elegida = null; cambiar(() => { b.quitarParte(p.id); }); })); refrescarFicha();
+    if (p.dano || (p.m && p.c.falla && (p.c.falla(p, b) || {}).repone)) f.append(boton("Poner una nueva", () => cambiar(() => { b.reponer(p.id); }), "button ready")); if (!p.mesa) f.append(boton("Quitar", () => { app.elegida = null; cambiar(() => { b.quitarParte(p.id); }); })); refrescarFicha();
   }
   // Todo lo que se mueve con la mano queda siempre a la vista: perillas, pulsadores, llaves y el ambiente
   const AMBIENTE = { lux: { t: "Luz ambiente", min: 0, max: 4, paso: 0.02, ida: (v) => 10 ** v, vuelta: Math.log10, dice: (v) => `${Math.round(v).toLocaleString("es-CL")} lux` }, temp: { t: "Temperatura", min: -10, max: 50, paso: 0.5, dice: (v) => `${v.toLocaleString("es-CL")} °C` }, hum: { t: "Humedad", min: 5, max: 95, paso: 1, dice: (v) => `${v} %` } };
@@ -230,7 +230,7 @@ const Laboratorio = (() => {
   svg.addEventListener("keydown", (e) => {
     const paso = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (e.key === "Escape") { fondo(); return; } if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (app.sobre) tocarPunto(app.sobre); return; } if (!paso) return; e.preventDefault();
     // Salta al punto más cercano en esa dirección
-    const l = app.sobre ? lugar(app.sobre) : { x: 0, y: 14 }, puntos = [...app.b.placa.agujeros.keys(), ...app.b.puestas.filter((p) => p.c.mesa).flatMap((p) => p.c.patas.map((k) => `${p.id}.${k}`))]; let mejor = null, d = Infinity; puntos.forEach((id) => { const q = lugar(id), dx = q.x - l.x, dy = q.y - l.y, avance = dx * paso[0] + dy * paso[1], lado = Math.abs(dx * paso[1]) + Math.abs(dy * paso[0]); if (avance < 0.1) return; const c = avance + lado * 3; if (c < d) { d = c; mejor = id; } }); if (mejor) { app.sobre = mejor; app.cursor = lugar(mejor); pintarEncima(); decir(mayus(nombrePunto(app.b, mejor)) + (app.b.ocupado(mejor) ? ", ocupado." : ".")); }
+    const l = app.sobre ? lugar(app.sobre) : { x: 0, y: 14 }, puntos = [...app.b.placa.agujeros.keys(), ...app.b.puestas.filter((p) => p.mesa).flatMap((p) => p.c.patas.map((k) => `${p.id}.${k}`))]; let mejor = null, d = Infinity; puntos.forEach((id) => { const q = lugar(id), dx = q.x - l.x, dy = q.y - l.y, avance = dx * paso[0] + dy * paso[1], lado = Math.abs(dx * paso[1]) + Math.abs(dy * paso[0]); if (avance < 0.1) return; const c = avance + lado * 3; if (c < d) { d = c; mejor = id; } }); if (mejor) { app.sobre = mejor; app.cursor = lugar(mejor); pintarEncima(); decir(mayus(nombrePunto(app.b, mejor)) + (app.b.ocupado(mejor) ? ", ocupado." : ".")); }
   });
 
   /* ---------- Página ---------- */

@@ -26,7 +26,7 @@ const BancoElectronica = (() => {
   class Banco {
     constructor(proyecto) {
       this.proyecto = proyecto; this.placa = placa(proyecto.placa); this.partes = new Map(); this.cables = []; this.t = 0; this.ambiente = { lux: 300, temp: 20, hum: 50, ...proyecto.ambiente }; this.vistos = new Set(); this.ondas = ((proyecto.onda && proyecto.onda.canales) || []).map(() => []);
-      proyecto.partes.forEach(([id, tipo, o]) => { const c = CATALOGO[tipo]; if (!c) throw new Error(`No existe la parte ${tipo}`); this.partes.set(id, { id, tipo, c, mando: c.mandoSi ? c.mandoSi(o || {}) : c.mando || null, o: { ...o }, o0: { ...o }, s: {}, m: null, puesta: Boolean(c.mesa), agujeros: null, giro: 0, dano: null }); });
+      proyecto.partes.forEach(([id, tipo, o]) => { const c = CATALOGO[tipo]; if (!c) throw new Error(`No existe la parte ${tipo}`); this.partes.set(id, { id, tipo, c, mando: c.mandoSi ? c.mandoSi(o || {}) : c.mando || null, mesa: mesaDe(c, o), o: { ...o }, o0: { ...o }, s: {}, m: null, puesta: Boolean(c.mesa), agujeros: null, giro: 0, dano: null }); });
       this.agenda = []; this.micros = this.partesMicro(); this.micros.forEach((m) => m.cargar(this.inicial(m.id))); this.rearmar();
     }
     partesMicro() { return [...this.partes.values()].filter((p) => p.c.micro).map((p) => (p.micro = new (Placas().Micro)(p, this))); }
@@ -38,7 +38,7 @@ const BancoElectronica = (() => {
 
     /* Lugares */
 
-    existe(punto) { if (this.placa.agujeros.has(punto)) return true; const [id, pata] = partir(punto), p = this.partes.get(id); return Boolean(p && p.puesta && p.c.mesa && p.c.patas.includes(pata)); }
+    existe(punto) { if (this.placa.agujeros.has(punto)) return true; const [id, pata] = partir(punto), p = this.partes.get(id); return Boolean(p && p.puesta && p.mesa && p.c.patas.includes(pata)); }
     ocupado(punto) { if (this.cables.some((w) => w.a === punto || w.b === punto) && this.placa.agujeros.has(punto)) return true; return this.puestas.some((p) => p.agujeros && Object.values(p.agujeros).includes(punto)); }
     // Agujeros que ocuparía una parte rígida con su primera pata en «ancla», o null si no cabe
     huella(p, ancla, giro = 0) {
@@ -56,7 +56,7 @@ const BancoElectronica = (() => {
       const choca = Object.values(sitio).find((h) => this.ocupado(h)); if (choca) return `El agujero ${choca} ya está ocupado.`;
       Object.assign(p, { agujeros: sitio, giro, puesta: true }); this.rearmar(); return null;
     }
-    quitarParte(id) { const p = this.partes.get(id); if (p.c.mesa || !p.puesta) return; p.puesta = false; p.agujeros = null; p.m = null; this.reponer(id); this.rearmar(); }
+    quitarParte(id) { const p = this.partes.get(id); if (p.mesa || !p.puesta) return; p.puesta = false; p.agujeros = null; p.m = null; this.reponer(id); this.rearmar(); }
     // Cambia una parte dañada por una nueva
     reponer(id) { const p = this.partes.get(id); p.dano = null; p.s = {}; this.rearmar(); }
     unir(a, b, color) {
@@ -64,10 +64,10 @@ const BancoElectronica = (() => {
       this.cables.push({ a, b, color: color || this.colorDe(a, b) }); this.rearmar(); return null;
     }
     quitarCable(w) { this.cables = this.cables.filter((q) => q !== w); this.rearmar(); }
-    limpiar() { this.cables = []; this.partes.forEach((p) => { p.o = { ...p.o0 }; p.dano = null; p.s = {}; if (!p.c.mesa) { p.puesta = false; p.agujeros = null; p.m = null; } }); this.rearmar(); }
+    limpiar() { this.cables = []; this.partes.forEach((p) => { p.o = { ...p.o0 }; p.mesa = mesaDe(p.c, p.o); p.dano = null; p.s = {}; if (!p.mesa) { p.puesta = false; p.agujeros = null; p.m = null; } }); this.rearmar(); }
     // Rojo para el positivo, negro para el negativo y un color distinto para cada señal
     colorDe(a, b) {
-      const r = this.red(a), s = this.red(b), es = (signo) => [r, s].some((q) => this.puestas.some((p) => p.c.mesa && p.tipo === "fuente" && this.red(`${p.id}.${signo}`) === q)) || [a, b].some((q) => q[1] === signo && /^[AB]/.test(q));
+      const r = this.red(a), s = this.red(b), es = (signo) => [r, s].some((q) => this.puestas.some((p) => p.mesa && p.tipo === "fuente" && this.red(`${p.id}.${signo}`) === q)) || [a, b].some((q) => q[1] === signo && /^[AB]/.test(q));
       if (es("-")) return "negro"; if (es("+")) return "rojo"; const usados = SENALES.map((c) => this.cables.filter((w) => w.color === c).length); return SENALES[usados.indexOf(Math.min(...usados))];
     }
 
@@ -140,7 +140,7 @@ const BancoElectronica = (() => {
 
     mover(id, valor) { const p = this.partes.get(id), { clave } = p.mando; p.o[clave] = valor; if (!p.puesta) return; if (p.c.ajustar && !this.sucio) { p.c.ajustar(p, this); this.pendiente = true; } else this.sucio = true; }
     ambientar(k, v) { this.ambiente[k] = v; if (this.sucio) return; this.puestas.forEach((p) => { if (p.c.ajustar && p.c.siente === k) p.c.ajustar(p, this); }); this.pendiente = true; }
-    cambiarValor(id, clave, v) { const p = this.partes.get(id); p.o[clave] = v; p.dano = null; p.s = {}; this.rearmar(); }
+    cambiarValor(id, clave, v) { const p = this.partes.get(id); p.o[clave] = v; p.mesa = mesaDe(p.c, p.o); p.dano = null; p.s = {}; this.rearmar(); }
 
     /* Medidas */
 
@@ -150,7 +150,7 @@ const BancoElectronica = (() => {
       if (alto) { if (q.sube !== null) { q.periodo = this.t - q.sube; q.veces++; } q.sube = this.t; } else { if (q.sube !== null) q.enAlto = this.t - q.sube; q.baja = this.t; } return q;
     }
 
-    nodo(punto) { const [id, pata] = partir(punto), p = this.partes.get(id), q = p && pata && !p.c.mesa ? p.agujeros && p.agujeros[pata] : punto; return q ? this.nodos.get(this.red(q)) : undefined; }
+    nodo(punto) { const [id, pata] = partir(punto), p = this.partes.get(id), q = p && pata && !p.mesa ? p.agujeros && p.agujeros[pata] : punto; return q ? this.nodos.get(this.red(q)) : undefined; }
     // Tensión entre dos puntos, o null si no están en el mismo circuito
     v(mas, menos) { if (this.sucio) return null; const a = this.nodo(mas), b = this.nodo(menos); if (!a || !b || this.isla(a) !== this.isla(b)) return null; return this.C.x[a] - this.C.x[b]; }
     i(id) { const p = this.partes.get(id); return p && p.m ? p.m.i || 0 : 0; }
@@ -197,17 +197,19 @@ const BancoElectronica = (() => {
     }
     igual(patron) { return patron.puestas.every((p) => { const q = this.parte(p.id); return q.puesta && (!p.agujeros || p.c.patas.every((k) => q.agujeros[k] === p.agujeros[k])); }); }
     // Un agujero libre en la misma columna de una pata
-    libre(pin) { const [id, pata] = partir(pin), p = this.parte(id); if (p.c.mesa) return pin; const t = this.tira(p.agujeros[pata]); for (const h of this.placa.agujeros.values()) if (h.tira === t && !this.ocupado(h.id)) return h.id; return null; }
+    libre(pin) { const [id, pata] = partir(pin), p = this.parte(id); if (p.mesa) return pin; const t = this.tira(p.agujeros[pata]); for (const h of this.placa.agujeros.values()) if (h.tira === t && !this.ocupado(h.id)) return h.id; return null; }
     hacerPaso(q) { if (!q) return null; if (q.tipo === "sobra") { this.quitarCable(q.cable); return null; } if (q.tipo === "codigo") { this.parte(q.id).micro.cargar(this.sketch(q.id)); return null; } if (q.tipo === "parte") return this.colocar(q.id, q.lugar); return this.unir(q.a, q.b, q.color); }
 
     /* Guardar */
 
     foto() { return { partes: [...this.partes.values()].map((p) => [p.id, p.o, p.agujeros && { ...p.agujeros }, p.giro]), cables: this.cables.map((w) => ({ ...w })), codigos: Object.fromEntries(this.micros.map((m) => [m.id, m.codigo])) }; }
-    revelar(f) { this.partes.forEach((p) => { const q = f.partes.find(([id]) => id === p.id); if (!q) return; p.o = { ...p.o0, ...q[1] }; p.dano = null; p.s = {}; p.m = null; p.giro = q[3] || 0; if (!p.c.mesa) { p.agujeros = q[2] ? { ...q[2] } : null; p.puesta = Boolean(q[2]); } }); this.cables = f.cables.map((w) => ({ ...w })); this.micros.forEach((m) => { const c = f.codigos && f.codigos[m.id]; if (c !== undefined && c !== m.codigo) m.cargar(c); }); this.rearmar(); }
+    revelar(f) { this.partes.forEach((p) => { const q = f.partes.find(([id]) => id === p.id); if (!q) return; p.o = { ...p.o0, ...q[1] }; p.mesa = mesaDe(p.c, p.o); p.dano = null; p.s = {}; p.m = null; p.giro = q[3] || 0; if (!p.mesa) { p.agujeros = q[2] ? { ...q[2] } : null; p.puesta = Boolean(q[2]); } }); this.cables = f.cables.map((w) => ({ ...w })); this.micros.forEach((m) => { const c = f.codigos && f.codigos[m.id]; if (c !== undefined && c !== m.codigo) m.cargar(c); }); this.rearmar(); }
   }
 
   const SENALES = ["azul", "amarillo", "verde", "naranjo", "blanco", "violeta"];
   const CABLE = { rojo: "#ED4329", negro: "#23232e", azul: "#5A64BF", amarillo: "#CEB143", verde: "#3E9B4F", naranjo: "#e8862a", blanco: "#EAEEF4", violeta: "#9a5fc4" };
+  // Medidas y bornes de una parte de mesa; algunas dependen de sus opciones, como una matriz de uno o cuatro módulos
+  const mesaDe = (c, o) => (typeof c.mesa === "function" ? c.mesa(o || {}) : c.mesa || null);
   const partir = (punto) => { const k = punto.indexOf("."); return k < 0 ? [punto, ""] : [punto.slice(0, k), punto.slice(k + 1)]; }, mayus = (t) => t[0].toUpperCase() + t.slice(1);
   // Cómo se le dice a un punto en pantalla
   function nombrePunto(b, punto) { const h = b.placa.agujeros.get(punto); if (h) return /^[AB]/.test(punto) ? `riel ${punto[1] === "+" ? "rojo" : "azul"} de ${punto[0] === "A" ? "arriba" : "abajo"}` : `agujero ${punto}`; const [id, pata] = partir(punto), p = b.parte(id); return `${p.c.nombre(p.o)}, ${(p.c.textos && p.c.textos[pata]) || `borne ${pata === "-" ? "−" : pata}`}`; }
