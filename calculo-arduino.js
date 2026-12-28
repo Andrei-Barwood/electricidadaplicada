@@ -75,7 +75,7 @@ const CalculoArduino = (() => {
     }
     function declarador(b) { // *, &, nombre y corchetes
       let t = b.t, ref = false, punt = false; for (;;) { if (si("*")) { punt = true; t = t.letra ? T.cstr : t.k === "void" ? { k: "punt" } : { k: "punt", de: t }; while (esId("const")) i++; } else if (si("&")) ref = true; else break; } const l = ver().l;
-      if (es("(") && es("*", 1)) { i += 2; const n = nombre(); quiere(")"); quiere("("); let q = 1; while (q) { if (es("(")) q++; if (es(")")) q--; i++; } return { n, t: T.func, l }; } const n = nombre("el nombre de la variable"), dims = []; while (si("[")) { dims.push(es("]") ? null : expresion()); quiere("]"); } while (esId("PROGMEM")) i++; return { n, t, ref, punt, dims, l };
+      if (es("(") && es("*", 1)) { i += 2; const n = nombre(); quiere(")"); quiere("("); let q = 1; while (q) { if (es("(")) q++; if (es(")")) q--; i++; } return { n, t: T.func, l }; } const n = nombre("el nombre de la variable"), dims = []; while (si("[")) { dims.push(es("]") ? null : expresion()); quiere("]"); } let progmem = Boolean(b.PROGMEM); while (esId("PROGMEM")) { i++; progmem = true; } return { n, t, ref, punt, dims, l, progmem };
     }
     const lista = () => { const l = quiere("{").l, e = []; while (!es("}")) { e.push(es("{") ? lista() : inicial()); if (!si(",")) break; } quiere("}"); return { k: "lista", e, l }; }, inicial = () => { if (es(".") && es("id", 1)) { i += 2; quiere("="); } return es("{") ? lista() : asignacion(); };
     function declaracion(b, global) { // después del tipo: una o más variables

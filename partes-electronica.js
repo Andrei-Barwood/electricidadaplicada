@@ -341,6 +341,21 @@ const PartesElectronica = (() => {
       pantalla(p) { const d = new ImageData(128, 64), si = p.s.on && this.viva(p); for (let i = 0; i < 8192; i++) { const on = si && Boolean(p.s.px[i]) !== Boolean(p.s.inverso); d.data[i * 4] = on ? 190 : 4; d.data[i * 4 + 1] = on ? 232 : 6; d.data[i * 4 + 2] = on ? 255 : 12; d.data[i * 4 + 3] = 255; } return d; },
       valores: () => ["dir", [0x3c, 0x3d], (v) => `dirección 0x${v.toString(16).toUpperCase()}`], lecturas: (p) => [["Dirección", `0x${(p.o.dir || 0x3c).toString(16).toUpperCase()}`], ["Alimentación", volts(p.m.v)]],
     },
+    matriz: {
+      nombre: (o) => (o.n > 1 ? `${o.n} matrices LED en cadena` : "matriz LED 8x8"), patas: ["VCC", "GND", "DIN", "CS", "CLK"], mesa: (o) => ({ w: 12.6 * (o.n || 1) + 3, h: 14, altura: 2.4, paso: 1, bornes: [[1, 5], [1, 6], [1, 7], [1, 8], [1, 9]] }), viva: (p) => Boolean(p.m && p.m.v > 3.8),
+      modulo(k) { return { filas: Array.from({ length: 8 }, (_, i) => (i * 73 + k * 41 + 19) & 255), decodifica: 255, brillo: 7, barrido: 0, anda: 0, prueba: 0 }; }, // al encender trae cualquier cosa
+      armar(p, n, C) { const s = p.s, k = p.o.n || 1; if (!s.mod || s.mod.length !== k) { s.mod = Array.from({ length: k }, (_, i) => this.modulo(i)); s.bits = Array(16 * k).fill(0); s.version = 1; } p.ref = n.GND; p.i = C.R(n.VCC, n.GND, 1000); [n.DIN, n.CS, n.CLK].forEach((q) => C.R(q, n.GND, 1e10)); p.antes = null; },
+      evaluar(p, b) {
+        const { n, s } = p, x = b.C.x, vcc = x[n.VCC] - x[n.GND]; if (vcc < 3.8) { p.antes = null; return false; } const [din, cs, clk] = ["DIN", "CS", "CLK"].map((k) => leer(b, n[k], n.GND, n.VCC).nivel), a = p.antes; p.antes = { din, cs, clk }; if (!a) return false;
+        if (clk && !a.clk) { s.bits.shift(); s.bits.push(a.din); }
+        // Al subir CS cada integrado se queda con los 16 bits que tiene adentro; el último enviado es para el primero de la cadena
+        if (cs && !a.cs) { const t = s.bits.length; s.mod.forEach((m, k) => { const l = s.bits.slice(t - 16 * (k + 1), t - 16 * k), v = l.reduce((r, q) => r * 2 + q, 0), reg = (v >> 8) & 15, d = v & 255; if (reg >= 1 && reg <= 8) m.filas[reg - 1] = d; else if (reg === 9) m.decodifica = d; else if (reg === 10) m.brillo = d & 15; else if (reg === 11) m.barrido = d & 7; else if (reg === 12) m.anda = d & 1; else if (reg === 15) m.prueba = d & 1; }); s.version++; } return false;
+      },
+      // ¿Está encendido el punto (x, y)? Con decodificación de números activa, los puntos salen revueltos
+      punto(p, x, y) { const m = p.s.mod[x >> 3]; if (!m || !this.viva(p)) return false; if (m.prueba) return true; return Boolean(m.anda && y <= m.barrido && ((m.decodifica ? m.filas[y] ^ 0b1011010 : m.filas[y]) >> (7 - (x & 7))) & 1); },
+      tras(p, dt, b) { const s = p.s; p.m = { i: p.i.i, v: p.i.v }; if (p.i.v < 3) { if (s.andaba) { s.mod = null; b.rearmar(); s.andaba = false; } return; } s.andaba = true; if (b.t < (s.revisa || 0)) return; s.revisa = b.t + 0.05; let i = 0.005; s.mod.forEach((m) => { if (!m.anda && !m.prueba) return; let on = 0; m.filas.forEach((f, y) => { if (y <= m.barrido) for (let q = f; q; q &= q - 1) on++; }); i += (on / (8 * (m.barrido + 1))) * 0.32 * ((m.brillo + 0.5) / 16) * 1 + 0.004; }); const ohm = 5 / i; if (Math.abs(ohm / p.i.ohm - 1) > 0.12) { p.i.ohm = ohm; b.cambio(); } },
+      porPata: (p) => ({ VCC: p.i.i, GND: -p.i.i }), lecturas: (p) => [["Consumo", amps(p.m.i)], ["Estado", p.s.mod && p.s.mod[0].anda ? `encendido, brillo ${p.s.mod[0].brillo} de 15` : "apagado"]],
+    },
   };
 
   // El de cuatro dígitos comparte los segmentos: cambia solo la forma y qué pata es cada cosa

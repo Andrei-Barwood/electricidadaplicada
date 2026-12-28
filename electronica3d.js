@@ -108,6 +108,7 @@ const Electronica3D = (() => {
       return { grupo: g, vivo(r) { if (r.o.hum === antes) return false; antes = r.o.hum; const h = antes / 100; tierra.color.setRGB(0.3 - 0.2 * h, 0.17 - 0.12 * h, 0.08 - 0.055 * h); verde.color.set(h < 0.2 ? "#a09a48" : "#4f9a45"); hojas.rotation.x = 0; hojas.position.y = h < 0.2 ? -0.7 : 0; return true; } };
     },
     oled(p, { k, q, plano }) { const c = q[0].clone().add(q[3]).multiplyScalar(0.5), dib = (r) => plano(r, [-1.5, -0.5, 0.5, 1.5].map((x) => ({ x, y: 0 }))), cara = k.lamina(10.6, 10.6, -5.3, -0.9, dib(p), 60, { roughness: 0.3 }), g = k.grupo(k.bloque(k.mat("#17304f", 0, 0.5), 10.6, 0.5, 10.6, 0, 3, 4.4), k.bloque(k.M.negro, 10.2, 0.4, 7.3, 0, 3.4, 4.95), cara, [-1.5, -0.5, 0.5, 1.5].map((x) => k.bloque(k.M.pata, 0.22, 4.2, 0.22, x, 1.2, 0))); cara.position.set(0, 3.62, 4.4); cara.material.emissive = new THREE.Color("#ffffff"); cara.material.emissiveMap = cara.material.map; cara.material.emissiveIntensity = 0.4; g.position.set(c.x, CARA, c.z); g.rotation.y = -Math.atan2(q[3].z - q[0].z, q[3].x - q[0].x); let e = ""; return { grupo: g, vivo(r) { const n = D.ESTADO.oled(r); if (n !== e) { e = n; cara.userData.pintar(dib(r)); } } }; },
+    matriz(p, m) { const n = p.o.n || 1; return MODELOS.modulo(p, m, "#1f3f8a", Array.from({ length: n }, (_, i) => [12.4, 12.4, 8.8 + i * 12.6, 7]), 2.2); },
   };
 
   /* ---------- Escena ---------- */

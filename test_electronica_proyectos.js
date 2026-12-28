@@ -152,6 +152,10 @@ const PROPIAS = {
     const f = dibuja("d.fillCircle(10, 10, 6, 1);"); for (let y = 0; y < 21; y++) for (let x = 0; x < 21; x++) assert.strictEqual(Boolean(f(x, y)), Boolean(f(20 - x, y)) && Boolean(f(x, 20 - y)) && Boolean(f(y, x)), "círculo simétrico");
     let b = experimento(p, 0, 600); assert(s(b).cuadros > 5 && s(b).px.reduce((a, x) => a + x, 0) > 100, "cubo"); b = experimento(p, 1, 600); assert(/No queda memoria/.test(b.parte("u1").micro.monitor.texto)); assert(!b.completo); b = experimento(p, 2, 600); assert(/no contesta/.test(b.parte("u1").micro.monitor.texto));
   },
+  30(p) {
+    const { letra } = require("./partes-electronica.js"), cinta = (t) => [...t].flatMap((c) => [...letra(c), 0]), lee = (b, t) => { const l = b.cinta.join(","), meta = cinta(t).join(","); assert(l.includes(meta), `no se lee «${t}»: ${b.cinta.length} columnas`); }; let b = armado(p); b.avanzar(11500); lee(b, "Hola, ñandú!"); entre(1 / b.ritmoCol, 14, 18, "columnas por segundo"); const bajo = b.parte("x1").m.i;
+    b = experimento(p, 0, 27000); assert.strictEqual(b.fallas().length, 0); lee(b, "¿Qué número sigue?"); assert(b.completo); b = experimento(p, 1, 1500); assert(!b.completo && !b.parte("x1").s.mod[0].anda); b = experimento(p, 2, 1000); assert([0, 1, 2, 3, 4, 5, 6, 7].some((x) => b.parte("x1").c.punto(b.parte("x1"), x, 3)), "basura al encender"); b = experimento(p, 3, 2500); assert(b.parte("x1").m.i > bajo * 1.8, "más brillo, más consumo");
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

@@ -1,7 +1,7 @@
 /* Laboratorio de electrónica, bloque 3: sensores y pantallas. El formato está explicado en proyectos-electronica-1.js. */
 const ProyectosElectronica3 = (() => {
   "use strict";
-  const { amps, volts, cifra } = typeof require === "function" ? require("./partes-electronica.js") : PartesElectronica;
+  const { amps, volts, cifra, letra } = typeof require === "function" ? require("./partes-electronica.js") : PartesElectronica;
   const entre = (v, a, b) => v >= a && v <= b, micro = (b) => b.parte("u1").micro, coma = (v, d = 0) => v.toLocaleString("es-CL", { maximumFractionDigits: d }), corre = (b) => Boolean(micro(b).it) && !micro(b).error && micro(b).encendida;
   // Marca que algo ocurrió con este mismo montaje y este mismo programa
   const vio = (b, clave) => { const m = (b.vistas = b.vistas && b.vistas.v === b.version && b.vistas.t0 === micro(b).t0 ? b.vistas : { v: b.version, t0: micro(b).t0 }); m[clave] = true; }, visto = (b, ...claves) => Boolean(b.vistas && b.vistas.v === b.version && b.vistas.t0 === micro(b).t0 && claves.every((c) => b.vistas[c]));
@@ -72,6 +72,93 @@ void loop() {
   giro += 0.05;
 }
 `;
+  // El sketch del letrero lleva la misma fuente de las pantallas, escrita como tabla
+  const EXTRA = "ñÑáéíóú¿¡", tabla = () => { const l = [...Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)), ...EXTRA].map((c) => `{${letra(c).map((v) => `0x${v.toString(16).toUpperCase().padStart(2, "0")}`).join(",")}}`), f = []; for (let i = 0; i < l.length; i += 3) f.push(`  ${l.slice(i, i + 3).join(", ")}`); return f.join(",\n"); };
+  function letrero(n, texto) { return `// Texto deslizante en matrices con MAX7219
+const int DIN = 11, CS = 10, CLK = 13;
+const int MODULOS = ${n};           // cuántas matrices hay en cadena
+const int PAUSA = 60;            // ms por columna
+const char MENSAJE[] = "${texto}";
+
+byte columnas[300];              // el mensaje completo, una columna por byte
+int total = 0;
+
+// Fuente de 5 x 7 desde el espacio, y al final ñ Ñ á é í ó ú ¿ ¡
+const byte LETRAS[][5] PROGMEM = {
+${tabla()}
+};
+
+void mandar(byte registro, byte dato) {
+  shiftOut(DIN, CLK, MSBFIRST, registro);
+  shiftOut(DIN, CLK, MSBFIRST, dato);
+}
+
+void mandarATodos(byte registro, byte dato) {
+  digitalWrite(CS, LOW);
+  for (int m = 0; m < MODULOS; m++) mandar(registro, dato);
+  digitalWrite(CS, HIGH);        // aquí queda puesto
+}
+
+// Las letras con tilde y la ñ ocupan dos bytes
+int buscar(byte a, byte b) {
+  if (a == 0xC3) switch (b) {
+    case 0xB1: return 95;   // ñ
+    case 0x91: return 96;   // Ñ
+    case 0xA1: return 97;   // á
+    case 0xA9: return 98;   // é
+    case 0xAD: return 99;   // í
+    case 0xB3: return 100;  // ó
+    case 0xBA: return 101;  // ú
+  }
+  if (a == 0xC2) return b == 0xBF ? 102 : 103;   // ¿ y ¡
+  return a - 32;
+}
+
+void preparar() {
+  for (int i = 0; MENSAJE[i] != 0; i++) {
+    byte a = MENSAJE[i];
+    int n = buscar(a, MENSAJE[i + 1]);
+    if (a >= 0xC0) i++;                          // eran dos bytes
+    for (int c = 0; c < 5; c++) columnas[total++] = pgm_read_byte(&LETRAS[n][c]);
+    columnas[total++] = 0;                       // separación entre letras
+  }
+}
+
+void dibujar(int corre) {
+  for (int f = 0; f < 8; f++) {
+    digitalWrite(CS, LOW);
+    for (int m = MODULOS - 1; m >= 0; m--) {     // primero va el dato del último
+      byte fila = 0;
+      for (int x = 0; x < 8; x++) {
+        int c = (corre + m * 8 + x) % total;
+        if (bitRead(columnas[c], f)) bitSet(fila, 7 - x);
+      }
+      mandar(f + 1, fila);
+    }
+    digitalWrite(CS, HIGH);
+  }
+}
+
+void setup() {
+  pinMode(DIN, OUTPUT);
+  pinMode(CS, OUTPUT);
+  pinMode(CLK, OUTPUT);
+  mandarATodos(0x0F, 0);     // sin prueba de LEDs
+  mandarATodos(0x09, 0);     // sin decodificar números
+  mandarATodos(0x0B, 7);     // barre las ocho filas
+  mandarATodos(0x0A, 2);     // brillo, de 0 a 15
+  for (int f = 1; f <= 8; f++) mandarATodos(f, 0);
+  mandarATodos(0x0C, 1);     // recién ahora se enciende
+  preparar();
+}
+
+void loop() {
+  static int corre = 0;
+  dibujar(corre);
+  corre = (corre + 1) % total;
+  delay(PAUSA);
+}
+`; }
   const BUSCADOR = `// ¿Quién está en el bus I2C?
 #include <Wire.h>
 
@@ -726,6 +813,37 @@ void loop() {
         { t: "Carga el cubo que gira: ocho vértices, doce aristas y una proyección.", hace: (b) => { micro(b).cargar(CUBO); } },
         { t: "Agrega un arreglo de 400 enteros. Ya no queda memoria y begin() devuelve false.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("int lectura = 0;", "int lectura = 0;\nint datos[400];")); } },
         { t: "Cambia el módulo por uno de dirección 0x3D. El monitor avisa que no contesta.", hace: (b) => { b.cambiarValor("x1", "dir", 0x3d); micro(b).reiniciar(); } },
+      ],
+    },
+    {
+      n: 30, id: "matriz-max7219", t: "Matriz LED 8x8 con texto", placa: 400,
+      o: "Haz correr un mensaje por una matriz de puntos, escribiendo en los registros de su integrado.",
+      partes: [["u1", "uno", {}], ["x1", "matriz", { n: 1 }]], montaje: {},
+      cables: [["u1.5V", "x1.VCC", "rojo"], ["u1.GND", "x1.GND", "negro"], ["u1.11", "x1.DIN", "verde"], ["u1.10", "x1.CS", "amarillo"], ["u1.13", "x1.CLK", "azul"]],
+      sketch: letrero(1, "¡Hola, ñandú! "),
+      mide(b) {
+        const x = b.parte("x1"), { s } = x; if (!s.mod || !corre(b)) return; const m = s.mod; if (m.every((q) => q.anda && q.barrido === 7 && !q.decodifica && !q.prueba)) vio(b, "registros"); if (s.version === b.verAntes) { if (b.t - (b.verT || 0) < 0.012 || b.leido === s.version) return; } else { b.verAntes = s.version; b.verT = b.t; return; }
+        // La pantalla quedó quieta un instante: se lee por columnas y se compara con la anterior
+        b.leido = s.version; const w = 8 * m.length, col = Array.from({ length: w }, (_, i) => { let v = 0; for (let y = 0; y < 8; y++) if (x.c.punto(x, i, y)) v |= 1 << y; return v; }), a = b.colAntes; b.colAntes = col; if (!a || a.length !== w) { b.cinta = []; return; } const corrio = col.slice(0, -1).every((v, i) => v === a[i + 1]), dt = b.verT - (b.corrioT || 0); b.corrioT = b.verT;
+        if (corrio) { b.cinta = b.cinta || []; b.cinta.push(col[w - 1]); if (b.cinta.length > 600) b.cinta.shift(); b.pasos = Math.abs(dt / (b.ritmoCol || dt) - 1) < 0.15 ? (b.pasos || 0) + 1 : 1; b.ritmoCol = dt; } else { b.pasos = 0; b.cinta = []; } if (b.pasos >= 25 && b.cinta.slice(-25).filter(Boolean).length > 8) vio(b, "corre");
+      },
+      revision: [
+        { t: "Los registros quedan bien: encendido, ocho filas y sin decodificar números", ve: (b) => visto(b, "registros") },
+        { t: "El texto se desliza de a una columna, a ritmo parejo", ve: (b) => visto(b, "corre"), d: (b) => (b.ritmoCol ? `${coma(1 / b.ritmoCol)} columnas por segundo` : "") },
+      ],
+      guion(b) { b.avanzar(2600); },
+      ideas: [
+        "El MAX7219 maneja los 64 LEDs con tres hilos. Recibe 16 bits: cuatro dicen qué registro y ocho, qué valor. Al subir CS, el dato queda puesto.",
+        "Los registros 1 al 8 son las filas. Los demás son de ajuste: 9 decodifica números, 10 es el brillo, 11 cuántas filas se barren, 12 lo enciende y 15 prueba todos los LEDs.",
+        "Al recibir tensión parte apagado y con cualquier cosa en su memoria. Por eso setup() ajusta los registros y borra las filas antes de encenderlo.",
+        "Varios módulos se ponen en fila: lo que sale de uno entra al siguiente. Para cuatro se mandan 64 bits antes de subir CS, y solo cambia la constante MODULOS.",
+        "La fuente guarda cada letra en cinco columnas. La ñ y las tildes ocupan dos bytes en UTF-8, y el programa las reconoce.",
+      ],
+      prueba: [
+        { t: "Encadena cuatro matrices y cambia MODULOS a 4.", hace: (b) => { b.cambiarValor("x1", "n", 4); micro(b).cargar(letrero(4, "¡Electricidad Aplicada! ¿Qué número sigue? ")); } },
+        { t: "Olvida el registro de encendido. Todo llega bien y no se ve nada.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("  mandarATodos(0x0C, 1);", "  // mandarATodos(0x0C, 1);")); b.reponer("x1"); } },
+        { t: "Salta el borrado de las filas: al encender aparece basura hasta que llega el texto.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("  for (int f = 1; f <= 8; f++) mandarATodos(f, 0);", "").replace("void loop() {", "void loop() {\n  if (millis() < 3000) return;   // espera, para alcanzar a verlo")); b.reponer("x1"); } },
+        { t: "Sube el brillo de 2 a 15 y mira cuánto más consume.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("mandarATodos(0x0A, 2);", "mandarATodos(0x0A, 15);")); } },
       ],
     },
   ];
