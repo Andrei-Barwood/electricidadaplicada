@@ -26,7 +26,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 6. Transistor NPN como interruptor | Distinguir corte, zona activa y saturación. |
 | [x] | 7. Interruptor crepuscular | Mandar una carga con un sensor de luz, sin programa. |
 | [x] | 8. 555 astable | Generar una oscilación y calcular su frecuencia. |
-| [ ] | 9. 555 monoestable | Obtener un pulso de duración fija. |
+| [x] | 9. 555 monoestable | Obtener un pulso de duración fija. |
 | [ ] | 10. Semisumador con compuertas | Pasar de una tabla de verdad a un circuito. |
 | | **Bloque 2: Primeros pasos con Arduino** | |
 | [ ] | 11. Blink | Cargar el primer programa y mandar una salida. |
@@ -2376,3 +2376,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 6 | Transistor con sus tres zonas y curva de colector contra base | Nada |
 | 7 | LDR, mando de luz ambiente en 2D y 3D, y curva de encendido | Nada |
 | 8 | NE555 modelado por dentro, osciloscopio por carriles y medición de frecuencia | Nada |
+| 9 | Pulso medido, disparo sostenido y acople por condensador | Nada |

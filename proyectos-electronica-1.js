@@ -24,6 +24,7 @@ const ProyectosElectronica1 = (() => {
   }
 
   const hz = (f) => `${f.toLocaleString("es-CL", { maximumFractionDigits: 2 })} Hz`, unidos = (b, parte, x, y) => { const [i, j] = b.parte(parte).c.patas.map((k) => b.nodo(`${parte}.${k}`)), [u, v] = [b.nodo(x), b.nodo(y)]; return i !== undefined && u !== undefined && u !== v && ((i === u && j === v) || (i === v && j === u)); };
+  const pulso555 = (b) => { const s = b.senales && b.senales.sale; return s && s.version === b.version && !s.alto && s.enAlto > 0.02 ? s : null; };
   // Frecuencia del astable según sus valores, y la medida cuando ya pasó un ciclo completo sin mover la perilla
   const formula555 = (b) => 1.44 / ((b.parte("r1").o.ohm + 2 * (b.parte("r2").o.ohm + b.parte("p1").o.ohm * (1 - b.parte("p1").o.pos))) * b.parte("c1").o.f), estable555 = (b) => { const s = b.senales && b.senales.sale; return s && s.version === b.version && s.veces > s.fija ? s : null; };
 
@@ -237,6 +238,35 @@ const ProyectosElectronica1 = (() => {
         { t: "Cambia el condensador por uno de 100 µF. Todo va diez veces más lento.", hace: (b) => { b.mover("p1", 1); b.cambiarValor("c1", "f", 100e-6); } },
         { t: "Quita el cable que une las patas 2 y 6. Nadie detecta los 2/3 y el LED queda encendido.", hace: (b) => { b.quitarCable(b.cables.find((w) => w.a === "c11")); } },
         { t: "Lleva la pata 4 a tierra en vez de al positivo. El reset detiene todo.", hace: (b) => { b.quitarCable(b.cables.find((w) => w.a === "c13")); return b.unir("a13", "B-10", "negro"); } },
+      ],
+    },
+    {
+      n: 9, id: "555-monoestable", t: "555 monoestable", placa: 400,
+      o: "Con un toque, enciende un LED durante cinco segundos exactos.",
+      partes: [["f1", "fuente", { volt: 5 }], ["u1", "ne555", {}], ["r1", "resistencia", { ohm: 100e3 }], ["c1", "electrolitico", { f: 47e-6 }], ["c2", "ceramico", { f: 10e-9 }], ["s1", "pulsador", { rotulo: "Disparo" }], ["r2", "resistencia", { ohm: 10e3 }], ["r3", "resistencia", { ohm: 330 }], ["d1", "led", { color: "verde" }], ["c3", "ceramico", { f: 100e-9 }], ["r4", "resistencia", { ohm: 10e3 }]],
+      extras: ["c3", "r4"], ritmos: [1, 4],
+      montaje: { u1: "e10", r1: "i8 i11", c1: "i12 i15", c2: "g13 g16", s1: "e19", r2: "g19 g23", r3: "c7 c3", d1: "e3 e1" }, sondas: ["u1.1", "u1.3"],
+      cables: [["f1.+", "A+1", "rojo"], ["f1.-", "B-1", "negro"], ["B-25", "A-25", "negro"], ["a10", "B-8", "negro"], ["j10", "A+8", "rojo"], ["c13", "h10", "rojo"], ["h11", "h12", "verde"], ["j8", "A+6", "rojo"], ["j15", "A-12", "negro"], ["h16", "A-13", "negro"], ["a11", "a19", "azul"], ["a21", "B-17", "negro"], ["j23", "A+19", "rojo"], ["d12", "d7", "amarillo"], ["a1", "B-2", "negro"]],
+      mide(b) { const s = b.pulsos("sale", b.v("u1.3", "u1.1"), 1.8), on = b.parte("s1").o.apretado; if (s.sube !== s.desde) { s.desde = s.sube; s.toques = 0; } if (on && !s.on && s.alto) s.toques++; s.on = on; },
+      revision: [
+        { t: "En reposo la salida está en cero", ve: (b) => { const v = b.v("u1.3", "u1.1"); return v !== null && v < 0.3 && b.parte("u1").m?.v > 4 && !b.parte("s1").o.apretado; } },
+        { t: "El pulso dura 1,1 · R · C, dentro del 5 %", ve: (b) => { const s = pulso555(b); return s && Math.abs(s.enAlto / (1.1 * b.parte("r1").o.ohm * b.parte("c1").o.f) - 1) < 0.05; }, d: (b) => { const s = pulso555(b); return `${s ? `${s.enAlto.toLocaleString("es-CL", { maximumFractionDigits: 2 })} s; fórmula, ` : ""}${(1.1 * b.parte("r1").o.ohm * b.parte("c1").o.f).toLocaleString("es-CL", { maximumFractionDigits: 2 })} s`; } },
+        { t: "Durante el pulso el LED enciende con 3 a 10 mA", ve: (b) => entre(b.i("d1"), 0.003, 0.01) },
+        { t: "Un segundo toque a medio pulso no lo alarga", ve: (b) => { const s = pulso555(b); return s && s.toques >= 1 && Math.abs(s.enAlto / (1.1 * b.parte("r1").o.ohm * b.parte("c1").o.f) - 1) < 0.05; } },
+        { t: "La pata 4 va al positivo, y la 5 lleva su condensador a tierra", ok: (b) => b.nodo("u1.4") !== undefined && b.nodo("u1.4") === b.nodo("u1.8") && unidos(b, "c2", "u1.5", "u1.1") },
+      ],
+      guion(b) { b.avanzar(200); b.mover("s1", true); b.avanzar(100); b.mover("s1", false); b.avanzar(2000); b.mover("s1", true); b.avanzar(100); b.mover("s1", false); b.avanzar(3600); },
+      onda: { titulo: "Osciloscopio", ventana: 10, rango: [0, 5.2], carriles: true, canales: [{ t: "Disparo, pata 2", v: (b) => b.v("u1.2", "u1.1") }, { t: "Condensador, patas 6 y 7", v: (b) => b.v("c1.+", "c1.-") }, { t: "Salida, pata 3", v: (b) => b.v("u1.3", "u1.1") }], marcas: [{ y: 5 / 3, carril: 0, t: "1/3: dispara" }, { y: 10 / 3, carril: 1, t: "2/3: termina" }] },
+      ideas: [
+        "En reposo la pata 7 mantiene el condensador en cero. Al apretar, la pata 2 baja de 1/3 de la alimentación: la salida sube y el condensador queda libre para cargarse por R1.",
+        "Cuando llega a 2/3, la salida baja y el condensador se vacía. Demora t = 1,1 · R · C = 1,1 · 100 kΩ · 47 µF ≈ 5,2 s.",
+        "La resistencia de 10 kΩ mantiene la pata 2 en alto mientras nadie aprieta. Sin ella, cualquier ruido dispararía el pulso.",
+        "Si el pulsador sigue apretado al terminar el tiempo, la salida no baja: el disparo manda sobre el umbral. Se arregla poniendo un condensador en serie con el pulsador, que solo deja pasar el instante del toque.",
+      ],
+      prueba: [
+        { t: "Mantén apretado más de 6 segundos: el LED no se apaga hasta que sueltas.", hace: (b) => { b.mover("s1", true); } },
+        { t: "Acopla el pulsador con un condensador de 100 nF. Ahora, aunque lo mantengas apretado, el pulso termina a los 5 segundos.", hace: (b) => { b.quitarCable(b.cables.find((w) => w.a === "a11")); return b.colocar("c3", "a11 a15") || b.colocar("r4", "b11 b17") || b.unir("d15", "d19", "azul") || b.unir("a17", "A+14", "rojo"); } },
+        { t: "Cambia el condensador grande por uno de 10 µF. El pulso baja a 1,1 s.", hace: (b) => b.cambiarValor("c1", "f", 10e-6) },
       ],
     },
   ];

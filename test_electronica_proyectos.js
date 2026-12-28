@@ -55,6 +55,10 @@ const PROPIAS = {
     let b = experimento(p, 0, 9000); entre(f(b), 0.42, 0.52, "con 100 µF"); b = experimento(p, 1, 3000); assert(b.v("u1.3", "u1.1") > 3, "sin unir 2 y 6 queda alto"); assert(!b.completo); b = experimento(p, 2, 3000); dice(b, /reset/); assert(b.i("d1") < 1e-5);
     b = armado(p); ["a10", "j10"].forEach((q) => b.quitarCable(b.cables.find((w) => w.a === q))); b.unir("a10", "A+8"); b.unir("j10", "B-8"); b.quitarCable(b.cables.find((w) => w.a === "c13")); b.avanzar(1500); dice(b, /NE555 se dañó/, "alimentación al revés"); b = armado(p); b.quitarParte("c1"); b.avanzar(300); dice(b, /sin control/, "sin condensador");
   },
+  9(p) {
+    const largo = (b, ms = 100) => { b.avanzar(200); b.mover("s1", true); b.avanzar(ms); b.mover("s1", false); b.avanzar(6500); return b.senales.sale.enAlto; }; let b = armado(p); entre(largo(b), 5.0, 5.35, "pulso de 5,2 s"); b = armado(p); b.cambiarValor("c1", "f", 10e-6); entre(largo(b), 1.05, 1.15, "con 10 µF");
+    b = experimento(p, 0, 7000); assert(b.v("u1.3", "u1.1") > 3, "apretado no baja"); b.mover("s1", false); b.avanzar(100); assert(b.v("u1.3", "u1.1") < 0.3, "al soltar baja"); b = experimento(p, 1, 300); entre(largo(b, 6000), 5.0, 5.4, "con acople"); assert.strictEqual(b.fallas().length, 0);
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */
