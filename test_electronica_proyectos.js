@@ -145,6 +145,13 @@ const PROPIAS = {
     const m = (b) => b.parte("u1").micro, lee = (b, h) => { b.mover("m1", h); b.avanzar(450); return m(b).ver("humedad"); }; let b = armado(p); for (let h = 0; h <= 100; h += 10) { const v = lee(b, h); entre(v - h, -5, 5, `a ${h} %`); assert(v >= 0 && v <= 100); } b = armado(p); m(b).cargar(p.inicio); assert(Math.abs(lee(b, 0) - 0) > 20, "sin calibrar"); assert(!b.completo);
     b = experimento(p, 1, 100); assert(lee(b, 0) > 95 && lee(b, 100) < 5, "al revés"); b = experimento(p, 0, 100); const a = lee(b, 80); b.avanzar(55000); const z = lee(b, 80); assert(a - z > 15, `corrosión: ${a} → ${z}`);
   },
+  29(p) {
+    const s = (b) => b.parte("x1").s, dibuja = (cuerpo) => { const b = armado(p); b.parte("u1").micro.cargar(`#include <Adafruit_SSD1306.h>\nAdafruit_SSD1306 d(128, 64, &Wire, -1);\nvoid setup() { d.begin(SSD1306_SWITCHCAPVCC, 0x3C); d.clearDisplay(); d.setTextColor(1); ${cuerpo} d.display(); }\nvoid loop() {}`); assert(!b.parte("u1").micro.error, b.parte("u1").micro.error && b.parte("u1").micro.error.message); b.avanzar(400); return (x, y) => s(b).px[y * 128 + x]; }, trozo = (f, w, h) => Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => (f(x, y) ? "#" : ".")).join(""));
+    // Referencias trazadas a mano con los mismos algoritmos: Bresenham y círculo de punto medio
+    assert.deepStrictEqual(trozo(dibuja("d.drawLine(0, 0, 7, 3, 1);"), 8, 4), ["##......", "..##....", "....##..", "......##"]); assert.deepStrictEqual(trozo(dibuja("d.drawCircle(3, 3, 3, 1);"), 7, 7), ["..###..", ".#...#.", "#.....#", "#.....#", "#.....#", ".#...#.", "..###.."]); assert.deepStrictEqual(trozo(dibuja("d.setCursor(0, 0); d.print(\"A1\");"), 12, 8), ["..#.....#...", ".#.#...##...", "#...#...#...", "#...#...#...", "#####...#...", "#...#...#...", "#...#..###..", "............"]); assert.deepStrictEqual(trozo(dibuja("d.drawRect(1, 1, 4, 3, 1); d.drawPixel(0, 0, 1);"), 6, 5), ["#.....", ".####.", ".#..#.", ".####.", "......"]);
+    const f = dibuja("d.fillCircle(10, 10, 6, 1);"); for (let y = 0; y < 21; y++) for (let x = 0; x < 21; x++) assert.strictEqual(Boolean(f(x, y)), Boolean(f(20 - x, y)) && Boolean(f(x, 20 - y)) && Boolean(f(y, x)), "círculo simétrico");
+    let b = experimento(p, 0, 600); assert(s(b).cuadros > 5 && s(b).px.reduce((a, x) => a + x, 0) > 100, "cubo"); b = experimento(p, 1, 600); assert(/No queda memoria/.test(b.parte("u1").micro.monitor.texto)); assert(!b.completo); b = experimento(p, 2, 600); assert(/no contesta/.test(b.parte("u1").micro.monitor.texto));
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

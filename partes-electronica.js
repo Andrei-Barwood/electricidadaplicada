@@ -335,6 +335,12 @@ const PartesElectronica = (() => {
       tras(p, dt, b) { p.m = { i: p.i.i, v: p.i.v }; if (p.o.resistivo && p.i.v > 3) { p.s.oxido = (p.s.oxido || 0) + dt; if (b.t > (p.s.revisa || 0)) { p.s.revisa = b.t + 0.5; p.e.volt = this.volt(p); b.cambio(); } } }, porPata: (p) => ({ VCC: p.i.i, AOUT: p.e.i, GND: -p.i.i - p.e.i }),
       mando: { tipo: "giro", clave: "hum", min: 0, max: 100, paso: 1, dice: (v) => (v < 3 ? "seca" : v > 97 ? "en agua" : `${v} % de humedad`) }, valores: () => ["resistivo", [false, true], (v) => (v ? "sensor resistivo" : "sensor capacitivo")], lecturas: (p) => [["Salida", volts(p.e.v)], ...(p.o.resistivo ? [["Corrosión", `${Math.round(Math.min(1, (p.s.oxido || 0) / 60) * 100)} %`]] : [])],
     },
+    oled: {
+      nombre: () => "pantalla OLED", patas: ["GND", "VCC", "SCL", "SDA"], textos: { GND: "tierra", VCC: "alimentación" }, huella: F(0, 1, 2, 3), marco: [3.8, 1], alto: 1, PUNTOS: [128, 64], viva: (p) => Boolean(p.m && p.m.v > 2.8), i2c: { dir: (p) => p.o.dir || 0x3c, recibe() {}, entrega: (p, n) => Array(n).fill(0) },
+      armar(p, n, C) { const s = p.s; if (!s.px) { s.px = new Uint8Array(8192); s.version = 1; } p.i = C.R(n.VCC, n.GND, 420); p.a = C.R(n.VCC, n.SDA, 4700); p.b = C.R(n.VCC, n.SCL, 4700); p.ref = n.GND; }, tras(p) { p.m = { i: p.i.i, v: p.i.v }; if (p.i.v < 2.5 && p.s.on) { p.s.on = false; p.s.px.fill(0); p.s.version++; } }, porPata: (p) => ({ VCC: p.i.i + p.a.i + p.b.i, SDA: -p.a.i, SCL: -p.b.i, GND: -p.i.i }),
+      pantalla(p) { const d = new ImageData(128, 64), si = p.s.on && this.viva(p); for (let i = 0; i < 8192; i++) { const on = si && Boolean(p.s.px[i]) !== Boolean(p.s.inverso); d.data[i * 4] = on ? 190 : 4; d.data[i * 4 + 1] = on ? 232 : 6; d.data[i * 4 + 2] = on ? 255 : 12; d.data[i * 4 + 3] = 255; } return d; },
+      valores: () => ["dir", [0x3c, 0x3d], (v) => `dirección 0x${v.toString(16).toUpperCase()}`], lecturas: (p) => [["Dirección", `0x${(p.o.dir || 0x3c).toString(16).toUpperCase()}`], ["Alimentación", volts(p.m.v)]],
+    },
   };
 
   // El de cuatro dígitos comparte los segmentos: cambia solo la forma y qué pata es cada cosa

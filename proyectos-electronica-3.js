@@ -32,6 +32,46 @@ void loop() {
   delay(3000);
 }
 `;
+  const CUBO = `// Un cubo que gira
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+
+Adafruit_SSD1306 pantalla(128, 64, &Wire, -1);
+
+// Cada vértice es una combinación de signos; cada arista une dos
+const int ARISTAS[12][2] = {{0, 1}, {1, 3}, {3, 2}, {2, 0},
+                            {4, 5}, {5, 7}, {7, 6}, {6, 4},
+                            {0, 4}, {1, 5}, {2, 6}, {3, 7}};
+float giro = 0;
+
+void setup() {
+  pantalla.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+}
+
+void loop() {
+  int px[8], py[8];
+  for (int v = 0; v < 8; v++) {
+    float x = bitRead(v, 0) * 2 - 1;
+    float y = bitRead(v, 1) * 2 - 1;
+    float z = bitRead(v, 2) * 2 - 1;
+    float a = x * cos(giro) - z * sin(giro);          // gira en torno al eje vertical
+    float b = x * sin(giro) + z * cos(giro);
+    float c = y * cos(giro / 2) - b * sin(giro / 2);  // y se inclina
+    float d = y * sin(giro / 2) + b * cos(giro / 2);
+    float cerca = 70 / (d + 4);                       // lo lejano se ve más chico
+    px[v] = 64 + a * cerca;
+    py[v] = 32 + c * cerca;
+  }
+  pantalla.clearDisplay();
+  for (int i = 0; i < 12; i++) {
+    int a = ARISTAS[i][0], b = ARISTAS[i][1];
+    pantalla.drawLine(px[a], py[a], px[b], py[b], SSD1306_WHITE);
+  }
+  pantalla.display();
+  giro += 0.05;
+}
+`;
   const BUSCADOR = `// ¿Quién está en el bus I2C?
 #include <Wire.h>
 
@@ -609,6 +649,83 @@ void loop() {
       prueba: [
         { t: "Cambia al sensor resistivo y espera un minuto. Aquí el desgaste va acelerado: la misma tierra parece cada vez más seca.", hace: (b) => { b.cambiarValor("m1", "resistivo", true); } },
         { t: "Escribe los dos valores al revés, 247 y 583. Marca lo contrario de lo que hay.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("EN_SECO = 583", "EN_SECO = 247").replace("EN_AGUA = 247", "EN_AGUA = 583")); } },
+      ],
+    },
+    {
+      n: 29, id: "oled", t: "Gráficos en OLED", placa: 400,
+      o: "Dibuja en una pantalla de 128 x 64 puntos la tensión de un potenciómetro.",
+      partes: [["u1", "uno", {}], ["p1", "potenciometro", { ohm: 10e3, pos: 0.6, rotulo: "Señal" }], ["x1", "oled", { dir: 0x3c }]],
+      montaje: { p1: "c4", x1: "j17" },
+      cables: [["u1.5V", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["a4", "B-3", "negro"], ["a8", "B+6", "rojo"], ["u1.A0", "a6", "naranjo"], ["B+25", "A+25", "rojo"], ["B-25", "A-25", "negro"], ["A-14", "h17", "negro"], ["A+15", "h18", "rojo"], ["u1.SCL", "f19", "amarillo"], ["u1.SDA", "f20", "verde"]],
+      sketch: `// Osciloscopio lento en una pantalla OLED
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+
+const byte DIR = 0x3C;
+const int X0 = 18, ANCHO = 108, ALTO = 54;   // zona del gráfico
+Adafruit_SSD1306 pantalla(128, 64, &Wire, -1);
+byte alturas[ANCHO];                         // una por columna
+int lectura = 0;
+
+bool contesta(byte dir) {
+  Wire.beginTransmission(dir);
+  return Wire.endTransmission() == 0;
+}
+
+void ejes() {
+  pantalla.drawFastVLine(X0 - 1, 0, ALTO + 1, SSD1306_WHITE);
+  pantalla.drawFastHLine(X0 - 1, ALTO, ANCHO + 1, SSD1306_WHITE);
+  pantalla.setCursor(0, 0);
+  pantalla.print("5V");
+  pantalla.setCursor(0, ALTO - 7);
+  pantalla.print("0V");
+}
+
+void setup() {
+  Serial.begin(9600);
+  Wire.begin();
+  if (!contesta(DIR)) Serial.println("La pantalla no contesta: revisa cables y direccion.");
+  if (!pantalla.begin(SSD1306_SWITCHCAPVCC, DIR)) Serial.println("No queda memoria para la pantalla.");
+  pantalla.setTextSize(1);
+  pantalla.setTextColor(SSD1306_WHITE);
+}
+
+void loop() {
+  lectura = analogRead(A0);
+  for (int i = 0; i < ANCHO - 1; i++) alturas[i] = alturas[i + 1];   // todo se corre a la izquierda
+  alturas[ANCHO - 1] = map(lectura, 0, 1023, 0, ALTO - 1);
+
+  pantalla.clearDisplay();                   // borra en la memoria
+  ejes();
+  for (int i = 1; i < ANCHO; i++) {
+    pantalla.drawLine(X0 + i - 1, ALTO - 1 - alturas[i - 1],
+                      X0 + i, ALTO - 1 - alturas[i], SSD1306_WHITE);
+  }
+  pantalla.setCursor(X0 + 4, 57);
+  pantalla.print(lectura * 5.0 / 1023);
+  pantalla.print(" V");
+  pantalla.display();                        // recién aquí se ve
+}
+`,
+      dato: (b) => { const { obra } = micro(b); return obra ? `Memoria ocupada: ${coma(obra.ram)} de ${coma(obra.total)} bytes. El cuadro de la pantalla se lleva 1.024` : ""; },
+      mide(b) { const x = b.parte("x1"), { s } = x, pos = b.parte("p1").o.pos; if (!x.puesta || !s.on || !corre(b)) return; if (s.cuadros !== b.cuadroAntes) { if (b.cuadroT) b.cps = 1 / (b.t - b.cuadroT); b.cuadroAntes = s.cuadros; b.cuadroT = b.t; if (b.cps > 5) vio(b, "vivo"); } if (pos !== b.posAntes) { b.posAntes = pos; b.posDesde = b.t; } if (b.t - b.posDesde < 0.25) return; let y = -1; for (let j = 0; j < 54; j++) if (s.px[j * 128 + 125]) { y = j; break; } let eje = true; for (let j = 0; j < 55; j++) eje = eje && Boolean(s.px[j * 128 + 17]); if (eje) vio(b, "ejes"); if (y >= 0 && Math.abs(53 - y - pos * 53) <= 2) { if (pos < 0.35) vio(b, "bajo"); if (pos > 0.65) vio(b, "alto"); } },
+      revision: [
+        { t: "La pantalla contesta y se refresca más de 5 veces por segundo", ve: (b) => visto(b, "vivo"), d: (b) => (b.cps ? `${coma(b.cps)} cuadros por segundo` : "") },
+        { t: "Se ven los ejes del gráfico", ve: (b) => visto(b, "ejes") },
+        { t: "La línea sigue a la perilla, abajo y arriba", ve: (b) => visto(b, "bajo", "alto"), d: (b) => (corre(b) ? volts(((micro(b).ver("lectura") || 0) * 5) / 1023) : "") },
+      ],
+      guion(b) { [0.2, 0.8].forEach((v) => { b.mover("p1", v); b.avanzar(700); }); },
+      ideas: [
+        "La pantalla tiene 8192 puntos. La librería guarda uno por bit en la memoria de la placa: 1024 bytes, la mitad de lo que tiene el Uno.",
+        "Nada de lo que dibujas se ve hasta llamar a display(), que manda el cuadro completo por I2C. Así no se nota el borrado.",
+        "Las coordenadas parten arriba a la izquierda, y la y crece hacia abajo. Por eso la altura se resta.",
+        "Mandar 1024 bytes a 400 kHz toma unos 25 ms. Ese es el techo: menos de 40 cuadros por segundo.",
+      ],
+      prueba: [
+        { t: "Carga el cubo que gira: ocho vértices, doce aristas y una proyección.", hace: (b) => { micro(b).cargar(CUBO); } },
+        { t: "Agrega un arreglo de 400 enteros. Ya no queda memoria y begin() devuelve false.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("int lectura = 0;", "int lectura = 0;\nint datos[400];")); } },
+        { t: "Cambia el módulo por uno de dirección 0x3D. El monitor avisa que no contesta.", hace: (b) => { b.cambiarValor("x1", "dir", 0x3d); micro(b).reiniciar(); } },
       ],
     },
   ];

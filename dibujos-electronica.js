@@ -14,6 +14,9 @@ const DibujosElectronica = (() => {
   function entre(a, b, medio) { const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, ang = Math.atan2(b.y - a.y, b.x - a.x) * GRADO; return `${linea(a.x, a.y, b.x, b.y, PATA, 0.2)}<g transform="translate(${r2(x)} ${r2(y)}) rotate(${r2(ang)})">${medio}</g>`; }
   const danada = (p, x, y) => (p.dano ? `<g class="dano"><circle cx="${r2(x)}" cy="${r2(y)}" r="1" fill="#1c1c28"/><path d="M${r2(x - 0.4)} ${r2(y - 0.4)}l.8 .8m0 -.8l-.8 .8" stroke="#ED4329" stroke-width=".28" stroke-linecap="round"/></g>` : "");
 
+  // Pantalla de puntos como imagen, para ponerla dentro del dibujo
+  let lienzo = null; function imagen(p) { if (p.s.url && p.s.urlDe === p.s.version) return p.s.url; const [w, h] = p.c.PUNTOS; lienzo = lienzo || document.createElement("canvas"); lienzo.width = w; lienzo.height = h; lienzo.getContext("2d").putImageData(p.c.pantalla(p), 0, 0); p.s.urlDe = p.s.version; return (p.s.url = lienzo.toDataURL()); }
+
   const DIBUJOS = {
     fuente(p, q) {
       const { w, h } = p.mesa, on = !p.o.apagada && !p.s.corte;
@@ -80,6 +83,7 @@ const DibujosElectronica = (() => {
     pir(p, q) { const c = q[1], ang = Math.atan2(q[2].y - q[0].y, q[2].x - q[0].x) * GRADO, on = p.s.alto; return `<g transform="translate(${c.x} ${c.y}) rotate(${r2(ang)})">${[-1, 0, 1].map((k) => linea(k, 0, k, -0.6, PATA, 0.26)).join("")}${caja(-6.2, -9.6, 12.4, 9.2, 0.4, "#1f7a48", 'stroke="#14532f" stroke-width=".12"')}${circulo(0, -5.2, 4, "#f1f2ef", 'stroke="#c3c6bf" stroke-width=".15"')}${[1.3, 2.6].map((r) => `<circle cx="0" cy="-5.2" r="${r}" fill="none" stroke="#cfd2cb" stroke-width=".14"/>`).join("")}${Array.from({ length: 6 }, (_, i) => linea(0, -5.2, Math.cos((i * Math.PI) / 3) * 3.9, -5.2 + Math.sin((i * Math.PI) / 3) * 3.9, "#cfd2cb", 0.12)).join("")}${circulo(-5, -1.4, 0.45, on ? "#ff3b25" : "#5a1c14")}</g>`; },
     pieza(p, q, b) { const { w, h } = p.mesa, s = b.puestas.find((x) => x.tipo === "pir"), ve = s && s.s.alto, x = w / 2 + (p.o.x / 100) * 11; return `<g transform="translate(${q.x} ${q.y})">${caja(0, 0, w, h, 0.4, "#2d3040", 'stroke="#4a4f66" stroke-width=".2"')}<path d="M${w / 2} 12.2L${w / 2 - 7.4} 1H${w / 2 + 7.4}Z" fill="${ve ? "#ff5a3c" : "#0ED1FF"}" opacity=".22"/>${caja(w / 2 - 1.2, 11.6, 2.4, 0.9, 0.2, "#f1f2ef")}${circulo(x, 5, 1.05, "#d9a273", 'stroke="#7a4a25" stroke-width=".14"')}<ellipse cx="${r2(x)}" cy="6.1" rx="1.6" ry=".8" fill="#5A64BF"/></g>`; },
     maceta(p, q) { const h = p.o.hum / 100, r = Math.round(150 - 78 * h), g = Math.round(105 - 55 * h), a = Math.round(66 - 28 * h); return `<g transform="translate(${q.x} ${q.y})">${circulo(7, 9, 5.9, "#b5562f", 'stroke="#7d3719" stroke-width=".25"')}${circulo(7, 9, 5.1, `rgb(${r},${g},${a})`)}${Array.from({ length: Math.round(h * 9) }, (_, i) => circulo(7 + Math.cos(i * 2.4) * (1.4 + (i % 4)), 9 + Math.sin(i * 2.4) * (1.4 + (i % 4)), 0.22, "#7fd1ff", 'opacity=".7"')).join("")}${[[3.2, 9.5, -40], [11, 9.2, 35], [8.4, 12.2, 80]].map(([x, y, g1]) => `<ellipse cx="${x}" cy="${y}" rx="1.9" ry=".8" fill="${h < 0.2 ? "#a09a48" : "#4f9a45"}" transform="rotate(${g1} ${x} ${y})"/>`).join("")}${caja(5, 0.3, 4, 1.5, 0.2, "#1b1c22")}${caja(5.2, 1.6, 3.6, 8.6, 0.6, p.o.resistivo ? "#8a6a3a" : "#1b1c22")}${p.o.resistivo ? caja(6.7, 3.6, 0.6, 6.8, 0, `rgb(${r},${g},${a})`) : texto("CAP", 7, 5.4, 0.9, "#c3c9d4")}${["G", "V", "A"].map((t, i) => circulo(5.5 + i * 1.5, 1, 0.3, "#c9a227") + texto(t, 5.5 + i * 1.5, 2.15, 0.7, "#fff")).join("")}</g>`; },
+    oled(p, q) { const x = (q[0].x + q[3].x) / 2, y = q[0].y, ang = Math.atan2(q[3].y - q[0].y, q[3].x - q[0].x) * GRADO; return `<g transform="translate(${x} ${y}) rotate(${r2(ang)})">${caja(-5.3, -0.9, 10.6, 10.6, 0.3, "#17304f", 'stroke="#0c1c30" stroke-width=".12"')}${["GND", "VCC", "SCL", "SDA"].map((t, i) => circulo(i - 1.5, 0, 0.3, "#c9a227") + texto(t, i - 1.5, 0.75, 0.42, "#fff")).join("")}${caja(-5.1, 1.3, 10.2, 7.3, 0.15, "#07080d")}${p.s.on ? `<image href="${imagen(p)}" x="-4.6" y="1.9" width="9.2" height="4.6" style="image-rendering:pixelated"/>` : ""}</g>`; },
   };
 
   const ESTADO = {
@@ -101,6 +105,7 @@ const DibujosElectronica = (() => {
     pir: (p) => Boolean(p.s.alto),
     pieza: (p, b) => { const s = b && b.puestas.find((x) => x.tipo === "pir"); return `${p.o.x}|${s && s.s.alto}`; },
     maceta: (p) => `${p.o.hum}|${p.o.resistivo}`,
+    oled: (p) => `${p.s.version}|${p.m && p.m.v > 2.8}`,
   };
   // Defs compartidos: el resplandor de cada color
   const DEFS = Object.entries(LEDS).map(([n, [, , c]]) => `<radialGradient id="halo-${n}"><stop offset="0" stop-color="${c}" stop-opacity=".85"/><stop offset=".45" stop-color="${c}" stop-opacity=".32"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join("");

@@ -176,8 +176,13 @@ const Laboratorio = (() => {
   function montarInstrumentos() {
     const c = $("instrumentos"), { p } = app; c.replaceChildren(); onda = curva = null; curvaDe = ""; const marco = () => { const d = document.createElement("section"); d.className = "status-card instrumento"; c.append(d); return d; }; if (p.onda) onda = InstrumentosElectronica.osciloscopio(marco(), p); if (p.curva) curva = InstrumentosElectronica.crear(marco(), p.curva.titulo); c.hidden = !c.childElementCount; const e = $("programa"); e.replaceChildren(); e.hidden = !app.b.micros.length; editor = app.b.micros.length ? EditorElectronica.crear(e, app.b, { alCargar: () => { app.b.vistos.clear(); app.b.avanzar(1); guardar(); pintar(); decir(pista()); } }) : null;
   }
+  // Las pantallas de puntos se ven también ampliadas, porque a su tamaño real apenas se leen
+  function pintarPantallas() {
+    const c = $("pantallas"), l = app.b.puestas.filter((p) => p.c.pantalla), clave = l.map((p) => app.p.id + p.id).join(); if (c._clave !== clave) { c._clave = clave; c.replaceChildren(...l.map((p) => { const f = document.createElement("figure"), q = document.createElement("canvas"), t = document.createElement("figcaption"); q.width = p.c.PUNTOS[0]; q.height = p.c.PUNTOS[1]; t.textContent = mayus(p.c.nombre(p.o)); f.append(q, t); return f; })); c.hidden = !l.length; }
+    l.forEach((p, i) => { const q = c.children[i].firstChild, k = `${p.s.version}|${Boolean(p.m && p.c.viva(p))}`; if (q._k === k) return; q._k = k; q.getContext("2d").putImageData(p.c.pantalla(p), 0, 0); });
+  }
   function pintarInstrumentos() {
-    const { p, b } = app, t = p.dato ? p.dato(b) : ""; $("dato").hidden = !t; if (t && $("dato").textContent !== t) $("dato").textContent = t; if (onda) onda.latir(b); if (editor) editor.latir(); if (!curva) return; const k = `${p.id}${b.version}${p.curva.clave ? p.curva.clave(b) : ""}`; if (k !== curvaDe) { curvaDe = k; app.series = p.curva.series(b); } curva.mostrar({ x: p.curva.x, y: p.curva.y, series: app.series, punto: p.curva.punto(b), pie: p.curva.pie, marcas: p.curva.marcas });
+    pintarPantallas(); const { p, b } = app, t = p.dato ? p.dato(b) : ""; $("dato").hidden = !t; if (t && $("dato").textContent !== t) $("dato").textContent = t; if (onda) onda.latir(b); if (editor) editor.latir(); if (!curva) return; const k = `${p.id}${b.version}${p.curva.clave ? p.curva.clave(b) : ""}`; if (k !== curvaDe) { curvaDe = k; app.series = p.curva.series(b); } curva.mostrar({ x: p.curva.x, y: p.curva.y, series: app.series, punto: p.curva.punto(b), pie: p.curva.pie, marcas: p.curva.marcas });
   }
 
   /* ---------- Reloj ---------- */

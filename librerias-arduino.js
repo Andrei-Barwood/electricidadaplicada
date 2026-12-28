@@ -4,7 +4,7 @@
    pasiva: entre una llamada y otra no hace nada por su cuenta, así que la placa puede saltar el tiempo muerto. */
 const LibreriasArduino = (() => {
   "use strict";
-  const { AYUDA } = typeof require === "function" ? require("./traductor-arduino.js") : TraductorArduino, { suave } = typeof require === "function" ? require("./partes-electronica.js") : PartesElectronica;
+  const { AYUDA } = typeof require === "function" ? require("./traductor-arduino.js") : TraductorArduino, { suave, letra } = typeof require === "function" ? require("./partes-electronica.js") : PartesElectronica;
   const bytesDe = (v, n) => (typeof v === "string" ? [...new TextEncoder().encode(v)] : v && v.buffer ? Array.from(v.subarray(0, n)) : [v & 255]);
 
   /* ---------- Wire: el bus I2C, byte por byte ---------- */
@@ -37,11 +37,45 @@ const LibreriasArduino = (() => {
     return { begin() { R.e = true; }, readTemperature(f) { leer(); return Math.fround(f ? t * 1.8 + 32 : t); }, readHumidity() { leer(); return Math.fround(h); }, read() { leer(); return !Number.isNaN(t); }, computeHeatIndex: (a, b) => a + 0.05 * b };
   }
 
+  /* ---------- Gráficos: los mismos trazos que Adafruit_GFX, punto por punto ---------- */
+
+  class Gfx {
+    constructor(m, w, h) { Object.assign(this, { m, w, h, x: 0, y: 0, tam: 1, color: 1, fondo: null, corta: true }); }
+    cuesta(us) { this.m.R.t += us; this.m.R.e = true; } width() { return this.w; } height() { return this.h; } setCursor(x, y) { this.x = x; this.y = y; } setTextSize(n) { this.tam = Math.max(1, n); } setTextColor(c, f) { this.color = c; this.fondo = f === undefined ? null : f; } setTextWrap(v) { this.corta = Boolean(v); } getCursorX() { return this.x; } getCursorY() { return this.y; } cp437() {}
+    drawPixel(x, y, c) { this.cuesta(4); this.pone(Math.trunc(x), Math.trunc(y), c); }
+    drawFastHLine(x, y, w, c) { this.cuesta(8 + w); for (let i = 0; i < w; i++) this.pone(x + i, y, c); } drawFastVLine(x, y, h, c) { this.cuesta(8 + h); for (let i = 0; i < h; i++) this.pone(x, y + i, c); }
+    drawLine(x0, y0, x1, y1, c) { const empinada = Math.abs(y1 - y0) > Math.abs(x1 - x0); if (empinada) { [x0, y0] = [y0, x0]; [x1, y1] = [y1, x1]; } if (x0 > x1) { [x0, x1] = [x1, x0]; [y0, y1] = [y1, y0]; } const dx = x1 - x0, dy = Math.abs(y1 - y0), paso = y0 < y1 ? 1 : -1; let e = Math.trunc(dx / 2); this.cuesta(10 + dx * 5); for (; x0 <= x1; x0++) { if (empinada) this.pone(y0, x0, c); else this.pone(x0, y0, c); e -= dy; if (e < 0) { y0 += paso; e += dx; } } }
+    drawRect(x, y, w, h, c) { this.drawFastHLine(x, y, w, c); this.drawFastHLine(x, y + h - 1, w, c); this.drawFastVLine(x, y, h, c); this.drawFastVLine(x + w - 1, y, h, c); } fillRect(x, y, w, h, c) { for (let i = 0; i < w; i++) this.drawFastVLine(x + i, y, h, c); }
+    fillScreen(c) { this.fillRect(0, 0, this.w, this.h, c); }
+    arco(x0, y0, r, f) { let e = 1 - r, dx = 1, dy = -2 * r, x = 0, y = r; while (x < y) { if (e >= 0) { y--; dy += 2; e += dy; } x++; dx += 2; e += dx; f(x, y); } }
+    drawCircle(a, b, r, c) { this.cuesta(20 + r * 20); this.pone(a, b + r, c); this.pone(a, b - r, c); this.pone(a + r, b, c); this.pone(a - r, b, c); this.arco(a, b, r, (x, y) => [[x, y], [-x, y], [x, -y], [-x, -y], [y, x], [-y, x], [y, -x], [-y, -x]].forEach(([p, q]) => this.pone(a + p, b + q, c))); }
+    fillCircle(a, b, r, c) { this.drawFastVLine(a, b - r, 2 * r + 1, c); let px = 0, py = r; this.arco(a, b, r, (x, y) => { if (x < y + 1) [a + x, a - x].forEach((k) => this.drawFastVLine(k, b - y, 2 * y + 1, c)); if (y !== py) { [a + py, a - py].forEach((k) => this.drawFastVLine(k, b - px, 2 * px + 1, c)); py = y; } px = x; }); }
+    drawTriangle(a, b, c, d, e, f, k) { this.drawLine(a, b, c, d, k); this.drawLine(c, d, e, f, k); this.drawLine(e, f, a, b, k); }
+    fillTriangle(a, b, c, d, e, f, k) { const p = [[a, b], [c, d], [e, f]].sort((q, r) => q[1] - r[1]), [[x0, y0], [x1, y1], [x2, y2]] = p, en = (x, y, z, w, v) => (w === y ? x : x + Math.trunc(((z - x) * (v - y)) / (w - y))); for (let y = y0; y <= y2; y++) { const u = en(x0, y0, x2, y2, y), v = y < y1 || y1 === y2 ? en(x0, y0, x1, y1, y) : en(x1, y1, x2, y2, y), i = Math.min(u, v); this.drawFastHLine(i, y, Math.abs(u - v) + 1, k); } }
+    drawRoundRect(x, y, w, h, r, c) { this.drawFastHLine(x + r, y, w - 2 * r, c); this.drawFastHLine(x + r, y + h - 1, w - 2 * r, c); this.drawFastVLine(x, y + r, h - 2 * r, c); this.drawFastVLine(x + w - 1, y + r, h - 2 * r, c); this.arco(0, 0, r, (p, q) => { [[p, q], [q, p]].forEach(([i, j]) => { this.pone(x + w - r - 1 + i, y + r - j, c); this.pone(x + r - i, y + r - j, c); this.pone(x + w - r - 1 + i, y + h - r - 1 + j, c); this.pone(x + r - i, y + h - r - 1 + j, c); }); }); } fillRoundRect(x, y, w, h, r, c) { this.fillRect(x + r, y, w - 2 * r, h, c); for (let i = 0; i < r; i++) { const d = Math.round(Math.sqrt(r * r - (r - i - 0.5) ** 2)); this.drawFastVLine(x + i, y + r - d, h - 2 * (r - d), c); this.drawFastVLine(x + w - 1 - i, y + r - d, h - 2 * (r - d), c); } }
+    drawBitmap(x, y, datos, w, h, c, f) { this.cuesta(w * h * 3); const fila = Math.ceil(w / 8); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if ((datos[j * fila + (i >> 3)] >> (7 - (i & 7))) & 1) this.pone(x + i, y + j, c); else if (f !== undefined) this.pone(x + i, y + j, f); }
+    drawChar(x, y, cod, c, f, t) { this.cuesta(60 * t); const l = letra(cod === 247 || cod === 248 ? "°" : cod === 218 || cod === 219 ? "█" : String.fromCharCode(cod)); for (let i = 0; i < 6; i++) for (let j = 0; j < 8; j++) { const on = i < 5 && (l[i] >> j) & 1, k = on ? c : f; if (k === null) continue; for (let a = 0; a < t; a++) for (let b = 0; b < t; b++) this.pone(x + i * t + a, y + j * t + b, k); } }
+    write(v) { bytesDe(v).forEach((c) => { if (c === 10) { this.x = 0; this.y += 8 * this.tam; return; } if (c === 13) return; if (this.corta && this.x + 6 * this.tam > this.w) { this.x = 0; this.y += 8 * this.tam; } this.drawChar(this.x, this.y, c, this.color, this.fondo, this.tam); this.x += 6 * this.tam; }); return 1; } print(t) { this.write(t); return t.length; }
+  }
+  const GFX = { width: "int", height: "int", setCursor: "void", setTextSize: "void", setTextColor: "void", setTextWrap: "void", getCursorX: "int", getCursorY: "int", cp437: "void", drawPixel: "void", drawFastHLine: "void", drawFastVLine: "void", drawLine: "void", drawRect: "void", fillRect: "void", fillScreen: "void", drawCircle: "void", fillCircle: "void", drawTriangle: "void", fillTriangle: "void", drawRoundRect: "void", fillRoundRect: "void", drawBitmap: "void", drawChar: "void", write: "unsigned int" };
+
+  // OLED de un color: se dibuja en la memoria de la placa, y display() la manda completa
+  class Oled extends Gfx {
+    constructor(m, w = 128, h = 64) { super(m, w, h); this.mem = null; this.gira = 0; } setRotation() {}
+    // Falla solo si no hay memoria para el cuadro, igual que la original: no revisa si la pantalla está
+    begin(modo, dir = 0x3c) { this.dir = dir; this.cuesta(3000); const o = this.m.obra; if (o.ram > o.total - 60) return false; this.mem = new Uint8Array(this.w * this.h); return true; }
+    pone(x, y, c) { if (!this.mem || x < 0 || y < 0 || x >= this.w || y >= this.h) return; const i = y * this.w + x; this.mem[i] = c === 2 ? 1 - this.mem[i] : c ? 1 : 0; } clearDisplay() { this.cuesta(400); if (this.mem) this.mem.fill(0); } getPixel(x, y) { return Boolean(this.mem && this.mem[y * this.w + x]); }
+    display() { this.cuesta((this.w * this.h) / 8 * 26); const p = this.mem && this.m.i2c(this.dir); if (!p || !p.s.px) return; p.s.px.set(this.mem); p.s.on = true; p.s.version++; p.s.cuadros = (p.s.cuadros || 0) + 1; }
+    invertDisplay(v) { const p = this.m.i2c(this.dir); if (p) { p.s.inverso = Boolean(v); p.s.version++; } } dim() {} ssd1306_command() {}
+  }
+
   const LISTA = [
+    { cabecera: "Adafruit_GFX.h", pasiva: true, ram: 0 },
+    { cabecera: "Adafruit_SSD1306.h", necesita: ["Wire.h", "Adafruit_GFX.h"], pasiva: true, ram: 1024, constantes: { SSD1306_SWITCHCAPVCC: 2, SSD1306_EXTERNALVCC: 1, SSD1306_WHITE: 1, SSD1306_BLACK: 0, SSD1306_INVERSE: 2, WHITE: 1, BLACK: 0, INVERSE: 2 }, clases: { Adafruit_SSD1306: { ram: 52, imprime: true, metodos: { ...GFX, begin: "bool", clearDisplay: "void", display: "void", invertDisplay: "void", dim: "void", getPixel: "bool", setRotation: "void", ssd1306_command: "void" } } }, hace: { Adafruit_SSD1306: (m, w, h) => new Oled(m, w, h) } },
     { cabecera: "Wire.h", ram: 209, pasiva: true, clases: { TwoWire: { ram: 0, imprime: true, metodos: { begin: "void", setClock: "void", beginTransmission: "void", write: "unsigned int", endTransmission: "byte", requestFrom: "byte", available: "int", read: "int", peek: "int", end: "void", onReceive: "void", onRequest: "void" } } }, objetos: { Wire: "TwoWire" }, instala(H, m) { H.o.Wire = Wire(m); } },
     { cabecera: "LiquidCrystal_I2C.h", necesita: ["Wire.h"], pasiva: true, clases: { LiquidCrystal_I2C: { ram: 15, imprime: true, metodos: { init: "void", begin: "void", backlight: "void", noBacklight: "void", clear: "void", home: "void", setCursor: "void", display: "void", noDisplay: "void", cursor: "void", noCursor: "void", blink: "void", noBlink: "void", scrollDisplayLeft: "void", scrollDisplayRight: "void", createChar: "void", write: "unsigned int" } } }, hace: { LiquidCrystal_I2C: LCD } },
     { cabecera: "DHT.h", pasiva: true, constantes: { DHT22: 22, DHT11: 11, AM2302: 22 }, clases: { DHT: { ram: 26, metodos: { begin: "void", readTemperature: "float", readHumidity: "float", read: "bool", computeHeatIndex: "float" } } }, hace: { DHT } },
   ];
-  return { LISTA, AYUDA, suave, bytesDe };
+  return { LISTA, AYUDA, Gfx, GFX, bytesDe };
 })();
 if (typeof module !== "undefined") module.exports = LibreriasArduino;
