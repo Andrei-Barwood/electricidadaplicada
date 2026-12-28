@@ -118,7 +118,11 @@ const PartesElectronica = (() => {
       nombre: () => "pulsador", patas: ["1a", "1b", "2a", "2b"], huella: [[0, 0], [0, -3], [2, 0], [2, -3]], marco: [0.8, 0.5], alto: 1,
       // Por dentro, 1a con 1b y 2a con 2b están siempre unidas; el botón junta los dos pares
       armar(p, n, C) { p.x = C.R(n["1a"], n["1b"], 0.05); p.y = C.R(n["2a"], n["2b"], 0.05); p.e = C.S(n["1a"], n["2a"], Boolean(p.o.apretado), 0.05); },
-      ajustar(p) { p.e.on = Boolean(p.o.apretado); }, tras(p) { p.m = { i: p.e.i, v: p.e.v }; },
+      // Con rebota, el contacto salta varias veces en los primeros milisegundos, como uno de verdad
+      ajustar(p, b) {
+        const meta = Boolean(p.o.apretado), poner = (v) => { p.e.on = v; b.cambio(); }; poner(meta); if (!p.o.rebota) return; const s = p.s, azar = () => (s.azar = ((s.azar || 4321) * 16807) % 2147483647) / 2147483647, vuelta = (s.vuelta = (s.vuelta || 0) + 1), saltos = (meta ? 1 : 0) + Math.floor(azar() * 3); let t = b.t;
+        for (let i = 0; i < saltos; i++) { [!meta, meta].forEach((v) => { t += 1e-4 + azar() * 5e-4; b.en(t, () => { if (s.vuelta === vuelta && p.e) poner(v); }); }); }
+      }, tras(p) { p.m = { i: p.e.i, v: p.e.v }; },
       porPata: (p) => ({ "1a": p.x.i + p.e.i, "1b": -p.x.i, "2a": p.y.i - p.e.i, "2b": -p.y.i }),
       falla: (p, b) => b.tira(p.agujeros["1a"]) === b.tira(p.agujeros["2a"]) || b.tira(p.agujeros["1b"]) === b.tira(p.agujeros["2b"]) ? { t: "El pulsador está girado.", c: "Sus dos pares quedaron en las mismas columnas, así que conduce siempre, apretado o no. Gíralo 90° para que las patas crucen el canal del centro." } : null,
       mando: { tipo: "boton", clave: "apretado" }, lecturas: (p) => [["Estado", p.o.apretado ? "apretado" : "suelto"], ["Corriente", amps(Math.abs(p.m.i))]],

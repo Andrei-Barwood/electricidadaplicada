@@ -68,12 +68,17 @@ const Laboratorio = (() => {
   function apretar(id, si) { const p = app.b.parte(id); if (p.o[p.c.mando.clave] === si) return; app.b.mover(id, si); const f = $("mandos").querySelector(`[data-de="${id}"]`); if (f) f.classList.toggle("dentro", si); }
   function fondo() { soltar(); app.elegida = null; pintarBandeja(); pintarEncima(); pintarFicha(); decir(pista()); }
 
+  // Cuando el primer grupo de una fila quedó bien, los demás iguales se montan de un toque
+  function repetible() { const { b, p } = app, r = p.repite; return r && r.partes.every((id) => b.parte(id).puesta) && r.cables.every((i) => b.red(p.cables[i][0]) === b.red(p.cables[i][1])) && Object.keys(p.montaje).some((id) => !b.parte(id).puesta); }
+  function repetir() { const { b } = app; soltar(); cambiar(() => { for (let k = 0, s; k < 200 && (s = b.siguiente()) && s.tipo !== "codigo"; k++) { const e = b.hacerPaso(s); if (e) return e; } return null; }); }
+
   function pasoSiguiente() {
     const { b } = app, s = b.siguiente(); if (!s) { soltar(); pintar(); decir(b.completo ? "Ya no falta nada." : "Las conexiones están completas. Revisa lo que dice la tarjeta de abajo."); return; }
-    const mismo = app.propuesta && JSON.stringify([s.tipo, s.id, s.lugar, s.a, s.b]) === app.propuesta && (app.metas.length || app.cableMalo); app.modo = "montar"; marcarModo();
-    if (mismo) { app.propuesta = null; soltar(); cambiar(() => b.hacerPaso(s)); return; } soltar(); app.propuesta = JSON.stringify([s.tipo, s.id, s.lugar, s.a, s.b]); const luego = " Hazlo tú, o toca de nuevo «Siguiente paso»."; let t;
+    const mismo = app.propuesta && JSON.stringify([s.tipo, s.id, s.lugar, s.a, s.b]) === app.propuesta && (app.metas.length || app.cableMalo || s.tipo === "codigo"); app.modo = "montar"; marcarModo();
+    if (mismo) { app.propuesta = null; soltar(); cambiar(() => b.hacerPaso(s)); if (editor && s.tipo === "codigo") editor.refrescar(); return; } soltar(); app.propuesta = JSON.stringify([s.tipo, s.id, s.lugar, s.a, s.b]); const luego = " Hazlo tú, o toca de nuevo «Siguiente paso»."; let t;
     if (s.tipo === "sobra") { app.cableMalo = s.cable; t = "El cable marcado junta dos puntos que van separados. Quítalo."; }
     else if (s.tipo === "parte") { const p = b.parte(s.id), l = Object.entries(s.agujeros), nombre = p.c.nombre(p.o); app.mano = { id: s.id, giro: Number((s.lugar.split(" r")[1] || 0)) }; app.metas = p.c.flexible ? l.map(([, h]) => h) : [l[0][1]]; t = `Pon ${conArticulo(nombre)}` + (!p.c.flexible ? ` con su pata ${l[0][0]} en ${l[0][1]}.` : p.c.simetrica ? ` entre ${l[0][1]} y ${l[1][1]}.` : `: ${p.c.textos[l[0][0]]}, en ${l[0][1]}; ${p.c.textos[l[1][0]]}, en ${l[1][1]}.`); }
+    else if (s.tipo === "codigo") t = "El montaje está listo. Falta que el programa cumpla la revisión: corrígelo y cárgalo, o usa el de la solución.";
     else { app.metas = [s.a, s.b]; t = `Une ${nombrePunto(b, s.a)} con ${nombrePunto(b, s.b)}.`; }
     pintar(); decir(t + luego);
   }
@@ -113,13 +118,13 @@ const Laboratorio = (() => {
   /* ---------- Bandeja, ficha y textos ---------- */
 
   function pintarBandeja() {
-    const { b, mano } = app, extra = (p) => (app.p.extras || []).includes(p.id), l = [...b.partes.values()].filter((p) => !p.puesta).sort((p, q) => extra(p) - extra(q)); $("bandeja").replaceChildren(...l.map((p) => {
+    const { b, mano } = app, extra = (p) => (app.p.extras || []).includes(p.id), l = [...b.partes.values()].filter((p) => !p.puesta).sort((p, q) => extra(p) - extra(q)); $("bandeja").replaceChildren(...(repetible() ? [boton(app.p.repite.texto, repetir, "repite")] : []), ...l.map((p) => {
       const q = document.createElement("button"), f = p.c.flexible, h = f ? null : typeof p.c.huella === "function" ? p.c.huella(p.o) : p.c.huella, pts = f ? [{ x: 0, y: 0 }, { x: Math.max(f[0], Math.min(4, f[1])), y: 0 }] : h.map(([x, y]) => ({ x, y })), xs = pts.map((r) => r.x), ys = pts.map((r) => r.y), x0 = Math.min(...xs) - 1.2, y0 = Math.min(...ys) - 1.3;
       q.type = "button"; q.classList.toggle("extra", extra(p)); q.setAttribute("aria-pressed", String(Boolean(mano && mano.id === p.id))); q.innerHTML = `<svg aria-hidden="true" viewBox="${x0} ${y0} ${Math.max(...xs) + 1.2 - x0} ${Math.max(...ys) + 1.3 - y0}">${D.DIBUJOS[p.tipo]({ ...p, s: p.s }, pts, b)}</svg>`; q.append(mayus(p.c.nombre(p.o)) + (extra(p) ? ", para experimentar" : ""));
       q.addEventListener("click", () => { app.modo = "montar"; marcarModo(); const misma = mano && mano.id === p.id; soltar(); app.elegida = null; if (!misma) app.mano = { id: p.id, giro: 0 }; pintarBandeja(); pintarEncima(); pintarFicha(); decir(pista()); }); return q;
     }));
   }
-  const boton = (t, f, clase = "button secondary") => { const q = document.createElement("button"); q.type = "button"; q.className = clase; q.textContent = t; if (f) q.addEventListener("click", f); return q; };
+  function boton(t, f, clase = "button secondary") { const q = document.createElement("button"); q.type = "button"; q.className = clase; q.textContent = t; if (f) q.addEventListener("click", f); return q; }
   function pintarFicha() {
     const f = $("ficha"), { b, mano } = app, p = app.elegida && b.parte(app.elegida); f.replaceChildren(); f.hidden = true;
     if (mano && mano.id && !b.parte(mano.id).c.flexible) { f.hidden = false; f.append(boton("Girar", () => { mano.giro = ((mano.giro || 0) + 1) % 4; pintarEncima(); decir(`Girada ${mano.giro * 90}°. ${pista()}`); }), boton("Soltar", () => { soltar(); pintar(); decir(pista()); })); return; }
@@ -127,7 +132,7 @@ const Laboratorio = (() => {
     if (!p || !p.puesta) return; f.hidden = false; const n = document.createElement("strong"); n.textContent = mayus(p.c.nombre(p.o)); f.append(n);
     if (p.c.lecturas) { const dl = document.createElement("dl"); dl.id = "lecturas"; f.append(dl); }
     if (p.c.valores) { const [clave, lista, dice] = p.c.valores(p.o), l = document.createElement("label"), s = document.createElement("select"); l.append("Cambiar por", s); lista.forEach((v, i) => { const o = document.createElement("option"); o.value = i; o.textContent = dice(v); o.selected = v === p.o[clave]; s.append(o); }); s.addEventListener("change", () => cambiar(() => { b.cambiarValor(p.id, clave, lista[s.value]); })); f.append(l); }
-    if (p.dano) f.append(boton("Poner una nueva", () => cambiar(() => { b.reponer(p.id); }), "button ready")); if (!p.c.mesa) f.append(boton("Quitar", () => { app.elegida = null; cambiar(() => { b.quitarParte(p.id); }); })); refrescarFicha();
+    if (p.dano || (p.m && p.c.falla && (p.c.falla(p, b) || {}).repone)) f.append(boton("Poner una nueva", () => cambiar(() => { b.reponer(p.id); }), "button ready")); if (!p.c.mesa) f.append(boton("Quitar", () => { app.elegida = null; cambiar(() => { b.quitarParte(p.id); }); })); refrescarFicha();
   }
   // Todo lo que se mueve con la mano queda siempre a la vista: perillas, pulsadores, llaves y el ambiente
   const AMBIENTE = { lux: { t: "Luz ambiente", min: 0, max: 4, paso: 0.02, ida: (v) => 10 ** v, vuelta: Math.log10, dice: (v) => `${Math.round(v).toLocaleString("es-CL")} lux` } };

@@ -75,6 +75,10 @@ const PROPIAS = {
     let b = armado(p); b.avanzar(6000); assert.strictEqual(b.parte("u1").micro.ver("estado"), 0, "sin pedido no cambia"); let s = 7, veces = 0; const azar = () => (s = (s * 16807) % 2147483647) / 2147483647; while (veces < 100) { b.mover("s1", true); b.avanzar(20 + azar() * 60); b.mover("s1", false); b.avanzar(azar() * 1500); veces++; assert(!b.semaforo.choque, `dos verdes tras ${veces} toques`); } assert(b.semaforo.l.filter((q) => q.luz === "A").length >= 3, "varios ciclos");
     b = experimento(p, 2, 9000); assert(b.semaforo.l.some((q) => q.luz === "A"), "al aire se pide solo");
   },
+  13(p) {
+    const tocar = (b, n, a = 60, z = 70) => { for (let i = 0; i < n; i++) { b.mover("s1", true); b.avanzar(a + (i % 7) * 9); b.mover("s1", false); b.avanzar(z + (i % 5) * 11); } return b.parte("u1").micro.ver("cuenta"); }; let b = armado(p); assert.strictEqual(tocar(b, 200), 200, "200 toques"); b = armado(p); b.parte("u1").micro.cargar(p.inicio); const malo = tocar(b, 40); entre(malo, 80, 320, "sin antirrebote, 40 toques"); assert(!b.completo);
+    b = experimento(p, 0, 100); assert(tocar(b, 20) > 25, "sin espera"); b = experimento(p, 2, 100); const falsos = b.parte("u1").micro.ver("cuenta"); assert.strictEqual(tocar(b, 40) - falsos, 40, "con condensador"); assert(/Toques: 40/.test(b.parte("u1").micro.monitor.texto));
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

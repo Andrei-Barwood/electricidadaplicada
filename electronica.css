@@ -51,6 +51,7 @@
 #revision li.ok::before { border-color: var(--green); background: var(--green); } #revision span { flex: none; max-width: 45%; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
 #prueba { margin: 6px 0 0; padding: 0 0 0 18px; } #prueba li { margin-top: 8px; }
 .hazlo { min-height: 32px; padding: 2px 12px; border: 1px solid var(--cyan); border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: .9rem; cursor: pointer; } .hazlo:hover { background: var(--micro-bg); } .hazlo:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+#bandeja .repite { padding: 4px 16px; border-color: var(--green); }
 #bandeja .extra { border-style: dashed; color: var(--muted); }
 .ancha { margin-top: 14px; } #ideas p { max-width: 72ch; margin: 10px 0 0; color: var(--text); }
 @media (pointer: coarse) { .hazlo { min-height: 44px; } .wire-tool, .button, .vista button { min-height: 44px; } }

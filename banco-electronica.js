@@ -27,10 +27,12 @@ const BancoElectronica = (() => {
     constructor(proyecto) {
       this.proyecto = proyecto; this.placa = placa(proyecto.placa); this.partes = new Map(); this.cables = []; this.t = 0; this.ambiente = { lux: 300, temp: 20, ...proyecto.ambiente }; this.vistos = new Set(); this.ondas = ((proyecto.onda && proyecto.onda.canales) || []).map(() => []);
       proyecto.partes.forEach(([id, tipo, o]) => { const c = CATALOGO[tipo]; if (!c) throw new Error(`No existe la parte ${tipo}`); this.partes.set(id, { id, tipo, c, o: { ...o }, o0: { ...o }, s: {}, m: null, puesta: Boolean(c.mesa), agujeros: null, giro: 0, dano: null }); });
-      this.agenda = []; this.micros = this.partesMicro(); this.micros.forEach((m) => m.cargar(this.sketch(m.id))); this.rearmar();
+      this.agenda = []; this.micros = this.partesMicro(); this.micros.forEach((m) => m.cargar(this.inicial(m.id))); this.rearmar();
     }
     partesMicro() { return [...this.partes.values()].filter((p) => p.c.micro).map((p) => (p.micro = new (Placas().Micro)(p, this))); }
     sketch(id) { const { sketch, sketches } = this.proyecto; return (sketches && sketches[id]) || sketch || "void setup() {\n}\n\nvoid loop() {\n}"; }
+    // Código con que se abre el proyecto. Si no trae uno propio (inicio), es el de la solución
+    inicial(id) { const { inicio } = this.proyecto; return (inicio && (typeof inicio === "string" ? inicio : inicio[id])) || this.sketch(id); }
     parte(id) { return this.partes.get(id); }
     get puestas() { return [...this.partes.values()].filter((p) => p.puesta); }
 
@@ -125,7 +127,7 @@ const BancoElectronica = (() => {
 
     // Memoria del osciloscopio. Mientras una señal no cambia, solo se alarga su último tramo
     anotar(dt) {
-      const o = this.proyecto.onda; if (!o) return; const fijo = !this.C.reactivos.length, limite = this.t - o.ventana * 4.5;
+      const o = this.proyecto.onda; if (!o) return; const fijo = !this.C.reactivos.length, limite = this.t - Math.max(o.ventana * 4.5, o.disparo ? 0.6 : 0);
       o.canales.forEach((c, i) => { const l = this.ondas[i], v = c.v(this), n = l.length, u = l[n - 1]; if (n > 1 && u[1] === v && l[n - 2][1] === v) u[0] = this.t; else { if (fijo && (!u || u[1] !== v)) l.push([this.t - dt, v]); l.push([this.t, v]); } if (l.length > 6000 || (l.length > 400 && l[200][0] < limite)) l.splice(0, l[200] && l[200][0] < limite ? 200 : 1000); });
     }
     // Copia del banco para hacer cuentas sin tocar el que se ve
@@ -190,12 +192,12 @@ const BancoElectronica = (() => {
       const directo = cables.find(([a, b]) => { const pa = this.tira(a), pb = this.tira(b); return this.raiz(pa) !== this.raiz(pb) && !this.ocupado(a) && !this.ocupado(b) && this.igual(patron); });
       if (directo) return { tipo: "cable", a: directo[0], b: directo[1], color: directo[2] };
       const visto = new Map(); for (const [k, r] of suya) { if (!mia.has(k)) continue; const m = mia.get(k); if (!visto.has(r)) visto.set(r, k); else if (mia.get(visto.get(r)) !== m) return { tipo: "cable", a: this.libre(visto.get(r)), b: this.libre(k) }; }
-      return null;
+      const m = this.proyecto.inicio && this.micros.find((q) => q.codigo !== this.sketch(q.id)); return m && !this.completo ? { tipo: "codigo", id: m.id } : null;
     }
     igual(patron) { return patron.puestas.every((p) => { const q = this.parte(p.id); return q.puesta && (!p.agujeros || p.c.patas.every((k) => q.agujeros[k] === p.agujeros[k])); }); }
     // Un agujero libre en la misma columna de una pata
     libre(pin) { const [id, pata] = partir(pin), p = this.parte(id); if (p.c.mesa) return pin; const t = this.tira(p.agujeros[pata]); for (const h of this.placa.agujeros.values()) if (h.tira === t && !this.ocupado(h.id)) return h.id; return null; }
-    hacerPaso(q) { if (!q) return null; if (q.tipo === "sobra") { this.quitarCable(q.cable); return null; } if (q.tipo === "parte") return this.colocar(q.id, q.lugar); return this.unir(q.a, q.b, q.color); }
+    hacerPaso(q) { if (!q) return null; if (q.tipo === "sobra") { this.quitarCable(q.cable); return null; } if (q.tipo === "codigo") { this.parte(q.id).micro.cargar(this.sketch(q.id)); return null; } if (q.tipo === "parte") return this.colocar(q.id, q.lugar); return this.unir(q.a, q.b, q.color); }
 
     /* Guardar */
 

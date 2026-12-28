@@ -139,6 +139,90 @@ void loop() {
         { t: "Borra PULLUP y deja solo INPUT. El pin queda al aire y el semáforo cree que alguien aprieta todo el tiempo.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("INPUT_PULLUP", "INPUT")); } },
       ],
     },
+    {
+      n: 13, id: "antirrebote", t: "Pulsador con antirrebote", placa: 400,
+      o: "Cuenta los toques de un pulsador sin que sus rebotes sumen de más.",
+      partes: [["u1", "uno", {}], ["s1", "pulsador", { rotulo: "Tocar", rebota: true }], ["d1", "led", { color: "azul" }], ["r1", "resistencia", { ohm: 150 }], ["c1", "ceramico", { f: 100e-9 }], ["r2", "resistencia", { ohm: 10e3 }]],
+      extras: ["c1", "r2"], montaje: { s1: "e10", d1: "d20 d21", r1: "a21 B-17" },
+      cables: [["u1.GND", "B-1", "negro"], ["u1.2", "a10", "blanco"], ["a12", "B-10", "negro"], ["u1.8", "b20", "azul"]],
+      inicio: `// Cuenta toques. Pruébalo: ¿cuenta uno por cada toque?
+const int BOTON = 2, LED = 8;
+
+int anterior = HIGH;
+int cuenta = 0;
+
+void setup() {
+  pinMode(BOTON, INPUT_PULLUP);
+  pinMode(LED, OUTPUT);
+  Serial.begin(9600);
+}
+
+void loop() {
+  int lectura = digitalRead(BOTON);
+  if (lectura != anterior) {      // cambió
+    anterior = lectura;
+    if (lectura == LOW) {         // y está apretado
+      cuenta++;
+      digitalWrite(LED, cuenta % 2);
+      Serial.print("Toques: ");
+      Serial.println(cuenta);
+    }
+  }
+}
+`,
+      sketch: `// Cuenta toques: acepta un cambio solo si se mantiene quieto 50 ms
+const int BOTON = 2, LED = 8;
+const unsigned long QUIETO = 50;
+
+int estable = HIGH;          // último nivel aceptado
+int anterior = HIGH;         // última lectura
+unsigned long cambio = 0;    // cuándo cambió la lectura
+int cuenta = 0;
+
+void setup() {
+  pinMode(BOTON, INPUT_PULLUP);
+  pinMode(LED, OUTPUT);
+  Serial.begin(9600);
+}
+
+void loop() {
+  int lectura = digitalRead(BOTON);
+  if (lectura != anterior) {      // se movió: empieza a contar de nuevo
+    anterior = lectura;
+    cambio = millis();
+  }
+  if (lectura != estable && millis() - cambio >= QUIETO) {
+    estable = lectura;
+    if (estable == LOW) {
+      cuenta++;
+      digitalWrite(LED, cuenta % 2);
+      Serial.print("Toques: ");
+      Serial.println(cuenta);
+    }
+  }
+}
+`,
+      dato: (b) => (micro(b).ver("cuenta") === undefined ? "" : `Tocaste ${b.toques || 0} veces y el programa contó ${micro(b).ver("cuenta")}`),
+      mide(b) { const m = micro(b), on = Boolean(b.parte("s1").o.apretado), v = b.v("u1.2", "u1.GND"); if (b.desde !== m.t0) { b.desde = m.t0; b.toques = 0; b.rebotes = 0; b.eran = false; } if (on && !b.eran) { b.toques++; b.cambios = 0; } b.eran = on; if (v === null) return; const alto = v > 2.5; if (b.alto !== undefined && alto !== b.alto) { b.cambios = (b.cambios || 0) + 1; b.rebotes = Math.max(b.rebotes, b.cambios); } b.alto = alto; },
+      revision: [
+        { t: "El contacto rebota: cambia varias veces en un solo toque", ve: (b) => b.toques > 0 && b.rebotes >= 3, d: (b) => (b.rebotes ? `hasta ${b.rebotes} cambios` : "") },
+        { t: "Después de 5 toques o más, la cuenta coincide", ok: (b) => b.toques >= 5 && micro(b).ver("cuenta") === b.toques, d: (b) => `${b.toques || 0} toques, ${micro(b).ver("cuenta") ?? 0} contados` },
+        { t: "El LED enciende y se apaga con cada toque", ve: (b) => { const on = b.i("d1") > 0.005; if (on !== b.luzAntes) { b.luzAntes = on; b.cambiosLuz = b.luzDe === b.version ? b.cambiosLuz + 1 : 1; b.luzDe = b.version; } return b.cambiosLuz >= 3 && b.luzDe === b.version; } },
+      ],
+      guion(b) { for (let i = 0; i < 6; i++) { b.mover("s1", true); b.avanzar(120); b.mover("s1", false); b.avanzar(130); } },
+      onda: { titulo: "Osciloscopio: el toque en cámara lenta", ventana: 0.008, rango: [0, 5.2], disparo: { nivel: 2.5, flanco: -1, antes: 0.15 }, canales: [{ t: "Pin 2", v: (b) => b.v("u1.2", "u1.GND") }] },
+      ideas: [
+        "Un pulsador es una lámina de metal que golpea a otra. Al cerrar, rebota varias veces en los primeros milisegundos, y el microcontrolador es tan rápido que alcanza a ver cada golpe.",
+        "El primer programa cuenta cada bajada del pin, así que un toque vale por dos, tres o más.",
+        "La solución es esperar: un cambio se acepta solo si la lectura se mantuvo igual durante 50 ms. Es bastante más que el rebote, y tan breve que no se nota.",
+        "También se puede filtrar con un condensador, que no deja que la tensión salte de golpe. Sirve cuando no se puede tocar el programa.",
+      ],
+      prueba: [
+        { t: "Baja QUIETO a 0 en la solución y toca varias veces: vuelve a contar de más.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("QUIETO = 50", "QUIETO = 0")); } },
+        { t: "Sube QUIETO a 400. Los toques rápidos dejan de contarse.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("QUIETO = 50", "QUIETO = 400")); } },
+        { t: "Usa el primer programa, con 100 nF en paralelo con el pulsador y 10 kΩ a 5 V. El condensador se traga los rebotes. Al encender puede contar uno, mientras se carga.", hace: (b) => { micro(b).cargar(b.inicial("u1")); return b.colocar("c1", "b10 b12") || b.colocar("r2", "c10 c16") || b.unir("u1.5V", "a16", "rojo"); } },
+      ],
+    },
   ];
 })();
 if (typeof module !== "undefined") module.exports = ProyectosElectronica2;
