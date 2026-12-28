@@ -167,7 +167,7 @@ const Electronica3D = (() => {
     const dedos = new Map(); let gesto = null; const el = renderer.domElement;
     el.addEventListener("pointerdown", (e) => {
       el.setPointerCapture(e.pointerId); dedos.set(e.pointerId, e); if (dedos.size === 2) { if (gesto && gesto.apreta) app.apretar(gesto.apreta, false); const [a, b] = [...dedos.values()]; gesto = { pinza: true, d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 }; return; }
-      gesto = { x: e.clientX, y: e.clientY, yaw: meta.yaw, pitch: meta.pitch, mueve: e.button === 2 || e.shiftKey, ...bajo(e) }; const p = gesto.parte && app.b.parte(gesto.parte); if (p && p.c.mando && p.c.mando.tipo === "boton" && app.modo === "montar" && !app.mano) { gesto.apreta = gesto.parte; app.apretar(gesto.parte, true); }
+      gesto = { x: e.clientX, y: e.clientY, yaw: meta.yaw, pitch: meta.pitch, mueve: e.button === 2 || e.shiftKey, ...bajo(e) }; const p = gesto.parte && app.b.parte(gesto.parte); if (p && p.mando && p.mando.tipo === "boton" && app.modo === "montar" && !app.mano) { gesto.apreta = gesto.parte; app.apretar(gesto.parte, true); }
     });
     const correrCentro = (dx, dy) => { const y = (meta.yaw * Math.PI) / 180, f = (meta.d * 2 * Math.tan((camera.fov * Math.PI) / 360)) / caja.clientHeight; meta.c.x -= (dx * Math.cos(y) + dy * Math.sin(y)) * f; meta.c.z -= (-dx * Math.sin(y) + dy * Math.cos(y)) * f; };
     el.addEventListener("pointermove", (e) => {

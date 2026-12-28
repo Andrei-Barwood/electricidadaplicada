@@ -166,6 +166,74 @@ void loop() {
         { t: "Saca el cable de datos del sensor. La pantalla avisa que no hay dato.", hace: (b) => { b.quitarCable(b.cables.find((w) => w.a === "u1.2")); } },
       ],
     },
+    {
+      n: 23, id: "luz-nocturna", t: "Luz nocturna con histéresis", placa: 400,
+      o: "Haz una luz que encienda al oscurecer sin titubear en la penumbra.",
+      partes: [["u1", "uno", {}], ["ldr", "ldr", { ve: "d1", cerca: 0, rotulo: "LDR" }], ["r1", "resistencia", { ohm: 10e3 }], ["d1", "led", { color: "blanco" }], ["r2", "resistencia", { ohm: 220 }]],
+      montaje: { ldr: "c8 c11", r1: "d11 d15", d1: "d22 d23", r2: "a23 B-19" }, controles: ["lux"], ambiente: { lux: 300 },
+      cables: [["u1.5V", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["a8", "B+6", "rojo"], ["u1.A0", "a11", "naranjo"], ["a15", "B-12", "negro"], ["u1.9", "b22", "blanco"]],
+      inicio: `// Luz nocturna con un solo umbral. ¿Qué hace en la penumbra?
+const int LDR = A0, LED = 9;
+const int UMBRAL = 350;
+bool prendida = false;
+int luz = 0;
+
+void setup() {
+  pinMode(LED, OUTPUT);
+  Serial.begin(9600);
+}
+
+void loop() {
+  luz = analogRead(LDR);
+  prendida = luz < UMBRAL;
+  digitalWrite(LED, prendida);
+  Serial.print("luz:");
+  Serial.println(luz);
+  delay(50);
+}
+`,
+      sketch: `// Luz nocturna con histéresis: un umbral para encender y otro para apagar
+const int LDR = A0, LED = 9;
+const int ENCIENDE = 300;     // bajo esto ya está oscuro
+const int APAGA = 400;        // sobre esto ya aclaró
+bool prendida = false;
+int luz = 0;
+
+void setup() {
+  pinMode(LED, OUTPUT);
+  Serial.begin(9600);
+}
+
+void loop() {
+  luz = analogRead(LDR);
+  if (!prendida && luz < ENCIENDE) prendida = true;
+  if (prendida && luz > APAGA) prendida = false;   // entre 300 y 400 no cambia
+  digitalWrite(LED, prendida);
+  Serial.print("luz:");
+  Serial.println(luz);
+  delay(50);
+}
+`,
+      mide(b) { const m = micro(b), on = b.i("d1") > 0.004, l = m.ver("luz"), { lux } = b.ambiente; if (on !== b.luzOn) { b.luzOn = on; b.luzDesde = b.t; b.vuelcos = (b.vuelcos || 0) + 1; } if (lux !== b.luxAntes) { b.luxAntes = lux; b.luxDesde = b.t; b.vuelcos = 0; } const quieto = b.t - Math.max(b.luxDesde, m.t0 / 1e6); if (quieto > 0.3 && corre(b) && b.parte("ldr").puesta) { if (lux >= 100 && !on && l > 700) vio(b, "dia"); if (lux <= 2 && on && l < 200) vio(b, "noche"); if (l > 325 && l < 375 && quieto > 5 && b.vuelcos <= 1) vio(b, "penumbra"); } },
+      revision: [
+        { t: "Con luz de día queda apagada", ve: (b) => visto(b, "dia"), d: (b) => `lectura ${coma(micro(b).ver("luz") || 0)}` },
+        { t: "De noche, con 2 lux o menos, enciende", ve: (b) => visto(b, "noche") },
+        { t: "En la penumbra, con la lectura cerca de 350, pasa 5 segundos sin parpadear", ve: (b) => visto(b, "penumbra"), d: (b) => (b.vuelcos > 1 ? `cambió ${b.vuelcos} veces` : "") },
+      ],
+      guion(b) { [[300, 600], [7.1, 5600], [1, 600]].forEach(([l, ms]) => { b.ambientar("lux", l); b.avanzar(ms); }); },
+      onda: { titulo: "Lectura de luz y estado del LED", ventana: 10, u: "cuentas", rango: [0, 1023], canales: [{ t: "Lectura", v: (b) => micro(b).ver("luz") ?? 0 }, { t: "LED, arriba encendido", v: (b) => (b.i("d1") > 0.004 ? 1000 : 20) }], marcas: [{ y: 300, t: "enciende" }, { y: 400, t: "apaga" }] },
+      ideas: [
+        "La LDR y la resistencia de 10 kΩ forman un divisor. Con más luz baja la LDR y sube la lectura.",
+        "Con un solo umbral, cuando la luz queda justo ahí, cualquier nube o ruido cruza la línea una y otra vez, y el LED parpadea.",
+        "La histéresis usa dos: enciende al bajar de 300 y no apaga hasta pasar de 400. En el medio, mantiene lo que tenía.",
+        "Es la misma idea del termostato de una estufa o del presostato de una bomba: sin ese margen, la máquina partiría y pararía sin descanso.",
+      ],
+      prueba: [
+        { t: "Vuelve al programa con un solo umbral y deja la luz en la penumbra.", hace: (b) => { micro(b).cargar(b.inicial("u1")); b.ambientar("lux", 7.1); } },
+        { t: "Acerca el LED a la LDR, de noche: se ve a sí mismo, cree que amaneció y se apaga. Y vuelve a empezar.", hace: (b) => { b.ambientar("lux", 1); b.mover("ldr", 0.9); } },
+        { t: "Estrecha el margen: ENCIENDE en 345 y APAGA en 355. Ya no alcanza a tapar el temblor de la luz.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("ENCIENDE = 300", "ENCIENDE = 345").replace("APAGA = 400", "APAGA = 355")); b.ambientar("lux", 7.1); } },
+      ],
+    },
   ];
 })();
 if (typeof module !== "undefined") module.exports = ProyectosElectronica3;

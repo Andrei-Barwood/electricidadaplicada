@@ -161,7 +161,11 @@ const PartesElectronica = (() => {
       nombre: () => "LDR", patas: ["1", "2"], flexible: [1, 4], simetrica: true, siente: "lux", marco: [1, 1.2], alto: 1,
       // Tipo GL5528: unos 15 kΩ a 10 lux, y baja con la luz según una potencia de 0,7
       ohm: (lux) => Math.min(1e6, 15e3 * (Math.max(lux, 0.01) / 10) ** -0.7),
-      armar(p, n, C, b) { p.e = C.R(n[1], n[2], this.ohm(b.ambiente.lux)); }, ajustar(p, b) { p.e.ohm = this.ohm(b.ambiente.lux); }, tras(p) { p.m = { i: p.e.i, v: p.e.v }; },
+      // Con «ve», le llega además la luz de un LED cercano, y la del ambiente tiembla un poco, como con nubes o ramas
+      luz(p, b) { const { lux } = b.ambiente; if (!p.o.ve) return lux; const d = b.parte(p.o.ve), c = p.o.cerca || 0; return lux * (1 + 0.09 * (p.s.tiembla || 0)) + 260 * c * c * (d.puesta && d.c.brillo ? d.c.brillo(d) : 0); },
+      armar(p, n, C, b) { p.e = C.R(n[1], n[2], this.ohm(this.luz(p, b))); }, ajustar(p, b) { p.e.ohm = this.ohm(this.luz(p, b)); },
+      tras(p, dt, b) { p.m = { i: p.e.i, v: p.e.v }; if (!p.o.ve || b.t < (p.s.sigue || 0)) return; p.s.sigue = b.t + 0.03; p.s.azar = ((p.s.azar || 77) * 16807) % 2147483647; p.s.tiembla = suave(p.s.tiembla || 0, (p.s.azar / 2147483647 - 0.5) * 2, 0.03, 0.04); this.ajustar(p, b); b.cambio(); },
+      mandoSi: (o) => (o.ve ? { tipo: "giro", clave: "cerca", min: 0, max: 1, paso: 0.05, dice: (v) => (v < 0.03 ? "LED lejos" : `LED a ${Math.round(12 - 11 * v)} cm`) } : null),
       lecturas: (p) => [["Resistencia", cifra(p.e.ohm, "Ω")], ["Corriente", amps(Math.abs(p.m.i))]],
     },
     ceramico: {

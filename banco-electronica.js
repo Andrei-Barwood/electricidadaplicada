@@ -26,7 +26,7 @@ const BancoElectronica = (() => {
   class Banco {
     constructor(proyecto) {
       this.proyecto = proyecto; this.placa = placa(proyecto.placa); this.partes = new Map(); this.cables = []; this.t = 0; this.ambiente = { lux: 300, temp: 20, hum: 50, ...proyecto.ambiente }; this.vistos = new Set(); this.ondas = ((proyecto.onda && proyecto.onda.canales) || []).map(() => []);
-      proyecto.partes.forEach(([id, tipo, o]) => { const c = CATALOGO[tipo]; if (!c) throw new Error(`No existe la parte ${tipo}`); this.partes.set(id, { id, tipo, c, o: { ...o }, o0: { ...o }, s: {}, m: null, puesta: Boolean(c.mesa), agujeros: null, giro: 0, dano: null }); });
+      proyecto.partes.forEach(([id, tipo, o]) => { const c = CATALOGO[tipo]; if (!c) throw new Error(`No existe la parte ${tipo}`); this.partes.set(id, { id, tipo, c, mando: c.mandoSi ? c.mandoSi(o || {}) : c.mando || null, o: { ...o }, o0: { ...o }, s: {}, m: null, puesta: Boolean(c.mesa), agujeros: null, giro: 0, dano: null }); });
       this.agenda = []; this.micros = this.partesMicro(); this.micros.forEach((m) => m.cargar(this.inicial(m.id))); this.rearmar();
     }
     partesMicro() { return [...this.partes.values()].filter((p) => p.c.micro).map((p) => (p.micro = new (Placas().Micro)(p, this))); }
@@ -138,7 +138,7 @@ const BancoElectronica = (() => {
 
     /* Mandos de la persona */
 
-    mover(id, valor) { const p = this.partes.get(id), { clave } = p.c.mando; p.o[clave] = valor; if (!p.puesta) return; if (p.c.ajustar && !this.sucio) { p.c.ajustar(p, this); this.pendiente = true; } else this.sucio = true; }
+    mover(id, valor) { const p = this.partes.get(id), { clave } = p.mando; p.o[clave] = valor; if (!p.puesta) return; if (p.c.ajustar && !this.sucio) { p.c.ajustar(p, this); this.pendiente = true; } else this.sucio = true; }
     ambientar(k, v) { this.ambiente[k] = v; if (this.sucio) return; this.puestas.forEach((p) => { if (p.c.ajustar && p.c.siente === k) p.c.ajustar(p, this); }); this.pendiente = true; }
     cambiarValor(id, clave, v) { const p = this.partes.get(id); p.o[clave] = v; p.dano = null; p.s = {}; this.rearmar(); }
 
