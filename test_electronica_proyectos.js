@@ -339,6 +339,14 @@ const PROPIAS = {
   66(p) {
     const m = (b) => b.parte("u1").micro, b = armado(p); b.avanzar(300); [8e-5, 1e-4, 1.5e-4, 2.2e-4, 4.7e-4, 1e-3, 2.2e-3, 4.7e-3, 1e-2, 15e-3].forEach((v) => { b.girar("m1", "v", v); b.avanzar(900); const x = m(b).ver("microhenrios") / 1e6 / v - 1; assert(Math.abs(x) < 0.05, `${v} H: ${(x * 100).toFixed(2)} %`); }); const q = experimento(p, 0, 900); entre(m(q).ver("microhenrios") / 100, 0.5, 0.72, "con electrolítico");
   },
+  67(p) {
+    const m = (b) => b.parte("u1").micro, k = (b) => b.parte("k1"), b = armado(p); b.avanzar(900); k(b).c.teclas(k(b)).forEach(({ id }) => { k(b).c.tecla(k(b), b, id, true); b.avanzar(1300); const e = k(b).c.exacto(k(b)); if (id === "nada") assert.strictEqual(m(b).ver("eficaz"), 0); else { entre(m(b).ver("eficaz") / e.I, 0.98, 1.02, `eficaz de ${id}`); entre(m(b).ver("promedio") / e.media, 0.95, 1.05, `valor medio de ${id}`); } }); k(b).c.tecla(k(b), b, "hervidor", true); b.parte("p1").c.tecla(b.parte("p1"), b, "neutro", true); b.avanzar(1300); entre(m(b).ver("eficaz"), 9.8, 10.2, "en el neutro mide lo mismo"); assert(!b.fallas().length, JSON.stringify(b.fallas()));
+    let q = experimento(p, 0, 300); dice(q, /secundario está abierto/); q = experimento(p, 1, 1500); entre(m(q).ver("eficaz") / 3, 0.99, 1.01, "con cinco vueltas");
+  },
+  68(p) {
+    const m = (b) => b.parte("u1").micro, k = (b) => b.parte("k1"), mira = (b, uF) => { b.girar("k1", "uF", uF); b.avanzar(1800); const e = k(b).c.exacto(k(b)), v = (x) => m(b).ver(x), n = `${k(b).o.que} con ${uF} µF`; entre(v("P") / e.P, 0.98, 1.02, `P de ${n}`); entre(v("S") / e.S, 0.98, 1.02, `S de ${n}`); assert(Math.abs(v("Q") - e.Q) < 0.02 * e.S, `Q de ${n}: ${v("Q")} contra ${e.Q}`); entre(v("FP") - e.FP, -0.02, 0.02, `FP de ${n}`); return v("FP"); }; const b = armado(p); b.avanzar(400); k(b).c.teclas(k(b)).forEach(({ id }) => { k(b).c.tecla(k(b), b, id, true); mira(b, 0); }); k(b).c.tecla(k(b), b, "motor0", true); const l = [0, 15, 30, 60].map((c) => mira(b, c)); assert(l[1] > l[0] && l[2] > l[1] && l[3] < l[2], `FP al compensar: ${l}`);
+    let q = experimento(p, 0, 1800); assert(Math.abs(m(q).ver("P") / k(q).c.exacto(k(q)).P - 1) > 0.15, "sin corregir la fase"); q = experimento(p, 1, 1800); assert(m(q).ver("FP") < 0.8, "el condensador no arregla la deformación");
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

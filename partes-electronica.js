@@ -799,6 +799,36 @@ const PartesElectronica = (() => {
     pelicula: {
       nombre: (o) => (o.barato ? `electrolítico de ${cifra(o.f, "F")}` : `condensador de película de ${cifra(o.f, "F")}`), patas: ["1", "2"], flexible: [3, 6], simetrica: true, marco: [1.6, 1], alto: 2, armar(p, n, C) { p.e = C.C(n[1], n[2], p.o.f * (p.o.barato ? 0.62 : 1), { v0: p.s.vc || 0, esr: p.o.barato ? 1.6 : 0.02, escala: 3, fino: true }); }, tras(p) { p.m = { i: p.e.i, v: p.e.v }; p.s.vc = p.e.vc; }, valores: () => ["barato", [false, true], (v) => (v ? "electrolítico" : "de película")], lecturas: (p) => [["Tensión", volts(p.m.v)], ["Tipo", p.o.barato ? "electrolítico" : "película"]],
     },
+    // Caja de ensayo de 220 V: enchufe, fusible y una carga. Está fuera de la protoboard. Las corrientes son funciones del tiempo, y
+    // exacto() las integra para comparar con lo que mide la placa
+    red220: {
+      nombre: () => "caja de ensayo de 220 V", patas: [], mesa: { w: 34, h: 13, altura: 5, bornes: [] }, COLUMNAS: 2, armar() {}, ajustar(p, b) { p.s.ex = null; b.cambio(); }, W: 2 * Math.PI * 50, VP: 220 * Math.SQRT2,
+      CARGAS: { nada: "Nada enchufado", hervidor: "Hervidor, 2200 W", motor0: "Motor en vacío", motor: "Motor cargado", fluor: "Tubos fluorescentes", fuente: "Fuente conmutada", dimmer: "Ampolletas con dimmer" },
+      teclas(p) { return (p.o.lista || Object.keys(this.CARGAS)).map((id) => ({ id, t: this.CARGAS[id], x: -99, y: 0, w: 0, h: 0 })); }, tecla(p, b, id, on) { if (on) b.girar(p.id, "que", id); }, cual: (p) => p.o.que || "hervidor",
+      giros: (p) => (p.o.conCap ? [{ clave: "uF", texto: "Condensador en paralelo", min: 0, max: 60, paso: 1, dice: (v) => (v ? `${v} µF` : "sin condensador") }] : []), tension(t) { return this.VP * Math.sin(this.W * t); },
+      corriente(p, t) {
+        const x = this.W * t, r2 = Math.SQRT2, u = x / (2 * Math.PI), o = 2 * Math.PI * (u - Math.floor(u)), c = this.cual(p); let i = 0;
+        if (c === "hervidor") i = 10 * r2 * Math.sin(x); else if (c === "motor0") i = 2.2 * r2 * Math.sin(x - 1.318); else if (c === "motor") i = 3 * r2 * Math.sin(x - 0.676); else if (c === "fluor") i = 1.7 * r2 * (Math.sin(x - 1.03) + 0.16 * Math.sin(3 * x - 2.1));
+        else if (c === "dimmer") { const h = o % Math.PI; i = h > 1.2 ? 4.5 * r2 * Math.sin(o) : 0; } else if (c === "fuente") { const h = (o % Math.PI) - Math.PI / 2 + 0.06, a = 0.62; i = Math.abs(h) < a ? (o < Math.PI ? 1 : -1) * 10.4 * ((Math.cos(h) - Math.cos(a)) / (1 - Math.cos(a))) : 0; } // solo carga su condensador en la cresta
+        return i + (p.o.uF ? this.VP * this.W * p.o.uF * 1e-6 * Math.cos(x) : 0);
+      },
+      exacto(p) { if (p.s.ex && p.s.de === `${this.cual(p)}|${p.o.uF}`) return p.s.ex; const N = 4000; let ii = 0, pp = 0, ab = 0, a1 = 0, b1 = 0, pico = 0; for (let k = 0; k < N; k++) { const t = (k + 0.5) / N / 50, i = this.corriente(p, t), x = this.W * t; ii += i * i; pp += i * this.tension(t); ab += Math.abs(i); a1 += i * Math.sin(x); b1 -= i * Math.cos(x); pico = Math.max(pico, Math.abs(i)); } const I = Math.sqrt(ii / N), P = pp / N, S = 220 * I, h = Math.hypot(a1, b1); p.s.de = `${this.cual(p)}|${p.o.uF}`; return (p.s.ex = { I, P, S, FP: S > 1 ? P / S : 1, Q: 220 * ((b1 * 2) / N / Math.SQRT2), cos: h > 1e-6 ? a1 / h : 1, media: ((ab / N) * Math.PI) / (2 * Math.SQRT2), pico }); },
+      tras(p) { p.m = { i: 0, v: 0 }; }, lecturas(p) { const e = this.exacto(p); return [["Carga", this.CARGAS[this.cual(p)]], ["Corriente eficaz", amps(e.I)], ["Potencia activa", cifra(e.P, "W")], ["Factor de potencia", e.FP.toFixed(2).replace(".", ",")]]; },
+    },
+    // Pinza de corriente: un transformador que se abre y abraza un conductor. Entrega 50 mA por cada 100 A, adelantados un grado y medio
+    pinza: {
+      nombre: () => "pinza SCT-013-000", patas: ["1", "2"], mesa: { w: 16, h: 12, altura: 3, bornes: [[5, 11], [9, 11]] }, COLUMNAS: 3, ABRAZA: { fase: "Abraza la fase", neutro: "Abraza el neutro", ambos: "Abraza los dos" }, teclas(p) { return Object.entries(this.ABRAZA).map(([id, t]) => ({ id, t, x: -99, y: 0, w: 0, h: 0 })); }, tecla(p, b, id, on) { if (on) { p.o.que = id; b.cambio(); } },
+      giros: (p) => [{ clave: "vueltas", texto: "Vueltas del cable por la pinza", min: 1, max: p.o.maxV || 5, paso: 1, dice: (v) => (v > 1 ? `${v} vueltas` : "una pasada") }], ajustar(p, b) { b.cambio(); },
+      primaria(p, b, t) { const r = b.puestas.find((q) => q.tipo === "red220"); return r ? r.c.corriente(r, t) * (p.o.vueltas || 1) * ({ neutro: -1, ambos: 0.004 }[p.o.que] || 1) : 0; },
+      armar(p, n, C, b) { const m = C.nodo(), t0 = b.t; p.e = C.seguir(C.I(n[2], n[1], 0), (t) => this.primaria(p, b, t0 + t + 1.5 / 18000) / 2000); C.C(n[1], n[2], 1e-9); const u = b.micros[0], g = u && u.p.n && u.p.n.GND, r = b.puestas.find((q) => q.tipo === "red220"); if (g && r) { C.R(n[2], g, 1e6); C.seguir(C.I(g, n[2], 0), (t) => 30e-12 * r.c.VP * r.c.W * Math.cos(r.c.W * (t0 + t))); } /* el cable de 220 V queda a 30 pF del secundario, y algo le contagia */ p.z = C.D(n[1], m, { is: 1e-12, n: 1, rs: 5, vz: 15 }); C.D(n[2], m, { is: 1e-12, n: 1, rs: 5, vz: 15 }); }, // dos diodos zener enfrentados la protegen si queda abierta
+      tras(p, dt) { p.m = { i: p.e.i, v: p.e.v }; p.s.pico = Math.max((p.s.pico || 0) * Math.exp(-dt / 0.1), Math.abs(p.e.v)); }, porPata: (p) => ({ 1: -p.e.i, 2: p.e.i }), falla: (p) => p.s.pico > 9 && { t: "La pinza quedó sin carga: su secundario está abierto.", c: "Un transformador de corriente empuja su corriente cueste lo que cueste, y la tensión sube hasta donde puede. Este modelo trae dos zener que lo limitan. Uno de tablero no los trae, y es peligroso." }, lecturas(p) { return [["Abraza", this.ABRAZA[p.o.que || "fase"].replace("Abraza ", "")], ["Tensión de pico", volts(p.s.pico || 0)]]; },
+    },
+    // Transformador de tensión con su amplificador: la red entra por un lado, y por el otro sale una copia chica en torno a la mitad de la alimentación
+    zmpt: {
+      nombre: () => "sensor de tensión ZMPT101B", patas: ["VCC", "GND", "OUT"], textos: { VCC: "alimentación", GND: "tierra", OUT: "salida" }, mesa: { w: 18, h: 10, altura: 3, bornes: [[17, 2], [17, 5], [17, 8]] }, K: 1.5 / 311.1, viva: (p) => Boolean(p.m && p.m.v > 3),
+      armar(p, n, C, b) { const t0 = b.t; p.ref = n.GND; p.i = C.R(n.VCC, n.GND, 1500); p.e = C.seguir(C.V(n.OUT, n.GND, 0, 100), (t) => { const v = p.i.v || 0, r = b.puestas.find((q) => q.tipo === "red220"); return v < 3 ? 0 : v / 2 + (r ? r.c.tension(t0 + t - 0.8 / 18000) * this.K : 0); }); C.C(n.OUT, n.GND, 1e-9); },
+      tras(p) { p.m = { i: p.i.i, v: p.i.v }; }, porPata: (p) => ({ VCC: p.i.i, GND: -p.i.i - p.e.i, OUT: p.e.i }), lecturas: (p) => [["Alimentación", volts(p.m.v)], ["Salida", volts(p.e.v)]],
+    },
   };
 
   // El de cuatro dígitos comparte los segmentos: cambia solo la forma y qué pata es cada cosa

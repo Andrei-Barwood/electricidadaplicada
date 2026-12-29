@@ -50,8 +50,8 @@ const CalculoCircuito = (() => {
     // Interruptor: conmuta entre dos resistencias
     S: { sellar(c, e) { par(c, e.a, e.b, 1 / (e.on ? e.ron : e.roff), 0); }, medir(e) { e.i = e.v / (e.on ? e.ron : e.roff); } },
     // Fuente de tensión con resistencia interna. Apagada (on = false) queda abierta. La corriente es la que entra por a: entregando, es negativa
-    V: { sellar(c, e) { if (e.on) par(c, e.a, e.b, 1 / e.rs, -e.volt / e.rs); }, medir(e) { e.i = e.on ? (e.v - e.volt) / e.rs : 0; } },
-    I: { sellar(c, e) { par(c, e.a, e.b, 0, e.amp); }, medir(e) { e.i = e.amp; } },
+    V: { sellar(c, e, dt) { if (e.sigue) e.volt = e.sigue(c.t + (dt === Infinity ? 0 : dt)); if (e.on) par(c, e.a, e.b, 1 / e.rs, -e.volt / e.rs); }, medir(e) { e.i = e.on ? (e.v - e.volt) / e.rs : 0; } },
+    I: { sellar(c, e, dt) { if (e.sigue) e.amp = e.sigue(c.t + (dt === Infinity ? 0 : dt)); par(c, e.a, e.b, 0, e.amp); }, medir(e) { e.i = e.amp; } },
     C: {
       reactivo: true,
       sellar(c, e, dt) { if (dt === Infinity) { par(c, e.a, e.b, e.fuga, 0); return; } const m = e.fino && dt > SALTO ? 0.5 : 1, g = 1 / (e.esr + (m * dt) / e.f); e.g = g; e.vp = e.vc + (((1 - m) * dt) / e.f) * e.i0; par(c, e.a, e.b, g + e.fuga, -g * e.vp); },
@@ -115,6 +115,8 @@ const CalculoCircuito = (() => {
       this.n = 0; this.x = new Float64Array(0); this.tamano = nodos;
       this.elementos = []; this.lineales = []; this.noLineales = []; this.reactivos = []; this.t = 0; this.h = 1e-4; this.salto = true; this.converge = true; this.solves = 0;
     }
+    // Una fuente V o I puede seguir una función del tiempo, como la red de 50 Hz. Mientras la haya, el circuito nunca está en reposo
+    seguir(e, f, paso = 2.5e-4) { e.sigue = f; this.vivo = Math.min(this.vivo || Infinity, paso); return e; }
     // Agrega un nodo interno, por ejemplo el de un integrado
     nodo() { return this.tamano++; }
     dimensionar() {
@@ -191,7 +193,7 @@ const CalculoCircuito = (() => {
     paso(tope, revisar) {
       if (!this.reactivos.length) { this.resolver(); this.salto = false; this.t += tope; return tope; }
       if (this.salto) { this.resolver(SALTO); for (const e of this.reactivos) { e.i0 = e.i; e.v0 = e.v; } this.salto = false; this.calma = 0; if (this.brusco === undefined) { let e = 0; for (const x of this.reactivos) e = Math.max(e, x.escala ?? 1); this.brusco = 1e-5 * Math.max(1, 0.5 / Math.sqrt(e || 1)); } this.h = Math.min(this.h, this.brusco); } // primer paso tras un cambio brusco: más largo si se toleró más error
-      if (this.n !== this.tamano) this.dimensionar(); const antes = this.previo || (this.previo = new Float64Array(this.n)); antes.set(this.x); let dt = Math.min(tope, this.h);
+      if (this.n !== this.tamano) this.dimensionar(); const antes = this.previo || (this.previo = new Float64Array(this.n)); antes.set(this.x); let dt = Math.min(tope, this.h, this.vivo || Infinity);
       for (let k = 0; ; k++) {
         this.resolver(dt); let err = 0; for (const e of this.reactivos) err = Math.max(err, e.clase.error(e, dt));
         const justo = 0.9 * Math.sqrt(Circuito.TOLERANCIA / Math.max(err, 1e-12));
@@ -200,7 +202,7 @@ const CalculoCircuito = (() => {
         this.h = Math.max(Circuito.MINIMO, dt * Math.min(2, Math.max(0.3, justo))); break;
       }
       // ¿Ya no se mueve nada? Tras un milisegundo sin cambios, el banco puede dejar de resolver hasta el próximo evento
-      let calma = true; for (let i = 1; calma && i < this.n; i++) if (Math.abs(this.x[i] - antes[i]) > 2e-6 * (dt / 1e-3)) calma = false; this.calma = calma ? (this.calma || 0) + dt : 0; this.quieto = this.calma > 9e-4;
+      let calma = true; for (let i = 1; calma && i < this.n; i++) if (Math.abs(this.x[i] - antes[i]) > 2e-6 * (dt / 1e-3)) calma = false; this.calma = calma ? (this.calma || 0) + dt : 0; this.quieto = this.calma > 9e-4 && !this.vivo;
       for (const e of this.reactivos) e.clase.aceptar(e, dt); this.t += dt; return dt;
     }
 

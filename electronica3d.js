@@ -165,6 +165,9 @@ const Electronica3D = (() => {
     generador(p, m) { return MODELOS.modulo(p, m, "#d8dce4"); },
     lm393(p, m) { return MODELOS.chip(p, m); },
     pelicula(p, m) { const { k, q: [a, b] } = m, hace = (r) => (r.o.barato ? k.cilindro(k.mat("#26334f", 0, 0.4), 1.2, 3, 0, 1.6) : k.bloque(k.mat("#c8432f", 0, 0.5), 3.2, 2.6, 1.4, 0, 1.4)), g = k.grupo(hace(p)), t = k.dosPatas(a, b, g, { alto: 0.4, dePie: true }); let e = p.o.barato; return { grupo: t, vivo(r) { if (r.o.barato === e) return false; e = r.o.barato; g.clear(); g.add(hace(r)); return true; } }; },
+    red220(p, m) { return MODELOS.modulo(p, m, "#e8e4da"); },
+    pinza(p, m) { return MODELOS.modulo(p, m, "#2c5cc9"); },
+    zmpt(p, m) { return MODELOS.modulo(p, m, "#1d6f42"); },
   };
 
   /* ---------- Escena ---------- */

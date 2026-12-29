@@ -619,6 +619,195 @@ void loop() {
         { t: "Mete y saca el núcleo de la bobina de 470 µH, y mira la onda.", hace: (b) => { b.girar("m1", "v", 4.7e-4); b.girar("m1", "nucleo", 0.8); } },
       ],
     },
+    {
+      n: 67, id: "rms", t: "Corriente AC en valor eficaz verdadero", placa: 400,
+      o: "Mide la corriente de una carga de 220 V sin cortar el cable.",
+      partes: [["u1", "uno", {}], ["l1", "lcd", { dir: 0x27, contraste: 0.5 }], ["k1", "red220", { que: "hervidor", lista: ["nada", "hervidor", "motor", "fuente", "dimmer"] }], ["p1", "pinza", { que: "fase", vueltas: 1 }], ["r1", "resistencia", { ohm: 10e3 }], ["r2", "resistencia", { ohm: 10e3 }], ["r3", "resistencia", { ohm: 33 }], ["c1", "electrolitico", { f: 10e-6 }]],
+      montaje: { r1: "c2 c5", r2: "d5 d8", r3: "b5 b12", c1: "e5 f5" }, ritmos: [1, 0.1, 0.02],
+      cables: [["u1.5V", "B+2", "rojo"], ["u1.GND", "B-2", "negro"], ["l1.VCC", "B+3", "rojo"], ["l1.GND", "B-3", "negro"], ["l1.SDA", "u1.A4", "verde"], ["l1.SCL", "u1.A5", "amarillo"], ["B+1", "a2", "rojo"], ["a8", "B-6", "negro"], ["B-25", "A-25", "negro"], ["A-4", "j5", "negro"], ["p1.2", "a5", "blanco"], ["p1.1", "a12", "naranjo"], ["c12", "u1.A0", "naranjo"]],
+      sketch: `// Amperímetro de alterna: valor eficaz verdadero
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+
+const float VUELTAS = 1;                    // cuántas veces pasa el cable por la pinza
+const float AMPS_POR_VOLT = 2000 / 33.0;    // 2000 a 1, sobre 33 ohm
+const float VOLT = 5 / 1024.0;
+
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+float eficaz = 0, promedio = 0;
+
+void medir() {                              // 10 ciclos justos de 50 Hz
+  static float centro = 512;                // la mitad de la alimentación, medida en la vuelta anterior
+  unsigned long t0 = micros(), n = 0;
+  long suma = 0, cuadrados = 0;
+  float absolutos = 0;
+  while (micros() - t0 < 200000UL) {
+    int x = analogRead(A0) - 512;
+    suma += x;
+    cuadrados += (long)x * x;
+    absolutos += fabs(x + 512 - centro);
+    n++;
+  }
+  float media = (float)suma / n;
+  centro = 512 + media;
+  float rms = sqrt((float)cuadrados / n - media * media);      // sin la parte continua
+  float escala = VOLT * AMPS_POR_VOLT / VUELTAS;
+  eficaz = rms * escala;
+  promedio = absolutos / n * 1.1107 * escala;                  // lo que marca un tester de valor medio
+  if (eficaz * VUELTAS < 0.35) eficaz = promedio = 0;          // más abajo solo hay ruido
+}
+
+void fila(int y, const char* nombre, float amperes) {
+  char numero[8], texto[17];
+  dtostrf(amperes, 5, 2, numero);
+  sprintf(texto, "%-8s%s A  ", nombre, numero);
+  lcd.setCursor(0, y);
+  lcd.print(texto);
+}
+
+void setup() {
+  Wire.begin();
+  lcd.init();
+  lcd.backlight();
+}
+
+void loop() {
+  medir();
+  fila(0, "Eficaz", eficaz);
+  fila(1, "Medio", promedio);
+}
+`,
+      onda: { titulo: "Osciloscopio: corriente en el cable", ventana: 0.04, rango: [-16, 16], u: "A", disparo: { nivel: 0.1, flanco: 1, antes: 0.1 }, canales: [{ t: "Corriente real", v: (b) => { const k = b.parte("k1"); return k.c.corriente(k, b.t); } }] },
+      dato(b) { const k = b.parte("k1"), e = k.c.exacto(k), m = micro(b), v = m.ver("eficaz"); return v === undefined ? "" : `Pasan ${amps(e.I)} eficaces, con ${amps(e.pico)} de pico. La placa mide ${coma(v, 2)} A; un tester de valor medio marcaría ${coma(e.media, 2)} A`; },
+      mide(b) { const k = b.parte("k1"), c = k.c.cual(k), e = k.c.exacto(k), m = micro(b), p = b.parte("p1").o, q = estable(b, "m67", `${c}|${p.que}|${p.vueltas}`); if (!corre(b) || q < 0.75) return; const v = m.ver("eficaz"); if (c === "nada" && v === 0 && /Eficaz +0,?\.?00 A/.test(pantalla(b)[0])) vio(b, "cero"); if (p.que === "ambos") { if (v < 0.3 && e.I > 5) vio(b, "ambos"); return; } if (e.I > 0.5 && cerca(v, e.I, 0.02) && Math.abs(parseFloat(pantalla(b)[0].slice(8)) - e.I) < 0.1 + 0.02 * e.I) { vio(b, { hervidor: "seno", motor: "seno", dimmer: "recorte", fuente: "pulso" }[c]); if (c === "fuente" && m.ver("promedio") < 0.85 * e.I) vio(b, "medio"); } },
+      revision: [
+        { t: "Con seno, onda recortada y onda pulsante, el error es menor que 2 %", ve: (b) => visto(b, "seno", "recorte", "pulso"), d: (b) => { const n = ["seno", "recorte", "pulso"].filter((k) => visto(b, k)).length; return n ? `${n} de 3 ondas` : ""; } },
+        { t: "Con la fuente conmutada, el valor medio marca de menos", ve: (b) => visto(b, "medio"), d: (b) => (micro(b).ver("promedio") ? `${coma(micro(b).ver("promedio"), 2)} A` : "") },
+        { t: "Sin nada enchufado, marca cero", ve: (b) => visto(b, "cero") },
+        { t: "Con fase y neutro juntos en la pinza, marca cero", ve: (b) => visto(b, "ambos") },
+      ],
+      guion(b) { const k = b.parte("k1"), p = b.parte("p1"); b.avanzar(1500); ["nada", "dimmer", "fuente", "hervidor"].forEach((c) => { k.c.tecla(k, b, c, true); b.avanzar(1300); }); p.c.tecla(p, b, "ambos", true); b.avanzar(1300); },
+      ideas: [
+        "La pinza es un transformador: el cable que abraza es su primario, de una sola vuelta. Con 100 A en el cable salen 50 mA, y los 33 Ω los vuelven tensión.",
+        "La alterna baja de cero y el conversor no lee negativos. Dos resistencias de 10 kΩ la centran en 2,5 V. El condensador mantiene firme ese centro: sin él, el cable de 220 V le contagia algo de su tensión, y la placa ve corriente donde no la hay.",
+        "El valor eficaz es la raíz del promedio de los cuadrados: la corriente continua que calentaría lo mismo. Se calcula sobre ciclos completos, o el resultado baila.",
+        "Un tester barato mide el promedio y lo multiplica por 1,11, que solo vale para una senoide. Con una fuente conmutada marca mucho menos de lo que de verdad calienta el cable.",
+        "La pinza va en un solo conductor. Lo que va por la fase vuelve por el neutro: juntos se anulan. Si no se anulan, hay una fuga a tierra. Así trabaja un diferencial.",
+        "El secundario de un transformador de corriente nunca queda abierto con corriente en el primario. Sin camino, su tensión sube hasta ser peligrosa. Este modelo trae protección interna; los de tablero, no.",
+      ],
+      prueba: [
+        { t: "Saca la resistencia de 33 Ω. Mira la tensión que aparece.", hace: (b) => b.quitarParte("r3") },
+        { t: "Pasa el cable 5 veces por la pinza y corrige el programa. Con corrientes chicas se ve mucho mejor.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("VUELTAS = 1;", "VUELTAS = 5;")); b.avanzar(20); b.girar("p1", "vueltas", 5); const k = b.parte("k1"); k.c.tecla(k, b, "motor", true); } },
+      ],
+    },
+    {
+      n: 68, id: "potencia-ac", t: "Potencia y factor de potencia", placa: 400,
+      o: "Mide cuánta corriente trabaja, cuánta solo va y vuelve, y cuánta deforma la onda.",
+      partes: [["u1", "uno", {}], ["w1", "oled", { dir: 0x3c }], ["k1", "red220", { que: "hervidor", conCap: true, uF: 0, lista: ["hervidor", "motor0", "motor", "fluor", "fuente"] }], ["p1", "pinza", { que: "fase", vueltas: 5 }], ["v1", "zmpt", {}], ["r1", "resistencia", { ohm: 10e3 }], ["r2", "resistencia", { ohm: 10e3 }], ["r3", "resistencia", { ohm: 33 }], ["c1", "electrolitico", { f: 10e-6 }]],
+      montaje: { r1: "c2 c5", r2: "d5 d8", r3: "b5 b12", c1: "e5 f5", w1: "f22" }, ritmos: [1, 0.1, 0.02],
+      cables: [["u1.5V", "B+2", "rojo"], ["u1.GND", "B-2", "negro"], ["v1.VCC", "B+3", "rojo"], ["v1.GND", "B-3", "negro"], ["v1.OUT", "u1.A1", "azul"], ["B+1", "a2", "rojo"], ["a8", "B-6", "negro"], ["B-25", "A-25", "negro"], ["B+25", "A+25", "rojo"], ["A-4", "j5", "negro"], ["p1.2", "a5", "blanco"], ["p1.1", "a12", "naranjo"], ["c12", "u1.A0", "naranjo"], ["A-18", "j22", "negro"], ["A+18", "j23", "rojo"], ["u1.SCL", "j24", "amarillo"], ["u1.SDA", "j25", "verde"]],
+      sketch: `// Medidor de potencia: activa, reactiva, aparente y factor de potencia
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+
+const float VOLTS = 5 / 1024.0 * 311.1 / 1.5;               // el sensor da 1,5 V por cada 311 V
+const float AMPERES = 5 / 1024.0 * 2000 / 33.0 / 5;         // el cable pasa 5 veces por la pinza
+const float DESFASE = 4.30;     // grados: se ajusta hasta que un hervidor dé 0 VAR
+const int POR_CICLO = 32, CICLOS = 16;
+
+Adafruit_SSD1306 pantalla(128, 64, &Wire, -1);
+float V = 0, I = 0, P = 0, Q = 0, S = 0, FP = 0, coseno = 0;
+float centroV = 512, centroI = 512;
+float ga = 1, gb = 0;           // giran la tensión esos grados, usando dos muestras seguidas
+
+void medir() {
+  float antes = 0, cuarto[8];               // la tensión de hace un cuarto de ciclo
+  float vv = 0, ii = 0, vi = 0, qi = 0, sv = 0, si = 0;
+  const int N = POR_CICLO * CICLOS;
+  for (int k = 0; k < 8; k++) cuarto[k] = 0;
+  unsigned long t0 = micros();
+  for (int k = -9; k < N; k++) {            // 9 muestras antes, para llenar la memoria
+    while (micros() - t0 < (unsigned long)(k + 9) * 625) {}             // una cada 625 us
+    float v = analogRead(A1) - centroV;
+    float i = analogRead(A0) - centroI;     // se lee 112 us después
+    float junta = ga * v + gb * antes;      // la tensión, llevada al instante de la corriente
+    antes = v;
+    int c = (k + 16) & 7;
+    if (k >= 0) {
+      vv += v * v;
+      ii += i * i;
+      vi += junta * i;
+      qi += cuarto[c] * i;                  // tensión atrasada 90 grados
+      sv += v;
+      si += i;
+    }
+    cuarto[c] = junta;
+  }
+  centroV += sv / N;
+  centroI += si / N;
+  V = sqrt(vv / N) * VOLTS;
+  I = sqrt(ii / N) * AMPERES;
+  P = vi / N * VOLTS * AMPERES;
+  Q = qi / N * VOLTS * AMPERES;
+  S = V * I;
+  FP = S > 5 ? P / S : 1;
+  coseno = S > 5 ? P / sqrt(P * P + Q * Q) : 1;     // solo el desfase, sin la deformación
+}
+
+void dato(int y, const char* nombre, float valor, int decimales, const char* unidad) {
+  pantalla.setCursor(0, y);
+  pantalla.print(nombre);
+  pantalla.setCursor(48, y);
+  pantalla.print(valor, decimales);
+  pantalla.print(" ");
+  pantalla.print(unidad);
+}
+
+void setup() {
+  pantalla.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+  pantalla.setTextColor(SSD1306_WHITE);
+  float paso = 2 * PI / POR_CICLO, d = DESFASE * PI / 180;
+  ga = sin(paso + d) / sin(paso);
+  gb = -sin(d) / sin(paso);
+}
+
+void loop() {
+  medir();
+  pantalla.clearDisplay();
+  dato(0, "V", V, 0, "V");
+  dato(9, "I", I, 2, "A");
+  dato(18, "Activa", P, 0, "W");
+  dato(27, "Reactiva", Q, 0, "VAR");
+  dato(36, "Aparente", S, 0, "VA");
+  dato(45, "FP", FP, 2, "");
+  dato(54, "cos fi", coseno, 2, "");
+  pantalla.display();
+}
+`,
+      onda: { titulo: "Osciloscopio: tensión y corriente", ventana: 0.04, rango: [-16, 16], u: "A", disparo: { nivel: 0.1, flanco: 1, antes: 0.1 }, canales: [{ t: "Tensión, dividida por 22", v: (b) => b.parte("k1").c.tension(b.t) / 22 }, { t: "Corriente", v: (b) => { const k = b.parte("k1"); return k.c.corriente(k, b.t); } }] },
+      dato(b) { const k = b.parte("k1"), e = k.c.exacto(k), m = micro(b); return m.ver("S") ? `Factor de potencia ${coma(m.ver("FP"), 2)}, y el exacto es ${coma(e.FP, 2)}. ${e.FP > 0.97 ? "Casi toda la corriente trabaja" : Math.abs(e.cos - e.FP) > 0.05 ? "Lo baja la forma de la onda" : "Lo baja el desfase"}` : ""; },
+      mide(b) { const k = b.parte("k1"), c = k.c.cual(k), e = k.c.exacto(k), m = micro(b), q = estable(b, "m68", `${c}|${k.o.uF}|${b.parte("p1").o.vueltas}|${b.parte("p1").o.que}`); if (!corre(b) || q < 1 || !b.parte("w1").s.on) return; const { P, Q, S, FP } = Object.fromEntries(["P", "Q", "S", "FP"].map((x) => [x, m.ver(x)])), bien = cerca(P, e.P, 0.02) && cerca(S, e.S, 0.02) && Math.abs(Q - e.Q) < 0.02 * e.S && Math.abs(FP - e.FP) < 0.02; if (!bien) return; if (!k.o.uF) vio(b, c); if (c === "motor0" && k.o.uF && FP > 0.92) vio(b, "corregido"); if (c === "fuente" && !k.o.uF && m.ver("coseno") > 0.97 && FP < 0.8) vio(b, "forma"); },
+      revision: [
+        { t: "Activa, reactiva, aparente y factor de potencia, a menos de 2 %, en las cinco cargas", ve: (b) => visto(b, "hervidor", "motor0", "motor", "fluor", "fuente"), d: (b) => { const n = ["hervidor", "motor0", "motor", "fluor", "fuente"].filter((k) => visto(b, k)).length; return n ? `${n} de 5 cargas` : ""; } },
+        { t: "En la fuente conmutada, el coseno de φ es casi 1 y el factor de potencia no", ve: (b) => visto(b, "forma"), d: (b) => (micro(b).ver("coseno") ? `cos φ ${coma(micro(b).ver("coseno"), 2)}` : "") },
+        { t: "Un condensador lleva el motor en vacío sobre 0,92", ve: (b) => visto(b, "corregido"), d: (b) => (micro(b).ver("FP") ? coma(micro(b).ver("FP"), 2) : "") },
+      ],
+      guion(b) { const k = b.parte("k1"); b.avanzar(2000); ["motor", "fluor", "fuente", "motor0"].forEach((c) => { k.c.tecla(k, b, c, true); b.avanzar(1700); }); b.girar("k1", "uF", 30); b.avanzar(1700); },
+      ideas: [
+        "La potencia activa es el promedio de tensión por corriente, instante a instante. Es la que calienta, mueve y se cobra.",
+        "La aparente es el producto de los dos valores eficaces: lo que el cable y el transformador tienen que soportar. El factor de potencia es la primera dividida por la segunda.",
+        "En un motor, parte de la corriente solo arma y desarma el campo magnético: es la reactiva, atrasada un cuarto de ciclo. Aquí se mide multiplicando por la tensión de hace 5 ms.",
+        "Una fuente conmutada no se atrasa: toma toda su corriente en la cresta. Su coseno de φ es casi 1, y aun así su factor de potencia es malo. Lo baja la deformación, y un condensador no lo arregla.",
+        "El condensador entrega la reactiva ahí mismo, y el cable deja de llevarla. Con demasiado, el motor pasa a verse capacitivo.",
+        "La placa lee un canal después del otro, y cada sensor tiene su desfase. Con el hervidor la reactiva tiene que dar cero: con él se ajusta DESFASE.",
+        "El lado de 220 V va en una caja cerrada, con fusible. A la protoboard solo llega la señal aislada.",
+      ],
+      prueba: [
+        { t: "Quita la corrección de fase y mide el motor en vacío.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("DESFASE = 4.30", "DESFASE = 0")); b.avanzar(20); const k = b.parte("k1"); k.c.tecla(k, b, "motor0", true); } },
+        { t: "Ponle el condensador a la fuente conmutada. Su factor de potencia no mejora.", hace: (b) => { b.avanzar(20); const k = b.parte("k1"); k.c.tecla(k, b, "fuente", true); b.girar("k1", "uF", 12); } },
+      ],
+    },
   ];
 })();
 if (typeof module !== "undefined") module.exports = ProyectosElectronica7;
