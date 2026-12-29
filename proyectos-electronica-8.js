@@ -726,6 +726,213 @@ void loop() {
 }
 `;
 
+  const CIFRADO = { 0: "abierta", 2: "WPA, antiguo", 3: "WPA2", 6: "WPA3" };
+  const CANALES = `// Analizador de canales de 2,4 GHz
+#include <WiFi.h>
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+
+const int BOTON = 27, CABEN = 20;
+Adafruit_SSD1306 pantalla(128, 64, &Wire, -1);
+int canal[CABEN], fuerza[CABEN];            // de la más fuerte a la más débil
+int hay = 0, mejor = 0, vueltas = 0;
+float limpio = 0;                           // interferencia del mejor, en dBm
+volatile bool lista = false;
+volatile unsigned long toque = 0;
+
+void IRAM_ATTR alApretar() {
+  if (millis() - toque > 200) { lista = !lista; toque = millis(); }
+}
+
+void elegir() {
+  float menor = 1e9;
+  for (int c = 1; c <= 11; c += 5) {        // 1, 6 y 11: los únicos que no se pisan
+    float suma = 1e-10;
+    for (int i = 0; i < hay; i++) {
+      float encima = 1 - abs(canal[i] - c) / 4.0;                     // 1 si es el mismo, 0 a cuatro canales
+      if (encima > 0) suma += encima * pow(10, fuerza[i] / 10.0);     // de dBm a miliwatts
+    }
+    if (suma < menor) { menor = suma; mejor = c; }
+  }
+  limpio = 10 * log10(menor);
+}
+
+void barras() {
+  for (int i = hay - 1; i >= 0; i--) {      // cada red ocupa el ancho de cuatro canales
+    int x = 8 + canal[i] * 8, alto = constrain(map(fuerza[i], -95, -35, 1, 40), 1, 40);
+    pantalla.drawLine(x - 16, 54, x - 12, 54 - alto, SSD1306_WHITE);
+    pantalla.drawFastHLine(x - 12, 54 - alto, 25, SSD1306_WHITE);
+    pantalla.drawLine(x + 12, 54 - alto, x + 16, 54, SSD1306_WHITE);
+  }
+  pantalla.drawFastHLine(0, 54, 128, SSD1306_WHITE);
+  for (int c = 1; c <= 13; c += c == 11 ? 2 : 5) {
+    pantalla.setCursor(8 + c * 8 - (c > 9 ? 6 : 3), 56);
+    pantalla.print(c);
+  }
+}
+
+void nombres() {
+  for (int i = 0; i < min(hay, 6); i++) {
+    pantalla.setCursor(0, 10 + i * 9);
+    pantalla.print(WiFi.SSID(i).substring(0, 11));
+    pantalla.setCursor(70, 10 + i * 9);
+    pantalla.print(canal[i]);
+    pantalla.setCursor(88, 10 + i * 9);
+    pantalla.print(fuerza[i]);
+    if (WiFi.encryptionType(i) == WIFI_AUTH_OPEN) pantalla.print(" *");        // red abierta
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(BOTON, INPUT_PULLUP);
+  attachInterrupt(digitalPinToInterrupt(BOTON), alApretar, FALLING);
+  pantalla.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+  pantalla.setTextColor(SSD1306_WHITE);
+  WiFi.mode(WIFI_STA);
+}
+
+void loop() {
+  hay = min(WiFi.scanNetworks(), CABEN);    // escucha los anuncios, canal por canal
+  for (int i = 0; i < hay; i++) {
+    canal[i] = WiFi.channel(i);
+    fuerza[i] = WiFi.RSSI(i);
+  }
+  elegir();
+  vueltas++;
+  pantalla.clearDisplay();
+  pantalla.setCursor(0, 0);
+  pantalla.print("Usa el canal ");
+  pantalla.print(mejor);
+  if (lista) nombres();
+  else barras();
+  pantalla.display();
+  delay(300);
+}
+`;
+  const hexas = (l) => Array.from(l, (x) => x.toString(16).toUpperCase().padStart(2, "0")).join(" ");
+  function pasos79(b) {
+    const m = micro(b), t = m.ver("ahora"), h = m.ver("huella"), c = m.ver("contador"), d = m.ver("desde"), n = m.ver("numero"); if (!t || !h) return []; return [["Hora, en segundos desde 1970", String(t)], ["Dividida en tramos de 30", String(Math.floor(t / 30))], ["Contador, en 8 bytes", hexas(c)], ["HMAC-SHA1 con la clave, 20 bytes", hexas(h)], [`El último termina en ${d.toString(16).toUpperCase()}: desde el byte ${d}`, hexas(Array.from(h).slice(d, d + 4))], ["Como número, sin el bit de signo", String(n)], ["Las seis últimas cifras", m.ver("visible") ? String(m.ver("codigo")).padStart(6, "0") : "aprieta el pulsador"]];
+  }
+  const LLAVE = `// Llave de segundo factor: TOTP, RFC 6238
+#include <Wire.h>
+#include <RTClib.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+
+const char* CLAVE = "JBSWY3DPEHPK3PXP";     // en Base32. Es un ejemplo público: no pongas aquí una real
+const int BOTON = 27;
+
+RTC_DS3231 reloj;
+Adafruit_SSD1306 pantalla(128, 64, &Wire, -1);
+byte clave[32], contador[8], huella[20];
+int largo = 0, desde = 0, buenos = 0;
+uint32_t numero = 0, codigo = 0, ahora = 0;
+bool visible = false;
+unsigned long hasta = 0;
+
+uint32_t gira(uint32_t x, int n) { return (x << n) | (x >> (32 - n)); }
+
+void sha1(const byte* d, int n, byte* sale) {
+  uint32_t h[5] = {0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0};
+  byte m[192];
+  int total = ((n + 8) / 64 + 1) * 64;      // se rellena hasta completar bloques de 64
+  memset(m, 0, sizeof(m));
+  memcpy(m, d, n);
+  m[n] = 0x80;
+  for (int i = 0; i < 4; i++) m[total - 1 - i] = (uint32_t)(n * 8) >> (8 * i);
+  for (int b = 0; b < total; b += 64) {
+    uint32_t w[80];
+    for (int i = 0; i < 16; i++) w[i] = ((uint32_t)m[b + i * 4] << 24) | ((uint32_t)m[b + i * 4 + 1] << 16) | ((uint32_t)m[b + i * 4 + 2] << 8) | m[b + i * 4 + 3];
+    for (int i = 16; i < 80; i++) w[i] = gira(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
+    uint32_t a = h[0], q = h[1], c = h[2], e = h[3], f = h[4];
+    for (int i = 0; i < 80; i++) {
+      uint32_t t = gira(a, 5) + f + w[i];
+      if (i < 20) t += ((q & c) | (~q & e)) + 0x5A827999;
+      else if (i < 40) t += (q ^ c ^ e) + 0x6ED9EBA1;
+      else if (i < 60) t += ((q & c) | (q & e) | (c & e)) + 0x8F1BBCDC;
+      else t += (q ^ c ^ e) + 0xCA62C1D6;
+      f = e; e = c; c = gira(q, 30); q = a; a = t;
+    }
+    h[0] += a; h[1] += q; h[2] += c; h[3] += e; h[4] += f;
+  }
+  for (int i = 0; i < 20; i++) sale[i] = h[i / 4] >> (24 - 8 * (i % 4));
+}
+
+void hmac(const byte* k, int nk, const byte* d, int n, byte* sale) {
+  byte x[128], medio[20];
+  memset(x, 0, 64);
+  memcpy(x, k, nk);
+  for (int i = 0; i < 64; i++) x[i] ^= 0x36;
+  memcpy(x + 64, d, n);
+  sha1(x, 64 + n, medio);
+  for (int i = 0; i < 64; i++) x[i] ^= 0x36 ^ 0x5C;
+  memcpy(x + 64, medio, 20);
+  sha1(x, 84, sale);
+}
+
+uint32_t totp(const byte* k, int nk, uint32_t tramo, uint32_t cifras) {
+  for (int i = 0; i < 8; i++) contador[i] = i < 4 ? 0 : tramo >> (8 * (7 - i));
+  hmac(k, nk, contador, 8, huella);
+  desde = huella[19] & 0x0F;                // el último byte dice de dónde cortar
+  numero = ((uint32_t)(huella[desde] & 0x7F) << 24) | ((uint32_t)huella[desde + 1] << 16) | ((uint32_t)huella[desde + 2] << 8) | huella[desde + 3];
+  return numero % cifras;
+}
+
+int base32(const char* t, byte* sale) {     // cada letra son 5 bits
+  uint32_t v = 0;
+  int bits = 0, n = 0;
+  for (int i = 0; t[i]; i++) {
+    int c = t[i] >= 'A' ? t[i] - 'A' : t[i] - '2' + 26;
+    v = (v << 5) | c;
+    bits += 5;
+    if (bits >= 8) { bits -= 8; sale[n++] = (v >> bits) & 0xFF; }
+  }
+  return n;
+}
+
+void comprobar() {                          // los seis casos con SHA-1 del RFC 6238
+  const byte K[] = "12345678901234567890";
+  const uint32_t TRAMO[6] = {1, 37037036, 37037037, 41152263, 66666666, 666666666};
+  const uint32_t ESPERA[6] = {94287082, 7081804, 14050471, 89005924, 69279037, 65353130};
+  for (int i = 0; i < 6; i++) if (totp(K, 20, TRAMO[i], 100000000) == ESPERA[i]) buenos++;
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(BOTON, INPUT_PULLUP);
+  pantalla.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+  pantalla.setTextColor(SSD1306_WHITE);
+  if (!reloj.begin()) Serial.println("No encuentro el reloj");
+  comprobar();
+  Serial.printf("Vectores del RFC: %d de 6\\n", buenos);
+  largo = base32(CLAVE, clave);
+}
+
+void loop() {
+  ahora = reloj.now().unixtime();           // en UTC
+  codigo = totp(clave, largo, ahora / 30, 1000000);
+  if (digitalRead(BOTON) == LOW) hasta = millis() + 15000;            // se muestra 15 segundos
+  visible = hasta > millis();
+  pantalla.clearDisplay();
+  pantalla.setTextSize(1);
+  pantalla.setCursor(0, 0);
+  pantalla.print(visible ? "Tu codigo" : "Aprieta para verlo");
+  if (visible) {
+    char t[8];
+    sprintf(t, "%06lu", codigo);            // con sus ceros adelante
+    pantalla.setTextSize(3);
+    pantalla.setCursor(10, 18);
+    pantalla.print(t);
+  }
+  pantalla.drawRect(0, 54, 128, 8, SSD1306_WHITE);
+  pantalla.fillRect(2, 56, (30 - ahora % 30) * 124 / 30, 4, SSD1306_WHITE);
+  pantalla.display();
+  delay(100);
+}
+`;
+
   return [
     {
       n: 71, id: "servidor-web", t: "Servidor web", placa: 400, trafico: true,
@@ -967,6 +1174,66 @@ void loop() {
       prueba: [
         { t: "Vigila solo la temperatura absoluta, con límite de 70 °C. Mira cuánto más tarde avisa.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("peor - frio > LIM_FASES || peor - T[3] > LIM_AIRE", "peor > 70")); b.avanzar(50); b.girar("k1", "amp", 40); b.girar("k1", "flojo", 0.9); } },
         { t: "Quita la memoria del evento: avisa cada vez que mide.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("if (mal && !alarma) {", "if (mal) {")); b.avanzar(50); b.girar("k1", "amp", 40); b.girar("k1", "flojo", 0.9); } },
+      ],
+    },
+    {
+      n: 78, id: "wifi-canales", t: "Analizador de canales WiFi", placa: 400,
+      o: "Mira qué redes hay cerca y elige el canal más limpio.",
+      partes: [["u1", "esp32", { monitor: 115200 }], ["k1", "planta", { lugar: "casa" }], ["w1", "oled", { dir: 0x3c }], ["s1", "pulsador", { rotulo: "Ver" }]],
+      montaje: { w1: "f22", s1: "e8" }, ritmos: [1],
+      cables: [["u1.3V3", "A+1", "rojo"], ["u1.GND", "A-1", "negro"], ["A-18", "j22", "negro"], ["A+18", "j23", "rojo"], ["u1.22", "j24", "amarillo"], ["u1.21", "j25", "verde"], ["u1.27", "a8", "azul"], ["a10", "B-8", "negro"], ["A-25", "B-25", "negro"]],
+      sketch: CANALES,
+      tabla: { titulo: "Redes a la vista", columnas: ["Red", "Canal", "Señal", "Muros", "Cifrado"], filas: (b) => { const p = b.parte("k1"); return p.c.todas(p).filter((r) => r.rssi > -94).sort((a, z) => z.rssi - a.rssi).map((r) => [r.ssid, String(r.canal), `${Math.round(r.rssi)} dBm`, String(p.c.muros(p, r.x, r.y)), CIFRADO[r.cifrado]]); } },
+      dato(b) { const m = micro(b), n = m.ver("vueltas"); return n ? `Vio ${m.ver("hay")} redes. Recomienda el canal ${m.ver("mejor")}` : "Escuchando los 13 canales"; },
+      mide(b) { const m = micro(b), p = b.parte("k1"), k = `${p.o.lugar}|${p.o.x}|${p.o.y}`, n = m.ver("vueltas"); if (!corre(b) || !b.parte("w1").s.on) return; if (b.k78 !== k) { b.k78 = k; b.n78 = n; } if (n < b.n78 + 2) return; const [x] = p.c.carga(p); if (m.ver("mejor") === x[0]) fija(b, p.c.cual(p)); const f = m.ver("fuerza"); if (f && f[0] > -48) fija(b, "cerca"); if (f && f[0] < -65) fija(b, "lejos"); fija(b, m.ver("lista") ? "lista" : "barras"); },
+      revision: [
+        { t: "En los cinco lugares recomienda el canal con menos interferencia", queda: true, ve: (b) => fijo(b, "casa", "edificio", "oficina", "feria", "bodega"), d: (b) => { const n = ["casa", "edificio", "oficina", "feria", "bodega"].filter((k) => fijo(b, k)).length; return n ? `${n} de 5` : ""; } },
+        { t: "El pulsador cambia entre las barras y la lista", queda: true, ve: (b) => fijo(b, "lista", "barras") },
+        { t: "Lleva el equipo junto a un router, y después lejos y detrás de un muro", queda: true, ve: (b) => fijo(b, "cerca", "lejos"), d: (b) => { const f = micro(b).ver("fuerza"); return f && f[0] < 0 ? `la más fuerte, ${f[0]} dBm` : ""; } },
+      ],
+      guion(b) { const p = b.parte("k1"); b.avanzar(6500); b.mover("s1", true); b.avanzar(2500); b.mover("s1", false); b.avanzar(3000); ["edificio", "oficina", "feria", "bodega"].forEach((k) => { p.c.tecla(p, b, k, true); b.avanzar(6500); }); p.c.arrastra(p, b, 10, 6); b.avanzar(6500); p.c.arrastra(p, b, 38, 22); b.avanzar(6500); },
+      curva: { titulo: "Quién ocupa cada canal", x: { t: "Canal de 2,4 GHz", min: -1, max: 15 }, y: { t: "Señal, dBm", min: -95, max: -30 }, clave: (b) => { const p = b.parte("k1"); return `${p.o.lugar}|${p.s.version}`; }, series: (b) => { const p = b.parte("k1"); return p.c.todas(p).filter((r) => r.rssi > -94).sort((a, z) => z.rssi - a.rssi).slice(0, 6).map((r) => ({ t: `${r.ssid}, canal ${r.canal}`, pts: [[-2, 0], [-1.7, 1], [1.7, 1], [2, 0]].map(([x, y]) => [r.canal + x, y ? Math.max(-95, r.rssi) : -95]) })); }, punto: () => null, pie: (b) => { const p = b.parte("k1"), l = p.c.carga(p); return `Cada red ocupa unos 4 canales de ancho. El más limpio de 1, 6 y 11 es el ${l[0][0]}`; } },
+      ideas: [
+        "En 2,4 GHz hay 13 canales, pero cada red ocupa el ancho de cuatro. Solo 1, 6 y 11 caben sin tocarse.",
+        "Una red en el canal 3 molesta al 1 y al 6 a la vez. Es peor que compartir: las que están en el mismo canal se escuchan y se turnan, y las que se pisan a medias solo se hacen ruido.",
+        "La señal se mide en dBm, y es una escala de potencias. Con 3 dB menos llega la mitad; con 10 menos, la décima parte. −50 es muy buena, y bajo −80 casi no sirve.",
+        "Al alejarte baja rápido, y cada muro le quita otro poco. Un muro de concreto con fierro quita más que uno de tabique.",
+        "Para comparar canales se suma la potencia de cada red, en miliwatts y no en dBm, según cuánto se encima.",
+        "Esto solo escucha lo que las redes anuncian a cualquiera: nombre, canal y tipo de cifrado. No lee el tráfico de nadie ni desconecta equipos.",
+      ],
+      prueba: [
+        { t: "Cuenta redes en vez de sumar potencias. En la feria se equivoca: elige el canal con menos redes, y son las que tienes al lado.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("pow(10, fuerza[i] / 10.0)", "1")); b.avanzar(20); const p = b.parte("k1"); p.c.tecla(p, b, "feria", true); } },
+        { t: "Deja que elija cualquiera de los 13 canales, y mira a quién le pega.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("c += 5", "c++")); } },
+      ],
+    },
+    {
+      n: 79, id: "totp", t: "Llave TOTP", placa: 400,
+      o: "Fabrica tu propio segundo factor, y mira de dónde salen los seis números.",
+      partes: [["u1", "esp32", { monitor: 115200 }], ["r1", "ds3231", { fecha: "2026-07-01T16:00:00Z" }], ["k1", "acceso", { clave: "JBSWY3DPEHPK3PXP", ventana: 1 }], ["w1", "oled", { dir: 0x3c }], ["s1", "pulsador", { rotulo: "Mostrar" }]],
+      montaje: { w1: "f22", s1: "e8" }, ritmos: [1, 5],
+      cables: [["u1.3V3", "A+1", "rojo"], ["u1.GND", "A-1", "negro"], ["r1.VCC", "A+2", "rojo"], ["r1.GND", "A-2", "negro"], ["r1.SDA", "i25", "verde"], ["r1.SCL", "i24", "amarillo"], ["A-18", "j22", "negro"], ["A+18", "j23", "rojo"], ["u1.22", "j24", "amarillo"], ["u1.21", "j25", "verde"], ["u1.27", "a8", "azul"], ["a10", "B-8", "negro"], ["A-25", "B-25", "negro"]],
+      sketch: LLAVE,
+      acciones: [{ t: "Adelantar el reloj 2 minutos", dice: "El DS3231 quedó 2 minutos adelantado.", hace: (b) => { b.parte("r1").s.base += 120; b.corrido79 = true; } }, { t: "Poner el reloj a la hora", dice: "El DS3231 volvió a la hora exacta.", hace: (b) => { const r = b.parte("r1"); r.c.poner(r, b, b.parte("k1").c.hora(b), true); b.corrido79 = false; } }],
+      tabla: { titulo: "De la hora al código, paso por paso", columnas: ["Paso", "Resultado"], filas: (b) => pasos79(b) },
+      dato(b) { const m = micro(b), n = m.ver("buenos"); return n === undefined ? "" : m.ver("visible") ? `Código ${String(m.ver("codigo")).padStart(6, "0")}, vale ${30 - (Math.floor(m.ver("ahora")) % 30)} segundos más` : `Pasa ${n} de 6 vectores del RFC 6238. Aprieta el pulsador para ver el código`; },
+      mide(b) { const m = micro(b), k = b.parte("k1").s; if (!corre(b)) return; if (m.ver("buenos") === 6) fija(b, "vectores"); if (k.version !== b.v79) { b.v79 = k.version; if (k.puesto && k.t === b.t || k.ok !== null) { if (k.ok && !b.corrido79 && b.parte("w1").s.on) fija(b, "entra"); if (k.ok === false && b.corrido79 && k.dice === "Código incorrecto") fija(b, "corrido"); } } },
+      revision: [
+        { t: "Pasa los seis vectores SHA-1 del RFC 6238", queda: true, ve: (b) => fijo(b, "vectores"), d: (b) => (micro(b).ver("buenos") === undefined ? "" : `${micro(b).ver("buenos")} de 6`) },
+        { t: "El servidor acepta el código de la pantalla", queda: true, ve: (b) => fijo(b, "entra") },
+        { t: "Con el reloj 2 minutos adelantado, lo rechaza", queda: true, ve: (b) => fijo(b, "corrido") },
+      ],
+      guion(b) { const k = b.parte("k1"), envia = () => { b.mover("s1", true); b.avanzar(250); b.mover("s1", false); b.avanzar(900); k.c.tecla(k, b, "envia", true); b.avanzar(200); }; b.avanzar(2500); envia(); this.acciones[0].hace(b); b.avanzar(1500); envia(); },
+      ideas: [
+        "Los dos lados comparten una clave secreta y la hora. La hora se divide en tramos de 30 segundos, y ese número entra a la cuenta.",
+        "HMAC mezcla la clave con el número del tramo usando SHA-1, y salen 20 bytes. Quien vea el resultado no puede volver hacia la clave.",
+        "De los 20 bytes se toman 4. El último dice desde dónde. Con esos 4 se forma un número, y se dejan sus seis últimas cifras.",
+        "El código no viaja hacia la llave: los dos lo calculan por separado. Por eso funciona sin internet, y por eso falla si el reloj se corre.",
+        "El servidor tolera un tramo antes y uno después. Más ventana es más cómodo, y le da más tiempo a quien lo copie. Además, un código usado no vale otra vez.",
+        "La clave de este ejemplo es pública. No escribas una real aquí. En un ESP32 común, cualquiera con un cable puede leer la memoria: para guardar claves de verdad hay que activar el cifrado de la memoria.",
+      ],
+      prueba: [
+        { t: "Olvida poner en cero el bit de signo. Uno de los vectores falla, y a veces el código también.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("& 0x7F", "& 0xFF")); } },
+        { t: "Sube la tolerancia a 150 segundos y adelanta el reloj 2 minutos: ahora entra. ¿Conviene?", hace: (b) => { b.girar("k1", "ventana", 5); b.avanzar(20); b.proyecto.acciones[0].hace(b); } },
       ],
     },
   ];

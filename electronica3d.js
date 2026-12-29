@@ -189,6 +189,8 @@ const Electronica3D = (() => {
       return { grupo: g, vivo(q) { const n = D.ESTADO.tablero(q); if (n === v) return false; v = n; r.vivo(q); q.c.FASES.forEach((f, i) => { const x = Math.max(0, Math.min(1, ((q.s.T ? q.s.T[f] : 20) - 25) / 45)); focos[i].color.setRGB(0.35 + 0.58 * x, 0.49 - 0.23 * x, 0.86 - 0.7 * x); focos[i].emissive.setRGB(0.9 * x * x, 0.16 * x * x, 0); }); return false; } };
     },
     chat(p, m) { return MODELOS.modulo(p, m, "#23242b"); },
+    planta(p, m) { return MODELOS.modulo(p, m, "#eef1f6"); },
+    acceso(p, m) { return MODELOS.modulo(p, m, "#23242b"); },
   };
 
   /* ---------- Escena ---------- */
