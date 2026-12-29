@@ -1274,10 +1274,10 @@ void dibujar() {
   pantalla.setCursor(4, 94);
   pantalla.printf("Total %.2f kW   Neutro %.2f A    ", dato[18] / 1000, neutro);
 
-  float mayor = 1;
-  for (int h = 1; h <= ORDEN; h += 2) mayor = max(mayor, max(ih[0][h], nh[h]));
-  for (int h = 1; h <= ORDEN; h += 2) {     // barras: L1 a la izquierda y el neutro a la derecha
-    int x = 6 + (h - 1) / 2 * 14, a = 100 * ih[0][h] / mayor, b = 100 * nh[h] / mayor;
+  float mayor = 0.5;
+  for (int h = 3; h <= ORDEN; h += 2) mayor = max(mayor, max(ih[0][h], nh[h]));
+  for (int h = 3; h <= ORDEN; h += 2) {     // del 3 al 25: L1 a la izquierda y el neutro a la derecha
+    int x = 6 + (h - 3) / 2 * 15, a = 100 * ih[0][h] / mayor, b = 100 * nh[h] / mayor;
     pantalla.fillRect(x, 120, 11, 100 - max(a, b), 0);
     pantalla.fillRect(x, 220 - max(a, b), 5, max(a, b) - a, 0);
     pantalla.fillRect(x + 6, 220 - max(a, b), 5, max(a, b) - b, 0);
@@ -1701,7 +1701,7 @@ void loop() {
       n: 90, id: "analizador-trifasico", t: "Analizador de red trifásico", placa: 400, trafico: true,
       o: "Reúne todo: mide una obra completa, encuentra sus armónicos y guarda lo que le pasa a la red.",
       partes: [["u1", "esp32", { monitor: 115200, rotulo: "Analizador" }], ["a1", "atm90e32", {}], ["k1", "obra", { obra: 0 }], ["w1", "tft", {}], ["m1", "sd", { rotulo: "Tarjeta" }], ["c1", "ds3231", { fecha: "2026-12-30T09:00:00Z" }], ["x1", "max485", { v3: true }], ["h1", "hmi", { dir: 1, baud: 9600, reg: 36, n: 6, campos: [["Potencia", "W", 0], ["Neutro", "A", 2], ["THD L1", "%", 1]] }], ["r1", "router", { ssid: "Laboratorio", clave: "arduino123" }], ["t1", "scada", { rotulo: "SCADA de la obra", unidad: 1, f: 4, reg: 36, n: 2, u: "W", ms: 500 }], ["t2", "broker", { tls: true }]],
-      montaje: {}, ritmos: [1, 0.2], aLado: ["k1", "h1"],
+      montaje: {}, ritmos: [1, 0.2], aLado: ["k1", "h1", "a1"], fila: 88,
       cables: [["u1.3V3", "A+1", "rojo"], ["u1.GND", "A-1", "negro"], ["a1.VCC", "A+2", "rojo"], ["a1.GND", "A-2", "negro"], ["k1.VA", "a1.UA", "rojo"], ["k1.VB", "a1.UB", "azul"], ["k1.VC", "a1.UC", "verde"], ["k1.IA", "a1.IA", "rojo"], ["k1.IB", "a1.IB", "azul"], ["k1.IC", "a1.IC", "verde"], ["k1.COM", "a1.REF", "negro"], ["a1.AU1", "u1.36", "rojo"], ["a1.AU2", "u1.39", "azul"], ["a1.AU3", "u1.34", "verde"], ["a1.AI1", "u1.35", "rojo"], ["a1.AI2", "u1.32", "azul"], ["a1.AI3", "u1.33", "verde"], ["u1.18", "a3", "amarillo"], ["u1.23", "a5", "blanco"], ["u1.19", "a8", "violeta"], ["b3", "a1.SCK", "amarillo"], ["b5", "a1.MOSI", "blanco"], ["b8", "a1.MISO", "violeta"], ["c3", "w1.SCK", "amarillo"], ["c5", "w1.MOSI", "blanco"], ["d3", "m1.SCK", "amarillo"], ["d5", "m1.MOSI", "blanco"], ["c8", "m1.MISO", "violeta"], ["u1.5", "a1.CS", "naranjo"], ["u1.14", "w1.CS", "naranjo"], ["u1.27", "w1.DC", "azul"], ["u1.13", "m1.CS", "naranjo"], ["w1.VCC", "A+4", "rojo"], ["w1.RST", "A+5", "rojo"], ["w1.LED", "A+6", "rojo"], ["w1.GND", "A-4", "negro"], ["m1.VCC", "u1.VIN", "rojo"], ["m1.GND", "A-5", "negro"], ["c1.VCC", "A+8", "rojo"], ["c1.GND", "A-8", "negro"], ["c1.SDA", "u1.21", "verde"], ["c1.SCL", "u1.22", "amarillo"], ["x1.VCC", "A+10", "rojo"], ["x1.GND", "A-10", "negro"], ["u1.17", "x1.DI", "verde"], ["u1.16", "x1.RO", "azul"], ["u1.4", "j14", "violeta"], ["i14", "x1.DE", "violeta"], ["h14", "x1.RE", "violeta"], ["x1.A", "h1.A", "amarillo"], ["x1.B", "h1.B", "blanco"], ["h1.GND", "A-12", "negro"]],
       sketch: ANALIZADOR,
       acciones: [{ t: "Hueco en L2", dice: "L2 baja a 60 % durante 0,4 s, como cuando parte un motor grande en la línea.", hace: (b) => evento90(b, "hueco", 1, 0.4) }, { t: "Elevación en L1", dice: "L1 sube 18 % durante 0,5 s.", hace: (b) => evento90(b, "elevacion", 0, 0.5) }, { t: "Desbalance, poner o quitar", dice: "L3 cambia 7 % respecto de las otras.", hace: (b) => evento90(b, "desbalance", 2) }, { t: "Cruzar dos fases, poner o quitar", dice: "L2 y L3 cambian de lugar en la acometida. Los motores girarían al revés.", hace: (b) => evento90(b, "secuencia", 0) },
