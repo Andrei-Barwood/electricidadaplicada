@@ -103,7 +103,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 76. Sensores ESP-NOW de bajo consumo | Hacer que una pila dure años. |
 | [x] | 77. Monitor de temperatura para tableros | Detectar un borne flojo antes de que falle. |
 | [x] | 78. Analizador de canales WiFi | Leer el espectro de una red. |
-| [ ] | 79. Llave TOTP | Entender el segundo factor. |
+| [x] | 79. Llave TOTP | Entender el segundo factor. |
 | [ ] | 80. Nodo IoT endurecido | Defender un equipo conectado. |
 | | **Bloque 9: Avanzado** | |
 | [ ] | 81. Control PID de temperatura | Sintonizar un lazo cerrado. |
@@ -2449,3 +2449,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 76 | Sueño profundo con memoria RTC, consumo por etapas, celda con autodescarga, cifrado entre pares y mensaje repetido descartado | Nada |
 | 77 | Borne flojo por diferencia entre fases, un aviso por evento a Telegram con reconocimiento, token en la memoria de la placa y automático 3D de aparatos3d.js | Nada |
 | 78 | Planta con muros y cinco lugares, potencia en miliwatts según cuánto se encima cada red, y recomendación entre 1, 6 y 11 | Nada |
+| 79 | SHA-1, HMAC y Base32 escritos en el sketch, seis vectores del RFC 6238, cada paso en bytes y rechazo con el reloj corrido | Nada |
