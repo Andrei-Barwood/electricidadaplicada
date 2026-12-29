@@ -1130,7 +1130,7 @@ void loop() {
     {
       n: 60, id: "lissajous", t: "Figuras de Lissajous", placa: 400,
       o: "Mira los intervalos musicales como curvas, y el batido como un giro.",
-      partes: [["u1", "uno", {}], ["x1", "mcp4725", { dir: 0x60 }], ["x2", "mcp4725", { dir: 0x61 }], ["o1", "osciloxy", {}], ["r1", "resistencia", { ohm: 4700 }], ["r2", "resistencia", { ohm: 4700 }], ["p1", "potenciometro", { ohm: 10e3, pos: 0.32, rotulo: "Intervalo" }], ["p2", "potenciometro", { ohm: 10e3, pos: 0.25, rotulo: "Fase" }], ["p3", "potenciometro", { ohm: 10e3, pos: 0, rotulo: "Desafinar" }]],
+      partes: [["u1", "uno", {}], ["x1", "mcp4725", { dir: 0x60 }], ["x2", "mcp4725", { dir: 0x61 }], ["o1", "osciloxy", {}], ["r1", "resistencia", { ohm: 4700 }], ["r2", "resistencia", { ohm: 4700 }], ["p1", "potenciometro", { ohm: 10e3, pos: 0.32, rotulo: "Intervalo" }], ["p2", "potenciometro", { ohm: 10e3, pos: 0.02, rotulo: "Fase" }], ["p3", "potenciometro", { ohm: 10e3, pos: 0, rotulo: "Desafinar" }]],
       montaje: { r1: "b10 B+8", r2: "b15 B+12", p1: "c18", p2: "c24", p3: "g20" }, ritmos: [1, 0.1],
       cables: [["u1.5V", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["u1.A4", "a10", "verde"], ["u1.A5", "a15", "amarillo"], ["x1.VCC", "B+2", "rojo"], ["x1.GND", "B-2", "negro"], ["x1.SDA", "c10", "verde"], ["x1.SCL", "c15", "amarillo"], ["x2.VCC", "B+3", "rojo"], ["x2.GND", "B-3", "negro"], ["x2.SDA", "d10", "verde"], ["x2.SCL", "d15", "amarillo"], ["x1.OUT", "o1.CH1", "azul"], ["x2.OUT", "o1.CH2", "violeta"], ["o1.GND", "B-4", "negro"], ["a18", "B-15", "negro"], ["u1.A0", "a20", "naranjo"], ["a22", "B+18", "rojo"], ["a24", "B-20", "negro"], ["u1.A1", "a26", "naranjo"], ["a28", "B+23", "rojo"], ["B+25", "A+25", "rojo"], ["B-25", "A-25", "negro"], ["f20", "A-16", "negro"], ["u1.A2", "f22", "naranjo"], ["f24", "A+20", "rojo"]],
       sketch: LISSAJOUS, INTERVALOS, toques,
@@ -1150,7 +1150,8 @@ void loop() {
         "Mientras más simple la razón, más consonante el intervalo y más simple la figura: octava 2:1, quinta 3:2, cuarta 4:3. Pitágoras lo oyó en las cuerdas; aquí se ve.",
         "Encierra la curva en un rectángulo. Las veces que toca un lado vertical y uno horizontal dan la razón.",
         "Si una señal se desafina apenas, la fase cambia de a poco y la figura parece girar. Da una vuelta por cada batido que se oye.",
-        "Los conversores van en el mismo bus, con direcciones 0x60 y 0x61. A 400 kHz, cada dato demora unos 100 µs.",
+        "Los conversores van en el mismo bus, con direcciones 0x60 y 0x61. A 400 kHz, cada dato demora unos 100 µs. Cambian por turno, y por eso el haz avanza en escalones.",
+        "Según la fase, la misma razón se abre en lazos o se pliega sobre sí misma. Los toques se cuentan mejor con la figura abierta.",
         "Lo que se escucha está dos octavas más arriba que lo que se dibuja, para que un parlante chico lo alcance.",
       ],
       prueba: [
