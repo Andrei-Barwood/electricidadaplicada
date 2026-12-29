@@ -93,7 +93,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 67. Corriente AC en valor eficaz verdadero | Medir alterna sin abrir el circuito. |
 | [x] | 68. Potencia y factor de potencia | Medir potencia activa, reactiva y aparente. |
 | [x] | 69. Osciloscopio básico | Muestrear, disparar y dibujar. |
-| [ ] | 70. Curva I-V de un panel | Encontrar el punto de máxima potencia. |
+| [x] | 70. Curva I-V de un panel | Encontrar el punto de máxima potencia. |
 | | **Bloque 8: IoT, redes y seguridad con ESP32** | |
 | [ ] | 71. Servidor web | Mandar salidas desde un navegador. |
 | [ ] | 72. Estación meteorológica MQTT | Publicar datos a muchos lectores. |
@@ -2440,3 +2440,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 67 | Pinza SCT-013 con su zener, seno, recorte y pulsos bajo 2 %, valor medio contra eficaz y fase con neutro | Nada |
 | 68 | Cinco cargas de 220 V en caja cerrada, P, Q, S y FP bajo 2 %, cos φ aparte de la distorsión y compensación con condensador | Nada |
 | 69 | TFT ILI9341 por SPI, conversión libre a 77 kS/s, disparo por nivel y flanco, medidas y onda falsa sobre el límite | Nada |
+| 70 | Carga electrónica por tensión en vez de por corriente, que se desploma sobre Isc; Voc, Isc y Pmáx bajo 1 %, sombra con dos cimas | Nada |
