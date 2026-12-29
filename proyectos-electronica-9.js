@@ -97,6 +97,81 @@ void loop() {
 }
 `;
 
+  const VELOCIDAD = `// Velocidad constante: prealimentación más PI, con un lazo cada 10 ms
+const int PWM = 9, AIN1 = 7, AIN2 = 8, CANAL_A = 2, CANAL_B = 3;
+const float PULSOS = 11 * 34;               // por vuelta de la rueda
+const float VOLTS = 12, OHMS = 6;           // fuente, y resistencia del motor
+const float VOLT_POR_RPM = 0.0659;          // lo que genera el motor por cada rpm de la rueda
+const float I_MAX = 1.2;                    // amperes permitidos
+const float Kp = 0.008, Ki = 0.1;           // salida de 0 a 1, por rpm
+
+volatile long cuenta = 0;
+volatile unsigned long ultimo = 0;          // cuándo llegó el último pulso, en us
+volatile bool toca = false;
+float consigna = 0, rpm = 0, porConteo = 0, integral = 0;
+long vueltas = 0;
+
+void pulso() {
+  ultimo = micros();
+  if (digitalRead(CANAL_B)) cuenta--;
+  else cuenta++;
+}
+
+ISR(TIMER2_COMPA_vect) { toca = true; }     // cada 10 ms
+
+void medir() {
+  static long cAntes = 0;
+  static unsigned long tAntes = 0;
+  noInterrupts();                           // las dos se copian juntas
+  long c = cuenta;
+  unsigned long t = ultimo;
+  interrupts();
+  long n = c - cAntes;
+  porConteo = n * 6000.0 / PULSOS;
+  if (n != 0) {
+    rpm = n * 60e6 / PULSOS / (t - tAntes); // tantos pulsos, entre el último de antes y el de ahora
+    cAntes = c;
+    tAntes = t;
+  } else if (micros() - t > 80000) {
+    rpm = 0;                                // hace rato que no llega ninguno: está detenido
+    tAntes = micros();
+  }
+}
+
+void setup() {
+  pinMode(AIN1, OUTPUT);
+  pinMode(AIN2, OUTPUT);
+  pinMode(PWM, OUTPUT);
+  digitalWrite(AIN1, HIGH);
+  digitalWrite(AIN2, LOW);
+  attachInterrupt(digitalPinToInterrupt(CANAL_A), pulso, RISING);
+  TCCR1A = bit(COM1A1) | bit(WGM11);        // PWM de 20 kHz en el pin 9: no se oye
+  TCCR1B = bit(WGM13) | bit(WGM12) | bit(CS10);
+  ICR1 = 799;
+  OCR1A = 0;
+  TCCR2A = bit(WGM21);                      // 16 MHz / 1024 / 156 = 100 por segundo
+  TCCR2B = bit(CS22) | bit(CS21) | bit(CS20);
+  OCR2A = 155;
+  TIMSK2 = bit(OCIE2A);
+}
+
+void loop() {
+  if (!toca) return;
+  toca = false;
+  vueltas++;
+  consigna = analogRead(A0) * 140.0 / 1023;
+  medir();
+  float e = consigna - rpm;
+  float adelanto = consigna * VOLT_POR_RPM / VOLTS;                   // lo que hace falta sin carga
+  float u = adelanto + Kp * e + integral;
+  float tope = min(1, (rpm * VOLT_POR_RPM + I_MAX * OHMS) / VOLTS);   // con esto no pasa de I_MAX
+  if ((u < tope || e < 0) && (u > 0 || e > 0)) integral += Ki * e * 0.01;
+  u = constrain(u, 0, tope);
+  if (consigna < 5) { u = 0; integral = 0; }
+  OCR1A = u * 799;
+}
+`;
+
   return [
     {
       n: 81, id: "pid-temperatura", t: "Control PID de temperatura", placa: 400, largo: 0.5,
@@ -132,6 +207,44 @@ void loop() {
       prueba: [
         { t: "Deja que la integral sume siempre, aunque esté saturada. Mira cuánto se pasa.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("if (!llena) integral += Ki * e;", "integral += Ki * e;")); } },
         { t: "Usa los números de Ziegler-Nichols tal como salen, y después dale viento. Compara cuánto se pasa y cuánto demora en volver.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace(/float Kp = [^;]+;/, "float Kp = 0.13, Ki = 0.0052, Kd = 0.85;")); } },
+      ],
+    },
+    {
+      n: 82, id: "pid-velocidad", t: "Control PID de velocidad", placa: 400, sobran: [9], // AIN2 trae adentro su resistencia a tierra: sin el cable también queda en bajo
+      o: "Mantén las vueltas de un motor aunque lo frenes con el dedo.",
+      partes: [["u1", "uno", {}], ["f1", "fuente", { volt: 12, max: 4 }], ["h1", "puente", { modelo: "TB6612" }], ["m1", "motoreductor", { carga: 0.3 }], ["p1", "potenciometro", { ohm: 10e3, pos: 0.6, rotulo: "Consigna" }]],
+      montaje: { p1: "c10" }, ritmos: [1, 0.1],
+      cables: [["u1.5V", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["f1.-", "B-2", "negro"], ["f1.+", "h1.VM", "rojo"], ["h1.VCC", "B+2", "rojo"], ["h1.STBY", "B+3", "rojo"], ["h1.GND", "B-3", "negro"], ["u1.9", "h1.PWMA", "verde"], ["u1.7", "h1.AIN1", "azul"], ["u1.8", "h1.AIN2", "violeta"], ["h1.AO1", "m1.M1", "naranjo"], ["h1.AO2", "m1.M2", "blanco"], ["m1.VCC", "B+4", "rojo"], ["m1.GND", "B-4", "negro"], ["m1.A", "u1.2", "amarillo"], ["m1.B", "u1.3", "amarillo"], ["a10", "B-8", "negro"], ["a12", "u1.A0", "naranjo"], ["a14", "B+11", "rojo"]],
+      sketch: VELOCIDAD,
+      acciones: [{ t: "Salto de carga de 50 %", dice: "La carga cambió de golpe. Mira la curva.", hace: (b) => { const p = b.parte("m1"); b.girar("m1", "carga", p.o.carga > 0.55 ? 0.3 : 0.8); } }, { t: "Salto de consigna", dice: "Cambió la velocidad pedida.", hace: (b) => { b.mover("p1", b.parte("p1").o.pos > 0.5 ? 0.3 : 0.8); } }],
+      onda: { titulo: "Consigna y velocidad medida", ventana: 2, rango: [0, 160], u: "rpm", canales: [{ t: "Consigna", v: (b) => micro(b).ver("consigna") || 0 }, { t: "Velocidad medida", v: (b) => micro(b).ver("rpm") || 0 }] },
+      tabla: { titulo: "Dos maneras de medir la velocidad", columnas: ["Método", "Marca", "Lo menos que distingue"], filas: (b) => { const m = micro(b), r = m.ver("rpm") || 0; return [["Contar pulsos en 10 ms", `${coma(m.ver("porConteo") || 0, 1)} rpm`, `${coma(60 / (11 * 34 * 0.01), 0)} rpm`], ["Medir el tiempo entre pulsos", `${coma(r, 1)} rpm`, r > 1 ? `${coma((r * r * 11 * 34 * 4e-6) / 60, 2)} rpm` : "—"]]; } },
+      dato(b) { const m = micro(b), s = b.parte("m1").s; return m.ver("consigna") === undefined ? "" : `Pide ${coma(m.ver("consigna"))} rpm y gira a ${coma(s.rpm || 0, 1)}. La mayor corriente fue ${amps(s.pico || 0)}`; },
+      mide(b) {
+        const m = micro(b), p = b.parte("m1"), { s } = p; if (!corre(b)) return; const c = m.ver("consigna"), r = s.rpm || 0, k = `${Math.round(c / 3)}`; if (b.c82 !== k) { b.c82 = k; b.tc82 = b.t; } const bien = c > 15 && Math.abs(r - c) < 0.03 * c;
+        const carga = (p.o.carga || 0) + (s.dedo || 0); if (b.k82 !== carga) { if (b.k82 !== undefined && Math.abs(carga - b.k82) >= 0.45 && b.t - b.tc82 > 1 && b.bien82) { b.salto82 = { t: b.t, ult: b.t, cruces: 0, lado: 0 }; } b.k82 = carga; } b.bien82 = bien; if (bien && b.t - b.tc82 > 1.5 && !b.salto82) { (b.vel82 = b.vel82 || new Set()).add(Math.round(c / 25)); if (b.vel82.size >= 3) fija(b, "sigue"); }
+        const j = b.salto82; if (j) { if (!bien) j.ult = b.t; const lado = r > c * 1.03 ? 1 : r < c * 0.97 ? -1 : 0; if (lado && lado !== j.lado) { j.cruces++; j.lado = lado; } if (b.t - j.t > 1.5) { b.salto82 = null; b.rec82 = j.ult - j.t; if (b.rec82 < 0.5 && b.rec82 > 0.01 && j.cruces <= 2) fija(b, "carga"); } }
+        const v = m.ver("vueltas"); if (b.v82 && b.t - b.v82[0] >= 1) { const f = (v - b.v82[1]) / (b.t - b.v82[0]); b.f82 = f; b.v82 = f > 98.5 && f < 101.5 ? (fija(b, "ritmo"), [b.t, v]) : [b.t, v]; } else if (!b.v82 || v < b.v82[1]) b.v82 = [b.t, v]; if (r > 60 && (s.pico || 0) < 1.3) fija(b, "suave");
+      },
+      revision: [
+        { t: "Sigue la consigna con menos de 3 % de error, en tres velocidades", queda: true, ve: (b) => fijo(b, "sigue"), d: (b) => (b.vel82 ? `${Math.min(3, b.vel82.size)} de 3` : "") },
+        { t: "Con un salto de 50 % en la carga, vuelve en menos de 0,5 s y sin oscilar", queda: true, ve: (b) => fijo(b, "carga"), d: (b) => (b.rec82 ? `${coma(b.rec82, 2)} s` : "") },
+        { t: "El lazo corre 100 veces por segundo, marcado por un temporizador", queda: true, ve: (b) => fijo(b, "ritmo"), d: (b) => (b.f82 ? `${coma(b.f82, 1)} por segundo` : "") },
+        { t: "Al arrancar no pide más de 1,3 A", queda: true, ve: (b) => fijo(b, "suave"), d: (b) => (b.parte("m1").s.pico ? amps(b.parte("m1").s.pico) : "") },
+      ],
+      guion(b) { b.avanzar(3500); this.acciones[0].hace(b); b.avanzar(1800); this.acciones[0].hace(b); b.avanzar(1800); [0.3, 0.9].forEach((x) => { b.mover("p1", x); b.avanzar(3200); }); },
+      ideas: [
+        "El encoder da 11 pulsos por vuelta en el eje rápido, antes del reductor. En la rueda son 374.",
+        "Contar pulsos cada 10 ms es sencillo, pero caen pocos: distingue de a 16 rpm. Medir el tiempo entre el primer pulso y el último da una lectura fina. A muy baja velocidad los dos demoran, porque casi no llegan pulsos.",
+        "La prealimentación adelanta trabajo: para girar a tantas rpm hace falta cerca de tanta tensión. El PI solo corrige lo que falta, que es poco.",
+        "Con más carga la velocidad cae y el integrador empieza a sumar hasta compensarla. Con más Ki vuelve antes, y pasado cierto punto oscila.",
+        "El lazo necesita un ritmo parejo. Un temporizador avisa cada 10 ms, haga lo que haga el resto del programa. Con delay() el tiempo se estira según lo demás.",
+        "Detenido, un motor es solo su resistencia: 12 V sobre 6 Ω son 2 A. Como el programa conoce la velocidad, calcula cuánta tensión puede dar sin pasar de 1,2 A.",
+      ],
+      prueba: [
+        { t: "Quita la parte integral y salta la carga: ya no vuelve a la consigna.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace(/Ki = [\d.]+/, "Ki = 0")); } },
+        { t: "Multiplica las ganancias por doce.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace(/Kp = ([\d.]+), Ki = ([\d.]+)/, (t, p, i) => `Kp = ${p * 12}, Ki = ${i * 12}`)); } },
+        { t: "Quita el límite de corriente y arranca desde detenido.", hace: (b) => { Object.assign(b.parte("m1").s, { w: 0, pico: 0, rapida: 0 }); micro(b).cargar(b.sketch("u1").replace("u = constrain(u, 0, tope);", "u = constrain(u, 0, 1);")); } },
       ],
     },
   ];

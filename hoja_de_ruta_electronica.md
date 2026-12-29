@@ -107,7 +107,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 80. Nodo IoT endurecido | Defender un equipo conectado. |
 | | **Bloque 9: Avanzado** | |
 | [x] | 81. Control PID de temperatura | Sintonizar un lazo cerrado. |
-| [ ] | 82. Control PID de velocidad | Mantener las rpm con carga variable. |
+| [x] | 82. Control PID de velocidad | Mantener las rpm con carga variable. |
 | [ ] | 83. Seguidor solar de dos ejes | Orientar un panel y medir la ganancia. |
 | [ ] | 84. Robot autobalanceado | Unir sensores y estabilizar un sistema inestable. |
 | [ ] | 85. Convertidor buck en lazo cerrado | Regular una tensión con alta frecuencia. |
@@ -2452,3 +2452,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 79 | SHA-1, HMAC y Base32 escritos en el sketch, seis vectores del RFC 6238, cada paso en bytes y rechazo con el reloj corrido | Nada |
 | 80 | ECDSA P-256 y SHA-256 de verdad, TLS con certificado en los dos lados, firmware firmado sin retroceso, órdenes con cuenta, eFuses con aviso y cuatro ataques preparados | Nada |
 | 81 | Planta con dos inercias y retardo, comparación de cuatro controles, identificación en lazo abierto y por relé, tope a la integral y corte independiente | Nada |
+| 82 | Motor con encoder y reductor, PWM de 20 kHz promediado en el puente, lazo por temporizador, prealimentación más PI y límite de corriente calculado | Nada |

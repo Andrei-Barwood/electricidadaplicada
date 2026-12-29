@@ -194,6 +194,7 @@ const Electronica3D = (() => {
     central(p, m) { return MODELOS.modulo(p, m, "#2b2f3b"); },
     atacante(p, m) { return MODELOS.modulo(p, m, "#23242b"); },
     horno(p, m) { return MODELOS.modulo(p, m, "#e4e7ee"); },
+    motoreductor(p, m) { const { k } = m, r = MODELOS.modulo(p, m, "#3c3f4d"), g = r.grupo, metal = k.mat("#b9c0cc", 0.6, 0.35), cuerpo = k.cilindro(metal, 3, 7), caja3 = k.cilindro(k.mat("#8e96a4", 0.5, 0.4), 3.1, 3.6), goma = k.cilindro(k.M.negro, 4.4, 2.2), llanta = k.cilindro(k.mat("#ffcf2e", 0, 0.5), 3.3, 2.4), marca = k.bloque(k.M.rojo, 0.7, 2.5, 0.7, 3.85, 0), rueda = k.grupo(goma, llanta, marca), eje = k.grupo(rueda); [cuerpo, caja3].forEach((o) => { o.rotation.z = Math.PI / 2; }); cuerpo.position.set(6.5, 4.6, 5.2); caja3.position.set(11.8, 4.6, 5.2); eje.rotation.z = Math.PI / 2; eje.position.set(18.6, 4.8, 5.2); g.add(cuerpo, caja3, eje); return { grupo: g, vivo(q) { rueda.rotation.y = -(q.s.giro || 0); return false; } }; },
   };
 
   /* ---------- Escena ---------- */
