@@ -506,7 +506,7 @@ void loop() {
   for (int i = 0; i < 4; i++) {
     fuerza[i] *= 0.9965;                               // la cuerda se apaga en unos segundos
     abre[i] += (1 - abre[i]) * 0.02;                   // y sus armónicos se abren: el jawari
-    float d = maestro * fuerza[i] * 150, b = maestro * fuerza[i] * abre[i] * 190;
+    float d = maestro * fuerza[i] * 110, b = maestro * fuerza[i] * abre[i] * 140;
     suave[i] += constrain(d - suave[i], -6, 6);        // sin escalones: así no hay clics
     brillo[i] += constrain(b - brillo[i], -6, 6);
   }
@@ -905,7 +905,7 @@ void loop() {
     {
       n: 58, id: "tanpura", t: "Tanpura electrónica", placa: 400,
       o: "Sostén un bordón en afinación justa, para cantar o meditar sobre él.",
-      partes: [["u1", "uno", {}], ["a1", "pam8403", {}], ["k1", "parlante", { watts: 3, gana: 0.3 }], ["p1", "potenciometro", { ohm: 10e3, pos: 0.04, rotulo: "Sa" }], ["p2", "potenciometro", { ohm: 10e3, pos: 0.5, rotulo: "Tempo" }], ["p3", "potenciometro", { ohm: 10e3, pos: 0.7, rotulo: "Volumen" }], ["s1", "pulsador", { rotulo: "Pa, Ma o Ni. Mantener: pausa", rebota: true }], ["r1", "resistencia", { ohm: 270 }], ["c1", "ceramico", { f: 100e-9, escala: 0.02 }]],
+      partes: [["u1", "uno", {}], ["a1", "pam8403", { vol: 0.2, rotulo: "Perilla del amplificador" }], ["k1", "parlante", { watts: 3, gana: 0.35 }], ["p1", "potenciometro", { ohm: 10e3, pos: 0.04, rotulo: "Sa" }], ["p2", "potenciometro", { ohm: 10e3, pos: 0.5, rotulo: "Tempo" }], ["p3", "potenciometro", { ohm: 10e3, pos: 0.7, rotulo: "Volumen" }], ["s1", "pulsador", { rotulo: "Pa, Ma o Ni. Mantener: pausa", rebota: true }], ["r1", "resistencia", { ohm: 270 }], ["c1", "ceramico", { f: 100e-9, escala: 0.02 }]],
       montaje: { p1: "c3", p2: "c9", p3: "c15", s1: "e22", r1: "g5 g9", c1: "h9 h12" }, ritmos: [1],
       cables: [["u1.5V", "A+1", "rojo"], ["u1.GND", "A-1", "negro"], ["A+25", "B+25", "rojo"], ["A-25", "B-25", "negro"], ["u1.9", "j5", "verde"], ["j12", "A-10", "negro"], ["a1.IN", "j9", "verde"], ["a1.GND", "A-2", "negro"], ["a1.5V", "A+2", "rojo"], ["a1.OUT+", "k1.+", "rojo"], ["a1.OUT-", "k1.-", "negro"], ["a3", "B-2", "negro"], ["u1.A0", "a5", "naranjo"], ["a7", "B+5", "rojo"], ["a9", "B-7", "negro"], ["u1.A1", "a11", "naranjo"], ["a13", "B+11", "rojo"], ["a15", "B-12", "negro"], ["u1.A2", "a17", "naranjo"], ["a19", "B+16", "rojo"], ["u1.2", "a22", "blanco"], ["a24", "B-19", "negro"]],
       sketch: TANPURA,
@@ -913,7 +913,7 @@ void loop() {
       mide(b) {
         const m = micro(b), k = b.parte("k1").s, P = m.ver("paso"), ps = [1, 2, 3].map((i) => b.parte(`p${i}`).o.pos), q = estable(b, "p58", ps.join()); if (!corre(b) || !P) return; const S = b.s58 && b.s58.v === b.version && b.s58.t0 === m.t0 ? b.s58 : (b.s58 = { v: b.version, t0: m.t0, orden: [] }), c = m.ver("cual"), rms = Math.sqrt(k.rms || 0);
         if (c !== S.c) { S.c = c; S.orden.push([c, b.t]); if (S.orden.length > 6) S.orden.shift(); } const r = [0, 2, 3].map((i) => P[i] / P[1]), prim = [3 / 4, 2 / 3, 15 / 16][m.ver("primera")], justas = Math.abs(r[0] / prim - 1) < 1e-6 && Math.abs(r[1] - 1) < 1e-6 && Math.abs(r[2] - 0.5) < 1e-6; if (rms > 0.05 && q > 0.3) { if (justas && S.orden.length > 4 && S.orden.every((x, i) => !i || x[0] === (S.orden[i - 1][0] + 1) % 4)) vio(b, "cuerdas"); if (justas) vio(b, `f${m.ver("primera")}`); if (Math.abs(cent(m.ver("sa"), 130.8128 * 2 ** (Math.min(11, Math.floor(ps[0] * 12)) / 12))) < 1) vio(b, ps[0] < 0.3 ? "grave" : ps[0] > 0.6 ? "aguda" : "media"); }
-        if (S.orden.length > 2) { const d = S.orden[S.orden.length - 1][1] - S.orden[S.orden.length - 2][1]; if (q > d + 0.1) { if (ps[1] < 0.2 && d > 1) vio(b, "lento"); if (ps[1] > 0.45 && d < 0.95) vio(b, "rapido"); } } S.techo = Math.max(S.techo || 0, rms); if (m.ver("sonando") === false && S.techo > 0.03 && rms < 0.004) vio(b, "fin"); if (visto(b, "cuerdas") && ps[2] < 0.05 && q > 0.8 && rms < 0.01) vio(b, "vol");
+        { const pide = 1.4 - Math.floor(ps[1] * 1023) / 1023, l = S.orden.filter((x) => b.t - x[1] < q).slice(-3); if (l.length === 3 && l.every((x, i) => !i || Math.abs(x[1] - l[i - 1][1] - pide) < 0.02)) vio(b, ps[1] < 0.4 ? "lento" : "rapido"); } S.techo = Math.max(S.techo || 0, rms); if (m.ver("sonando") === false && S.techo > 0.03 && rms < 0.004) vio(b, "fin"); if (visto(b, "cuerdas") && ps[2] < 0.05 && q > 0.8 && rms < 0.01) vio(b, "vol");
       },
       revision: [
         { t: "Las cuatro cuerdas suenan en orden, con razones exactas: 3:2 y 2:1", ve: (b) => visto(b, "cuerdas") },
@@ -923,7 +923,7 @@ void loop() {
         { t: "Un filtro de 270 Ω y 100 nF separa el audio del PWM", ok: (b) => Boolean(b.parte("a1").filtro) && unidos(b, "r1", "u1.9", "a1.IN") },
         { t: "Al mantener el botón se apaga de a poco, hasta el silencio", ve: (b) => visto(b, "fin") },
       ],
-      guion(b) { b.avanzar(4300); [0, 1].forEach(() => { b.mover("s1", true); b.avanzar(80); b.mover("s1", false); b.avanzar(500); }); b.mover("p1", 0.8); b.mover("p2", 0.1); b.avanzar(3400); b.mover("p3", 0); b.avanzar(1400); b.mover("p3", 0.7); b.avanzar(500); b.mover("s1", true); b.avanzar(1100); b.mover("s1", false); b.avanzar(2600); },
+      guion(b) { b.mover("p2", 0.95); b.avanzar(2600); [0, 1].forEach(() => { b.mover("s1", true); b.avanzar(70); b.mover("s1", false); b.avanzar(420); }); b.mover("p1", 0.8); b.mover("p2", 0.38); b.avanzar(3400); b.mover("p3", 0); b.avanzar(1300); b.mover("p3", 0.7); b.avanzar(300); b.mover("s1", true); b.avanzar(1000); b.mover("s1", false); b.avanzar(1700); },
       onda: { titulo: "Lo que recibe el parlante", ventana: 0.05, rango: [-3, 3], u: "V", canales: [{ t: "Entre OUT+ y OUT−", v: (b) => b.v("k1.+", "k1.-") ?? 0 }] },
       ideas: [
         "La tanpura no toca melodía: sostiene la tónica, Sa, para que la voz tenga dónde apoyarse. Se pulsa en el orden Pa, Sa, Sa y Sa grave, sin detenerse.",
@@ -931,10 +931,11 @@ void loop() {
         "Algunos ragas no usan Pa. Entonces la primera cuerda se afina en Ma, 4:3, o en Ni, 15:8.",
         "El zumbido vivo sale del puente, el jawari: la cuerda lo roza y los armónicos agudos se abren después del pulso. Aquí cada cuerda mezcla dos timbres, y el brillante crece mientras el dulce se apaga.",
         "El sonido se arma 16 393 veces por segundo dentro de una interrupción. El pin 9 entrega un PWM de 32 kHz, y el filtro de 270 Ω y 100 nF deja pasar solo el audio.",
+        "El amplificador multiplica por 16. Conviene mandarle una señal grande desde el Arduino y bajar su perilla: así el soplido del PWM queda abajo. Si te pasas, recorta los picos y ensucia el sonido.",
         "Cada cuerda lleva un contador de 32 bits que da la vuelta solo. No hay nada que se llene ni se corte: puede sonar mientras dure la práctica.",
       ],
       prueba: [
-        { t: "Afina la quinta temperada: cambia 3.0 / 4 por pow(2, -5 / 12.0). Escucha el batido.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("3.0 / 4", "pow(2, -5 / 12.0)")); } },
+        { t: "Afina la quinta temperada: cambia base / 4 * 3 por base * pow(2, -5 / 12.0). Escucha el batido lento.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("base / 4 * 3", "base * pow(2, -5 / 12.0)")); } },
         { t: "Saca el condensador de 100 nF. Vuelve el silbido del PWM.", hace: (b) => { b.quitarParte("c1"); } },
       ],
     },

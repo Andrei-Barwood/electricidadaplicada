@@ -189,7 +189,7 @@ const CalculoCircuito = (() => {
     // devuelve la fracción del paso en que algo cambió, o 1.
     paso(tope, revisar) {
       if (!this.reactivos.length) { this.resolver(); this.salto = false; this.t += tope; return tope; }
-      if (this.salto) { this.resolver(SALTO); for (const e of this.reactivos) { e.i0 = e.i; e.v0 = e.v; } this.salto = false; this.calma = 0; this.h = Math.min(this.h, 1e-5); }
+      if (this.salto) { this.resolver(SALTO); for (const e of this.reactivos) { e.i0 = e.i; e.v0 = e.v; } this.salto = false; this.calma = 0; if (this.brusco === undefined) { let e = 0; for (const x of this.reactivos) e = Math.max(e, x.escala ?? 1); this.brusco = 1e-5 * Math.max(1, 0.5 / Math.sqrt(e || 1)); } this.h = Math.min(this.h, this.brusco); } // primer paso tras un cambio brusco: más largo si se toleró más error
       if (this.n !== this.tamano) this.dimensionar(); const antes = this.previo || (this.previo = new Float64Array(this.n)); antes.set(this.x); let dt = Math.min(tope, this.h);
       for (let k = 0; ; k++) {
         this.resolver(dt); let err = 0; for (const e of this.reactivos) err = Math.max(err, e.clase.error(e, dt));

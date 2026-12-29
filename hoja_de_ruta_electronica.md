@@ -80,7 +80,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 55. Generador de funciones R-2R | Construir un convertidor digital a analógico. |
 | [x] | 56. Afinador cromático | Encontrar la frecuencia de un sonido. |
 | [x] | 57. Analizador de espectro | Ver un sonido por frecuencias. |
-| [ ] | 58. Tanpura electrónica | Sostener un bordón en afinación justa. |
+| [x] | 58. Tanpura electrónica | Sostener un bordón en afinación justa. |
 | [ ] | 59. Mandala LED | Llevar geometría a luz. |
 | [ ] | 60. Figuras de Lissajous | Ver un intervalo musical como curva. |
 | | **Bloque 7: Instrumentación y medición eléctrica** | |
@@ -2428,3 +2428,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 56 | Autocorrelación con menos de 3 centésimas de 80 a 1000 Hz, conversor libre con ISR, tres instrumentos y micrófono opcional | El micrófono real no se probó: aquí no hay uno |
 | 55 | Escalera de 8 bits en el puerto D, cuatro ondas por acumulador de fase, seguidor, filtro y tolerancias | Corre más lento que el tiempo real: parte en cámara lenta |
 | 57 | FFT de 128 puntos con ventana de Hann, ocho columnas, tono falso sobre la mitad del muestreo y límite de corriente | Nada |
+| 58 | Cuatro cuerdas en afinación justa con razones exactas, jawari, Pa/Ma/Ni, amplificador con su perilla y sonido tomado del circuito | La hora completa se probó saltando el reloj, no de corrido |
