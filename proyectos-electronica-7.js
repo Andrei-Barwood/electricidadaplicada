@@ -140,7 +140,7 @@ void mostrar() {
   else if (v >= 1000) { v /= 1000; unidad = "kohm"; }
   dtostrf(v, 1, v < 10 ? 2 : v < 100 ? 1 : 0, numero);
   sprintf(fila, "%s %s", numero, unidad);
-  sprintf(fila + strlen(fila), "%*s", 16 - (int)strlen(fila), "");
+  while (strlen(fila) < 16) strcat(fila, " ");
   lcd.print(fila);
   lcd.setCursor(0, 1);
   sprintf(fila, "R%d  lectura %4d", rango + 1, (int)cuenta);
@@ -251,7 +251,7 @@ void mostrar() {
   else if (v >= 1000) { v /= 1000; unidad = "nF"; }
   dtostrf(v, 1, v < 10 ? 2 : v < 100 ? 1 : 0, numero);
   sprintf(fila, "%s %s", numero, unidad);
-  sprintf(fila + strlen(fila), "%*s", 16 - (int)strlen(fila), "");
+  while (strlen(fila) < 16) strcat(fila, " ");
   lcd.print(fila);
   lcd.setCursor(0, 1);
   if (faradios < 900000) {                  // código de tres cifras: 104 son 10 y cuatro ceros
@@ -484,7 +484,7 @@ void mostrar() {
   dtostrf(hz, 1, hz < 100 ? 3 : hz < 10000 ? 2 : 0, numero);
   if (metodo) sprintf(fila, "%s Hz", numero);
   else sprintf(fila, "Sin senal");
-  sprintf(fila + strlen(fila), "%*s", 16 - (int)strlen(fila), "");
+  while (strlen(fila) < 16) strcat(fila, " ");
   lcd.setCursor(0, 0);
   lcd.print(fila);
   lcd.setCursor(0, 1);
@@ -573,12 +573,12 @@ void mostrar() {
   float v = mili ? microhenrios / 1000 : microhenrios;
   dtostrf(v, 1, v < 10 ? 2 : 1, numero);
   sprintf(fila, "%s %s", numero, mili ? "mH" : "uH");
-  sprintf(fila + strlen(fila), "%*s", 16 - (int)strlen(fila), "");
+  while (strlen(fila) < 16) strcat(fila, " ");
   lcd.print(fila);
   lcd.setCursor(0, 1);
   dtostrf(hz / 1000, 1, 2, numero);
   sprintf(fila, "%s kHz", numero);
-  sprintf(fila + strlen(fila), "%*s", 16 - (int)strlen(fila), "");
+  while (strlen(fila) < 16) strcat(fila, " ");
   lcd.print(fila);
 }
 
@@ -703,7 +703,7 @@ void loop() {
     {
       n: 68, id: "potencia-ac", t: "Potencia y factor de potencia", placa: 400,
       o: "Mide cuánta corriente trabaja, cuánta solo va y vuelve, y cuánta deforma la onda.",
-      partes: [["u1", "uno", {}], ["w1", "oled", { dir: 0x3c }], ["k1", "red220", { que: "hervidor", conCap: true, uF: 0, lista: ["hervidor", "motor0", "motor", "fluor", "fuente"] }], ["p1", "pinza", { que: "fase", vueltas: 5 }], ["v1", "zmpt", {}], ["r1", "resistencia", { ohm: 10e3 }], ["r2", "resistencia", { ohm: 10e3 }], ["r3", "resistencia", { ohm: 33 }], ["c1", "electrolitico", { f: 10e-6 }]],
+      partes: [["u1", "uno", {}], ["w1", "oled", { dir: 0x3c }], ["p1", "pinza", { que: "fase", vueltas: 5 }], ["v1", "zmpt", {}], ["k1", "red220", { que: "hervidor", conCap: true, uF: 0, lista: ["hervidor", "motor0", "motor", "fluor", "fuente"] }], ["r1", "resistencia", { ohm: 10e3 }], ["r2", "resistencia", { ohm: 10e3 }], ["r3", "resistencia", { ohm: 33 }], ["c1", "electrolitico", { f: 10e-6 }]],
       montaje: { r1: "c2 c5", r2: "d5 d8", r3: "b5 b12", c1: "e5 f5", w1: "f22" }, ritmos: [1, 0.1, 0.02],
       cables: [["u1.5V", "B+2", "rojo"], ["u1.GND", "B-2", "negro"], ["v1.VCC", "B+3", "rojo"], ["v1.GND", "B-3", "negro"], ["v1.OUT", "u1.A1", "azul"], ["B+1", "a2", "rojo"], ["a8", "B-6", "negro"], ["B-25", "A-25", "negro"], ["B+25", "A+25", "rojo"], ["A-4", "j5", "negro"], ["p1.2", "a5", "blanco"], ["p1.1", "a12", "naranjo"], ["c12", "u1.A0", "naranjo"], ["A-18", "j22", "negro"], ["A+18", "j23", "rojo"], ["u1.SCL", "j24", "amarillo"], ["u1.SDA", "j25", "verde"]],
       sketch: `// Medidor de potencia: activa, reactiva, aparente y factor de potencia
@@ -758,7 +758,7 @@ void medir() {
 void dato(int y, const char* nombre, float valor, int decimales, const char* unidad) {
   pantalla.setCursor(0, y);
   pantalla.print(nombre);
-  pantalla.setCursor(48, y);
+  pantalla.setCursor(54, y);
   pantalla.print(valor, decimales);
   pantalla.print(" ");
   pantalla.print(unidad);
@@ -811,7 +811,7 @@ void loop() {
     {
       n: 69, id: "osciloscopio", t: "Osciloscopio básico", placa: 400,
       o: "Dibuja una señal en la pantalla, quieta, y mide su frecuencia y sus tensiones.",
-      partes: [["u1", "uno", {}], ["n1", "nivel", { modelo: "TXS0108E" }], ["w1", "tft", {}], ["g1", "generador", { x: 0.6227, amp: 2, centro: 2.5, ampMax: 2.5, lista: [50, 1e3, 5e3, 1e4, 7.5e4] }], ["r1", "resistencia", { ohm: 1e6 }], ["r2", "resistencia", { ohm: 100e3 }], ["d1", "diodo", { modelo: "1N4148" }], ["d2", "diodo", { modelo: "1N4148" }], ["s1", "pulsador", { rotulo: "Tiempo" }], ["s2", "pulsador", { rotulo: "Escala" }], ["s3", "pulsador", { rotulo: "Flanco" }]],
+      partes: [["u1", "uno", {}], ["g1", "generador", { x: 0.6227, amp: 2, centro: 2.5, ampMax: 2.5, lista: [50, 1e3, 5e3, 1e4, 7.5e4] }], ["n1", "nivel", { modelo: "TXS0108E" }], ["w1", "tft", {}], ["r1", "resistencia", { ohm: 1e6 }], ["r2", "resistencia", { ohm: 100e3 }], ["d1", "diodo", { modelo: "1N4148" }], ["d2", "diodo", { modelo: "1N4148" }], ["s1", "pulsador", { rotulo: "Tiempo" }], ["s2", "pulsador", { rotulo: "Escala" }], ["s3", "pulsador", { rotulo: "Flanco" }]],
       montaje: { r1: "c3 c8", r2: "d8 d12", d1: "b8 B+5", d2: "B-8 a8", s1: "e15", s2: "e20", s3: "e25" }, opcionales: ["d1", "d2"], ritmos: [1, 0.2],
       cables: [["u1.5V", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["g1.GND", "B-2", "negro"], ["g1.OUT", "a3", "naranjo"], ["a12", "B-10", "negro"], ["e8", "u1.A0", "naranjo"], ["u1.3V3", "A+1", "blanco"], ["n1.HV", "B+2", "rojo"], ["n1.LV", "A+2", "blanco"], ["n1.GND", "B-3", "negro"], ["w1.VCC", "B+3", "rojo"], ["w1.GND", "B-4", "negro"], ["w1.RST", "A+3", "blanco"], ["w1.LED", "A+4", "blanco"], ["u1.10", "n1.H1", "azul"], ["n1.L1", "w1.CS", "azul"], ["u1.9", "n1.H2", "violeta"], ["n1.L2", "w1.DC", "violeta"], ["u1.11", "n1.H3", "verde"], ["n1.L3", "w1.MOSI", "verde"], ["u1.13", "n1.H4", "amarillo"], ["n1.L4", "w1.SCK", "amarillo"], ["u1.2", "a15", "azul"], ["a17", "B-14", "negro"], ["u1.3", "a20", "violeta"], ["a22", "B-18", "negro"], ["u1.4", "a25", "verde"], ["a27", "B-22", "negro"]],
       sketch: `// Osciloscopio de un canal
@@ -890,18 +890,24 @@ void medir() {
   eficaz = sqrt(suma / (b - a)) * VOLT;
 }
 
-void trazo(int i, uint16_t color) {
-  int y0 = linea[i - 1], y1 = linea[i];
+void trazo(int i, int y0, int y1, uint16_t color) {
   tft.drawFastVLine(X0 + i, min(y0, y1), abs(y1 - y0) + 1, color);
 }
 
 void dibujar() {
-  for (int i = 1; i < N; i++) trazo(i, ILI9341_BLACK);
-  for (int x = 0; x <= N; x += 30)
-    for (int y = 0; y <= ALTO; y += 25) tft.drawPixel(X0 + x, ABAJO - y, ILI9341_LIGHTGREY);
   float porCuenta = VOLT / PLENO[escala] * ALTO;
-  for (int i = 0; i < N; i++) linea[i] = ABAJO - min(ALTO, (int)(dato[i] * porCuenta));
-  for (int i = 1; i < N; i++) trazo(i, ILI9341_CYAN);
+  byte antes = linea[0], nuevoAntes = ABAJO - min(ALTO, (int)(dato[0] * porCuenta));
+  linea[0] = nuevoAntes;
+  for (int i = 1; i < N; i++) {             // columna por columna: borra la vieja y dibuja la nueva, sin parpadeo
+    byte vieja = linea[i], y = ABAJO - min(ALTO, (int)(dato[i] * porCuenta));
+    trazo(i, antes, vieja, ILI9341_BLACK);
+    if (i % 30 == 0)
+      for (int q = 0; q <= ALTO; q += 25) tft.drawPixel(X0 + i, ABAJO - q, ILI9341_LIGHTGREY);
+    trazo(i, nuevoAntes, y, ILI9341_CYAN);
+    antes = vieja;
+    nuevoAntes = y;
+    linea[i] = y;
+  }
   tft.setTextColor(ILI9341_WHITE, ILI9341_BLACK);
   tft.setCursor(4, 216);
   tft.print(hz, hz < 1000 ? 1 : 0);
