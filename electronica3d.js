@@ -173,6 +173,8 @@ const Electronica3D = (() => {
     esp32(p, m) { return MODELOS.modulo(p, m, "#1d2029"); },
     router(p, m) { return MODELOS.modulo(p, m, "#e4e7ee"); },
     navegador(p, m) { return MODELOS.modulo(p, m, "#23242b"); },
+    bme280(p, { k, q }) { const c = q[0].clone().add(q[3]).multiplyScalar(0.5), g = k.grupo(k.bloque(k.mat("#5b2a86", 0, 0.5), 4.8, 4.4, 0.4, 0, 3.6), k.bloque(k.M.gris, 1.5, 1.5, 0.35, 0, 4.4, 0.35), [-1.5, -0.5, 0.5, 1.5].map((x) => k.bloque(k.M.pata, 0.2, 2, 0.2, x, 0.6))); g.position.set(c.x, CARA, c.z); g.rotation.y = -Math.atan2(q[3].z - q[0].z, q[3].x - q[0].x); return { grupo: g }; },
+    broker(p, m) { return MODELOS.modulo(p, m, "#2b2f3b"); },
   };
 
   /* ---------- Escena ---------- */

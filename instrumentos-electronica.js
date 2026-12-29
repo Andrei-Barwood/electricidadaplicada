@@ -91,5 +91,11 @@ const InstrumentosElectronica = (() => {
     return { latir(b) { const { wifi } = b; if (v === wifi.version && de === wifi) return; v = wifi.version; de = wifi; l.replaceChildren(...wifi.trafico.slice(-9).reverse().map((x) => { const n = document.createElement("li"), q = document.createElement("span"), c = document.createElement("code"); q.textContent = `${x.de} → ${x.a}, puerto ${x.puerto}`; c.textContent = x.tls ? `${x.largo} bytes cifrados` : x.texto; if (x.tls) c.className = "cifrado"; n.append(q, c); return n; })); if (!l.childElementCount) { const n = document.createElement("li"); n.textContent = "Todavía nada."; l.append(n); } } };
   }
 
-  return { navegador, trafico, crear, osciloscopio, trama, construccion, xy, TEMA };
+  // Tabla que se mantiene al día: { titulo, columnas, filas(b), vacia }
+  function tabla(caja, cfg) {
+    const t = document.createElement("h3"), m = document.createElement("div"), q = document.createElement("table"), h = document.createElement("thead"), c = document.createElement("tbody"), fila = (l, et) => { const r = document.createElement("tr"); r.append(...l.map((x) => { const d = document.createElement(et); d.textContent = x; return d; })); return r; }; t.textContent = cfg.titulo; m.className = "tabla viva"; h.append(fila(cfg.columnas, "th")); q.append(h, c); m.append(q); caja.append(t, m); let antes = "";
+    return { latir(b) { const l = cfg.filas(b), k = JSON.stringify(l); if (k === antes) return; antes = k; c.replaceChildren(...(l.length ? l.map((x) => fila(x, "td")) : [fila([cfg.vacia || "Todavía nada."], "td")])); } };
+  }
+
+  return { navegador, trafico, tabla, crear, osciloscopio, trama, construccion, xy, TEMA };
 })();

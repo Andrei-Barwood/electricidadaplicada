@@ -363,6 +363,13 @@ const PROPIAS = {
     b.mover("w1", true); b.avanzar(3000); assert(!m(b).wifi.host, "sin router no hay red"); assert.strictEqual(pide(b, "n1", { ruta: "/estado" }), undefined); b.mover("w1", false); b.avanzar(7000); assert(m(b).wifi.host, "se reconecta sola"); b.avanzar(1200); assert.deepStrictEqual(est(), ["0,0,1,0", "0,0,1,0"], "conserva el estado");
     b = experimento(p, 0, 3500); p.acciones[0].hace(b); b.avanzar(600); assert(b.i("d3") > 0.005, "sin clave, el desconocido manda"); b = experimento(p, 1, 3500); assert(m(b).wifi.host, "arranca con el botón suelto"); b.mover("s1", true); b.avanzar(20); m(b).reiniciar(); b.avanzar(500); dice(b, /no arranca/);
   },
+  72(p) {
+    const m = (b) => b.parte("u1").micro, k = (b) => b.parte("k1"), tema = (b, t) => k(b).s.temas.get(`patio/estacion1/${t}`), { coincide } = k(armado(p)).c; [["a/+/c", "a/b/c", 1], ["a/#", "a/b/c", 1], ["a/+", "a/b/c", 0], ["a/b", "a/b", 1], ["#", "x", 1], ["a/b/c", "a/b", 0]].forEach(([f, t, r]) => assert.strictEqual(coincide(f, t), Boolean(r), `${f} con ${t}`));
+    let b = armado(p); b.avanzar(5000); b.ambientar("temp", 33); b.ambientar("pres", 1002); b.avanzar(12000); entre(JSON.parse(tema(b, "temperatura").valor).valor, 32.8, 33.2, "temperatura"); entre(JSON.parse(tema(b, "presion").valor).valor, 1001.4, 1002.6, "presión al nivel del mar"); entre(b.parte("m1").c.local(b.parte("m1")), 940, 944, "presión del lugar");
+    // Un corte del broker: la placa espera cada vez más entre intentos, y al volver se conecta y se suscribe otra vez
+    b.mover("k1", true); b.avanzar(40000); assert(m(b).ver("espera") >= 8000, `espera ${m(b).ver("espera")}`); b.mover("k1", false); b.avanzar(20000); assert(k(b).s.clientes.has("estacion1"), "vuelve al broker"); k(b).c.tecla(k(b), b, "0", true); b.avanzar(500); assert(b.i("d1") > 0.004, "sigue obedeciendo");
+    b = experimento(p, 0, 20000); assert.strictEqual(tema(b, "estado").valor, "conectada", "sin última voluntad el broker no avisa"); b = experimento(p, 1, 12000); assert(!m(b).ver("espera") || k(b).s.clientes.size === 0);
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

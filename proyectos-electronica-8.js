@@ -99,6 +99,78 @@ void loop() {
 }
 `;
 
+  const ESTACION = `// Estación meteorológica que publica por MQTT
+#include <WiFi.h>
+#include <PubSubClient.h>
+#include <Wire.h>
+#include <Adafruit_BME280.h>
+#include <time.h>
+
+const char* RED = "Laboratorio";
+const char* CLAVE_RED = "arduino123";
+const char* BROKER = "broker.local";
+const String BASE = "patio/estacion1/";     // lugar y equipo; después va la magnitud
+const float ALTURA = 520;                   // metros sobre el mar
+const int LED = 16;
+
+WiFiClient red;
+PubSubClient mqtt(red);
+Adafruit_BME280 sensor;
+unsigned long ultimo = 0, proximo = 0;
+unsigned long espera = 1000;                // entre intentos: 1, 2, 4, 8... hasta 60 s
+
+void publicar(const char* magnitud, float valor, int decimales, const char* unidad) {
+  struct tm t;
+  char hora[24] = "";
+  if (getLocalTime(&t)) strftime(hora, sizeof(hora), "%Y-%m-%dT%H:%M:%S", &t);
+  String m = "{\\"valor\\":" + String(valor, decimales) + ",\\"unidad\\":\\"" + unidad + "\\",\\"hora\\":\\"" + hora + "\\"}";
+  mqtt.publish((BASE + magnitud).c_str(), m.c_str(), true);           // true: queda retenido
+}
+
+void alLlegar(char* tema, byte* dato, unsigned int n) {
+  String v;
+  for (unsigned int i = 0; i < n; i++) v += (char)dato[i];
+  digitalWrite(LED, v == "on");
+  mqtt.publish((BASE + "luz").c_str(), v == "on" ? "on" : "off", true);
+}
+
+void conectar() {                           // un intento, y si falla espera el doble
+  if (WiFi.status() != WL_CONNECTED || millis() < proximo) return;
+  if (mqtt.connect("estacion1", (BASE + "estado").c_str(), 1, true, "desconectada")) {
+    mqtt.publish((BASE + "estado").c_str(), "conectada", true);
+    mqtt.subscribe((BASE + "luz/manda").c_str(), 1);
+    espera = 1000;
+  } else {
+    proximo = millis() + espera + random(500);
+    espera = min(espera * 2, 60000UL);
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED, OUTPUT);
+  Wire.begin();
+  if (!sensor.begin(0x76)) Serial.println("No encuentro el BME280");
+  WiFi.begin(RED, CLAVE_RED);
+  configTime(-4 * 3600, 0, "pool.ntp.org");
+  mqtt.setServer(BROKER, 1883);
+  mqtt.setCallback(alLlegar);
+  mqtt.setKeepAlive(5);                     // el broker la da por perdida a los 7,5 s
+}
+
+void loop() {
+  if (!mqtt.connected()) conectar();
+  mqtt.loop();
+  if (mqtt.connected() && millis() - ultimo >= 3000) {
+    ultimo = millis();
+    float local = sensor.readPressure() / 100;                        // hPa en el lugar
+    publicar("temperatura", sensor.readTemperature(), 1, "°C");
+    publicar("humedad", sensor.readHumidity(), 0, "%");
+    publicar("presion", sensor.seaLevelForAltitude(ALTURA, local), 1, "hPa");
+  }
+}
+`;
+
   return [
     {
       n: 71, id: "servidor-web", t: "Servidor web", placa: 400, trafico: true,
@@ -131,6 +203,40 @@ void loop() {
       prueba: [
         { t: "Quita la revisión de la clave, y que un desconocido apague tus luces.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("servidor.arg(\"clave\") != CLAVE", "false")); } },
         { t: "Lleva el pulsador al pin 12, con el otro lado a 3,3 V, y reinicia la placa con él apretado.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("BOTON = 23", "BOTON = 12").replace("INPUT_PULLUP", "INPUT_PULLDOWN").replace("digitalRead(BOTON) == LOW", "digitalRead(BOTON) == HIGH")); ["u1.23", "a30"].forEach((k) => b.quitarCable(b.cables.find((w) => w.a === k))); return b.unir("u1.12", "a28", "blanco") || b.unir("u1.3V3", "a30", "rojo"); } },
+      ],
+    },
+    {
+      n: 72, id: "mqtt", t: "Estación meteorológica MQTT", placa: 400, trafico: true, controles: ["temp", "hum", "pres"], ambiente: { temp: 21, hum: 55, pres: 1016 },
+      o: "Publica temperatura, humedad y presión para quien quiera leerlas.",
+      partes: [["u1", "esp32", { monitor: 115200, rotulo: "Estación" }], ["w1", "router", { ssid: "Laboratorio", clave: "arduino123" }], ["k1", "broker", { botones: [{ t: "Encender la luz", tema: "patio/estacion1/luz/manda", valor: "on" }, { t: "Apagar la luz", tema: "patio/estacion1/luz/manda", valor: "off" }] }], ["m1", "bme280", { altura: 520 }], ["r1", "resistencia", { ohm: 100 }], ["d1", "led", { color: "verde" }]],
+      montaje: { m1: "c5", r1: "c14 c18", d1: "e18 e19" }, ritmos: [1, 5],
+      cables: [["u1.3V3", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["a5", "B+4", "rojo"], ["a6", "B-5", "negro"], ["u1.22", "a7", "amarillo"], ["u1.21", "a8", "verde"], ["u1.16", "a14", "azul"], ["a19", "B-15", "negro"]],
+      sketch: ESTACION,
+      tabla: { titulo: "Lo que guarda el broker", columnas: ["Tema", "Último mensaje", "Retenido", "Hace"], vacia: "Nadie ha publicado todavía.", filas: (b) => [...(b.parte("k1").s.temas || new Map())].map(([t, v]) => [t, v.valor, v.retenido ? "sí" : "no", `${Math.round(b.t - v.t)} s`]) },
+      dato(b) { const k = b.parte("k1").s, e = k.temas && k.temas.get("patio/estacion1/estado"); return b.parte("w1").o.apagado || b.parte("k1").o.apagado ? `Sin comunicación. El broker cree que la estación está ${e ? e.valor : "sin estado"}` : e ? `La estación está ${e.valor}` : "Conectando…"; },
+      mide(b) {
+        const k = b.parte("k1").s, { temp, hum, pres } = b.ambiente, base = "patio/estacion1/", v = (m) => { const x = k.temas && k.temas.get(base + m); return x ? { ...x, j: json(x.valor) } : null; }; if (!k.temas) return; const e = v("estado"); if (e && e.valor === "desconectada" && e.de === "última voluntad") { vio(b, "voluntad"); b.cayo72 = true; } if (e && e.valor === "conectada" && b.cayo72) vio(b, "vuelve"); if (!corre(b)) return;
+        const l = [["temperatura", temp, 0.4, "°C"], ["humedad", hum, 1.5, "%"], ["presion", pres, 0.6, "hPa"]].map(([m, real, d, u]) => { const x = v(m); return Boolean(x && x.j && b.t - x.t < 6 && x.retenido && x.j.unidad === u && /^\d{4}-\d\d-\d\dT/.test(x.j.hora || "") && Math.abs(x.j.valor - real) < d); }); if (l[0] && l[1]) vio(b, "datos"); if (l[2]) vio(b, "mar"); const i = b.i("d1") > 0.003, luz = v("luz"), man = v("luz/manda"); if (man && luz && b.t - man.t < 2 && luz.t >= man.t && (man.valor === "on") === i && luz.valor === man.valor) vio(b, man.valor);
+      },
+      revision: [
+        { t: "Publica temperatura y humedad, con unidad y hora", ve: (b) => visto(b, "datos") },
+        { t: "Publica la presión llevada al nivel del mar", ve: (b) => visto(b, "mar") },
+        { t: "El LED obedece al tema de mando y publica su estado", ve: (b) => visto(b, "on", "off") },
+        { t: "Si se corta, el broker avisa con la última voluntad", ve: (b) => visto(b, "voluntad") },
+        { t: "Después del corte vuelve sola", ve: (b) => visto(b, "vuelve") },
+      ],
+      guion(b) { const k = b.parte("k1"), toca = (id) => { k.c.tecla(k, b, id, true); b.avanzar(1500); }; b.avanzar(6500); toca("0"); toca("1"); b.mover("w1", true); b.avanzar(11000); b.mover("w1", false); b.avanzar(12000); },
+      ideas: [
+        "En MQTT nadie le habla directo a nadie. Cada uno publica en un tema, y el broker lo entrega a los que se suscribieron. Se puede agregar un lector sin tocar la estación.",
+        "Los temas van de lo general a lo particular: lugar, equipo y magnitud. Así alguien puede pedir patio/#, y recibir todo el patio.",
+        "Un mensaje retenido queda guardado. Quien se suscribe después recibe el último valor de inmediato, sin esperar.",
+        "Al conectarse, la estación deja su última voluntad. Si se corta sin despedirse, el broker la publica por ella. Se da cuenta porque dejó de recibir sus avisos.",
+        "Cuando falla, no insiste a cada rato: espera 1 segundo, después 2, 4, 8. Si mil equipos vuelven juntos tras un corte de luz, así no botan al broker.",
+        "El sensor mide la presión del lugar. A 520 m hay unos 60 hPa menos que en la costa. Los mapas del tiempo la llevan al nivel del mar para poder comparar.",
+      ],
+      prueba: [
+        { t: "Quita la última voluntad y apaga el WiFi. El broker sigue creyendo que está conectada.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace('mqtt.connect("estacion1", (BASE + "estado").c_str(), 1, true, "desconectada")', 'mqtt.connect("estacion1")')); b.avanzar(5000); b.mover("w1", true); } },
+        { t: "Bota el broker, espera, y vuelve a levantarlo.", hace: (b) => { b.avanzar(20); b.mover("k1", true); } },
       ],
     },
   ];
