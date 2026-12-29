@@ -72,6 +72,7 @@ const PartesElectronica = (() => {
   const conectada = (b, p, pata) => { const r = b.red(b.dePata(p, pata)); return b.puestas.some((q) => q.c.patas.some((k) => (q !== p || k !== String(pata)) && b.red(b.dePata(q, k)) === r)); };
   // Par RS-485 corto, sin línea de transmisión: cada equipo oye al que empuja, y al revés si le cruzaron A con B. En reposo se lee un 1
   function bus485(b) { const l = b.puestas.filter((q) => q.c.rs485), red = (q, k) => b.red(b.dePata(q, k)); l.forEach((q) => { const a = red(q, "A"), z = red(q, "B"); let v = 0, n = 0, lejos = false; l.forEach((x) => { if (!x.s.manda) return; if (red(x, "GND") !== red(q, "GND")) lejos = true; const s = red(x, "A") === a && red(x, "B") === z ? 1 : red(x, "A") === z && red(x, "B") === a ? -1 : 0; if (s) { v += s * x.s.manda; n++; } }); const ro = n ? (lejos ? (Math.sin(b.t * 91731) > 0 ? 1 : 0) : v > 0 ? 1 : v < 0 ? 0 : 1) : 1; /* sin tierra común no hay referencia, y se lee cualquier cosa */ if (ro !== q.s.ro) { q.s.ro = ro; b.cambio(); } }); }
+  const RedLab = () => (typeof RedElectronica !== "undefined" ? RedElectronica : require("./red-electronica.js"));
   const hexaDe = (l) => Array.from(l, (x) => x.toString(16).toUpperCase().padStart(2, "0")).join(" ");
   // CRC-16 de Modbus: el byte bajo viaja primero
   function crc16(l) { let c = 0xffff; for (const x of l) { c ^= x; for (let i = 0; i < 8; i++) c = c & 1 ? (c >> 1) ^ 0xa001 : c >> 1; } return c; }
@@ -634,7 +635,7 @@ const PartesElectronica = (() => {
       armar(p, n, C) { p.ref = n.GND; p.i = C.R(n.VDD, n.GND, p.dano ? 50 : 6000); p.inv = p.dano ? null : C.D(n.GND, n.VDD, { rs: 3 }); C.R(n.DQ, n.GND, 1e8); if (p.s.dato === undefined) { p.s.dato = 85 * 16; p.s.conf = 0x7f; } },
       tras(p, dt, b) { p.m = { i: p.i.i, v: p.i.v }; if (p.i.v < 1.5) { p.s.dato = 85 * 16; p.s.fin = null; } if (p.inv && castigo(p, p.inv.i / 0.05, dt, 3, () => ({ t: "El DS18B20 se quemó.", c: "Estaba al revés. Con la cara plana hacia ti, las patas son tierra, datos y alimentación." }))) b.rearmar(); },
       convertir(p, b) { const { s } = p, bits = 9 + ((s.conf >> 5) & 3), T = Math.round(p.o.t * 16) & ~((1 << (12 - bits)) - 1), v = (s.vez = (s.vez || 0) + 1); s.fin = b.t + 0.75 / 2 ** (12 - bits); b.en(s.fin, () => { if (s.vez === v) s.dato = T; }); }, precision(p, c) { p.s.conf = c; }, memoria(p) { const d = p.s.dato & 0xffff, l = [d & 255, d >> 8, 0x4b, 0x46, p.s.conf, 0xff, 0x0c, 0x10]; return [...l, this.crc(l)]; },
-      mando: { tipo: "giro", clave: "t", min: -20, max: 90, paso: 0.5, dice: (v) => `${v.toLocaleString("es-CL")} °C` }, ajustar() {}, porPata: (p) => ({ VDD: p.i.i, GND: -p.i.i }), lecturas(p) { return [["Temperatura", `${p.o.t.toLocaleString("es-CL")} °C`], ["Número", this.rom(p).map((v) => v.toString(16).toUpperCase().padStart(2, "0")).join(" ")]]; },
+      mandoSi: (o) => (o.sitio ? null : { tipo: "giro", clave: "t", min: -20, max: 90, paso: 0.5, dice: (v) => `${v.toLocaleString("es-CL")} °C` }), ajustar() {}, porPata: (p) => ({ VDD: p.i.i, GND: -p.i.i }), lecturas(p) { return [["Temperatura", `${p.o.t.toLocaleString("es-CL", { maximumFractionDigits: 1 })} °C`], ["Número", this.rom(p).map((v) => v.toString(16).toUpperCase().padStart(2, "0")).join(" ")]]; },
     },
     // El ATmega328P suelto. De fábrica trae su reloj interno a 1 MHz y ningún programa. Lo grabado se guarda en sus opciones, como en la memoria real
     atmega: {
@@ -970,6 +971,20 @@ const PartesElectronica = (() => {
       nombre: () => "regulador MCP1700 de 3,3 V", patas: ["GND", "IN", "OUT"], textos: { GND: "tierra", IN: "entrada", OUT: "salida de 3,3 V" }, huella: F(0, 1, 2), marco: [0.8, 1.3], alto: 2,
       armar(p, n, C) { p.ref = n.GND; p.q = C.R(n.IN, n.GND, 2.4e6); p.e = C.V(n.OUT, n.GND, 3.3, 0.4); p.e.on = false; p.k = C.I(n.IN, n.GND, 0); }, evaluar(p) { const v = p.q.v, on = v > 2, sale = Math.min(3.3, v - 0.18), i = on ? Math.max(0, -p.e.i) : 0; let c = false; if (on !== p.e.on) { p.e.on = on; c = true; } if (on && Math.abs(sale - p.e.volt) > 2e-3) { p.e.volt = sale; c = true; } if (Math.abs(i - p.k.amp) > 1e-3 * Math.max(i, 1e-6)) { p.k.amp = i; c = true; } return c; },
       tras(p) { p.m = { i: p.k.amp, v: p.e.v }; }, porPata: (p) => ({ IN: p.k.amp + p.q.i, OUT: p.e.i, GND: -p.k.amp - p.q.i - p.e.i }), lecturas: (p) => [["Entrada", volts(p.q.v)], ["Salida", volts(p.m.v)], ["Entrega", amps(p.m.i)]],
+    },
+    // Tablero trifásico con un automático. Un borne flojo tiene más resistencia, y calienta con el cuadrado de la corriente
+    tablero: {
+      nombre: () => "tablero de la bodega", patas: [], aLado: true, mesa: { w: 24, h: 26, altura: 3, bornes: [] }, FASES: ["R", "S", "T"], armar() {}, ajustar() {},
+      giros: () => [{ clave: "amp", texto: "Corriente por fase", min: 0, max: 63, paso: 1, dice: (v) => `${v} A` }, { clave: "flojo", texto: "Soltar el borne S", min: 0, max: 1, paso: 0.05, dice: (v) => (v ? `${Math.round(v * 100)} %` : "bien apretado") }],
+      // Resistencia del borne en ohms; 12 °C por cada watt; tres minutos para calentarse
+      ohm: (p, f) => 4e-4 * (1 + (f === "S" ? (p.o.flojo || 0) * 9 : 0)), tras(p, dt, b) { const { s } = p, amb = b.ambiente.temp; p.m = { i: 0, v: 0 }; s.T = s.T || { R: amb, S: amb, T: amb }; this.FASES.forEach((f, k) => { const w = (p.o.amp * [0.98, 1, 1.02][k]) ** 2 * this.ohm(p, f); s.T[f] = suave(s.T[f], amb + 12 * w, dt, 180); }); b.puestas.forEach((q) => { if (q.o.sitio) q.o.t = q.o.sitio === "amb" ? amb : s.T[q.o.sitio]; }); },
+      lecturas: (p) => p.c.FASES.map((f) => [`Borne ${f}`, `${p.s.T[f].toFixed(1).replace(".", ",")} °C`]),
+    },
+    // Teléfono con una conversación de Telegram. El servidor es el del bot, en internet: exige su token en cada pedido
+    chat: {
+      nombre: () => "Telegram", patas: [], aLado: true, mesa: { w: 14, h: 22, altura: 1, bornes: [] }, COLUMNAS: 1,
+      armar(p, n, C, b) { const { s } = p; if (s.h) return; s.l = []; s.cola = []; s.n = 1; s.h = b.wifi.equipo("Telegram", { ip: "149.154.167.220", dominio: "api.telegram.org", afuera: true }); s.h.puertos.set(443, (q, fin) => { const r = /^\/bot([^/]*)\/(\w+)(?:\?(.*))?$/.exec(q.ruta), di = (c, o) => fin(c, "application/json", JSON.stringify(o)); if (!r || r[1] !== p.o.token) { di(401, { ok: false, error_code: 401, description: "Unauthorized" }); return; } const a = { ...RedLab().argumentos(r[3]), ...RedLab().argumentos(q.cuerpo) }; if (r[2] === "sendMessage" && a.text) { s.l.push({ t: b.t, bot: true, texto: a.text }); s.version = (s.version || 0) + 1; di(200, { ok: true }); } else if (r[2] === "getUpdates") { const o = Number(a.offset || 0); s.cola = s.cola.filter((x) => x.update_id >= o); di(200, { ok: true, result: s.cola }); } else di(400, { ok: false, error_code: 400 }); }); },
+      teclas: () => [{ id: "recibido", t: "Contestar «recibido»", x: -99, y: 0, w: 0, h: 0 }], tecla(p, b, id, on) { if (!on) return; p.s.l.push({ t: b.t, bot: false, texto: id }); p.s.cola.push({ update_id: p.s.n++, message: { text: id } }); p.s.version = (p.s.version || 0) + 1; }, tras(p) { p.m = { i: 0, v: 0 }; }, lecturas: (p) => [["Mensajes del bot", String(p.s.l.filter((x) => x.bot).length)]],
     },
   };
 

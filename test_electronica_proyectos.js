@@ -391,6 +391,12 @@ const PROPIAS = {
     const r = m(b, "u3").ver("repetidos"), t = m(b, "u3").ver("temp")[1]; b.ambientar("temp", 40); p.acciones[0].hace(b); b.avanzar(200); assert.strictEqual(m(b, "u3").ver("repetidos"), r + 1); assert.strictEqual(m(b, "u3").ver("temp")[1], t); b.avanzar(302e3); entre(m(b, "u3").ver("temp")[1], 39, 41, "el siguiente mensaje sí vale");
     p.acciones[1].hace(b); b.avanzar(620e3); entre(c(b).dormido, 8, 10, "placa de desarrollo dormida"); entre(b.parte("b1").c.horas(b.parte("b1"), c(b).media) / 24, 8, 14, "días con placa de desarrollo"); b = experimento(p, 0, 40e3); entre(c(b).T, 10, 11, "ciclo corto"); assert(c(b).media > 3 * x.media); b = experimento(p, 1, 130e3); assert(c(b) === null || c(b).media > 20, "sin dormir gasta cien veces más");
   },
+  77(p) {
+    const m = (b) => b.parte("u1").micro, c = (b) => b.parte("c1").s.l.filter((x) => x.bot), k = (b) => b.parte("k1"), listo = (b) => { b.avanzar(3000); p.acciones[0].hace(b); b.avanzar(1000); }; let b = armado(p); b.girar("k1", "amp", 40); b.girar("k1", "flojo", 0.9); b.avanzar(200e3); assert.strictEqual(c(b).length, 0, "sin token no avisa"); p.acciones[0].hace(b); b.avanzar(15e3); assert.strictEqual(c(b).length, 1, "avisa al tener token"); assert(/^Borne S a \d+/.test(c(b)[0].texto), c(b)[0].texto); m(b).reiniciar(); b.avanzar(4000); assert(m(b).ver("hayToken"), "el token sigue después de reiniciar"); assert(b.wifi.trafico.filter((x) => x.puerto === 443).every((x) => x.tls), "va cifrado");
+    // Sin red el aviso queda pendiente, y sale al volver
+    b = armado(p); listo(b); b.mover("w1", true); b.girar("k1", "amp", 40); b.girar("k1", "flojo", 0.9); b.avanzar(150e3); assert(m(b).ver("alarma")); assert.strictEqual(c(b).length, 0); b.mover("w1", false); b.avanzar(40e3); assert.strictEqual(c(b).length, 1, "aviso pendiente"); b.girar("k1", "flojo", 0); b.avanzar(900e3); assert(!m(b).ver("alarma"), "se normaliza");
+    b = experimento(p, 0, 1); p.acciones[0].hace(b); let t = 0; while (!c(b).length && t < 600) { b.avanzar(5e3); t += 5; } assert(k(b).s.T.S > 68, `con límite absoluto avisa recién a ${k(b).s.T.S}`); b = experimento(p, 1, 1); p.acciones[0].hace(b); b.avanzar(300e3); assert(c(b).length > 10, `sin memoria del evento: ${c(b).length} avisos`);
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

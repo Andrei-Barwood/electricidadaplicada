@@ -599,6 +599,133 @@ void setup() {
 void loop() { delay(1000); }
 `;
 
+  const { CATALOGO: PARTES } = typeof require === "function" ? require("./partes-electronica.js") : PartesElectronica, ROM = (n) => PARTES.ds18b20.numero(n).map((v) => `0x${v.toString(16).toUpperCase().padStart(2, "0")}`).join(", "), TOKEN77 = "7213094455:ejemplo-del-simulador";
+  const VIGIA = `// Vigía de un tablero: compara los bornes entre sí y con el aire
+#include <WiFi.h>
+#include <WiFiClientSecure.h>
+#include <HTTPClient.h>
+#include <Preferences.h>
+#include <OneWire.h>
+
+const char* RED = "Laboratorio";
+const char* CLAVE_RED = "arduino123";
+const char* AUTORIDAD = "certificado raíz de api.telegram.org";        // en un equipo real, el texto completo
+const char* CHAT = "55501234";
+const int LED = 26, BUZZER = 25;
+
+const float LIM_FASES = 15;                 // °C sobre la fase más fría
+const float LIM_AIRE = 45;                  // °C sobre el aire
+const float VUELVE = 5;                     // tiene que bajar esto para dar por terminado el evento
+
+OneWire bus(4);
+const byte SONDA[4][8] = {                  // bornes R, S, T, y el aire
+  {${ROM(11)}},
+  {${ROM(12)}},
+  {${ROM(13)}},
+  {${ROM(14)}}
+};
+const char* FASE[3] = {"R", "S", "T"};
+float T[4] = {NAN, NAN, NAN, NAN};
+Preferences memoria;
+String token;
+bool hayToken = false, alarma = false, reconocida = false, pendiente = false;
+String aviso;
+long siguiente = 0;                         // próximo mensaje por leer
+unsigned long pedido = 0, intento = 0, consulta = 0;
+
+bool leer(const byte* id, float &t) {
+  byte d[9];
+  bus.reset();
+  bus.select(id);
+  bus.write(0xBE);
+  for (int i = 0; i < 9; i++) d[i] = bus.read();
+  if (d[4] != 0x7F || d[5] != 0xFF) return false;                     // no contestó una sonda sana
+  t = (int16_t)(d[1] << 8 | d[0]) / 16.0;
+  return true;
+}
+
+int telegram(const String& ruta, String& respuesta) {
+  WiFiClientSecure segura;
+  segura.setCACert(AUTORIDAD);              // solo habla con el Telegram verdadero
+  HTTPClient http;
+  http.begin(segura, "https://api.telegram.org/bot" + token + ruta);
+  int r = http.GET();
+  respuesta = http.getString();
+  http.end();
+  return r;
+}
+
+void revisar() {
+  int cual = 0;
+  float frio = min(T[0], min(T[1], T[2]));
+  for (int i = 1; i < 3; i++) if (T[i] > T[cual]) cual = i;
+  float peor = T[cual];
+  bool mal = peor - frio > LIM_FASES || peor - T[3] > LIM_AIRE;
+  if (mal && !alarma) {                     // empieza un evento: un solo aviso
+    alarma = true;
+    reconocida = false;
+    aviso = String("Borne ") + FASE[cual] + " a " + String(peor, 0) + " °C, " + String(peor - frio, 0) + " más que las otras fases. Revisa su apriete sin tensión.";
+    pendiente = true;
+  }
+  if (alarma && peor - frio < LIM_FASES - VUELVE && peor - T[3] < LIM_AIRE - VUELVE) alarma = false;
+}
+
+void escucharMonitor() {                    // «token 123:abc» lo guarda para siempre
+  if (!Serial.available()) return;
+  String linea = Serial.readStringUntil('\\n');
+  linea.trim();
+  if (!linea.startsWith("token ")) return;
+  token = linea.substring(6);
+  memoria.putString("token", token);
+  hayToken = true;
+  Serial.println("Token guardado");
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED, OUTPUT);
+  pinMode(BUZZER, OUTPUT);
+  memoria.begin("bot", false);
+  token = memoria.getString("token", "");
+  hayToken = token.length() > 0;
+  if (!hayToken) Serial.println("Escribe: token y el que te dio BotFather");
+  WiFi.begin(RED, CLAVE_RED);
+}
+
+void loop() {
+  escucharMonitor();
+  if (millis() - pedido >= 2000) {          // recoge lo que midieron y pide de nuevo
+    float t;
+    int buenas = 0;
+    for (int i = 0; i < 4; i++) if (leer(SONDA[i], t)) { T[i] = t; buenas++; }
+    if (pedido && buenas == 4) revisar();
+    bus.reset();
+    bus.skip();
+    bus.write(0x44);
+    pedido = millis();
+  }
+  bool red = WiFi.status() == WL_CONNECTED && hayToken;
+  String r;
+  if (pendiente && red && millis() - intento > 3000) {
+    intento = millis();
+    String t = aviso;
+    t.replace(" ", "+");
+    if (telegram(String("/sendMessage?chat_id=") + CHAT + "&text=" + t, r) == 200) pendiente = false;
+  }
+  if (alarma && !reconocida && !pendiente && red && millis() - consulta > 3000) {
+    consulta = millis();
+    if (telegram(String("/getUpdates?offset=") + String(siguiente), r) == 200) {
+      int p = r.lastIndexOf("update_id");
+      if (p > 0) siguiente = r.substring(p + 11).toInt() + 1;
+      if (r.indexOf("recibido") > 0) reconocida = true;
+    }
+  }
+  digitalWrite(LED, alarma);
+  digitalWrite(BUZZER, alarma && !reconocida && millis() / 400 % 2);
+  delay(100);
+}
+`;
+
   return [
     {
       n: 71, id: "servidor-web", t: "Servidor web", placa: 400, trafico: true,
@@ -739,7 +866,7 @@ void loop() { delay(1000); }
     {
       n: 75, id: "gateway-modbus", t: "Gateway Modbus RTU a TCP", placa: 400, trafico: true, opcionales: ["r1", "r2"],
       o: "Deja que tres computadores de la red lean un bus de dos hilos.",
-      partes: [["u1", "esp32", { monitor: 115200, rotulo: "Gateway" }], ["x1", "max485", { v3: true }], ["w1", "router", { ssid: "Laboratorio", clave: "arduino123" }], ["t1", "scada", { rotulo: "SCADA bodega", unidad: 1, f: 4, reg: 0, n: 2, u: "V", ms: 400 }], ["t2", "scada", { rotulo: "SCADA energía", unidad: 1, f: 4, reg: 12, n: 2, u: "W", ms: 400 }], ["t3", "scada", { rotulo: "SCADA motores", unidad: 2, f: 4, reg: 0, n: 1, u: "rpm", ms: 400 }], ["k1", "medidor", { dir: 1, baud: 9600, par: 0, que: "motor" }], ["k2", "variador", { dir: 2, baud: 9600, par: 0 }], ["r1", "resistencia", { ohm: 120 }], ["r2", "resistencia", { ohm: 120 }]],
+      partes: [["u1", "esp32", { monitor: 115200, rotulo: "Gateway" }], ["x1", "max485", { v3: true }], ["k1", "medidor", { dir: 1, baud: 9600, par: 0, que: "motor" }], ["k2", "variador", { dir: 2, baud: 9600, par: 0 }], ["w1", "router", { ssid: "Laboratorio", clave: "arduino123" }], ["t1", "scada", { rotulo: "SCADA bodega", unidad: 1, f: 4, reg: 0, n: 2, u: "V", ms: 400 }], ["t2", "scada", { rotulo: "SCADA energía", unidad: 1, f: 4, reg: 12, n: 2, u: "W", ms: 400 }], ["t3", "scada", { rotulo: "SCADA motores", unidad: 2, f: 4, reg: 0, n: 1, u: "rpm", ms: 400 }], ["r1", "resistencia", { ohm: 120 }], ["r2", "resistencia", { ohm: 120 }]],
       montaje: { r1: "c4 c9", r2: "c20 c25" }, ritmos: [1],
       cables: [["u1.3V3", "A+1", "rojo"], ["u1.GND", "A-1", "negro"], ["x1.VCC", "A+2", "rojo"], ["x1.GND", "A-2", "negro"], ["u1.17", "x1.DI", "verde"], ["u1.16", "x1.RO", "azul"], ["u1.4", "j2", "violeta"], ["i2", "x1.DE", "violeta"], ["h2", "x1.RE", "violeta"], ["x1.A", "a4", "amarillo"], ["x1.B", "a9", "blanco"], ["b4", "b20", "amarillo"], ["b9", "b25", "blanco"], ["e4", "k1.A", "amarillo"], ["e9", "k1.B", "blanco"], ["A-4", "k1.GND", "negro"], ["a20", "k2.A", "amarillo"], ["a25", "k2.B", "blanco"], ["A-20", "k2.GND", "negro"]],
       sketch: GATEWAY,
@@ -770,7 +897,7 @@ void loop() { delay(1000); }
       ],
     },
     {
-      n: 76, id: "esp-now", t: "Sensores ESP-NOW de bajo consumo", placa: 400, trafico: true, largo: 0.5, controles: ["temp", "hum"],
+      n: 76, id: "esp-now", t: "Sensores ESP-NOW de bajo consumo", placa: 400, aLado: ["b1", "u2", "u3"], trafico: true, largo: 0.5, controles: ["temp", "hum"],
       o: "Haz que un sensor a pila funcione por años.",
       partes: [["u1", "esp32", { rotulo: "Nodo a pila", usb: false, modulo: true, monitor: 115200, mac: "24:6F:28:AA:00:01" }], ["u2", "esp32", { rotulo: "Nodo con USB", monitor: 115200, mac: "24:6F:28:AA:00:02" }], ["u3", "esp32", { rotulo: "Central", monitor: 115200, mac: "24:6F:28:AA:00:03" }], ["b1", "celda18650", {}], ["v1", "ldo", {}], ["m1", "bme280", {}], ["m2", "bme280", {}]],
       montaje: { v1: "c3", m1: "c9", m2: "c18" }, ritmos: [1, 10, 60, 300], ritmo: 60,
@@ -804,6 +931,42 @@ void loop() { delay(1000); }
       prueba: [
         { t: "Despierta cada 10 segundos en vez de cada 5 minutos, y compara la duración.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("DUERME = 300", "DUERME = 10")); } },
         { t: "Quita el sueño profundo: el nodo espera con delay().", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("  esp_deep_sleep_start();", "  delay(DUERME * 1000);\\n  ESP.restart();")); } },
+      ],
+    },
+    {
+      n: 77, id: "monitor-tablero", t: "Monitor de temperatura para tableros", placa: 400, largo: 0.5, controles: ["temp"], trafico: true,
+      o: "Descubre un borne flojo por su calor, antes de que falle.",
+      partes: [["u1", "esp32", { monitor: 115200 }], ["w1", "router", { ssid: "Laboratorio", clave: "arduino123" }], ["k1", "tablero", { amp: 30, flojo: 0 }], ["c1", "chat", { token: TOKEN77 }], ["q1", "ds18b20", { n: 11, t: 20, sitio: "R", rotulo: "Borne R" }], ["q2", "ds18b20", { n: 12, t: 20, sitio: "S", rotulo: "Borne S" }], ["q3", "ds18b20", { n: 13, t: 20, sitio: "T", rotulo: "Borne T" }], ["q4", "ds18b20", { n: 14, t: 20, sitio: "amb", rotulo: "Aire" }], ["r1", "resistencia", { ohm: 4.7e3 }], ["r2", "resistencia", { ohm: 100 }], ["d1", "led", { color: "rojo" }], ["z1", "buzzer", { activo: true }]],
+      montaje: { q1: "c2", q2: "c6", q3: "c10", q4: "c14", r1: "b15 b20", r2: "c22 c26", d1: "e26 e27", z1: "h5 h9" }, ritmos: [1, 10, 60], ritmo: 10,
+      cables: [["u1.3V3", "B+2", "rojo"], ["u1.GND", "B-2", "negro"], ["a2", "B-1", "negro"], ["a4", "B+3", "rojo"], ["a6", "B-5", "negro"], ["a8", "B+6", "rojo"], ["a10", "B-8", "negro"], ["a12", "B+10", "rojo"], ["a14", "B-11", "negro"], ["a16", "B+13", "rojo"], ["u1.4", "b3", "verde"], ["a3", "a7", "verde"], ["b7", "b11", "verde"], ["a11", "a15", "verde"], ["a20", "B+16", "rojo"], ["u1.26", "a22", "azul"], ["a27", "B-22", "negro"], ["u1.25", "j5", "violeta"], ["j9", "A-7", "negro"], ["B-25", "A-25", "negro"]],
+      sketch: VIGIA,
+      acciones: [{ t: "Escribir el token por el monitor", dice: "La placa lo guardó en su memoria. No quedó en el programa.", hace: (b) => { micro(b).serie.recibir(`token ${TOKEN77}\n`); } }],
+      dato(b) { const m = micro(b), T = b.parte("k1").s.T; return !T ? "" : !m.ver("hayToken") ? "Falta el token del bot. Escríbelo por el monitor, o toca el botón" : m.ver("alarma") ? `Alarma: el borne S está a ${coma(T.S)} °C${m.ver("reconocida") ? ". Ya la reconociste" : ""}` : `Bornes a ${coma(T.R)}, ${coma(T.S)} y ${coma(T.T)} °C, con el aire a ${coma(b.ambiente.temp)}`; },
+      mide(b) {
+        const m = micro(b), k = b.parte("k1"), c = b.parte("c1").s, T = k.s.T; if (!T || !c.l) return; if (b.t - (b.r77 ?? -9) >= 5) { b.r77 = b.t; const l = (b.l77 = b.l77 || []); l.push([b.t / 60, T.R, T.S, T.T, b.ambiente.temp]); if (l.length > 600) l.shift(); } if (!corre(b)) return; const n = c.l.filter((x) => x.bot && /^Borne/.test(x.texto)).length, flojo = k.o.flojo > 0;
+        if (b.f77 !== flojo) { b.f77 = flojo; b.tf77 = b.t; b.nf77 = n; b.calma77 = undefined; } const zumba = b.parte("z1").m && b.parte("z1").m.v > 2; if (zumba) b.zu77 = b.t; const van = n - b.nf77; if (flojo && van === 1 && !fijo(b, "aviso") && T.S < 70 && T.S > T.R + 8) fija(b, "aviso"); if (flojo && van === 1 && b.t - b.tf77 > 400 && fijo(b, "aviso")) fija(b, "uno"); if (flojo && m.ver("reconocida") && b.zu77 > b.tf77 && b.t - b.zu77 > 5 && b.i("d1") > 0.003) fija(b, "calla");
+        if (!flojo && k.o.amp >= 55 && T.S - b.ambiente.temp > 12 && van === 0) { b.calma77 = b.calma77 ?? b.t; if (b.t - b.calma77 > 200) fija(b, "parejo"); } else b.calma77 = undefined; if (m.ver("hayToken") && !m.codigo.includes(TOKEN77.slice(0, 10)) && n) fija(b, "token");
+      },
+      revision: [
+        { t: "Avisa al teléfono por un borne flojo antes de los 70 °C", queda: true, ve: (b) => fijo(b, "aviso"), d: (b) => (b.parte("k1").s.T ? `borne S a ${coma(b.parte("k1").s.T.S)} °C` : "") },
+        { t: "Manda un solo aviso por evento, no uno cada vez que mide", queda: true, ve: (b) => fijo(b, "uno") },
+        { t: "Al contestar «recibido» se calla el buzzer, y el LED sigue", queda: true, ve: (b) => fijo(b, "calla") },
+        { t: "Con las tres fases a plena carga y bien apretadas, no da falsa alarma", queda: true, ve: (b) => fijo(b, "parejo") },
+        { t: "El token no está escrito en el programa", queda: true, ve: (b) => fijo(b, "token") },
+      ],
+      guion(b) { b.avanzar(3000); this.acciones[0].hace(b); b.avanzar(1000); b.girar("k1", "amp", 60); b.avanzar(620e3); b.girar("k1", "amp", 40); b.girar("k1", "flojo", 0.9); b.avanzar(420e3); const c = b.parte("c1"); c.c.tecla(c, b, "recibido", true); b.avanzar(30e3); },
+      curva: { titulo: "Temperatura de los bornes", x: (b) => { const l = b.l77 || [], z = l.length ? l[l.length - 1][0] : 1; return { t: "Minutos", min: Math.max(0, z - 30), max: Math.max(5, z) }; }, y: (b) => ({ t: "°C", min: 10, max: Math.max(50, ...(b.l77 || []).slice(-360).map((x) => Math.max(...x.slice(1)) + 5)) }), clave: (b) => String((b.l77 || []).length && b.r77), series: (b) => { const l = (b.l77 || []).slice(-360); return l.length > 1 ? ["Borne R", "Borne S", "Borne T", "Aire"].map((t, i) => ({ t, pts: l.map((x) => [x[0], x[i + 1]]) })) : []; }, punto: () => null, pie: "Con más corriente suben las tres fases juntas. Un borne flojo se separa de las otras dos" },
+      ideas: [
+        "Un borne flojo tiene más resistencia, y calienta con el cuadrado de la corriente: al doble de amperes, cuatro veces más calor. El calor lo suelta más, y así avanza hasta que falla.",
+        "Mirar solo la temperatura engaña. A plena carga y en verano, un borne sano puede estar a 50 °C. Lo que delata la falla es la diferencia con las otras fases, que llevan la misma corriente.",
+        "Los límites los fijas tú, con los datos del fabricante y las medidas de tu propio tablero cuando está sano.",
+        "Un aviso por evento. Si llega uno por minuto, a la semana nadie los lee. Para volver a avisar, primero tiene que enfriarse unos grados.",
+        "El token es la llave del bot: quien lo tenga habla por él. Si queda en el código, termina en un respaldo o en internet. Aquí se escribe una sola vez por el monitor, y vive en la memoria de la placa.",
+        "Las sondas van aisladas, pegadas al borne. Se instalan con el tablero sin tensión, bloqueado y verificado. El apriete se hace con torquímetro.",
+      ],
+      prueba: [
+        { t: "Vigila solo la temperatura absoluta, con límite de 70 °C. Mira cuánto más tarde avisa.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("peor - frio > LIM_FASES || peor - T[3] > LIM_AIRE", "peor > 70")); b.avanzar(50); b.girar("k1", "amp", 40); b.girar("k1", "flojo", 0.9); } },
+        { t: "Quita la memoria del evento: avisa cada vez que mide.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("if (mal && !alarma) {", "if (mal) {")); b.avanzar(50); b.girar("k1", "amp", 40); b.girar("k1", "flojo", 0.9); } },
       ],
     },
   ];

@@ -183,6 +183,12 @@ const Electronica3D = (() => {
     scada(p, m) { return MODELOS.modulo(p, m, "#23242b"); },
     celda18650(p, m) { return MODELOS.modulo(p, m, "#23242b"); },
     ldo(p, m) { return MODELOS.npn({ ...p, o: { modelo: "1700" }, dano: null }, m); },
+    tablero(p, m) {
+      // El automático es el mismo de los tableros 3D de la página; los bornes cambian de color con su temperatura
+      const { k } = m, r = MODELOS.modulo(p, m, "#c3c9d4"), g = r.grupo; if (typeof Aparatos3D === "undefined") return r; class TermomagneticoIndustrial {} const c = Object.assign(new TermomagneticoIndustrial(), { rating: "63 A", closed: true }), a = Aparatos3D.construir(c, Aparatos3D.crearTaller()).grupo, e = 1.9; a.scale.setScalar(e); a.rotation.x = -Math.PI / 2; a.position.set(12, 1.6, 12.5); g.add(a); const focos = p.c.FASES.map((_, i) => { const t = k.mat("#5A7DDB", 0, 0.4, { emissive: "#000000" }), o = k.esfera(t, 0.75, (i - 1.5) * 1.8 * e + 12, 11, 12.5 - 3.35 * e); g.add(o); return t; }); let v = "";
+      return { grupo: g, vivo(q) { const n = D.ESTADO.tablero(q); if (n === v) return false; v = n; r.vivo(q); q.c.FASES.forEach((f, i) => { const x = Math.max(0, Math.min(1, ((q.s.T ? q.s.T[f] : 20) - 25) / 45)); focos[i].color.setRGB(0.35 + 0.58 * x, 0.49 - 0.23 * x, 0.86 - 0.7 * x); focos[i].emissive.setRGB(0.9 * x * x, 0.16 * x * x, 0); }); return false; } };
+    },
+    chat(p, m) { return MODELOS.modulo(p, m, "#23242b"); },
   };
 
   /* ---------- Escena ---------- */
