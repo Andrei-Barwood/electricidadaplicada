@@ -191,6 +191,8 @@ const Electronica3D = (() => {
     chat(p, m) { return MODELOS.modulo(p, m, "#23242b"); },
     planta(p, m) { return MODELOS.modulo(p, m, "#eef1f6"); },
     acceso(p, m) { return MODELOS.modulo(p, m, "#23242b"); },
+    central(p, m) { return MODELOS.modulo(p, m, "#2b2f3b"); },
+    atacante(p, m) { return MODELOS.modulo(p, m, "#23242b"); },
   };
 
   /* ---------- Escena ---------- */

@@ -933,6 +933,131 @@ void loop() {
 }
 `;
 
+  const SEGURO = `// Nodo IoT con sus defensas
+#include <WiFi.h>
+#include <WiFiClientSecure.h>
+#include <HTTPClient.h>
+#include <WebServer.h>
+#include <Preferences.h>
+#include <Wire.h>
+#include <Adafruit_BME280.h>
+#include <mbedtls/md.h>
+#include <mbedtls/pk.h>
+#include "credenciales.h"                   // certificados y claves de este equipo: aparte, y fuera del repositorio
+
+const bool VERIFICA_SERVIDOR = true;        // ¿de verdad es el servidor?
+const bool EXIGE_FIRMA = true;              // ¿el firmware es del fabricante, y más nuevo?
+const bool EXIGE_CUENTA = true;             // ¿esta orden ya se usó?
+const int VERSION = 3, LED = 16;
+
+WebServer servidor(80);
+Preferences memoria;
+Adafruit_BME280 sensor;
+int instalada = VERSION;
+int certificadoMalo = 0, firmasMalas = 0, viejas = 0, sellosMalos = 0, repetidas = 0;
+uint32_t ultimaCuenta = 0;
+unsigned long tMedida = 0, tFirmware = 0;
+
+String hexa(const byte* d, int n) {
+  String s;
+  char t[3];
+  for (int i = 0; i < n; i++) { sprintf(t, "%02x", d[i]); s += t; }
+  return s;
+}
+
+int cifra(char c) { return c <= '9' ? c - '0' : c - 'a' + 10; }
+
+int deHexa(const String& s, byte* d) {
+  int n = s.length() / 2;
+  for (int i = 0; i < n; i++) d[i] = cifra(s.charAt(2 * i)) * 16 + cifra(s.charAt(2 * i + 1));
+  return n;
+}
+
+int pedir(const char* url, const String& cuerpo, String& respuesta) {
+  WiFiClientSecure segura;
+  if (VERIFICA_SERVIDOR) segura.setCACert(CERT_AUTORIDAD);            // solo cree en lo que firmó mi autoridad
+  else segura.setInsecure();
+  segura.setCertificate(CERT_EQUIPO);       // y el servidor comprueba quién soy
+  segura.setPrivateKey(LLAVE_EQUIPO);
+  HTTPClient http;
+  http.begin(segura, url);
+  int r = cuerpo.length() ? http.POST(cuerpo) : http.GET();
+  respuesta = http.getString();
+  http.end();
+  if (r == -1 && WiFi.status() == WL_CONNECTED) certificadoMalo++;
+  return r;
+}
+
+bool firmaValida(const String& datos, const String& firma) {
+  byte resumen[32], f[80];
+  mbedtls_md(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), (const byte*)datos.c_str(), datos.length(), resumen);
+  mbedtls_pk_context llave;
+  mbedtls_pk_init(&llave);
+  mbedtls_pk_parse_public_key(&llave, (const byte*)LLAVE_FABRICANTE, strlen(LLAVE_FABRICANTE) + 1);
+  int n = deHexa(firma, f);
+  bool bien = mbedtls_pk_verify(&llave, MBEDTLS_MD_SHA256, resumen, 32, f, n) == 0;
+  mbedtls_pk_free(&llave);
+  return bien;
+}
+
+void actualizar() {                         // version=4;codigo=...|firma
+  String r;
+  if (pedir("https://casa.local/firmware", "", r) != 200) return;
+  int p = r.lastIndexOf('|');
+  String datos = r.substring(0, p), firma = r.substring(p + 1);
+  int version = datos.substring(8).toInt();
+  if (version == instalada) return;
+  if (EXIGE_FIRMA) {
+    if (!firmaValida(datos, firma)) { firmasMalas++; Serial.println("Firma mala: no se instala"); return; }
+    if (version < instalada) { viejas++; Serial.println("Es más vieja: no se instala"); return; }
+  }
+  instalada = version;
+  Serial.printf("Instalada la version %d\\n", version);
+}
+
+void orden() {                              // luz=1&cuenta=17&sello=...
+  String luz = servidor.arg("luz"), cuenta = servidor.arg("cuenta");
+  String texto = "luz=" + luz + ";cuenta=" + cuenta;
+  byte sello[32];
+  mbedtls_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), (const byte*)CLAVE_ORDENES, strlen(CLAVE_ORDENES),
+                  (const byte*)texto.c_str(), texto.length(), sello);
+  if (hexa(sello, 32) != servidor.arg("sello")) { sellosMalos++; servidor.send(403, "text/plain", "sello malo"); return; }
+  uint32_t n = cuenta.toInt();
+  if (EXIGE_CUENTA && n <= ultimaCuenta) { repetidas++; servidor.send(409, "text/plain", "orden repetida"); return; }
+  ultimaCuenta = n;
+  memoria.putUInt("cuenta", n);             // si se reinicia, la recuerda
+  digitalWrite(LED, luz == "1");
+  servidor.send(200, "text/plain", "hecho");
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED, OUTPUT);
+  Wire.begin();
+  sensor.begin(0x76);
+  memoria.begin("nodo", false);
+  ultimaCuenta = memoria.getUInt("cuenta", 0);
+  WiFi.begin("Laboratorio", CLAVE_WIFI);
+  while (WiFi.status() != WL_CONNECTED) delay(200);
+  servidor.on("/orden", HTTP_POST, orden);
+  servidor.begin();
+}
+
+void loop() {
+  servidor.handleClient();
+  String r;
+  if (millis() - tMedida >= 3000) {
+    tMedida = millis();
+    pedir("https://casa.local/medidas", "{\\"t\\":" + String(sensor.readTemperature(), 1) + "}", r);
+  }
+  if (millis() - tFirmware >= 4000) {
+    tFirmware = millis();
+    actualizar();
+  }
+  delay(5);
+}
+`;
+
   return [
     {
       n: 71, id: "servidor-web", t: "Servidor web", placa: 400, trafico: true,
@@ -1234,6 +1359,43 @@ void loop() {
       prueba: [
         { t: "Olvida poner en cero el bit de signo. Uno de los vectores falla, y a veces el código también.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("& 0x7F", "& 0xFF")); } },
         { t: "Sube la tolerancia a 150 segundos y adelanta el reloj 2 minutos: ahora entra. ¿Conviene?", hace: (b) => { b.girar("k1", "ventana", 5); b.avanzar(20); b.proyecto.acciones[0].hace(b); } },
+      ],
+    },
+    {
+      n: 80, id: "iot-seguro", t: "Nodo IoT endurecido", placa: 400, trafico: true, controles: ["temp"],
+      o: "Defiende tu nodo de cuatro ataques, y descubre qué detiene cada defensa.",
+      partes: [["u1", "esp32", { monitor: 115200, rotulo: "Nodo" }], ["w1", "router", { ssid: "Laboratorio", clave: "arduino123" }], ["k1", "central", {}], ["a1", "atacante", {}], ["m1", "bme280", {}], ["r1", "resistencia", { ohm: 100 }], ["d1", "led", { color: "verde" }]],
+      montaje: { m1: "c5", r1: "c14 c18", d1: "e18 e19" }, ritmos: [1, 5],
+      cables: [["u1.3V3", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["a5", "B+4", "rojo"], ["a6", "B-5", "negro"], ["u1.22", "a7", "amarillo"], ["u1.21", "a8", "verde"], ["u1.16", "a14", "azul"], ["a19", "B-15", "negro"]],
+      sketch: SEGURO,
+      acciones: [["Sin verificar al servidor", "VERIFICA_SERVIDOR"], ["Sin exigir firma", "EXIGE_FIRMA"], ["Sin llevar la cuenta", "EXIGE_CUENTA"]].map(([t, k]) => ({ t, dice: "Se cargó el programa sin esa defensa. Prueba los ataques.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace(`${k} = true`, `${k} = false`)); } })).concat([{ t: "Con las tres defensas", dice: "El programa quedó con todas sus defensas.", hace: (b) => { micro(b).cargar(b.sketch("u1")); } }, ...[["memoria", "Grabar eFuse: cifrar la memoria", "la memoria"], ["arranque", "Grabar eFuse: arranque seguro", "el arranque"]].map(([k, t, q]) => ({ t, hace: (b) => { const { s } = b.parte("u1"); s.efuse = s.efuse || {}; if (s.efuse[k]) return { dice: "Ese eFuse ya está grabado." }; if (b.duda80 !== k) { b.duda80 = k; return { dice: `Un eFuse es un fusible dentro del chip: se quema una sola vez y no se puede deshacer. Si pierdes la llave, pierdes la placa. Toca otra vez para grabar ${q}.` }; } b.duda80 = null; s.efuse[k] = true; return { dice: "Grabado para siempre en esta placa." }; } })), { t: "Cambiar por una placa nueva", dice: "Placa nueva, con sus eFuses sin grabar.", hace: (b) => { b.parte("u1").s.efuse = {}; b.duda80 = null; } }]),
+      tabla: { titulo: "Los cuatro ataques", columnas: ["Ataque", "Resultado", "Por qué"], filas: (b) => { const { s, c } = b.parte("a1"); return Object.entries(c.NOMBRES).map(([k, t]) => { const r = s.r && s.r[k]; return [t, s.va && s.va.id === k ? "en curso" : !r ? "sin probar" : r.nada ? "no se pudo probar" : r.pasa ? "pasó" : "detenido", r ? r.por : ""]; }); } },
+      dato(b) { const m = micro(b), e = b.parte("u1").s.efuse || {}; return `Versión ${m.ver("instalada") ?? "—"} instalada, ${b.parte("k1").s.medidas || 0} medidas entregadas. eFuses: memoria ${e.memoria ? "cifrada" : "sin cifrar"}, arranque ${e.arranque ? "seguro" : "libre"}`; },
+      mide(b) {
+        const m = micro(b), k = b.parte("k1").s, { s } = b.parte("a1"), r = s.r || {}, f = (x) => r[x] && !r[x].nada; if (!corre(b)) return; const t0 = m.t0 / 1e6; if (k.medidas > 1 && k.dato && Math.abs((json(k.dato) || {}).t - b.ambiente.temp) < 1 && b.i("d1") !== undefined) fija(b, "entrega"); if (k.contesta === 200 && /luz=1/.test(k.ultima || "") && b.i("d1") > 0.003) fija(b, "obedece"); if (m.ver("instalada") === 4) fija(b, "buena");
+        ["medio", "firmware", "repite", "memoria"].forEach((x) => { if (f(x) && r[x].pasa) fija(b, `pasa ${x}`); }); if (["medio", "firmware", "repite", "memoria"].every((x) => f(x) && !r[x].pasa && r[x].t > t0 && r[x].por !== "el nodo no contestó")) fija(b, "todo");
+      },
+      revision: [
+        { t: "Entrega sus medidas con certificado en los dos lados, y obedece una orden sellada", queda: true, ve: (b) => fijo(b, "entrega", "obedece") },
+        { t: "Instala una actualización bien firmada", queda: true, ve: (b) => fijo(b, "buena") },
+        { t: "Con todas las defensas, los cuatro ataques fallan", queda: true, ve: (b) => fijo(b, "todo") },
+        { t: "Cada ataque pasa cuando falta su defensa", queda: true, ve: (b) => fijo(b, "pasa medio", "pasa firmware", "pasa repite", "pasa memoria"), d: (b) => { const n = ["medio", "firmware", "repite", "memoria"].filter((x) => fijo(b, `pasa ${x}`)).length; return n ? `${n} de 4` : ""; } },
+      ],
+      guion(b) {
+        const k = b.parte("k1"), a = b.parte("a1"), A = this.acciones, toca = (id, ms = 700) => { k.c.tecla(k, b, id, true); b.avanzar(ms); }, ataca = (id, ms) => { a.c.tecla(a, b, id, true); b.avanzar(ms); }; b.avanzar(10e3); toca("on"); toca("v4", 9e3); k.s.ofrece = null; ataca("memoria", 1200); [4, 4, 5, 5].forEach((i) => A[i].hace(b)); A[3].hace(b); b.avanzar(8e3); toca("on"); ataca("medio", 9e3); ataca("firmware", 26e3); ataca("repite", 900); ataca("memoria", 1200);
+        A[0].hace(b); b.avanzar(7e3); ataca("medio", 9e3); A[1].hace(b); b.avanzar(7e3); ataca("firmware", 12e3); A[2].hace(b); b.avanzar(7e3); toca("on"); ataca("repite", 900);
+      },
+      ideas: [
+        "TLS hace dos cosas: cifra, y comprueba con quién hablas. Sin comprobar el certificado, cifras muy bien tus datos para el que se puso al medio.",
+        "Aquí hay autoridad propia, y certificados en los dos lados: el nodo reconoce al servidor, y el servidor sabe qué nodo le habla. Las llaves se hicieron en tu navegador al abrir el proyecto.",
+        "Un firmware se firma con una llave que nunca sale de la oficina. El nodo solo tiene la pública, que sirve para comprobar y no para firmar. También rechaza versiones viejas: pueden traer fallas que ya se conocen.",
+        "Una orden sellada no se puede inventar, pero sí grabar y repetir. Por eso lleva una cuenta que solo avanza, guardada en la memoria.",
+        "Quien tiene la placa en la mano puede leer su memoria con un cable, o cargarle otro programa. Eso lo cierran la memoria cifrada y el arranque seguro. Se activan quemando eFuses, y no hay vuelta atrás.",
+        "Para un equipo real, revisa: claves distintas en cada equipo, nada escrito en el código, certificados con fecha de vencimiento y plan de recambio, actualizaciones firmadas, puertos cerrados, red separada, registro de intentos, y qué hacer si se pierde uno.",
+      ],
+      prueba: [
+        { t: "Quita la verificación del servidor y lanza el ataque del intermediario.", hace: (b) => { b.proyecto.acciones[0].hace(b); } },
+        { t: "Deja que la revisión de versiones vaya sola, sin firma, y ofrécele la versión 99.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("if (!firmaValida(datos, firma))", "if (false)")); b.avanzar(50); b.parte("k1").s.ofrece = "alterada"; } },
       ],
     },
   ];

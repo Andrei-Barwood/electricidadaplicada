@@ -194,6 +194,7 @@ module SubestacionesCMS
       proyectos-electronica-6.js
       construcciones-electronica.js
       proyectos-electronica-7.js
+      cripto-electronica.js
       red-electronica.js
       librerias-esp32.js
       proyectos-electronica-8.js
