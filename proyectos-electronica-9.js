@@ -172,6 +172,109 @@ void loop() {
 }
 `;
 
+  const neta83 = (b) => { const { s } = b.parte("k1"); return (s.eSigue * (1 - s.eServo / b.parte("b1").s.mWh)) / s.eFijo - 1; }, traza83 = (b) => { const { s, c } = b.parte("k1"), l = (b.l83 = b.l83 || []), h = c.hora(b); if (s.G !== undefined && (!l.length || h - l[l.length - 1][0] > 0.05) && h < 20) l.push([h, s.G, s.Gf]); return l; };
+  const SEGUIDOR = `// Seguidor de dos ejes: LDR con sol, cálculo con nubes, y panel tendido con viento
+#include <Wire.h>
+#include <Servo.h>
+#include <Adafruit_INA219.h>
+
+const float LATITUD = -33.45;               // Santiago
+const int DIA = 105;                        // día del año: 15 de abril
+const float HORA = 6;                       // hora solar al encender
+const int VIENTO = 4;
+const int ZONA = 9;                         // diferencia que no vale la pena corregir
+const int CON_SOL = 862;                    // brillo que solo se alcanza con sol directo
+
+Servo azimut, elevacion;                    // azimut: 0 este, 90 norte, 180 oeste. elevación: 90 es horizontal
+Adafruit_INA219 medidor;
+int az = 0, el = 90, brillo = 0, estado = 0;                          // 0 espera, 1 LDR, 2 cálculo, 3 viento
+int vert = 0, hori = 0;
+float energia = 0;                          // mWh que recibió la batería
+unsigned long ajuste = 0, medida = 0;
+
+void soltar() { azimut.detach(); elevacion.detach(); }
+
+void ir(int a, int e, int espera) {
+  az = constrain(a, 0, 180);
+  el = constrain(e, 5, 90);
+  if (!azimut.attached()) { azimut.attach(9); elevacion.attach(10); }
+  azimut.write(az);
+  elevacion.write(el);
+  delay(espera);
+}
+
+void mirar() {
+  int ai = analogRead(A0), ad = analogRead(A1), bi = analogRead(A2), bd = analogRead(A3);
+  brillo = (ai + ad + bi + bd) / 4;
+  vert = (ai + ad) / 2 - (bi + bd) / 2;
+  hori = (ad + bd) / 2 - (ai + bi) / 2;     // la derecha es hacia donde crece el azimut
+}
+
+bool calcular(int &a, int &e) {             // dónde está el sol a esta hora. false si es de noche
+  float hora = HORA + millis() / 3600000.0;
+  float d = radians(23.45 * sin(radians(360.0 * (284 + DIA) / 365)));
+  float f = radians(LATITUD), w = radians((hora - 12) * 15);
+  float este = -cos(d) * sin(w);
+  float norte = cos(f) * sin(d) - sin(f) * cos(d) * cos(w);
+  float arriba = sin(f) * sin(d) + cos(f) * cos(d) * cos(w);
+  if (arriba < 0) return false;
+  a = degrees(atan2(norte, este));
+  e = degrees(asin(arriba));
+  if (a < -90) a += 360;
+  return true;
+}
+
+void ajustar() {
+  int a, e;
+  if (!calcular(a, e)) {                    // de noche espera mirando al este
+    if (estado != 0 || az != 0) ir(0, 45, 900);
+    estado = 0;
+    soltar();
+    return;
+  }
+  if (abs(a - az) > 6 || abs(e - el) > 6) ir(a, e, 600);              // primero, cerca
+  mirar();
+  if (brillo > CON_SOL) {                   // hay sol: las LDR afinan
+    estado = 1;
+    for (int k = 0; k < 30; k++) {
+      mirar();
+      int da = abs(hori) < ZONA ? 0 : hori > 0 ? 1 : -1;
+      int de = abs(vert) < ZONA ? 0 : vert > 0 ? 1 : -1;
+      if (!da && !de) break;
+      ir(az + da, el + de, 60);
+    }
+  } else {
+    estado = 2;
+    ir(a, e, 300);
+  }
+  soltar();                                 // sin pulsos los servos casi no gastan
+}
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(VIENTO, INPUT_PULLUP);
+  medidor.begin();
+  ajustar();
+}
+
+void loop() {
+  unsigned long t = millis();
+  float mW = medidor.getBusVoltage_V() * medidor.getCurrent_mA();
+  energia += mW * (t - medida) / 3600000.0;
+  medida = t;
+  if (digitalRead(VIENTO) == LOW) {         // tendido ofrece menos resistencia
+    if (estado != 3) { ir(az, 90, 900); soltar(); }
+    estado = 3;
+    ajuste = t;
+  } else if (estado == 3 ? t - ajuste > 30000 : t - ajuste > 120000) {
+    ajuste = t;
+    if (estado == 3) estado = 2;
+    ajustar();
+  }
+  delay(1000);
+}
+`;
+
   return [
     {
       n: 81, id: "pid-temperatura", t: "Control PID de temperatura", placa: 400, largo: 0.5,
@@ -245,6 +348,42 @@ void loop() {
         { t: "Quita la parte integral y salta la carga: ya no vuelve a la consigna.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace(/Ki = [\d.]+/, "Ki = 0")); } },
         { t: "Multiplica las ganancias por doce.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace(/Kp = ([\d.]+), Ki = ([\d.]+)/, (t, p, i) => `Kp = ${p * 12}, Ki = ${i * 12}`)); } },
         { t: "Quita el límite de corriente y arranca desde detenido.", hace: (b) => { Object.assign(b.parte("m1").s, { w: 0, pico: 0, rapida: 0 }); micro(b).cargar(b.sketch("u1").replace("u = constrain(u, 0, tope);", "u = constrain(u, 0, 1);")); } },
+      ],
+    },
+    {
+      n: 83, id: "seguidor-solar", t: "Seguidor solar de dos ejes", placa: 400, largo: 1,
+      o: "Orienta un panel hacia el sol todo el día, y mide cuánto se gana de verdad.",
+      partes: [["u1", "uno", { monitor: 9600 }], ["k1", "seguidor", { ciudad: "Santiago", mes: 3, nubes: 0, viento: 0 }], ["i1", "ina219", {}], ["b1", "acumulador", {}], ["f1", "fuente", { volt: 5, max: 3 }], ...[1, 2, 3, 4].map((k) => [`r${k}`, "resistencia", { ohm: 10e3 }])],
+      montaje: { r1: "c3 B-3", r2: "c8 B-6", r3: "c14 B-11", r4: "c20 B-16" }, ritmos: [1, 60, 600, 1800], ritmo: 600,
+      cables: [["u1.5V", "A+1", "rojo"], ["u1.GND", "B-1", "negro"], ["i1.VCC", "A+2", "rojo"], ["i1.GND", "B-2", "negro"], ["i1.SDA", "u1.A4", "verde"], ["i1.SCL", "u1.A5", "amarillo"], ["f1.-", "B-4", "negro"], ["f1.+", "k1.V+", "rojo"], ["k1.GND", "B-20", "negro"], ["k1.COM", "A+20", "rojo"], ["k1.AI", "a3", "naranjo"], ["b3", "u1.A0", "naranjo"], ["k1.AD", "a8", "azul"], ["b8", "u1.A1", "azul"], ["k1.BI", "a14", "verde"], ["b14", "u1.A2", "verde"], ["k1.BD", "a20", "violeta"], ["b20", "u1.A3", "violeta"], ["u1.9", "k1.AZ", "amarillo"], ["u1.10", "k1.EL", "blanco"], ["u1.4", "k1.VIENTO", "azul"], ["k1.P+", "i1.VIN+", "rojo"], ["i1.VIN-", "b1.+", "rojo"], ["k1.P-", "B-22", "negro"], ["b1.-", "B-21", "negro"]],
+      sketch: SEGUIDOR,
+      tabla: { titulo: "Energía del día, por metro cuadrado de panel", columnas: ["", "Energía"], filas: (b) => { const { s, c } = b.parte("k1"), f = c.fijo(b.parte("k1")), n = (x) => `${coma(x, 2)} kWh/m²`; return [["Con seguidor", n(s.eSigue || 0)], [`Panel fijo al norte, a ${f.inc}°`, n(s.eFijo || 0)], ["Lo que gastaron los servos", `${coma(s.eServo || 0)} mWh, de ${coma(b.parte("b1").s.mWh || 0)} que dio el panel`], ["Ganancia, ya descontados los servos", s.eFijo > 0.05 && b.parte("b1").s.mWh > 1 ? `${coma(neta83(b) * 100, 1)} %` : "—"]]; } },
+      dato(b) { const { s, c } = b.parte("k1"), h = c.hora(b), m = micro(b); return `Son las ${Math.floor(h) % 24}:${String(Math.floor((h % 1) * 60)).padStart(2, "0")}, hora solar. ${s.error === null || s.error === undefined ? "Es de noche" : `El panel mira a ${coma(s.error, 1)}° del sol`}. ${["Espera", "Busca con las LDR", "Va por cálculo", "Se protege del viento"][m.ver("estado") ?? 0]}`; },
+      mide(b) {
+        const p = b.parte("k1"), { s } = p, m = micro(b); if (!s.sol || !corre(b)) return; const alto = Math.asin(s.sol[2]) * 57.3, h = p.c.hora(b), nubes = p.o.nubes || 0, sopla = (p.o.viento || 0) > 50, q = `${nubes}|${sopla}|${p.o.mes}|${p.o.ciudad}`; if (b.q83 !== q) { b.q83 = q; b.t83 = b.t; b.mal83 = b.t; } if (b.t - b.t83 < 120 || alto < 10) { b.mal83 = b.t; }
+        if (!sopla && alto > 10 && s.error > (nubes > 0.8 ? 7 : 5)) b.mal83 = b.t; const bien = b.t - (b.mal83 ?? b.t); if (!sopla && !nubes && m.ver("estado") === 1) { if (bien > 3 * 3600) fija(b, "sigue"); } if (!sopla && nubes > 0.8 && m.ver("estado") === 2 && bien > 1500) fija(b, "calcula"); if (sopla && b.t - b.t83 > 90 && s.el > 86) fija(b, "viento"); if (alto < -3 && h > 13 && s.az < 45 && m.ver("estado") === 0) fija(b, "noche");
+        if (h > 12 && alto < -2 && s.eFijo > 1 && !b.gana83) { b.gana83 = s.eSigue / s.eFijo - 1; const e = m.ver("energia"); if (e > 0 && cerca(e, (b.parte("b1").s.mWh || 0), 0.05)) fija(b, "gana"); }
+      },
+      revision: [
+        { t: "Con cielo despejado sigue al sol a menos de 5° por tres horas", queda: true, ve: (b) => fijo(b, "sigue"), d: (b) => (b.parte("k1").s.error ? `${coma(b.parte("k1").s.error, 1)}°` : "") },
+        { t: "Si se nubla, va a la posición calculada con la hora", queda: true, ve: (b) => fijo(b, "calcula") },
+        { t: "Con viento fuerte se pone horizontal, y de noche vuelve al este", queda: true, ve: (b) => fijo(b, "viento", "noche") },
+        { t: "Al terminar el día, mide la energía que entregó el panel", queda: true, ve: (b) => fijo(b, "gana"), d: (b) => (b.gana83 ? `ganó ${coma(b.gana83 * 100)} %` : "") },
+      ],
+      guion(b) { b.avanzar(6.2 * 3600e3); b.girar("k1", "nubes", 1); b.avanzar(2400e3); b.girar("k1", "nubes", 0); b.avanzar(600e3); b.girar("k1", "viento", 70); b.avanzar(400e3); b.girar("k1", "viento", 0); b.avanzar(6.6 * 3600e3); },
+      curva: { titulo: "Radiación que recibe el panel", x: { t: "Hora solar", min: 6, max: 20 }, y: { t: "W/m²", min: 0, max: 1100 }, clave: (b) => String(traza83(b).length), series: (b) => { const l = traza83(b); return l.length > 1 ? [{ t: "Con seguidor", pts: l.map((x) => [x[0], x[1]]) }, { t: "Panel fijo", pts: l.map((x) => [x[0], x[2]]) }] : []; }, punto: () => null, pie: (b) => { const { s } = b.parte("k1"); return s.eFijo > 0.05 ? `Hasta ahora el seguidor lleva ${coma((s.eSigue / s.eFijo - 1) * 100, 1)} % más` : "La ganancia está en la mañana y en la tarde"; } },
+      ideas: [
+        "Una cruz separa las cuatro LDR. Si el sol no está justo al frente, la cruz le hace sombra a unas más que a otras. El programa mueve cada eje hasta emparejarlas.",
+        "Las LDR van detrás de un filtro oscuro. A pleno sol sin filtro se saturan, y las cuatro marcan lo mismo.",
+        "La zona muerta evita que tiemble persiguiendo diferencias mínimas. Y entre un ajuste y otro los servos se sueltan: sostenerlos gasta todo el día.",
+        "Con nubes la luz llega de todas partes y las LDR no encuentran nada. Entonces manda la geometría: con la latitud, el día y la hora se sabe dónde está el sol.",
+        "Al mediodía un panel fijo recibe casi lo mismo. La ganancia está en las puntas del día. En un cielo nublado, casi desaparece.",
+        "La hora solar no es la del reloj. En Chile va atrasada, según la longitud y el horario de verano.",
+        "En una planta grande el seguidor suele ser de un eje: gana casi lo mismo, con la mitad de las piezas que fallan. En el simulador solar del sitio puedes comparar inclinaciones.",
+      ],
+      prueba: [
+        { t: "Quítale el cálculo, deja solo las LDR, y nubla el día. Se queda mirando donde estaba.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("brillo > CON_SOL", "true").replace("abs(a - az) > 6 || abs(e - el) > 6", "false")); b.girar("k1", "nubes", 1); } },
+        { t: "Llévalo a Punta Arenas en junio y mira cuánto dura el día.", hace: (b) => { const p = b.parte("k1"); p.c.tecla(p, b, "Punta Arenas", true); b.girar("k1", "mes", 5); micro(b).cargar(b.sketch("u1").replace("LATITUD = -33.45", "LATITUD = -53.16").replace("DIA = 105", "DIA = 162")); } },
       ],
     },
   ];

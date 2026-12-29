@@ -195,6 +195,11 @@ const Electronica3D = (() => {
     atacante(p, m) { return MODELOS.modulo(p, m, "#23242b"); },
     horno(p, m) { return MODELOS.modulo(p, m, "#e4e7ee"); },
     motoreductor(p, m) { const { k } = m, r = MODELOS.modulo(p, m, "#3c3f4d"), g = r.grupo, metal = k.mat("#b9c0cc", 0.6, 0.35), cuerpo = k.cilindro(metal, 3, 7), caja3 = k.cilindro(k.mat("#8e96a4", 0.5, 0.4), 3.1, 3.6), goma = k.cilindro(k.M.negro, 4.4, 2.2), llanta = k.cilindro(k.mat("#ffcf2e", 0, 0.5), 3.3, 2.4), marca = k.bloque(k.M.rojo, 0.7, 2.5, 0.7, 3.85, 0), rueda = k.grupo(goma, llanta, marca), eje = k.grupo(rueda); [cuerpo, caja3].forEach((o) => { o.rotation.z = Math.PI / 2; }); cuerpo.position.set(6.5, 4.6, 5.2); caja3.position.set(11.8, 4.6, 5.2); eje.rotation.z = Math.PI / 2; eje.position.set(18.6, 4.8, 5.2); g.add(cuerpo, caja3, eje); return { grupo: g, vivo(q) { rueda.rotation.y = -(q.s.giro || 0); return false; } }; },
+    seguidor(p, m) {
+      const { k } = m, r = MODELOS.modulo(p, m, "#e9edf4"), g = r.grupo, metal = k.mat("#8f97a6", 0.6, 0.4), base = k.grupo(), brazo = k.grupo(), poste = k.cilindro(metal, 0.5, 9), panel = k.grupo(k.bloque(k.mat("#16305c", 0.1, 0.3), 9, 0.5, 6.4), k.bloque(metal, 9.6, 0.3, 7, 0, -0.35), k.bloque(k.M.negro, 0.2, 1.4, 2.2, 0, 0.9, 0), k.bloque(k.M.negro, 2.2, 1.4, 0.2, 0, 0.9, 0)), sol = k.esfera(k.mat("#ffcf2e", 0, 0.5, { emissive: "#ffb300", emissiveIntensity: 1.2 }), 1.3, 0, 0, 0); brazo.add(panel); brazo.position.y = 9.6; poste.position.y = 4.8; base.add(poste, brazo); base.position.set(27.6, 1.4, 11.5); g.add(base, sol);
+      const pinta = (q) => { const { s } = q, n = q.c.normal(q), v = s.sol || [1, 0, 0.2]; panel.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(n[0], n[2], -n[1])); sol.visible = v[2] > 0; sol.position.set(27.6 + v[0] * 17, 11 + v[2] * 17, 11.5 - v[1] * 17); }; pinta(p); return { grupo: g, vivo(q) { pinta(q); return r.vivo(q); } };
+    },
+    acumulador(p, m) { return MODELOS.modulo(p, m, "#2f9e57"); },
   };
 
   /* ---------- Escena ---------- */
