@@ -8,7 +8,7 @@ const ProyectosElectronica7 = (() => {
     {
       n: 61, id: "ohmetro", t: "Óhmetro autorrango", placa: 400,
       o: "Mide desde 10 Ω hasta 1 MΩ, eligiendo solo la escala que mejor sirve.",
-      partes: [["u1", "uno", {}], ["l1", "lcd", { dir: 0x27, contraste: 0.5 }], ...[100, 1e3, 1e4, 1e5, 1e6].map((ohm, i) => [`r${i + 1}`, "resistencia", { ohm }]), ["m1", "muestra", { tipo: "r", v: 4700, lista: [["10 Ω", 10], ["220 Ω", 220], ["4,7 kΩ", 4700], ["47 kΩ", 47e3], ["330 kΩ", 330e3], ["1 MΩ", 1e6], ["Abiertas", 1e8], ["En corto", 0.05]] }]],
+      partes: [["u1", "uno", {}], ["l1", "lcd", { dir: 0x27, contraste: 0.5 }], ...[100, 1e3, 1e4, 1e5, 1e6].map((ohm, i) => [`r${i + 1}`, "resistencia", { ohm }]), ["m1", "muestra", { tipo: "r", v: 4700, lista: [["10 Ω", 10], ["220 Ω", 220], ["1 kΩ", 1000], ["4,7 kΩ", 4700], ["47 kΩ", 47e3], ["330 kΩ", 330e3], ["1 MΩ", 1e6], ["Abiertas", 1e8], ["En corto", 0.05]] }]],
       montaje: { r1: "h4 A+3", r2: "h9 A+7", r3: "h15 A+12", r4: "h21 A+17", r5: "h27 A+22", m1: "c10 c16" }, ritmos: [1],
       cables: [["u1.5V", "l1.VCC", "rojo"], ["u1.GND", "B-1", "negro"], ["l1.GND", "B-2", "negro"], ["l1.SDA", "u1.A4", "verde"], ["l1.SCL", "u1.A5", "amarillo"], ["u1.2", "j4", "azul"], ["u1.3", "j9", "azul"], ["u1.4", "j15", "azul"], ["u1.5", "j21", "azul"], ["u1.6", "j27", "azul"], ["u1.A0", "A+1", "naranjo"], ["A+8", "a10", "naranjo"], ["a16", "B-13", "negro"]],
       sketch: `// Óhmetro que elige su rango
@@ -80,12 +80,13 @@ void loop() {
 `,
       acciones: [{ t: "Resistencia sorpresa", dice: "Léela primero por sus colores. Después mira la pantalla.", hace: (b) => { const p = b.parte("m1"), k = Math.floor(((b.t * 7919) % 1) * 60); p.c.sorpresa(p, b, E12[k % 12] * 10 ** Math.floor(k / 12)); } }],
       dato(b) { const p = b.parte("m1"), m = micro(b), rx = m.ver("rx"); return !rx ? "" : p.s.oculto ? `La pantalla marca ${pantalla(b)[0].trim()}. ¿Es lo que leíste en los colores?` : `Hay ${p.c.dice(p)}${m.ver("estado") ? "" : `. Error de la medida: ${coma((rx / p.o.v - 1) * 100, 1)} %`}`; },
-      mide(b) { const m = micro(b), p = b.parte("m1"), { v } = p.o, q = estable(b, "m61", v), f = pantalla(b)[0]; if (!corre(b) || q < 0.42) return; const e = m.ver("estado"), rx = m.ver("rx"); if (v > 5e7) { if (e === 1 && /abiertas/.test(f)) vio(b, "abierto"); } else if (v < 0.5) { if (e === 2 && /corto/.test(f)) vio(b, "corto"); } else if (!e && cerca(rx, v, 0.03) && /ohm/.test(f)) vio(b, `d${Math.floor(Math.log10(v) + 1e-9)}`); },
+      mide(b) { const m = micro(b), p = b.parte("m1"), { v } = p.o, q = estable(b, "m61", v), f = pantalla(b)[0]; if (!corre(b) || q < 0.42) return; const e = m.ver("estado"), rx = m.ver("rx"); if (v > 5e7) { if (e === 1 && /abiertas/.test(f)) vio(b, "abierto"); } else if (v < 0.5) { if (e === 2 && /corto/.test(f)) vio(b, "corto"); } else if (!e && cerca(rx, v, 0.03) && /ohm/.test(f)) { vio(b, `d${Math.floor(Math.log10(v) + 1e-9)}`); if (entre(m.ver("cuenta"), 280, 740)) vio(b, `r${m.ver("rango")}`); } },
       revision: [
         { t: "De 10 Ω a 1 MΩ, el error es menor que 3 %", ve: (b) => visto(b, "d1", "d2", "d3", "d4", "d5", "d6"), d: (b) => { const n = [1, 2, 3, 4, 5, 6].filter((k) => visto(b, `d${k}`)).length; return n ? `${n} de 6 décadas` : ""; } },
+        { t: "Usa las cinco escalas, cada una con la lectura cerca de la mitad", ve: (b) => visto(b, "r0", "r1", "r2", "r3", "r4"), d: (b) => (micro(b).ver("cuenta") ? `lectura ${coma(micro(b).ver("cuenta"))}` : "") },
         { t: "Con las puntas abiertas o en corto, lo dice", ve: (b) => visto(b, "abierto", "corto") },
       ],
-      guion(b) { [10, 220, 4700, 47e3, 330e3, 1e6, 1e8, 0.05].forEach((v) => { b.girar("m1", "v", v); b.avanzar(560); }); },
+      guion(b) { [10, 220, 1000, 4700, 47e3, 330e3, 1e6, 1e8, 0.05].forEach((v) => { b.girar("m1", "v", v); b.avanzar(560); }); },
       curva: { titulo: "Cuánto pesa una sola cuenta de error", x: { t: "Lectura del conversor", min: 0, max: 1023 }, y: { t: "Error, %", min: 0, max: 4 }, series: () => [{ t: "Error por cada cuenta", pts: Array.from({ length: 200 }, (_, i) => { const n = 26 + (i * 971) / 199; return [n, Math.min(4, (102300) / (n * (1023 - n)))]; }) }], punto: (b) => { const n = micro(b).ver("cuenta"); return n > 26 && n < 997 ? [n, 102300 / (n * (1023 - n))] : null; }, pie: "En la mitad, una cuenta cambia el resultado 0,4 %. En los extremos, mucho más" },
       ideas: [
         "Dos resistencias en serie se reparten la tensión en proporción. Conociendo una y midiendo el punto medio, se conoce la otra.",
@@ -96,7 +97,7 @@ void loop() {
       ],
       prueba: [
         { t: "Olvida los 25 Ω del pin y mide 10 Ω. El error salta a 20 %.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("PIN_OHMS = 25", "PIN_OHMS = 0")); b.avanzar(20); b.girar("m1", "v", 10); } },
-        { t: "Usa siempre la referencia de 10 kΩ, y mide 330 kΩ y 10 Ω.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("if (fabs(n - 512) < mejor) {", "if (k == 2) {")); b.avanzar(20); b.girar("m1", "v", 330e3); } },
+        { t: "Usa siempre la referencia de 100 Ω, y mide 330 kΩ. La lectura queda pegada al tope y el valor baila.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("if (fabs(n - 512) < mejor) {", "if (k == 0) {")); b.avanzar(20); b.girar("m1", "v", 330e3); } },
       ],
     },
     {

@@ -318,7 +318,7 @@ const PROPIAS = {
   },
   61(p) {
     const m = (b) => b.parte("u1").micro, pon = (b, v) => { b.girar("m1", "v", v); b.avanzar(560); return m(b).ver("rx") / v - 1; }; const b = armado(p); b.avanzar(200); [10, 12, 15, 18, 22, 27, 33, 39, 47, 56, 68, 82].forEach((e) => [1, 10, 100, 1e3, 1e4].forEach((k) => { const x = pon(b, e * k); assert(Math.abs(x) < 0.03, `${e * k} Ω: ${(x * 100).toFixed(2)} %`); })); assert(Math.abs(pon(b, 1e6)) < 0.03);
-    let q = experimento(p, 0, 700); assert(m(q).ver("rx") / 10 < 0.85, `sin compensar: ${m(q).ver("rx")}`); q = experimento(p, 1, 700); const l = []; for (let i = 0; i < 6; i++) { q.avanzar(170); l.push(m(q).ver("rx") / 330e3 - 1); } q.girar("m1", "v", 10); q.avanzar(700); assert(Math.max(...l.map(Math.abs), Math.abs(m(q).ver("rx") / 10 - 1)) > 0.05, "fuera de su rango mide mal");
+    let q = experimento(p, 0, 700); assert(m(q).ver("rx") / 10 < 0.85, `sin compensar: ${m(q).ver("rx")}`); q = experimento(p, 1, 700); const l = []; for (let i = 0; i < 6; i++) { q.avanzar(170); l.push(m(q).ver("rx") / 330e3 - 1); } assert(Math.max(...l.map(Math.abs)) > 0.05, `fuera de su rango mide mal: ${l}`);
   },
   62(p) {
     const m = (b) => b.parte("u1").micro, pon = (b, v, ms) => { b.girar("m1", "v", v); b.avanzar(ms); return m(b).ver("faradios") / (v * 1e12) - 1; }; const b = armado(p); b.avanzar(500); [[1e-9, 700], [2.2e-9, 700], [4.7e-9, 700], [22e-9, 700], [47e-9, 800], [90e-9, 900], [1.5e-7, 900], [4.7e-7, 700], [2.2e-6, 700], [10e-6, 1200], [100e-6, 3500], [220e-6, 5500], [1e-3, 8500]].forEach(([v, t]) => { const x = pon(b, v, t); assert(Math.abs(x) < 0.05, `${v} F: ${(x * 100).toFixed(2)} %`); });

@@ -84,7 +84,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 59. Mandala LED | Llevar geometría a luz. |
 | [x] | 60. Figuras de Lissajous | Ver un intervalo musical como curva. |
 | | **Bloque 7: Instrumentación y medición eléctrica** | |
-| [ ] | 61. Óhmetro autorrango | Medir bien en varias décadas. |
+| [x] | 61. Óhmetro autorrango | Medir bien en varias décadas. |
 | [x] | 62. Capacímetro | Medir un tiempo para conocer una capacidad. |
 | [ ] | 63. Voltímetro y amperímetro DC | Medir potencia y energía en continua. |
 | [ ] | 64. Trazador de curvas I-V | Sacar la curva de un semiconductor. |
@@ -2432,3 +2432,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 60 | Dos conversores por I2C a 400 kHz, osciloscopio XY con persistencia, ocho intervalos y batido visible | Nada |
 | 59 | 256 LEDs en polares con simetría de 3 a 12, límite de corriente y construcción con regla y compás calculada paso a paso | Nada |
 | 62 | De 1 nF a 1000 µF bajo 5 %, descarga comprobada, capacidad parásita restada y código de tres cifras | Nada |
+| 61 | Cinco referencias sin relés, error menor que 3 % de 10 Ω a 1 MΩ, puntas abiertas o en corto y resistencia sorpresa | Nada |
