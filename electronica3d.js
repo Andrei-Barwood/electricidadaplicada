@@ -179,6 +179,8 @@ const Electronica3D = (() => {
     dia(p, m) { return MODELOS.modulo(p, m, "#3d5a3a"); },
     influx(p, m) { return MODELOS.modulo(p, m, "#2b2f3b"); },
     medidor(p, m) { return MODELOS.modulo(p, m, "#dfe3ea"); },
+    variador(p, m) { return MODELOS.modulo(p, m, "#3a3f4c"); },
+    scada(p, m) { return MODELOS.modulo(p, m, "#23242b"); },
   };
 
   /* ---------- Escena ---------- */

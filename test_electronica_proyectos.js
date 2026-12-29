@@ -382,6 +382,10 @@ const PROPIAS = {
     // Vector conocido: pedir dos registros desde el 0 al equipo 1, función 4, termina en 71 CB
     const s = p.sketch; assert(/0xA001/.test(s)); b = armado(p); b.avanzar(1000); const g = m(b).programa; assert(g); b = experimento(p, 0, 4500); assert.strictEqual(m(b).ver("falla"), 1); b = experimento(p, 1, 4500); assert(!(Math.abs(m(b).ver("valor")[0] - 220) < 5), `orden cambiado: ${m(b).ver("valor")[0]}`);
   },
+  75(p) {
+    const s = (b) => ["t1", "t2", "t3"].map((id) => b.parte(id).s), v = (b) => b.parte("k2"); let b = armado(p); b.avanzar(12000); s(b).forEach((x, i) => { assert(x.bien > 12, `cliente ${i + 1}: ${x.bien} respuestas`); assert.strictEqual(x.malas, 0, `cliente ${i + 1}, errores`); }); entre(s(b)[2].valor, 895, 905, "velocidad"); p.acciones[0].hace(b); b.avanzar(3000); assert.strictEqual(v(b).s.escritas || 0, 0); entre(v(b).s.rpm, 890, 910, "sigue girando"); assert(b.wifi.trafico.some((x) => /0B$/.test(x.texto)) === false);
+    b.mover("k2", true); b.avanzar(5000); assert.strictEqual(s(b)[2].exc, 11); const n = s(b)[0].bien; b.avanzar(4000); assert(s(b)[0].bien - n > 2, "los demás siguen"); b = experimento(p, 0, 6000); p.acciones[0].hace(b); b.avanzar(4000); assert(v(b).s.rpm < 50, `sin defensa detiene el motor: ${v(b).s.rpm}`); b = experimento(p, 1, 9000); assert(s(b).every((x) => x.malas > 1), "sin transacción nadie reconoce lo suyo");
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

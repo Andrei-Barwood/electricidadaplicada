@@ -295,6 +295,106 @@ volumes:
   function conversa(b) {
     const m = micro(b), p = m.ver("pedido"), r = m.ver("r"), n = m.ver("llegaron"), v = m.ver("ultimoValor"); if (!p || !m.ver("vueltas")) return []; const l = [["Pregunta", hexa(p), `equipo ${p[0]}, función ${p[1]}, registro 0x${hexa([p[2], p[3]]).replace(" ", "")}, ${p[5]} registros, CRC`]]; if (!n) l.push(["Respuesta", "—", "nadie contestó en 0,3 s"]); else l.push(["Respuesta", hexa(Array.from(r).slice(0, n)), r[1] & 0x80 ? `equipo ${r[0]}, excepción ${r[2]}, CRC` : `equipo ${r[0]}, función ${r[1]}, ${r[2]} bytes = ${coma(v, 2)}, CRC`]); return l;
   }
+  // Un equipo ajeno se conecta al puerto 502 y manda escribir 0 en el registro de marcha del variador
+  function intruso(b) {
+    const w = b.micros[0].wifi, z = w && w.host; if (!z) return; const h = (b.h75 = b.h75 || b.wifi.equipo("Desconocido")), i = (b.i75 = { t: b.t, exc: null, antes: b.parte("k2").s.escritas || 0 }); b.wifi.conectar(h, z.ip, 502, (c) => { if (!c) return; c.lados[0].recibe = (d) => { i.exc = d[7] & 0x80 ? d[8] : 0; c.cierra(0); }; const d = Uint8Array.from([0x13, 0x37, 0, 0, 0, 6, 2, 6, 0, 1, 0, 0]); c.envia(0, d, hexa(d)); });
+  }
+  const GATEWAY = `// Gateway: Modbus TCP por la red, Modbus RTU por dos hilos
+#include <WiFi.h>
+
+const char* RED = "Laboratorio";
+const char* CLAVE_RED = "arduino123";
+const int RX = 16, TX = 17, HABLA = 4;
+const long BAUDIOS = 9600;
+const bool SOLO_LECTURA = true;             // ninguna escritura pasa al bus
+const int CLIENTES = 4;
+
+WiFiServer servidor(502);
+WiFiClient cliente[CLIENTES];
+int turno = 0, atendidos = 0, negados = 0, mudos = 0;
+
+uint16_t crc(const byte* d, int n) {
+  uint16_t c = 0xFFFF;
+  for (int i = 0; i < n; i++) {
+    c ^= d[i];
+    for (int k = 0; k < 8; k++) c = c & 1 ? (c >> 1) ^ 0xA001 : c >> 1;
+  }
+  return c;
+}
+
+// Lleva un pedido al bus y trae la respuesta, sin su CRC. Devuelve 0 si nadie contestó bien
+int porElBus(byte* d, int n, byte* r) {
+  uint16_t c = crc(d, n);
+  while (Serial2.available()) Serial2.read();
+  digitalWrite(HABLA, HIGH);
+  delay(1);
+  Serial2.write(d, n);
+  Serial2.write((byte)(c & 0xFF));
+  Serial2.write((byte)(c >> 8));
+  Serial2.flush();
+  digitalWrite(HABLA, LOW);
+  int k = 0;
+  unsigned long t = millis();
+  while (millis() - t < (k ? 6 : 200) && k < 60) {
+    if (Serial2.available()) { r[k++] = Serial2.read(); t = millis(); }
+    else delay(1);
+  }
+  if (k < 5 || r[0] != d[0] || crc(r, k - 2) != (r[k - 2] | (r[k - 1] << 8))) return 0;
+  return k - 2;
+}
+
+void atender(WiFiClient &c) {
+  byte t[64], r[64], sale[70];
+  if (c.available() < 8) return;
+  c.read(t, 7);                             // transacción 2, protocolo 2, largo 2, equipo 1
+  int n = ((t[4] << 8) | t[5]) - 1;
+  if (t[2] || t[3] || n < 1 || n > 56) { c.stop(); return; }          // no es Modbus
+  c.read(t + 7, n);
+  byte funcion = t[7];
+  bool escribe = funcion == 5 || funcion == 6 || funcion == 15 || funcion == 16;
+  int m;
+  if (SOLO_LECTURA && escribe) {
+    r[0] = t[6]; r[1] = funcion | 0x80; r[2] = 0x01;                  // función no permitida
+    m = 3;
+    negados++;
+  } else {
+    m = porElBus(t + 6, n + 1, r);          // desde el equipo en adelante es igual en los dos lados
+    if (m == 0) {
+      r[0] = t[6]; r[1] = funcion | 0x80; r[2] = 0x0B;                // el equipo no contestó
+      m = 3;
+      mudos++;
+    }
+  }
+  memcpy(sale, t, 4);                       // la misma transacción que mandó el cliente
+  sale[4] = m >> 8;
+  sale[5] = m & 0xFF;
+  memcpy(sale + 6, r, m);
+  c.write(sale, m + 6);
+  atendidos++;
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(HABLA, OUTPUT);
+  Serial2.begin(BAUDIOS, SERIAL_8N1, RX, TX);
+  WiFi.begin(RED, CLAVE_RED);
+  while (WiFi.status() != WL_CONNECTED) delay(200);
+  Serial.println(WiFi.localIP());
+  servidor.begin();
+}
+
+void loop() {
+  WiFiClient nuevo = servidor.accept();
+  if (nuevo) {
+    for (int i = 0; i < CLIENTES; i++) {
+      if (!cliente[i].connected()) { cliente[i] = nuevo; break; }
+    }
+  }
+  atender(cliente[turno]);                  // uno por vuelta: nadie se queda con el bus
+  turno = (turno + 1) % CLIENTES;
+  delay(1);
+}
+`;
   const LECTOR = `// Lector de un medidor de energía por Modbus RTU
 #include <Wire.h>
 #include <Adafruit_GFX.h>
@@ -535,6 +635,39 @@ void loop() {
       prueba: [
         { t: "Cruza A con B. No se quema nada, y nadie contesta.", hace(b) { return b.proyecto.acciones[0].hace(b); } },
         { t: "Junta las dos mitades del número en el orden contrario.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("r[3], r[4], r[5], r[6]", "r[5], r[6], r[3], r[4]")); } },
+      ],
+    },
+    {
+      n: 75, id: "gateway-modbus", t: "Gateway Modbus RTU a TCP", placa: 400, trafico: true, opcionales: ["r1", "r2"],
+      o: "Deja que tres computadores de la red lean un bus de dos hilos.",
+      partes: [["u1", "esp32", { monitor: 115200, rotulo: "Gateway" }], ["x1", "max485", { v3: true }], ["w1", "router", { ssid: "Laboratorio", clave: "arduino123" }], ["t1", "scada", { rotulo: "SCADA bodega", unidad: 1, f: 4, reg: 0, n: 2, u: "V", ms: 400 }], ["t2", "scada", { rotulo: "SCADA energía", unidad: 1, f: 4, reg: 12, n: 2, u: "W", ms: 400 }], ["t3", "scada", { rotulo: "SCADA motores", unidad: 2, f: 4, reg: 0, n: 1, u: "rpm", ms: 400 }], ["k1", "medidor", { dir: 1, baud: 9600, par: 0, que: "motor" }], ["k2", "variador", { dir: 2, baud: 9600, par: 0 }], ["r1", "resistencia", { ohm: 120 }], ["r2", "resistencia", { ohm: 120 }]],
+      montaje: { r1: "c4 c9", r2: "c20 c25" }, ritmos: [1],
+      cables: [["u1.3V3", "A+1", "rojo"], ["u1.GND", "A-1", "negro"], ["x1.VCC", "A+2", "rojo"], ["x1.GND", "A-2", "negro"], ["u1.17", "x1.DI", "verde"], ["u1.16", "x1.RO", "azul"], ["u1.4", "j2", "violeta"], ["i2", "x1.DE", "violeta"], ["h2", "x1.RE", "violeta"], ["x1.A", "a4", "amarillo"], ["x1.B", "a9", "blanco"], ["b4", "b20", "amarillo"], ["b9", "b25", "blanco"], ["e4", "k1.A", "amarillo"], ["e9", "k1.B", "blanco"], ["A-4", "k1.GND", "negro"], ["a20", "k2.A", "amarillo"], ["a25", "k2.B", "blanco"], ["A-20", "k2.GND", "negro"]],
+      sketch: GATEWAY,
+      acciones: [{ t: "Un desconocido manda detener el motor", dice: "Un equipo cualquiera de la red mandó escribir en el variador. Nadie le pidió una clave: Modbus no tiene.", hace: (b) => intruso(b) }],
+      tabla: { titulo: "Los tres clientes", columnas: ["Cliente", "Pregunta por", "Último valor", "Respuestas", "Errores"], filas: (b) => ["t1", "t2", "t3"].map((id) => { const { s, o } = b.parte(id); return [o.rotulo, `equipo ${o.unidad}, registro ${o.reg}`, s.error ? s.error : s.valor === undefined ? "—" : `${coma(s.valor, 1)} ${o.u}`, String(s.bien || 0), String(s.malas || 0)]; }) },
+      dato(b) { const m = micro(b); return m.wifi && m.wifi.host ? `Gateway en ${m.wifi.host.ip}, puerto 502. Atendió ${m.ver("atendidos")} pedidos y rechazó ${m.ver("negados")} escrituras` : "El gateway todavía no entra a la red"; },
+      mide(b) {
+        if (!corre(b)) return; const s = ["t1", "t2", "t3"].map((id) => b.parte(id).s), k = b.parte("k1"), v = b.parte("k2"), r = k.c.mide(k); if (b.ini75 !== b.micros[0].t0) { b.ini75 = b.micros[0].t0; b.cta75 = s.map((x) => [x.bien || 0, x.malas || 0]); } const c = b.cta75, listos = s.every((x, i) => x.bien - c[i][0] >= 5 && x.malas === c[i][1] && b.t - x.tv < 1.5);
+        if (listos && Math.abs(s[0].valor - r.V) < 3 && cerca(s[1].valor, r.P, 0.03) && Math.abs(s[2].valor - v.s.rpm) < 300 && !v.o.mudo) fija(b, "tres"); if (v.o.mudo && s[2].exc === 11 && s[0].bien - c[0][0] > 2) fija(b, "mudo"); if (b.i75 && b.t - b.i75.t > 0.5 && b.t - b.i75.t < 3 && b.i75.exc === 1 && (v.s.escritas || 0) === b.i75.antes) fija(b, "defensa");
+      },
+      revision: [
+        { t: "Los tres clientes reciben cada uno su respuesta", queda: true, ve: (b) => fijo(b, "tres"), d: (b) => { const n = ["t1", "t2", "t3"].reduce((a, id) => a + (b.parte(id).s.bien || 0), 0); return n ? `${n} respuestas` : ""; } },
+        { t: "Si el variador no contesta, responde la excepción 0x0B, y los demás siguen", queda: true, ve: (b) => fijo(b, "mudo") },
+        { t: "En solo lectura, la orden de un desconocido no llega al bus", queda: true, ve: (b) => fijo(b, "defensa") },
+      ],
+      guion(b) { b.avanzar(7000); b.mover("k2", true); b.avanzar(4500); b.mover("k2", false); b.avanzar(1500); this.acciones[0].hace(b); b.avanzar(1500); },
+      ideas: [
+        "El contenido es el mismo en los dos lados: equipo, función y datos. Por cable de dos hilos va con un CRC al final. Por la red va con una cabecera de 7 bytes adelante, porque TCP ya se encarga de que llegue sano.",
+        "La cabecera lleva un número de transacción. El gateway lo devuelve igual, y así cada cliente reconoce su respuesta.",
+        "En la red pueden preguntar varios a la vez, pero en el bus habla uno solo. El gateway los pone en fila y atiende uno por turno.",
+        "Si el equipo no contesta, el cliente no puede quedar esperando. La excepción 0x0B dice justo eso: el gateway está bien, y el equipo de atrás no respondió.",
+        "Modbus nació en 1979 para un cable adentro de una fábrica: no tiene clave ni cifrado. En una red, cualquiera que llegue al puerto 502 puede escribir en un variador.",
+        "Las defensas van afuera del protocolo: una red separada para los equipos, una lista de quién puede conectarse, y un gateway que solo deja leer. Nunca se publica el puerto 502 en internet.",
+      ],
+      prueba: [
+        { t: "Desactiva el modo solo lectura, y que el desconocido detenga el motor.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("SOLO_LECTURA = true", "SOLO_LECTURA = false")); } },
+        { t: "Contesta siempre con el número de transacción cero. Los clientes ya no reconocen lo suyo.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("memcpy(sale, t, 4);", "memset(sale, 0, 4);")); } },
       ],
     },
   ];
