@@ -158,6 +158,7 @@ const Electronica3D = (() => {
     pam8403(p, m) { return MODELOS.modulo(p, m, "#1f7a48", [[3.8, 2.2, 6.5, 7.7]], 0.6); },
     mcp4725(p, m) { return MODELOS.modulo(p, m, "#5b2a86"); },
     osciloxy(p, m) { const r = MODELOS.cajita(p, m, "#c3c9d4", 5); return r; },
+    muestra(p, m) { const { k, q: [a, b] } = m, t = p.o.tipo || "r", hace = (r) => { const { v } = r.o; if (t === "c") return v < 1e-11 ? k.grupo() : v >= 9e-7 ? k.grupo(k.cilindro(k.mat("#26334f", 0, 0.4), 1.3, 3, 0, 1.6)) : MODELOS.ceramico({ o: { f: v } }, m).grupo; if (t === "l") return k.grupo((() => { const c = k.cilindro(k.mat("#c77f42", 0.4, 0.5), 0.8, 3.4, 0, 0.9); c.rotation.z = Math.PI / 2; return c; })()); return v > 5e7 ? k.grupo() : MODELOS.resistencia({ o: { ohm: Math.max(1, v) }, dano: null }, m).grupo; }, libre = t === "c" ? (r) => r.o.v < 9e-7 && r.o.v >= 1e-11 : t === "r" ? (r) => r.o.v <= 5e7 : () => false, arma = (r) => { const g = hace(r); return libre(r) ? g : k.dosPatas(a, b, g, { alto: 0.5, dePie: true }); }, g = k.grupo(arma(p)); let e = String(p.o.v); return { grupo: g, vivo(r) { const n = String(r.o.v); if (n === e) return false; e = n; g.clear(); g.add(arma(r)); return true; } }; },
   };
 
   /* ---------- Escena ---------- */

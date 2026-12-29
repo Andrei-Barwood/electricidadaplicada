@@ -85,7 +85,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 60. Figuras de Lissajous | Ver un intervalo musical como curva. |
 | | **Bloque 7: Instrumentación y medición eléctrica** | |
 | [ ] | 61. Óhmetro autorrango | Medir bien en varias décadas. |
-| [ ] | 62. Capacímetro | Medir un tiempo para conocer una capacidad. |
+| [x] | 62. Capacímetro | Medir un tiempo para conocer una capacidad. |
 | [ ] | 63. Voltímetro y amperímetro DC | Medir potencia y energía en continua. |
 | [ ] | 64. Trazador de curvas I-V | Sacar la curva de un semiconductor. |
 | [ ] | 65. Frecuencímetro | Usar la captura de un temporizador. |
@@ -2431,3 +2431,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 58 | Cuatro cuerdas en afinación justa con razones exactas, jawari, Pa/Ma/Ni, amplificador con su perilla y sonido tomado del circuito | La hora completa se probó saltando el reloj, no de corrido |
 | 60 | Dos conversores por I2C a 400 kHz, osciloscopio XY con persistencia, ocho intervalos y batido visible | Nada |
 | 59 | 256 LEDs en polares con simetría de 3 a 12, límite de corriente y construcción con regla y compás calculada paso a paso | Nada |
+| 62 | De 1 nF a 1000 µF bajo 5 %, descarga comprobada, capacidad parásita restada y código de tres cifras | Nada |
