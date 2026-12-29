@@ -427,6 +427,10 @@ const PROPIAS = {
     const f = k(b).c.fijo(k(b)), dec = S.declinacion(105); let a = 0, z = 0; for (let h = 6; h < 19; h += 1 / 60) { const v = S.sol(-33.45, dec, h); a += k(b).c.llega(k(b), v, v[2] > 0 ? v : [0, 0, 1]) / 6e4; z += k(b).c.llega(k(b), v, f.n) / 6e4; } entre(k(b).s.eSigue / a, 0.97, 1.01, "energía con seguidor"); entre(k(b).s.eFijo / z, 0.98, 1.02, "energía del fijo"); entre(m(b).ver("energia") / b.parte("b1").s.mWh, 0.97, 1.03, "energía medida"); assert(k(b).s.az < 5, "vuelve al este");
     let q = experimento(p, 0, 4 * 3600e3); let e = k(q).s.error; assert(e > 12, `con nubes las LDR se pierden: ${e}°`); q = experimento(p, 1, 6 * 3600e3); assert(k(q).s.error < 8, `Punta Arenas en junio: ${k(q).s.error}°`); assert(k(q).s.sol[2] < 0.25, "el sol va muy bajo");
   },
+  84(p) {
+    const s = (b) => b.parte("k1").s, m = (b) => b.parte("u1").micro, T = (b, id) => b.parte("k1").c.tecla(b.parte("k1"), b, id, true); let b = armado(p); b.avanzar(22e3); assert(s(b).libre && !s(b).caido, "de pie"); assert(Math.abs(s(b).x) < 0.08, `se corrió ${s(b).x} m`); entre(m(b).ver("x") - s(b).x, -0.01, 0.01, "posición medida"); T(b, "atras"); let mx = 0; for (let i = 0; i < 100; i++) { b.avanzar(25); mx = Math.max(mx, Math.abs(s(b).th) * 57.3); } entre(mx, 4.5, 9, "inclinación por el empujón"); assert(!s(b).caido && Math.abs(s(b).th) * 57.3 < 2, "se recupera");
+    b = experimento(p, 0, 9000); for (let i = 0; i < 8 && !s(b).caido; i++) b.avanzar(2000); assert(s(b).caido, "con 60 ms de retardo cae"); T(b, "para"); assert(!s(b).caido); b = experimento(p, 1, 20e3); assert(s(b).caido || Math.abs(s(b).x) > 0.15, `sin el lazo de afuera se va: ${s(b).x}`); b = experimento(p, 2, 20e3); assert(s(b).caido || b.e84.angAcc > 1.5, "solo con acelerómetro tiembla");
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

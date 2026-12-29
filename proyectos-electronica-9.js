@@ -275,6 +275,121 @@ void loop() {
 }
 `;
 
+  const EQUILIBRIO = `// Robot en dos ruedas: MPU6050, filtro complementario y dos lazos
+#include <Wire.h>
+
+const int MPU = 0x68, PWM = 9, AIN1 = 7, AIN2 = 8, CANAL_A = 2, CANAL_B = 3;
+const unsigned long CADA = 5000;            // us entre vueltas del lazo
+const float KP = 45, KD = 2;                // volts por radián, y por radián por segundo
+const float KX = 0.3, KV = 0.45;            // cuánto inclinarse por metro corrido, y por m/s
+const float BATERIA = 7.4, ZONA = 0.45;     // volts
+const float PASO = 2 * PI * 0.033 / (11 * 30);      // metros por pulso del encoder
+
+volatile long cuenta = 0;
+float angulo = 0, angAcc = 0, angGiro = 0, kalman = 0, giro = 0;      // grados
+float sesgo = 0, x = 0, v = 0;
+float kSesgo = 0, P00 = 1, P01 = 0, P10 = 0, P11 = 1;                 // memoria de Kalman
+unsigned long reloj = 0;
+
+void pulso() {
+  if (digitalRead(CANAL_B)) cuenta--;
+  else cuenta++;
+}
+
+int dos() { int a = Wire.read() << 8; return a | Wire.read(); }
+
+void leer(float &acc, float &g) {
+  Wire.beginTransmission(MPU);
+  Wire.write(0x3B);
+  Wire.endTransmission(false);
+  Wire.requestFrom(MPU, 14);
+  float ax = dos();
+  dos();
+  float az = dos();
+  dos();
+  dos();
+  g = dos() / 131.0;                        // grados por segundo
+  dos();
+  acc = atan2(-ax, az) * RAD_TO_DEG;        // de dónde viene la gravedad
+}
+
+float filtroKalman(float acc, float g, float dt) {
+  const float Q_ANG = 0.001, Q_SESGO = 0.003, R = 0.8;                // cuánto se duda de cada cosa
+  kalman += dt * (g - kSesgo);              // primero predice con el giróscopo
+  P00 += dt * (dt * P11 - P01 - P10 + Q_ANG);
+  P01 -= dt * P11;
+  P10 -= dt * P11;
+  P11 += Q_SESGO * dt;
+  float s = P00 + R, k0 = P00 / s, k1 = P10 / s, e = acc - kalman;
+  kalman += k0 * e;                         // y corrige con el acelerómetro
+  kSesgo += k1 * e;
+  float a = P00, b = P01;
+  P00 -= k0 * a;
+  P01 -= k0 * b;
+  P10 -= k1 * a;
+  P11 -= k1 * b;
+  return kalman;
+}
+
+void motores(float volts) {
+  if (volts > 0) volts += ZONA * min(1, volts / 0.2);                 // salta la zona muerta sin dar golpes
+  else volts -= ZONA * min(1, -volts / 0.2);
+  digitalWrite(AIN1, volts > 0);
+  digitalWrite(AIN2, volts < 0);
+  OCR1A = min(799, fabs(volts) / BATERIA * 799);
+}
+
+void setup() {
+  pinMode(PWM, OUTPUT);
+  pinMode(AIN1, OUTPUT);
+  pinMode(AIN2, OUTPUT);
+  attachInterrupt(digitalPinToInterrupt(CANAL_A), pulso, RISING);
+  TCCR1A = bit(COM1A1) | bit(WGM11);        // 20 kHz en el pin 9
+  TCCR1B = bit(WGM13) | bit(WGM12) | bit(CS10);
+  ICR1 = 799;
+  OCR1A = 0;
+  Wire.begin();
+  Wire.setClock(400000);
+  Wire.beginTransmission(MPU);
+  Wire.write(0x6B);                         // despierta: parte dormido
+  Wire.write(0);
+  Wire.endTransmission();
+  delay(50);
+  float acc, g, sumaA = 0, sumaG = 0;       // quieto, mide el sesgo del giróscopo
+  for (int i = 0; i < 200; i++) { leer(acc, g); sumaA += acc; sumaG += g; delay(4); }
+  sesgo = sumaG / 200;
+  angulo = angGiro = kalman = sumaA / 200;
+  kSesgo = sesgo;
+  reloj = micros();
+}
+
+void loop() {
+  while (micros() - reloj < CADA) {}
+  reloj += CADA;
+  const float dt = CADA / 1000000.0;
+  float g;
+  leer(angAcc, g);
+  giro = g - sesgo;
+  angGiro += giro * dt;                     // solo giróscopo: se va corriendo
+  angulo = 0.995 * (angulo + giro * dt) + 0.005 * angAcc;
+  filtroKalman(angAcc, g, dt);
+
+  static long antes = 0;
+  noInterrupts();
+  long c = cuenta;
+  interrupts();
+  float th = angulo * DEG_TO_RAD;
+  x = c * PASO + 0.033 * th;                // el encoder mide respecto del cuerpo, que también gira
+  v += 0.12 * ((c - antes) * PASO / dt - v);
+  antes = c;
+
+  float pide = constrain(-(KX * x + KV * v), -0.12, 0.12);            // lazo de afuera
+  float volts = KP * (th - pide) + KD * giro * DEG_TO_RAD;            // lazo de adentro
+  if (fabs(angulo) > 40) volts = 0;         // ya se cayó: no quema los motores
+  motores(constrain(volts, -7, 7));
+}
+`;
+
   return [
     {
       n: 81, id: "pid-temperatura", t: "Control PID de temperatura", placa: 400, largo: 0.5,
@@ -384,6 +499,42 @@ void loop() {
       prueba: [
         { t: "Quítale el cálculo, deja solo las LDR, y nubla el día. Se queda mirando donde estaba.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("brillo > CON_SOL", "true").replace("abs(a - az) > 6 || abs(e - el) > 6", "false")); b.girar("k1", "nubes", 1); } },
         { t: "Llévalo a Punta Arenas en junio y mira cuánto dura el día.", hace: (b) => { const p = b.parte("k1"); p.c.tecla(p, b, "Punta Arenas", true); b.girar("k1", "mes", 5); micro(b).cargar(b.sketch("u1").replace("LATITUD = -33.45", "LATITUD = -53.16").replace("DIA = 105", "DIA = 162")); } },
+      ],
+    },
+    {
+      n: 84, id: "autobalanceado", t: "Robot autobalanceado", placa: 400,
+      o: "Equilibra un robot en dos ruedas, y empújalo a ver si se cae.",
+      partes: [["u1", "uno", {}], ["k1", "robot", {}], ["h1", "puente", { modelo: "TB6612" }], ["f1", "acumulador", { volt: 7.4 }]],
+      montaje: {}, ritmos: [1, 0.1],
+      cables: [["u1.5V", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["f1.+", "h1.VM", "rojo"], ["f1.-", "B-2", "negro"], ["h1.VCC", "B+2", "rojo"], ["h1.STBY", "B+3", "rojo"], ["h1.GND", "B-3", "negro"], ["u1.9", "h1.PWMA", "verde"], ["u1.7", "h1.AIN1", "azul"], ["u1.8", "h1.AIN2", "violeta"], ["h1.AO1", "k1.M1", "naranjo"], ["h1.AO2", "k1.M2", "blanco"], ["k1.VCC", "B+5", "rojo"], ["k1.GND", "B-5", "negro"], ["k1.SCL", "u1.A5", "amarillo"], ["k1.SDA", "u1.A4", "verde"], ["k1.A", "u1.2", "amarillo"], ["k1.B", "u1.3", "blanco"]],
+      sketch: EQUILIBRIO,
+      onda: { titulo: "Ángulo: el real y el que calcula cada método", ventana: 3, rango: [-14, 14], u: "°", canales: [{ t: "Real", v: (b) => (b.parte("k1").s.th || 0) * 57.3 }, { t: "Solo acelerómetro", v: (b) => micro(b).ver("angAcc") || 0 }, { t: "Filtro complementario", v: (b) => micro(b).ver("angulo") || 0 }] },
+      tabla: { titulo: "Cuánto se equivoca cada método", columnas: ["Método", "Marca", "Error habitual"], filas: (b) => { const m = micro(b), e = b.e84 || {}; return [["Solo acelerómetro", "angAcc"], ["Solo giróscopo", "angGiro"], ["Complementario", "angulo"], ["Kalman", "kalman"]].map(([t, k]) => [t, `${coma(m.ver(k) || 0, 1)}°`, e[k] === undefined ? "—" : `${coma(Math.sqrt(e[k]), 2)}°`]); } },
+      dato(b) { const { s } = b.parte("k1"); return s.caido ? "Se cayó. Toca «Pararlo de nuevo»" : !s.libre ? "Lo tienes tomado mientras el sensor se calibra" : `Lleva ${coma(b.t - (b.pie84 ?? b.t))} s de pie. Inclinado ${coma(s.th * 57.3, 1)}°, a ${coma(s.x * 100, 1)} cm de donde partió`; },
+      mide(b, dt) {
+        const { s } = b.parte("k1"), m = micro(b); if (!corre(b) || !s.libre || s.caido) { b.pie84 = b.t; b.e84 = undefined; b.g84 = null; return; } const real = s.th * 57.3, e = (b.e84 = b.e84 || {}); ["angAcc", "angGiro", "angulo", "kalman"].forEach((k) => { const d = ((m.ver(k) ?? 0) - real) ** 2; e[k] = (e[k] ?? d) + (d - (e[k] ?? d)) * Math.min(1, (dt || 0) / 4); }); const pie = b.t - b.pie84; if (pie > 60) { fija(b, "minuto"); if (Math.abs(s.x) < 0.12) fija(b, "lugar"); } if (pie > 20 && e.angulo < 1 && e.angAcc > 4 * e.angulo && e.kalman < 1 && e.angGiro > 4 * e.angulo) fija(b, "filtro");
+        if (s.tGolpe && b.t - s.tGolpe < 0.3 && b.g84 === null) b.g84 = { t: s.tGolpe, max: 0, mal: b.t }; const g = b.g84; if (g) { g.max = Math.max(g.max, Math.abs(real)); if (Math.abs(real) > 1.8) g.mal = b.t; if (b.t - g.t > 2.5) { b.g84 = null; s.tGolpe = null; if (g.max >= 4.5 && g.mal - g.t < 2) fija(b, "empujon"); b.max84 = g.max; } }
+      },
+      revision: [
+        { t: "Se mantiene de pie un minuto", queda: true, ve: (b) => fijo(b, "minuto"), d: (b) => (b.pie84 !== undefined ? `${coma(b.t - b.pie84)} s` : "") },
+        { t: "Se recupera de un empujón que lo inclina unos 5°", queda: true, ve: (b) => fijo(b, "empujon"), d: (b) => (b.max84 ? `llegó a ${coma(b.max84, 1)}°` : "") },
+        { t: "Después de un minuto sigue en su lugar", queda: true, ve: (b) => fijo(b, "lugar"), d: (b) => `${coma((b.parte("k1").s.x || 0) * 100, 1)} cm` },
+        { t: "El ángulo filtrado se equivoca menos que cada sensor por separado", queda: true, ve: (b) => fijo(b, "filtro") },
+      ],
+      guion(b) { const k = b.parte("k1"); b.avanzar(26e3); k.c.tecla(k, b, "empuja", true); b.avanzar(37e3); },
+      ideas: [
+        "Es un palo de escoba en la palma de la mano. Si se va hacia adelante, las ruedas corren hacia adelante para volver a quedar debajo. Solo, siempre se cae: el equilibrio lo hace el programa, 200 veces por segundo.",
+        "El acelerómetro sabe dónde está el suelo, pero tiembla con cada movimiento. El giróscopo es suave, pero suma un error chico que crece sin parar.",
+        "El filtro complementario le cree al giróscopo en lo rápido y al acelerómetro en lo lento. Kalman hace lo mismo, y además calcula cuánto creerle a cada uno y estima el sesgo.",
+        "Hay dos lazos. El de adentro mantiene un ángulo. El de afuera elige ese ángulo: si el robot se corrió, pide inclinarse un poco hacia el lado contrario para volver.",
+        "Los motores no se mueven con poca tensión. El programa le suma medio volt a cada orden para saltarse esa zona muerta.",
+        "El tiempo es crítico. Con un lazo cada 40 ms ya se tambalea. Cada 60, cuando llega la corrección el robot está en otra parte, y cae.",
+        "Los dos motores van juntos al mismo canal: este robot avanza y retrocede. Para girar, cada uno necesita el suyo.",
+      ],
+      prueba: [
+        { t: "Haz el lazo cada 60 ms en vez de cada 5.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("CADA = 5000", "CADA = 60000")); } },
+        { t: "Quita el lazo de afuera: se equilibra, pero se va.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("KX = 0.3, KV = 0.45", "KX = 0, KV = 0")); } },
+        { t: "Usa solo el acelerómetro.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("float th = angulo * DEG_TO_RAD;", "float th = angAcc * DEG_TO_RAD;")); } },
       ],
     },
   ];
