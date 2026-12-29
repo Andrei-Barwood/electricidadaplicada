@@ -2458,3 +2458,19 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 85 | Rama promediada en el motor y conmutación detallada para el osciloscopio, tiempo muerto, arranque suave, salto de carga y excitador sin recarga | Nada |
 | 86 | Perturbar y observar con recorrido, nube rápida, sombra con la zona que un buck alcanza, tres etapas de carga, noche sin descarga y día completo contra PWM | Con una batería de 12 V la cima falsa queda fuera del alcance del buck: se explica en vez de inventarla |
 | 87 | Puente completo que conmuta flanco por flanco con tiempo muerto, unipolar y bipolar, filtro LC, espectro y distorsión total medidos en cada ciclo, y puente quemado sin tiempo muerto | Nada |
+
+## Para retomar
+
+Van 87 de 90 proyectos. Faltan el 88 (control vectorial), el 89 (PLC casero) y el 90 (analizador trifásico). Del 88 no hay código todavía, solo estas decisiones:
+
+- `analogWrite()` en el Uno tiene que cambiar de frecuencia con el divisor en `TCCR1B` y `TCCR2B`. Hoy el simulador lo ignora.
+- El DRV8313 se arma con tres ramas promediadas (`C.K`), como el buck del proyecto 85.
+- El motor trae el imán y el AS5600 en una sola pieza, pegado en un ángulo cualquiera: el programa busca el desfase. Se arrastra con el dedo y se puede sujetar el eje.
+- Un solo gráfico muestra las tres corrientes y las dos del marco dq.
+
+Al terminar el 90, falta la revisión del bloque 9:
+
+- Repetir las pruebas de los proyectos 1 al 82: los proyectos 86 y 87 cambiaron `banco-electronica.js` y `placa-arduino.js`.
+- Correr `test_electronica_arduino.js`, y las pruebas de página del 84 al 90 más `mano2d`, `mano3d`, `objetos` y `navegador`.
+- Mirar las láminas en 2D y 3D del 87 al 90.
+- Repetir las pruebas antiguas del sitio y armarlo en una copia.
