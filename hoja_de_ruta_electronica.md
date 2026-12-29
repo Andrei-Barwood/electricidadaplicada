@@ -89,7 +89,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 63. Voltímetro y amperímetro DC | Medir potencia y energía en continua. |
 | [x] | 64. Trazador de curvas I-V | Sacar la curva de un semiconductor. |
 | [x] | 65. Frecuencímetro | Usar la captura de un temporizador. |
-| [ ] | 66. Inductómetro por resonancia | Medir una bobina con un circuito LC. |
+| [x] | 66. Inductómetro por resonancia | Medir una bobina con un circuito LC. |
 | [ ] | 67. Corriente AC en valor eficaz verdadero | Medir alterna sin abrir el circuito. |
 | [ ] | 68. Potencia y factor de potencia | Medir potencia activa, reactiva y aparente. |
 | [ ] | 69. Osciloscopio básico | Muestrear, disparar y dibujar. |
@@ -2436,3 +2436,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 63 | INA219 en serie, cinco cargas con su comportamiento propio, energía de una hora dentro del 1 % y cortocircuito del shunt | Nada |
 | 64 | Seis semiconductores, factor de idealidad por mínimos cuadrados bajo 5 %, familia de curvas del 2N2222 y −2 mV/°C | Nada |
 | 65 | Captura del temporizador 1 y contador externo, 0,5 Hz a 100 kHz bajo 0,1 %, desbordes en su instante y reloj calibrado | Nada |
+| 66 | LC con regla del trapecio, 80 µH a 15 mH bajo 5 %, núcleo móvil y condensador electrolítico como error | Nada |
