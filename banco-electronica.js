@@ -104,7 +104,7 @@ const BancoElectronica = (() => {
     hasta(fin) {
       if (!this.micros.length) { this.fisica(fin); return; } if (this.sucio) this.fisica(this.t);
       const { largo } = this.proyecto; // en proyectos de horas o días, cuando todo espera se avanza a trancos
-      while (fin - this.t > 1e-9) { if (largo && !this.pendiente && (!this.C.reactivos.length || this.C.quieto)) { const h = Math.min(fin, this.t + largo, this.proximo, ...this.micros.map((m) => (m.vigila.size || m.cola.length || m.periodicas.length ? 0 : m.it ? m.R.t / 1e6 : Infinity))); if (h > this.t + 2e-3) { this.micros.forEach((m) => { if (!m.it) m.correr(h); }); this.fisica(h); continue; } }
+      while (fin - this.t > 1e-9) { if (this.sucio) this.fisica(this.t); /* algo cambió al medir: se arma antes de que el programa siga */ if (largo && !this.pendiente && (!this.C.reactivos.length || this.C.quieto)) { const h = Math.min(fin, this.t + largo, this.proximo, ...this.micros.map((m) => (m.vigila.size || m.cola.length || m.periodicas.length ? 0 : m.it ? m.R.t / 1e6 : Infinity))); if (h > this.t + 2e-3) { this.micros.forEach((m) => { if (!m.it) m.correr(h); }); this.fisica(h); continue; } }
         const h = Math.min(fin, this.t + (this.micros.some((m) => m.vigila.size) || this.micros.length > 1 ? 2e-4 : 2e-3), ...this.micros.map((m) => m.corte)); this.micros.forEach((m) => m.correr(h)); this.fisica(h); }
     }
     // Eventos con hora: flancos de PWM, rebotes de un pulsador, respuestas de un sensor

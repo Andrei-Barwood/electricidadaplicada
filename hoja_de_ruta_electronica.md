@@ -111,7 +111,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 83. Seguidor solar de dos ejes | Orientar un panel y medir la ganancia. |
 | [x] | 84. Robot autobalanceado | Unir sensores y estabilizar un sistema inestable. |
 | [x] | 85. Convertidor buck en lazo cerrado | Regular una tensión con alta frecuencia. |
-| [ ] | 86. Cargador solar MPPT | Sacar la mayor potencia de un panel. |
+| [x] | 86. Cargador solar MPPT | Sacar la mayor potencia de un panel. |
 | [ ] | 87. Inversor SPWM | Formar una senoide con interruptores. |
 | [ ] | 88. Control vectorial de un motor brushless | Controlar torque con precisión. |
 | [ ] | 89. PLC casero | Construir un controlador industrial. |
@@ -2260,7 +2260,7 @@ Partes: Arduino Uno, etapa buck del proyecto 85, panel de 20 W, batería de 12 V
 2. Tamaño del paso: uno grande es rápido y oscila; uno chico es preciso y lento.
 3. Etapas de carga: máxima, absorción y flotación, con las tensiones del fabricante de la batería.
 4. Compara la energía del día con un controlador PWM.
-5. Nubes rápidas y sombra parcial, donde se puede quedar en un máximo falso.
+5. Nubes rápidas y sombra parcial, donde aparece una segunda cima. Un buck solo alcanza las que quedan sobre la tensión de la batería.
 6. Protecciones: polaridad, sobretensión, sobrecorriente y corriente inversa de noche.
 
 Queda terminado cuando: el rendimiento del seguimiento supera 97 % con sol estable, y cada etapa cambia donde corresponde.
@@ -2456,3 +2456,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 83 | Sol real por latitud, mes y hora con calculo-solar.js, LDR con cruz, cálculo con nubes, protección por viento y ganancia neta contra un panel fijo | Nada |
 | 84 | Péndulo invertido con motores y roce, MPU6050 con vibración y deriva, complementario contra Kalman, lazo de ángulo y de velocidad, empujones y caída por retardo | Los dos motores comparten canal: no gira |
 | 85 | Rama promediada en el motor y conmutación detallada para el osciloscopio, tiempo muerto, arranque suave, salto de carga y excitador sin recarga | Nada |
+| 86 | Perturbar y observar con recorrido, nube rápida, sombra con la zona que un buck alcanza, tres etapas de carga, noche sin descarga y día completo contra PWM | Con una batería de 12 V la cima falsa queda fuera del alcance del buck: se explica en vez de inventarla |

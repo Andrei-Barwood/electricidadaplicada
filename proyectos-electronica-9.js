@@ -444,6 +444,161 @@ void loop() {
 }
 `;
 
+  const potencia86 = (b) => { const { m } = b.parte("g1"); return m ? m.v * m.i : 0; };
+  // Lo más que un buck puede sacar: el panel tiene que quedar sobre la tensión de la batería
+  const piso86 = (b) => { const { m } = b.parte("b1"); return ((m ? m.v : 12.5) + 0.3) / 0.918; };
+  function alcance86(b) { const p = b.parte("g1"); if (!p.C) return 0; const v0 = piso86(b); return p.c.exacto(p).l.reduce((a, [v, i]) => (v >= v0 ? Math.max(a, v * i) : a), 0); }
+  // El día completo, con la curva exacta del panel cada media hora. El controlador PWM deja al panel a la tensión de la batería
+  function dia86(b, aire = 15) { const p = b.parte("g1"), { c } = p; let mppt = 0, pwm = 0; for (let h = 7; h <= 18; h += 0.5) { const luz = Math.max(0, Math.sin(((h - 6.5) / 12) * Math.PI)), q = { C: p.C, s: {}, o: { watts: 20, sol: Math.round(950 * luz), temp: aire + 30 * luz, sombra: 0 } }; if (q.o.sol < 20) continue; const e = c.exacto(q), k = e.l.findIndex(([v]) => v >= 13.4); mppt += 0.5 * e.pmp * 0.97 * 0.95; pwm += 0.5 * 13 * (k > 0 ? e.l[k][1] : 0); } return { mppt, pwm }; }
+  const MPPT = `// Cargador solar: busca la máxima potencia y carga en tres etapas
+#include <Wire.h>
+#include <Adafruit_INA219.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+
+const int PWM = 9, HABILITA = 8;
+const float ABSORCION = 14.4, FLOTACION = 13.6;     // los da el fabricante de la batería
+const float COLA = 0.25;                    // amperes: con menos que esto, ya está llena
+const float I_MAX = 2.5;                    // amperes hacia la batería
+const int PASO = 1;                         // cuentas de 256
+const int MINIMO = 160, MAXIMO = 243;       // ciclo: nunca 100 %
+const unsigned long BARRE_CADA = 30000;     // ms entre recorridos completos
+
+Adafruit_INA219 panel(0x40), bateria(0x41);
+Adafruit_SSD1306 pantalla(128, 64, &Wire, -1);
+int ciclo = 180, sentido = -1;
+int etapa = 3;                              // 0 máxima potencia, 1 absorción, 2 flotación, 3 noche
+float vPan = 0, iPan = 0, pPan = 0, antes = 0, vBat = 0, iBat = 0, vAntes = 99;
+unsigned long barrido = 0, dibujo = 0, llena = 0;
+
+void poner(int c) {
+  ciclo = constrain(c, MINIMO, MAXIMO);
+  OCR1A = ciclo;
+}
+
+void caminar(int hasta) {                   // sin saltos: de golpe, la batería empuja corriente hacia el panel
+  while (ciclo != hasta) {
+    poner(ciclo + constrain(hasta - ciclo, -2, 2));
+    delay(1);
+  }
+}
+
+void medir() {
+  vPan = panel.getBusVoltage_V();
+  iPan = panel.getCurrent_mA() / 1000;
+  vBat = bateria.getBusVoltage_V();
+  iBat = bateria.getCurrent_mA() / 1000;
+  pPan = vPan * iPan;
+}
+
+void soltar() {                             // desconecta la etapa
+  digitalWrite(HABILITA, LOW);
+}
+
+void barrer() {                             // recorre todo y se queda en la cima más alta
+  float mejor = 0;
+  int donde = ciclo;
+  caminar(MINIMO);                          // desde abajo: la batería sube de a poco
+  for (int c = MINIMO; c <= MAXIMO; c += 3) {
+    caminar(c);
+    delay(8);
+    medir();
+    if (vBat > ABSORCION) break;
+    if (pPan > mejor) { mejor = pPan; donde = c; }
+  }
+  caminar(donde);
+  delay(12);
+  medir();
+  antes = pPan;
+  barrido = millis();
+}
+
+void seguir() {                             // perturbar y observar
+  if (pPan < antes) sentido = -sentido;
+  antes = pPan;
+  poner(ciclo + sentido * PASO);
+  if (iBat > I_MAX) poner(ciclo - 2);
+}
+
+void sostener(float meta) {                 // tensión constante: el ciclo sube o baja de a uno
+  float e = meta - vBat;
+  if (e > 0.02) poner(ciclo + 1);
+  if (e < -0.02) poner(ciclo - (e < -0.2 ? 3 : 1));
+}
+
+void mostrar() {
+  const char* NOMBRE[] = {"Maxima", "Absorcion", "Flotacion", "Noche"};
+  pantalla.clearDisplay();
+  pantalla.setCursor(0, 0);
+  pantalla.print(NOMBRE[etapa]);
+  pantalla.setCursor(0, 16);
+  pantalla.print("Panel  ");
+  pantalla.print(vPan, 1);
+  pantalla.print(" V ");
+  pantalla.print(pPan, 1);
+  pantalla.print(" W");
+  pantalla.setCursor(0, 30);
+  pantalla.print("Bater. ");
+  pantalla.print(vBat, 1);
+  pantalla.print(" V ");
+  pantalla.print(iBat, 2);
+  pantalla.print(" A");
+  pantalla.drawRect(0, 48, 128, 10, SSD1306_WHITE);
+  pantalla.fillRect(2, 50, constrain(pPan / 20 * 124, 0, 124), 6, SSD1306_WHITE);
+  pantalla.display();
+}
+
+void setup() {
+  pinMode(PWM, OUTPUT);
+  pinMode(HABILITA, OUTPUT);
+  soltar();
+  panel.begin();
+  bateria.begin();
+  pantalla.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+  pantalla.setTextColor(SSD1306_WHITE);
+  TCCR1A = bit(COM1A1) | bit(WGM11);        // 62,5 kHz en el pin 9
+  TCCR1B = bit(WGM13) | bit(WGM12) | bit(CS10);
+  ICR1 = 255;
+  poner(MINIMO);
+}
+
+void loop() {
+  medir();
+  // Suelto, el panel sube a su tensión abierta. Andando manda la corriente: de noche, los MOSFET sostienen esa tensión desde la batería
+  // Y recién suelto, el condensador sigue cargado: si la tensión viene cayendo, no es el sol
+  bool haySol = etapa == 3 ? vPan > vBat + 3 && vPan > vAntes - 0.05 : iPan > 0.01;
+  vAntes = vPan;
+  if (!haySol) {
+    if (etapa != 3) { soltar(); etapa = 3; vAntes = 99; }
+    if (millis() - dibujo > 1000) { mostrar(); dibujo = millis(); }
+    delay(100);
+    return;
+  }
+  if (etapa == 3) {                         // amaneció
+    etapa = 0;
+    poner(MINIMO);
+    digitalWrite(HABILITA, HIGH);
+    barrer();
+  }
+  if (vBat > 15) soltar();                  // protección: algo anda mal
+  if (etapa == 0 && vBat >= ABSORCION) etapa = 1;
+  if (etapa == 1) {
+    if (iBat > COLA || vBat < ABSORCION - 0.3) llena = millis();
+    if (millis() - llena > 1500) etapa = 2;                           // la corriente bajó sola
+  }
+  if (etapa == 2 && vBat < 12.8) etapa = 0;
+
+  if (etapa == 0) {
+    if (millis() - barrido > BARRE_CADA) barrer();
+    else seguir();
+  } else {
+    sostener(etapa == 1 ? ABSORCION : FLOTACION);
+  }
+  if (millis() - dibujo > 500) { mostrar(); dibujo = millis(); }
+  delay(12);
+}
+`;
+
   return [
     {
       n: 81, id: "pid-temperatura", t: "Control PID de temperatura", placa: 400, largo: 0.5,
@@ -627,6 +782,44 @@ void loop() {
         { t: "Deja el ciclo fijo, sin lazo, y salta la carga.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("OCR1A = u * 256;", "OCR1A = 0.455 * 256;")); } },
         { t: "Quita el arranque suave.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("meta = min(META, meta + META * 0.001 / SUAVE);", "meta = META;")); } },
         { t: "Pide 100 % de ciclo. El MOSFET de arriba se queda sin alimentación.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("OCR1A = u * 256;", "OCR1A = 255;")); } },
+      ],
+    },
+    {
+      n: 86, id: "mppt", t: "Cargador solar MPPT", placa: 400,
+      o: "Sácale a un panel toda la potencia que tiene, y carga una batería sin dañarla.",
+      partes: [["u1", "uno", {}], ["g1", "panel", { watts: 20, sol: 900, temp: 35, sombra: 0, noche: true }], ["d1", "diodo", { modelo: "1N5819" }], ["i1", "ina219", { dir: 0x40 }], ["k1", "buck", {}], ["i2", "ina219", { dir: 0x41 }], ["b1", "bateria", { carga: 0.5, rapida: 120 }], ["w1", "oled", { dir: 0x3c }]],
+      montaje: { d1: "c3 c8", w1: "f22" }, ritmos: [1, 10, 0.1],
+      cables: [["u1.5V", "A+1", "rojo"], ["u1.GND", "A-1", "negro"], ["g1.+", "a3", "rojo"], ["a8", "i1.VIN+", "rojo"], ["i1.VIN-", "k1.VIN", "rojo"], ["k1.VOUT", "i2.VIN+", "rojo"], ["i2.VIN-", "b1.+", "rojo"], ["g1.-", "A-2", "negro"], ["k1.GND", "A-3", "negro"], ["b1.-", "A-4", "negro"], ["u1.9", "k1.IN", "verde"], ["u1.8", "k1.SD", "azul"], ["i1.VCC", "A+2", "rojo"], ["i1.GND", "A-5", "negro"], ["i1.SDA", "u1.A4", "verde"], ["i1.SCL", "u1.A5", "amarillo"], ["i2.VCC", "A+3", "rojo"], ["i2.GND", "A-6", "negro"], ["i2.SDA", "i25", "verde"], ["i2.SCL", "i24", "amarillo"], ["A-18", "j22", "negro"], ["A+18", "j23", "rojo"], ["u1.SCL", "j24", "amarillo"], ["u1.SDA", "j25", "verde"]],
+      sketch: MPPT,
+      acciones: [{ t: "Pasar una nube", dice: "Pasa una nube: en un segundo tapa dos tercios del sol, y luego se va.", hace: (b) => { b.nube86 = { t: b.t, sol: b.parte("g1").o.sol, saca: 0, da: 0 }; } }, { t: "Comparar un día completo", dice: "Se sumó el día entero, cada media hora, con los dos tipos de controlador.", hace: (b) => { b.dia86 = dia86(b); b.frio86 = dia86(b, -5); } }],
+      onda: { titulo: "Potencia que entrega el panel", ventana: 6, rango: [0, 24], u: "W", canales: [{ t: "La que se saca", v: (b) => potencia86(b) }, { t: "La mayor que se alcanza", v: (b) => alcance86(b) }] },
+      curvas: [{ titulo: "Dónde está trabajando", x: { t: "Tensión del panel, V", min: 0, max: 24 }, y: { t: "Potencia, W", min: 0, max: 22 }, clave: (b) => { const { o } = b.parte("g1"); return `${o.sol}|${o.temp}|${o.sombra}`; }, series: (b) => { const p = b.parte("g1"); return p.C ? [{ t: "Curva del panel", pts: p.c.exacto(p).l.map(([v, i]) => [v, v * i]) }] : []; }, punto: (b) => { const { m } = b.parte("g1"); return m ? [m.v, m.v * m.i] : null; }, marcas: (b) => [{ x: piso86(b), t: "desde aquí llega el buck" }], pie: "El punto se mueve buscando la cima. Con sombra aparecen dos" }],
+      tabla: { titulo: "Un día despejado", columnas: ["Controlador", "Aire a 15 °C", "Aire a −5 °C"], vacia: "Toca «Comparar un día completo».", filas: (b) => (b.dia86 ? [["PWM: el panel queda a la tensión de la batería", `${coma(b.dia86.pwm)} Wh`, `${coma(b.frio86.pwm)} Wh`], ["MPPT: el panel trabaja en su cima", `${coma(b.dia86.mppt)} Wh`, `${coma(b.frio86.mppt)} Wh`], ["Diferencia", `${coma((b.dia86.mppt / b.dia86.pwm - 1) * 100)} % más`, `${coma((b.frio86.mppt / b.frio86.pwm - 1) * 100)} % más`]] : []) },
+      dato(b) { const m = micro(b), p = b.parte("g1"), q = b.parte("b1"); return !p.m || !q.m ? "" : `${["Buscando la máxima potencia", "Absorción, a 14,4 V", "Flotación, a 13,6 V", "De noche, desconectado"][m.ver("etapa") ?? 0]}. Entran ${coma(q.m.v * q.m.i, 1)} W a la batería, que va en ${Math.round(q.s.q * 100)} %. Seguimiento: ${b.ef86 ? `${coma(b.ef86 * 100, 1)} %` : "—"}${b.ef86n ? `. Durante la nube aprovechó ${coma(b.ef86n * 100, 1)} %` : ""}`; },
+      mide(b, dt) {
+        const m = micro(b), p = b.parte("g1"), q = b.parte("b1"); if (!corre(b) || !p.m || !q.m || !p.C || !b.parte("w1").s.on) return; const tope = alcance86(b), et = m.ver("etapa"), k = `${p.o.sol}|${p.o.temp}|${p.o.sombra}|${et}`; if (b.k86 !== k) { b.k86 = k; b.tk86 = b.t; b.ef86 = null; } const x = tope > 0.5 ? (p.m.v * p.m.i) / tope : 0; b.ef86 = b.ef86 === null || b.ef86 === undefined ? x : b.ef86 + (x - b.ef86) * Math.min(1, (dt || 0) / 0.8); const s = b.t - b.tk86;
+        if (et === 0 && s > 3 && b.ef86 > 0.97 && p.o.sol >= 200) fija(b, p.o.sombra >= 0.2 && p.c.exacto(p).cima >= 2 ? "sombra" : "sigue"); const z = b.nube86; if (z) { const t = b.t - z.t, luz = t < 1 ? 1 - 0.67 * t : t < 2 ? 0.33 : t < 3 ? 0.33 + 0.67 * (t - 2) : 1, sol = Math.round((z.sol * luz) / 10) * 10; z.saca += p.m.v * p.m.i * (dt || 0); z.da += tope * (dt || 0); if (p.o.sol !== sol) b.girar("g1", "sol", sol); if (t > 3.2) { b.nube86 = null; b.ef86n = z.saca / z.da; } } if (et === 1 && s > 0.6 && Math.abs(q.m.v - 14.4) < 0.15) fija(b, "absorcion"); if (et === 2 && s > 1.5 && Math.abs(q.m.v - 13.6) < 0.15) fija(b, "flota"); if (p.o.sol === 0 && s > 1 && Math.abs(q.m.i) < 2e-3 && et === 3) fija(b, "noche");
+      },
+      revision: [
+        { t: "Con sol estable aprovecha más de 97 % de lo que el panel puede dar", queda: true, ve: (b) => fijo(b, "sigue"), d: (b) => (b.ef86 ? `${coma(b.ef86 * 100, 1)} %` : "") },
+        { t: "Absorbe a 14,4 V y después flota a 13,6 V", queda: true, ve: (b) => fijo(b, "absorcion", "flota"), d: (b) => (b.parte("b1").m ? volts(b.parte("b1").m.v) : "") },
+        { t: "Con parte del panel en sombra, toma la cima más alta que alcanza", queda: true, ve: (b) => fijo(b, "sombra") },
+        { t: "De noche la batería no se descarga hacia el panel", queda: true, ve: (b) => fijo(b, "noche"), d: (b) => (b.parte("b1").m ? amps(b.parte("b1").m.i) : "") },
+      ],
+      guion(b) { b.avanzar(7500); b.girar("g1", "sombra", 0.6); b.avanzar(14000); b.girar("g1", "sombra", 0); b.girar("b1", "carga", 0.94); b.avanzar(26000); b.girar("g1", "sol", 0); b.avanzar(2500); },
+      ideas: [
+        "Si conectas un panel directo a la batería, trabaja a 13 V y no a los 18 de su cima. Entrega casi la misma corriente a menos tensión, y la diferencia se pierde. Con frío el panel sube su tensión, y se pierde más.",
+        "El buck hace de caja de cambios: deja al panel en su mejor tensión y le entrega a la batería menos volts con más amperes.",
+        "Perturbar y observar es buscar una cima con los ojos cerrados: da un paso, y si subió, sigue por ahí. Si bajó, se devuelve. Por eso siempre baila un poco alrededor.",
+        "Con paso grande llega antes y baila más. Con paso chico es al revés. De a 1 cuenta aprovecha casi todo; de a 24, un 94 %. Con nubes rápidas se puede confundir: cree que subió por su paso, y era el sol.",
+        "Con sombra parcial hay dos cimas. La de la izquierda queda cerca de 8 V, y un buck solo baja tensión: con una batería de 12 V nunca llega ahí, aunque sea la más alta. Con dos paneles en serie sí llegaría, y entonces hay que recorrer todo para no quedarse en la cima falsa.",
+        "Llena de golpe hasta 14,4 V. Ahí se queda y deja que la corriente baje sola. Después baja a 13,6 y la mantiene. Los valores exactos los da el fabricante, y cambian con la temperatura.",
+        "De noche el panel queda como una carga. El diodo Schottky le cierra el paso, y el programa suelta la etapa. De día también hay que cuidarse: si el ciclo baja de golpe, los mismos MOSFET empujan corriente desde la batería hacia atrás. Por eso el programa lo mueve de a poco.",
+      ],
+      prueba: [
+        { t: "Usa un paso 24 veces más grande, y mira cuánto baila el punto.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("PASO = 1", "PASO = 24")); } },
+        { t: "Quita el recorrido. Parte donde el panel no entrega nada, ningún paso mejora, y ahí se queda.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace(/\n( *)barrer\(\);/g, "").replace("barrer();\n    else", "seguir();\n    else").replace("> BARRE_CADA) barrer()", "> BARRE_CADA) seguir()")); } },
+        { t: "Olvida las etapas: siempre a máxima potencia. La batería pasa de largo.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("if (etapa == 0 && vBat >= ABSORCION)", "if (false)").replace("if (vBat > 15) soltar();", "")); b.girar("b1", "carga", 0.95); } },
       ],
     },
   ];
