@@ -95,7 +95,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 69. Osciloscopio básico | Muestrear, disparar y dibujar. |
 | [x] | 70. Curva I-V de un panel | Encontrar el punto de máxima potencia. |
 | | **Bloque 8: IoT, redes y seguridad con ESP32** | |
-| [ ] | 71. Servidor web | Mandar salidas desde un navegador. |
+| [x] | 71. Servidor web | Mandar salidas desde un navegador. |
 | [ ] | 72. Estación meteorológica MQTT | Publicar datos a muchos lectores. |
 | [ ] | 73. Tablero de datos | Guardar series de tiempo y leerlas. |
 | [ ] | 74. Lectura de un medidor Modbus RTU | Leer un equipo industrial. |
@@ -2441,3 +2441,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 68 | Cinco cargas de 220 V en caja cerrada, P, Q, S y FP bajo 2 %, cos φ aparte de la distorsión y compensación con condensador | Nada |
 | 69 | TFT ILI9341 por SPI, conversión libre a 77 kS/s, disparo por nivel y flanco, medidas y onda falsa sobre el límite | Nada |
 | 70 | Carga electrónica por tensión en vez de por corriente, que se desploma sobre Isc; Voc, Isc y Pmáx bajo 1 %, sombra con dos cimas | Nada |
+| 71 | Placa ESP32, red WiFi simulada, navegador real en un marco aislado, estado en JSON, clave que se ve en la red y pines de arranque | Nada |

@@ -79,7 +79,7 @@ const PartesElectronica = (() => {
   const n0Rapido = (n) => n === 9 || n === 10 || n === 3 || n === 11; // pines que pueden llevar PWM rápido por registros
 
   // Los pines de un microcontrolador: dos interruptores para la salida y su resistencia interna hacia arriba
-  function pinesDe(p, n, C, v, g) { const m = p.micro; m.pines.forEach((q) => { const k = n[m.d.pata(q.n)]; if (k === undefined) { q.e = null; return; } q.e = { sube: C.S(v, k, false, 25), baja: C.S(k, g, false, 25), pull: C.S(v, k, false, 36e3), fuga: C.R(k, g, 1e10), media: null }; if (n0Rapido(q.n)) { q.e.media = C.V(k, g, 0, 25); q.e.media.on = false; } if (p.s.rotos[q.n]) { q.e.sube.ron = q.e.baja.ron = 1e8; q.e.pull.ron = 1e8; } m.aplicar(q); }); }
+  function pinesDe(p, n, C, v, g) { const m = p.micro, r = m.d.ron; m.pines.forEach((q) => { const k = n[m.d.pata(q.n)]; if (k === undefined) { q.e = null; return; } q.e = { sube: C.S(v, k, false, r), baja: C.S(k, g, false, r), pull: C.S(v, k, false, 36e3), fuga: C.R(k, g, 1e10), media: null, abajo: m.d.sirven ? C.S(k, g, false, 45e3) : null }; if (n0Rapido(q.n)) { q.e.media = C.V(k, g, 0, 25); q.e.media.on = false; } if (p.s.rotos[q.n]) { q.e.sube.ron = q.e.baja.ron = 1e8; q.e.pull.ron = 1e8; } m.aplicar(q); }); }
 
   function cuidarPines(p, dt, b) { const m = p.micro, { s } = p; for (const o of m.oidos) b.oye(o); for (const q of m.pines) if (q.e) { const i = Math.max(Math.abs(q.e.sube.i), Math.abs(q.e.baja.i)); q.i = suave(q.i || 0, i, dt, 0.02); if (q.i > 0.046 && !s.rotos[q.n]) { q.calor = (q.calor || 0) + dt * (q.i / 0.04) ** 2; if (q.calor > 1.2) { s.rotos[q.n] = q.i; q.e.sube.ron = q.e.baja.ron = 1e8; b.cambio(); } } } }
 
@@ -846,6 +846,29 @@ const PartesElectronica = (() => {
       // La curva exacta sale del mismo modelo, resuelta aparte con una fuente que recorre las tensiones
       exacto(p) { const k = `${p.o.sol}|${p.o.temp}|${p.o.sombra}`; if (p.s.ex && p.s.ex.k === k) return p.s.ex; const C = new p.C.constructor(3); this.poner(p, C, 1, 2); C.R(2, 0, 1); const f = C.V(1, 2, 0, 1e-3), l = []; let voc = 0; for (let v = 0; v < 27; v += 0.1) { f.volt = v; C.resolver(); const i = f.i; if (i < 0) { const [u, j] = l[l.length - 1]; voc = u + (0.1 * j) / (j - i); break; } l.push([v, i]); } const pm = l.reduce((a, q) => (q[0] * q[1] > a[0] * a[1] ? q : a)), cima = l.filter(([v, i], j) => j > 2 && j < l.length - 3 && [-3, -1, 1, 3].every((d) => v * i > l[j + d][0] * l[j + d][1])).length; return (p.s.ex = { k, voc, isc: l[0][1], vmp: pm[0], imp: pm[1], pmp: pm[0] * pm[1], l, cima }); },
       tras(p) { p.m = { i: p.e.i, v: p.vp.v }; }, porPata: (p) => ({ "+": -p.e.i, "-": p.e.i }), lecturas: (p) => [["Tensión", volts(p.m.v)], ["Entrega", amps(p.m.i)], ["Potencia", cifra(p.m.v * p.m.i, "W", 1)]],
+    },
+    // ESP32 en su placa de desarrollo: se alimenta por USB y trabaja a 3,3 V. Ningún pin aguanta 5 V
+    esp32: {
+      nombre: (o) => (o.rotulo ? `ESP32 «${o.rotulo}»` : "ESP32 DevKit"), micro: "esp32", patas: ["VIN", "GND2", "13", "12", "14", "27", "26", "25", "33", "32", "35", "34", "39", "36", "EN", "3V3", "GND", "15", "2", "4", "16", "17", "5", "18", "19", "21", "RX", "TX", "22", "23"], textos: { VIN: "5 V del USB", EN: "reinicio" }, siempre: ["GND", "3V3"], unidas: [["GND", "GND2"]],
+      mesa: { w: 30, h: 15, altura: 2.2, paso: 1, bornes: Array.from({ length: 30 }, (_, i) => [2.4 + (i % 15) * 1.8, i < 15 ? 13.8 : 1.2]) },
+      armar(p, n, C) { const g = n.GND, v = n["3V3"]; p.ref = g; p.s.rotos = p.s.rotos || {}; p.e5 = C.V(v, g, 3.3, 0.3); p.e5.on = !p.o.apagada; p.chip = C.R(v, g, p.dano ? 12 : 66); if (n.VIN !== undefined) { p.usb = C.V(n.VIN, g, 4.85, 0.25); p.usb.on = p.e5.on; } else p.usb = null; pinesDe(p, n, C, v, g); }, evaluar(p) { if (p.micro.vigila.size) p.micro.vigilar(); return false; }, corre: (p) => !p.dano,
+      tras(p, dt, b) {
+        p.m = { i: -p.e5.i, v: p.e5.v }; cuidarPines(p, dt, b); const w = p.micro.wifi, ohm = w && w.quiere ? 28 : 66; if (!p.dano && p.chip.ohm !== ohm) { p.chip.ohm = ohm; b.cambio(); } // la radio encendida duplica el consumo
+        let alto = 0, cual; for (const q of p.micro.pines) if (q.e && q.modo !== 1) { const v = q.e.baja.v; if (v > alto) { alto = v; cual = q.n; } } if (!p.dano && castigo(p, alto > 4.1 ? 1.5 : 0, dt, 0.8, () => ({ t: "El ESP32 se dañó.", c: `Su pin ${cual} recibió ${volts(alto)}. Todos sus pines son de 3,3 V: usa un adaptador de nivel o un divisor.` }))) b.rearmar();
+      },
+      ajustar(p) { p.e5.on = !p.o.apagada; if (p.usb) p.usb.on = p.e5.on; }, mando: { tipo: "llave", clave: "apagada", textos: ["USB conectado", "USB desconectado"] }, falla: (p) => (p.s.motivo ? { t: p.s.motivo[0], c: p.s.motivo[1] } : p.m.i > 0.9 ? { t: "La salida de 3,3 V está en corto.", c: "Llega a tierra con muy poca resistencia." } : null), porPata: () => ({}), lecturas: (p) => [["Consumo", amps(p.m.i)], ["Salida de 3,3 V", volts(p.m.v)], ["WiFi", p.micro.wifi && p.micro.wifi.host ? p.micro.wifi.host.ip : "sin red"]],
+    },
+    router: {
+      nombre: (o) => `router «${o.ssid}»`, patas: [], mesa: { w: 20, h: 9, altura: 2, bornes: [] }, armar() {}, ajustar() {}, mando: { tipo: "llave", clave: "apagado", textos: ["WiFi encendido", "WiFi apagado"] }, tras(p) { p.m = { i: 0, v: 0 }; }, lecturas(p) { return [["Red", p.o.ssid], ["Canal", String(p.o.canal || 6)], ["Estado", p.o.apagado ? "apagado" : "funcionando"]]; },
+    },
+    // Un teléfono o computador con la página de la placa abierta. En la pantalla del sitio, la página corre de verdad en un marco aislado;
+    // sin ella (en las pruebas), la parte misma pregunta el estado cada segundo
+    navegador: {
+      nombre: (o) => o.rotulo || "navegador", patas: [], mesa: (o) => (o.forma === "computador" ? { w: 20, h: 13, altura: 1, bornes: [] } : { w: 9, h: 15, altura: 1, bornes: [] }), armar() {}, equipo(p, b) { if (!p.s.h) p.s.h = b.wifi.equipo(p.o.rotulo || "Navegador"); return p.s.h; },
+      placa: (p, b) => { const m = p.o.placa ? b.parte(p.o.placa).micro : b.micros[0]; return m && m.wifi && m.wifi.host; },
+      pide(p, b, o, fin) { if (b.proyecto.alPedir) b.proyecto.alPedir(b, p.id, { metodo: "GET", cuerpo: "", ...o }); const z = this.placa(p, b); if (!z) { b.en(b.t + 2, () => fin(null)); return; } b.wifi.http(this.equipo(p, b), { dir: z.ip, puerto: p.o.puerto || 80, ...o }, (r) => { if (r && r.codigo === 200 && /json/.test(r.tipo)) { try { p.s.json = JSON.parse(r.cuerpo); p.s.tJson = b.t; } catch (e) { p.s.json = null; } } p.s.ultimo = r ? r.codigo : 0; fin(r); }); },
+      visita(p, b, ruta, post) { const z = this.placa(p, b), { s } = p; if (s.cargando) return; s.cargando = true; s.url = z ? `http://${z.ip}${ruta.startsWith("/") ? ruta : `/${ruta}`}` : ""; this.pide(p, b, { ruta, metodo: post === undefined ? "GET" : "POST", cuerpo: post || "" }, (r) => { s.cargando = false; if (r && r.codigo && /html|plain/.test(r.tipo)) { s.html = r.cuerpo; s.aviso = r.codigo === 200 ? "" : `El servidor contestó ${r.codigo}.`; s.version = (s.version || 0) + 1; s.lista = r.codigo === 200; } else s.aviso = "No hay respuesta. El navegador vuelve a intentar."; }); },
+      tras(p, dt, b) { const { s } = p; p.m = { i: 0, v: 0 }; if (b.t < (s.prox || 0)) return; s.prox = b.t + 1; if (!s.lista) { if (this.placa(p, b)) this.visita(p, b, "/"); else s.aviso = "Esperando que la placa entre a la red."; return; } if (!s.dom && p.o.sondea) this.pide(p, b, { ruta: p.o.sondea }, () => {}); }, lecturas: (p) => [["Dirección", p.s.url || "ninguna"], ["Última respuesta", p.s.ultimo ? String(p.s.ultimo) : "—"]],
     },
   };
 

@@ -62,7 +62,7 @@
 @media (pointer: coarse) { .hazlo { min-height: 44px; } .wire-tool, .button, .vista button { min-height: 44px; } }
 @media (max-width: 680px) { #tres { height: 60vh; height: 60svh; } #indicacion { font-size: 1rem; } .guia { flex-direction: column; gap: 8px; } }
 /* Osciloscopio y curvas */
-#instrumentos { display: grid; gap: 14px; margin-top: 14px; } #instrumentos[hidden] { display: none; }
+#instrumentos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 14px; } @media (min-width: 760px) { #instrumentos:has(.navegador + .navegador) { grid-template-columns: repeat(2, minmax(0, 1fr)); } #instrumentos > :not(.navegador) { grid-column: 1 / -1; } } #instrumentos[hidden] { display: none; }
 .instrumento h3 { margin: 0 0 6px; font-size: 1.1rem; font-weight: 600; } .instrumento canvas { display: block; width: 100%; height: 260px; border-radius: 10px; touch-action: pan-y; } .instrumento canvas:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .leyenda { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 8px; padding: 0; list-style: none; } .leyenda:empty { display: none; } .leyenda i { display: inline-block; width: 18px; height: 4px; margin-right: 7px; border-radius: 2px; vertical-align: 4px; }
 .instrumento .dato { min-height: 1.5em; margin: 8px 0 0; color: var(--text); font-variant-numeric: tabular-nums; } .mandos-onda { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
@@ -78,3 +78,13 @@
 .salida { height: 272px; margin: 0; padding: 12px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: #1d1d27; color: #EAEEF4; font: 14px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; } .salida:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; } .serial label { display: flex; align-items: center; gap: 8px; color: var(--muted); } .serial select { width: auto; padding: 6px 10px; } .serial .grafico h3 { display: none; } .serial .grafico canvas { width: 100%; height: 240px; }
 .enviar { display: flex; gap: 8px; margin-top: 10px; } .enviar input { flex: 1; min-width: 0; min-height: 40px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); color: var(--text); font: inherit; } .enviar input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 @media (max-width: 860px) { #programa { grid-template-columns: minmax(0, 1fr); } .codigo { height: 320px; font-size: 16px; line-height: 24px; } .enviar input { font-size: 16px; } }
+
+/* Navegador simulado y registro de la red */
+.navegador .barra { display: flex; gap: .6rem; align-items: center; margin: .5rem 0; }
+.navegador .barra span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: .4rem .7rem; border: 1px solid var(--line, #8884); border-radius: 999px; font-size: .85rem; }
+.navegador iframe { width: 100%; height: 300px; border: 1px solid var(--line, #8884); border-radius: 12px; background: #fff; }
+.trafico { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .5rem; }
+.trafico li { display: grid; gap: .1rem; min-width: 0; }
+.trafico span { font-size: .8rem; opacity: .8; }
+.trafico code { font-size: .8rem; overflow-wrap: anywhere; }
+.trafico .cifrado { opacity: .7; font-style: italic; }

@@ -5,7 +5,7 @@
    La protoboard va con la fila a abajo y la j arriba. Coordenadas en pasos de 2,54 mm, con y hacia abajo. */
 const BancoElectronica = (() => {
   "use strict";
-  const Partes = typeof require === "function" ? require("./partes-electronica.js") : PartesElectronica, { Circuito } = typeof require === "function" ? require("./calculo-circuito.js") : CalculoCircuito, { CATALOGO } = Partes, Placas = () => (typeof PlacaArduino !== "undefined" ? PlacaArduino : require("./placa-arduino.js"));
+  const Partes = typeof require === "function" ? require("./partes-electronica.js") : PartesElectronica, { Circuito } = typeof require === "function" ? require("./calculo-circuito.js") : CalculoCircuito, { CATALOGO } = Partes, Redes = () => (typeof RedElectronica !== "undefined" ? RedElectronica : require("./red-electronica.js")), Placas = () => (typeof PlacaArduino !== "undefined" ? PlacaArduino : require("./placa-arduino.js"));
 
   /* ---------- Protoboard ---------- */
 
@@ -27,7 +27,7 @@ const BancoElectronica = (() => {
     constructor(proyecto) {
       this.proyecto = proyecto; this.placa = placa(proyecto.placa); this.partes = new Map(); this.cables = []; this.t = 0; this.ambiente = { lux: 300, temp: 20, hum: 50, ...proyecto.ambiente }; this.vistos = new Set(); this.ondas = ((proyecto.onda && proyecto.onda.canales) || []).map(() => []);
       proyecto.partes.forEach(([id, tipo, o]) => { const c = CATALOGO[tipo]; if (!c) throw new Error(`No existe la parte ${tipo}`); this.partes.set(id, { id, tipo, c, mando: c.mandoSi ? c.mandoSi(o || {}) : c.mando || null, mesa: mesaDe(c, o), o: { ...o }, o0: { ...o }, s: {}, m: null, puesta: Boolean(c.mesa), agujeros: null, giro: 0, dano: null }); });
-      this.agenda = []; this.micros = this.partesMicro(); this.micros.forEach((m) => m.cargar(this.inicial(m.id))); this.rearmar();
+      this.agenda = []; this.wifi = new (Redes().Red)(this); this.micros = this.partesMicro(); this.micros.forEach((m) => m.cargar(this.inicial(m.id))); this.rearmar();
     }
     partesMicro() { return [...this.partes.values()].filter((p) => p.c.micro).map((p) => (p.micro = new (Placas().Micro)(p, this))); }
     sketch(id) { const { sketch, sketches } = this.proyecto; return (sketches && sketches[id]) || sketch || "void setup() {\n}\n\nvoid loop() {\n}"; }

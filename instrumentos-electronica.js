@@ -72,5 +72,24 @@ const InstrumentosElectronica = (() => {
       const n = l.length, [a, z] = q.rango, X = (v) => x0 + ((v - a) / (z - a)) * m, Y = (v) => y0 + m - ((v - a) / (z - a)) * m; g.strokeStyle = C.series[0]; g.lineWidth = 2; g.lineCap = "round"; const T = 24; for (let s = 0; s < T; s++) { const i0 = Math.floor((n * s) / T), i1 = Math.min(n - 1, Math.floor((n * (s + 1)) / T)); if (i1 <= i0) continue; g.globalAlpha = 0.12 + 0.88 * ((s + 1) / T) ** 1.6; g.beginPath(); g.moveTo(X(l[i0][0]), Y(l[i0][1])); for (let i = i0 + 1; i <= i1; i++) g.lineTo(X(l[i][0]), Y(l[i][1])); g.stroke(); } g.globalAlpha = 1; if (n) { g.fillStyle = C.tinta; g.beginPath(); g.arc(X(l[n - 1][0]), Y(l[n - 1][1]), 3.5, 0, 7); g.fill(); } const s = q.pie(b); if (t.textContent !== s) t.textContent = s; c.setAttribute("aria-label", s); } };
   }
 
-  return { crear, osciloscopio, trama, construccion, xy, TEMA };
+  /* ---------- Navegador: muestra la página que entrega la placa, y le lleva sus pedidos por la red simulada ---------- */
+
+  // Va dentro de la página: sus pedidos no salen a internet, se los pasa al simulador. El marco está aislado del resto del sitio
+  const PUENTE = `<script>(()=>{let n=0;const q=new Map(),va=(u,o={})=>new Promise((s,f)=>{const i=++n;q.set(i,[s,f]);parent.postMessage({lab:1,i,ruta:String(u),metodo:o.method||"GET",cuerpo:o.body?String(o.body):"",cabeceras:{...o.headers}},"*")});window.fetch=(u,o)=>va(u,o).then(r=>({ok:r.codigo>199&&r.codigo<300,status:r.codigo,text:async()=>r.cuerpo,json:async()=>JSON.parse(r.cuerpo)}));addEventListener("message",e=>{const r=e.data||{},w=q.get(r.i);if(!w)return;q.delete(r.i);r.codigo?w[0](r):w[1](new TypeError("Sin respuesta"))});addEventListener("click",e=>{const a=e.target.closest&&e.target.closest("a[href]");if(a){e.preventDefault();parent.postMessage({lab:1,ir:a.getAttribute("href")},"*")}});addEventListener("submit",e=>{e.preventDefault();const f=e.target,d=new URLSearchParams(new FormData(f)).toString(),post=(f.method||"get")=="post";parent.postMessage({lab:1,ir:(f.getAttribute("action")||"/")+(post||!d?"":"?"+d),post:post?d:null},"*")})})()</scr` + `ipt>`;
+  const marcos = new Map(); let oye = false;
+  function navegador(caja, id, b0) {
+    const p0 = b0.parte(id), t = document.createElement("h3"), barra = document.createElement("div"), dir = document.createElement("span"), otra = document.createElement("button"), f = document.createElement("iframe"), e = document.createElement("p"); t.textContent = p0.o.rotulo || "Navegador"; barra.className = "barra"; otra.type = "button"; otra.className = "button secondary"; otra.textContent = "Recargar"; barra.append(dir, otra); f.setAttribute("sandbox", "allow-scripts allow-forms"); f.title = `Página que entrega la placa, en ${t.textContent}`; e.className = "pie"; caja.classList.add("navegador"); caja.append(t, barra, f, e);
+    let b = b0, version = -1; otra.addEventListener("click", () => { const p = b.parte(id); p.c.visita(p, b, "/"); });
+    if (!oye) { oye = true; window.addEventListener("message", (ev) => { const m = ev.data; if (!m || m.lab !== 1) return; for (const [w, atiende] of marcos) if (w.contentWindow === ev.source) atiende(m); }); } for (const w of marcos.keys()) if (!w.isConnected) marcos.delete(w);
+    marcos.set(f, (m) => { const p = b.parte(id); if (m.ir !== undefined) { p.c.visita(p, b, String(m.ir), m.post === undefined || m.post === null ? undefined : String(m.post)); return; } p.c.pide(p, b, { metodo: String(m.metodo), ruta: String(m.ruta), cuerpo: String(m.cuerpo), cabeceras: m.cabeceras || {} }, (r) => { if (f.contentWindow) f.contentWindow.postMessage({ i: m.i, codigo: r ? r.codigo : 0, cuerpo: r ? r.cuerpo : "" }, "*"); }); });
+    return { latir(q) { b = q; const p = b.parte(id); p.s.dom = true; const u = p.s.url || "sin página"; if (dir.textContent !== u) dir.textContent = u; if (e.textContent !== (p.s.aviso || "")) e.textContent = p.s.aviso || ""; if (version !== p.s.version) { version = p.s.version; f.hidden = !p.s.html; f.srcdoc = p.s.html ? PUENTE + p.s.html : ""; } } };
+  }
+
+  // Lo que viaja por la red, como lo vería quien la escucha. Lo cifrado se ve pasar, pero no se lee
+  function trafico(caja) {
+    const t = document.createElement("h3"), l = document.createElement("ol"); t.textContent = "Lo que viaja por la red"; l.className = "trafico"; caja.append(t, l); let v = -1, de = null;
+    return { latir(b) { const { wifi } = b; if (v === wifi.version && de === wifi) return; v = wifi.version; de = wifi; l.replaceChildren(...wifi.trafico.slice(-9).reverse().map((x) => { const n = document.createElement("li"), q = document.createElement("span"), c = document.createElement("code"); q.textContent = `${x.de} → ${x.a}, puerto ${x.puerto}`; c.textContent = x.tls ? `${x.largo} bytes cifrados` : x.texto; if (x.tls) c.className = "cifrado"; n.append(q, c); return n; })); if (!l.childElementCount) { const n = document.createElement("li"); n.textContent = "Todavía nada."; l.append(n); } } };
+  }
+
+  return { navegador, trafico, crear, osciloscopio, trama, construccion, xy, TEMA };
 })();

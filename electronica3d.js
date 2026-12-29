@@ -170,6 +170,9 @@ const Electronica3D = (() => {
     zmpt(p, m) { return MODELOS.modulo(p, m, "#1d6f42"); },
     tft(p, m) { return MODELOS.modulo(p, m, "#a3271f"); },
     panel(p, m) { return MODELOS.modulo(p, m, "#16305c"); },
+    esp32(p, m) { return MODELOS.modulo(p, m, "#1d2029"); },
+    router(p, m) { return MODELOS.modulo(p, m, "#e4e7ee"); },
+    navegador(p, m) { return MODELOS.modulo(p, m, "#23242b"); },
   };
 
   /* ---------- Escena ---------- */

@@ -357,6 +357,12 @@ const PROPIAS = {
     const f = g(b).c.exacto({ C: g(b).C, s: {}, o: { sol: 1000, temp: 25, sombra: 0 } }), c = g(b).c.exacto({ C: g(b).C, s: {}, o: { sol: 1000, temp: 75, sombra: 0 } }); entre(f.pmp, 9.8, 10.3, "potencia nominal"); entre((c.voc / f.voc - 1) / 50, -0.0034, -0.0026, "Voc por grado");
     let q = experimento(p, 0, 15000); assert(q.parte("q1").dano || q.parte("q1").m.temp > 110, `sin disipador: ${q.parte("q1").m && q.parte("q1").m.temp}`); q = experimento(p, 1, 3400); assert.strictEqual(g(q).c.exacto(g(q)).cima, 2);
   },
+  71(p) {
+    const m = (b) => b.parte("u1").micro, pide = (b, id, o) => { let r; const n = b.parte(id); n.c.pide(n, b, o, (x) => { r = x; }); b.avanzar(400); return r; }; let b = armado(p); b.avanzar(3500); const est = () => ["n1", "n2"].map((id) => b.parte(id).s.json.leds.join()); assert(/<h1>Luces/.test(b.parte("n1").s.html), "sirve la página"); assert.strictEqual(pide(b, "n1", { ruta: "/no-existe" }).codigo, 404); assert.strictEqual(pide(b, "n1", { metodo: "POST", ruta: "/cambia", cuerpo: "led=1&clave=mala" }).codigo, 403); assert.strictEqual(pide(b, "n1", { metodo: "POST", ruta: "/cambia", cuerpo: "led=9&clave=luz-4721" }).codigo, 400);
+    pide(b, "n2", { metodo: "POST", ruta: "/cambia", cuerpo: "led=2&clave=luz-4721" }); b.avanzar(1400); assert.deepStrictEqual(est(), ["0,0,1,0", "0,0,1,0"]); assert(b.i("d3") > 0.005 && b.i("d3") < 0.02, `corriente del LED: ${b.i("d3")}`); assert(b.wifi.trafico.some((x) => /clave=luz-4721/.test(x.texto)), "la clave se ve en la red");
+    b.mover("w1", true); b.avanzar(3000); assert(!m(b).wifi.host, "sin router no hay red"); assert.strictEqual(pide(b, "n1", { ruta: "/estado" }), undefined); b.mover("w1", false); b.avanzar(7000); assert(m(b).wifi.host, "se reconecta sola"); b.avanzar(1200); assert.deepStrictEqual(est(), ["0,0,1,0", "0,0,1,0"], "conserva el estado");
+    b = experimento(p, 0, 3500); p.acciones[0].hace(b); b.avanzar(600); assert(b.i("d3") > 0.005, "sin clave, el desconocido manda"); b = experimento(p, 1, 3500); assert(m(b).wifi.host, "arranca con el botón suelto"); b.mover("s1", true); b.avanzar(20); m(b).reiniciar(); b.avanzar(500); dice(b, /no arranca/);
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */
