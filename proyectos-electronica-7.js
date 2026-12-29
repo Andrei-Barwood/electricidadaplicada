@@ -713,8 +713,8 @@ void loop() {
 
 const float VOLTS = 5 / 1024.0 * 311.1 / 1.5;               // el sensor da 1,5 V por cada 311 V
 const float AMPERES = 5 / 1024.0 * 2000 / 33.0 / 5;         // el cable pasa 5 veces por la pinza
-const float DESFASE = 4.30;     // grados: se ajusta hasta que un hervidor dé 0 VAR
-const int POR_CICLO = 32, CICLOS = 16;
+const float DESFASE = 4.35;     // grados: se ajusta hasta que un hervidor dé 0 VAR
+const int POR_CICLO = 32, CICLOS = 25;
 
 Adafruit_SSD1306 pantalla(128, 64, &Wire, -1);
 float V = 0, I = 0, P = 0, Q = 0, S = 0, FP = 0, coseno = 0;
@@ -804,7 +804,7 @@ void loop() {
         "El lado de 220 V va en una caja cerrada, con fusible. A la protoboard solo llega la señal aislada.",
       ],
       prueba: [
-        { t: "Quita la corrección de fase y mide el motor en vacío.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("DESFASE = 4.30", "DESFASE = 0")); b.avanzar(20); const k = b.parte("k1"); k.c.tecla(k, b, "motor0", true); } },
+        { t: "Quita la corrección de fase y mide el motor en vacío.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("DESFASE = 4.35", "DESFASE = 0")); b.avanzar(20); const k = b.parte("k1"); k.c.tecla(k, b, "motor0", true); } },
         { t: "Ponle el condensador a la fuente conmutada. Su factor de potencia no mejora.", hace: (b) => { b.avanzar(20); const k = b.parte("k1"); k.c.tecla(k, b, "fuente", true); b.girar("k1", "uF", 12); } },
       ],
     },

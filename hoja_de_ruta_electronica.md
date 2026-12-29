@@ -91,7 +91,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 65. Frecuencímetro | Usar la captura de un temporizador. |
 | [x] | 66. Inductómetro por resonancia | Medir una bobina con un circuito LC. |
 | [x] | 67. Corriente AC en valor eficaz verdadero | Medir alterna sin abrir el circuito. |
-| [ ] | 68. Potencia y factor de potencia | Medir potencia activa, reactiva y aparente. |
+| [x] | 68. Potencia y factor de potencia | Medir potencia activa, reactiva y aparente. |
 | [ ] | 69. Osciloscopio básico | Muestrear, disparar y dibujar. |
 | [ ] | 70. Curva I-V de un panel | Encontrar el punto de máxima potencia. |
 | | **Bloque 8: IoT, redes y seguridad con ESP32** | |
@@ -2438,3 +2438,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 65 | Captura del temporizador 1 y contador externo, 0,5 Hz a 100 kHz bajo 0,1 %, desbordes en su instante y reloj calibrado | Nada |
 | 66 | LC con regla del trapecio, 80 µH a 15 mH bajo 5 %, núcleo móvil y condensador electrolítico como error | Nada |
 | 67 | Pinza SCT-013 con su zener, seno, recorte y pulsos bajo 2 %, valor medio contra eficaz y fase con neutro | Nada |
+| 68 | Cinco cargas de 220 V en caja cerrada, P, Q, S y FP bajo 2 %, cos φ aparte de la distorsión y compensación con condensador | Nada |
