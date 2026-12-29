@@ -78,6 +78,14 @@ const LibreriasArduino = (() => {
     invertDisplay(v) { const p = this.m.i2c(this.dir); if (p) { p.s.inverso = Boolean(v); p.s.version++; } } dim() {} ssd1306_command() {}
   }
 
+  // TFT de 240 x 320 en colores: no hay memoria para el cuadro completo, así que cada trazo viaja directo por SPI
+  class Tft extends Gfx {
+    constructor(m, cs, dc) { super(m, 240, 320); this.pines = { CS: cs, DC: dc, SCK: 13, MOSI: 11 }; this.gira = 0; this.color = 0xffff; } busca() { const p = this.m.modulo("tft", this.pines); this.px = p && p.s.on ? p.s : null; return p; } cuesta(us) { super.cuesta(us + 26); this.busca(); }
+    begin() { super.cuesta(180000); const { H } = this.m; [this.pines.CS, this.pines.DC, 13, 11].forEach((n) => H.pinMode(n, 1)); const p = this.busca(); if (p) { p.s.on = true; p.s.sucia = true; } } setRotation(r) { this.gira = r & 3; [this.w, this.h] = r & 1 ? [320, 240] : [240, 320]; super.cuesta(20); } color565(r, g, b) { return ((r & 0xf8) << 8) | ((g & 0xfc) << 3) | (b >> 3); } invertDisplay() {}
+    pone(x, y, c) { const { px } = this; if (!px || x < 0 || y < 0 || x >= this.w || y >= this.h) return; const g = this.gira, i = g === 1 ? y * 320 + x : g === 3 ? (239 - y) * 320 + 319 - x : g === 0 ? (239 - x) * 320 + y : x * 320 + 319 - y; if (px.px[i] !== c) { px.px[i] = c; px.sucia = true; } }
+    fillRect(x, y, w, h, c) { this.cuesta(Math.max(0, w * h) * 2.1); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.pone(x + i, y + j, c); } drawFastVLine(x, y, h, c) { if (h < 0) { y += h + 1; h = -h; } this.fillRect(x, y, 1, h, c); } drawFastHLine(x, y, w, c) { if (w < 0) { x += w + 1; w = -w; } this.fillRect(x, y, w, 1, c); } drawChar(...a) { this.cuesta(480 * a[5]); super.drawChar(...a); }
+  }
+
   /* ---------- Servo: un pulso cada 20 ms, y su ancho es el ángulo ---------- */
 
   function Servo(m) {
@@ -198,7 +206,10 @@ const LibreriasArduino = (() => {
 
   const INA219 = (m, dir = 0x40) => { const chip = () => { m.R.t += 420; m.R.e = true; return m.i2c(dir); }, mv = (p) => Math.round(p.c.shunt(p) * 1e5) / 100, ma = (p) => { const l = [0.1, 0.04, 0.05][escala]; return Math.round(mv(p) / 0.1 / l) * l; }, bus = (p) => Math.floor(p.c.bus(p) / 0.004) * 0.004; let escala = 0; return { begin: () => Boolean(chip()), setCalibration_32V_2A() { escala = 0; }, setCalibration_32V_1A() { escala = 1; }, setCalibration_16V_400mA() { escala = 2; }, getShuntVoltage_mV() { const p = chip(); return p ? Math.fround(mv(p)) : 0; }, getBusVoltage_V() { const p = chip(); return p ? Math.fround(bus(p)) : 0; }, getCurrent_mA() { const p = chip(); return p ? Math.fround(ma(p)) : 0; }, getPower_mW() { const p = chip(); return p ? Math.fround(Math.round((bus(p) * ma(p)) / 2) * 2) : 0; } }; };
 
+  const COLORES = { BLACK: 0, NAVY: 0x000f, DARKGREEN: 0x03e0, DARKCYAN: 0x03ef, MAROON: 0x7800, PURPLE: 0x780f, OLIVE: 0x7be0, LIGHTGREY: 0xc618, DARKGREY: 0x7bef, BLUE: 0x001f, GREEN: 0x07e0, CYAN: 0x07ff, RED: 0xf800, MAGENTA: 0xf81f, YELLOW: 0xffe0, WHITE: 0xffff, ORANGE: 0xfd20 };
+
   const LISTA = [
+    { cabecera: "Adafruit_ILI9341.h", necesita: ["SPI.h", "Adafruit_GFX.h"], pasiva: true, constantes: Object.fromEntries(Object.entries(COLORES).map(([k, v]) => [`ILI9341_${k}`, v])), clases: { Adafruit_ILI9341: { ram: 60, imprime: true, metodos: { ...GFX, begin: "void", setRotation: "void", color565: "uint16_t", invertDisplay: "void" } } }, hace: { Adafruit_ILI9341: (m, cs, dc) => new Tft(m, cs, dc) } },
     { cabecera: "Adafruit_INA219.h", necesita: ["Wire.h"], pasiva: true, clases: { Adafruit_INA219: { ram: 12, metodos: { begin: "bool", setCalibration_32V_2A: "void", setCalibration_32V_1A: "void", setCalibration_16V_400mA: "void", getShuntVoltage_mV: "float", getBusVoltage_V: "float", getCurrent_mA: "float", getPower_mW: "float" } } }, hace: { Adafruit_INA219: INA219 } },
     { cabecera: "Adafruit_MCP4725.h", necesita: ["Wire.h"], pasiva: true, clases: { Adafruit_MCP4725: { ram: 4, metodos: { begin: "bool", setVoltage: "bool" } } }, hace: { Adafruit_MCP4725: MCP4725 } },
     { cabecera: "Adafruit_NeoPixel.h", pasiva: true, constantes: { NEO_GRB: 82, NEO_RGB: 6, NEO_KHZ800: 0, NEO_KHZ400: 256 }, clases: { Adafruit_NeoPixel: { ram: 20, metodos: { begin: "void", show: "void", numPixels: "unsigned int", setBrightness: "void", getBrightness: "byte", clear: "void", setPixelColor: "void", getPixelColor: "unsigned long", fill: "void", Color: "unsigned long", ColorHSV: "unsigned long", gamma8: "byte", gamma32: "unsigned long", canShow: "bool" } } }, hace: { Adafruit_NeoPixel: NeoPixel } },

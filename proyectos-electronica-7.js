@@ -713,7 +713,7 @@ void loop() {
 
 const float VOLTS = 5 / 1024.0 * 311.1 / 1.5;               // el sensor da 1,5 V por cada 311 V
 const float AMPERES = 5 / 1024.0 * 2000 / 33.0 / 5;         // el cable pasa 5 veces por la pinza
-const float DESFASE = 4.35;     // grados: se ajusta hasta que un hervidor dé 0 VAR
+const float DESFASE = 4.42;     // grados: se ajusta hasta que un hervidor dé 0 VAR
 const int POR_CICLO = 32, CICLOS = 25;
 
 Adafruit_SSD1306 pantalla(128, 64, &Wire, -1);
@@ -804,8 +804,272 @@ void loop() {
         "El lado de 220 V va en una caja cerrada, con fusible. A la protoboard solo llega la señal aislada.",
       ],
       prueba: [
-        { t: "Quita la corrección de fase y mide el motor en vacío.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("DESFASE = 4.35", "DESFASE = 0")); b.avanzar(20); const k = b.parte("k1"); k.c.tecla(k, b, "motor0", true); } },
+        { t: "Quita la corrección de fase y mide el motor en vacío.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("DESFASE = 4.42", "DESFASE = 0")); b.avanzar(20); const k = b.parte("k1"); k.c.tecla(k, b, "motor0", true); } },
         { t: "Ponle el condensador a la fuente conmutada. Su factor de potencia no mejora.", hace: (b) => { b.avanzar(20); const k = b.parte("k1"); k.c.tecla(k, b, "fuente", true); b.girar("k1", "uF", 12); } },
+      ],
+    },
+    {
+      n: 69, id: "osciloscopio", t: "Osciloscopio básico", placa: 400,
+      o: "Dibuja una señal en la pantalla, quieta, y mide su frecuencia y sus tensiones.",
+      partes: [["u1", "uno", {}], ["n1", "nivel", { modelo: "TXS0108E" }], ["w1", "tft", {}], ["g1", "generador", { x: 0.6227, amp: 2, centro: 2.5, ampMax: 2.5, lista: [50, 1e3, 5e3, 1e4, 7.5e4] }], ["r1", "resistencia", { ohm: 1e6 }], ["r2", "resistencia", { ohm: 100e3 }], ["d1", "diodo", { modelo: "1N4148" }], ["d2", "diodo", { modelo: "1N4148" }], ["s1", "pulsador", { rotulo: "Tiempo" }], ["s2", "pulsador", { rotulo: "Escala" }], ["s3", "pulsador", { rotulo: "Flanco" }]],
+      montaje: { r1: "c3 c8", r2: "d8 d12", d1: "b8 B+5", d2: "B-8 a8", s1: "e15", s2: "e20", s3: "e25" }, opcionales: ["d1", "d2"], ritmos: [1, 0.2],
+      cables: [["u1.5V", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["g1.GND", "B-2", "negro"], ["g1.OUT", "a3", "naranjo"], ["a12", "B-10", "negro"], ["e8", "u1.A0", "naranjo"], ["u1.3V3", "A+1", "blanco"], ["n1.HV", "B+2", "rojo"], ["n1.LV", "A+2", "blanco"], ["n1.GND", "B-3", "negro"], ["w1.VCC", "B+3", "rojo"], ["w1.GND", "B-4", "negro"], ["w1.RST", "A+3", "blanco"], ["w1.LED", "A+4", "blanco"], ["u1.10", "n1.H1", "azul"], ["n1.L1", "w1.CS", "azul"], ["u1.9", "n1.H2", "violeta"], ["n1.L2", "w1.DC", "violeta"], ["u1.11", "n1.H3", "verde"], ["n1.L3", "w1.MOSI", "verde"], ["u1.13", "n1.H4", "amarillo"], ["n1.L4", "w1.SCK", "amarillo"], ["u1.2", "a15", "azul"], ["a17", "B-14", "negro"], ["u1.3", "a20", "violeta"], ["a22", "B-18", "negro"], ["u1.4", "a25", "verde"], ["a27", "B-22", "negro"]],
+      sketch: `// Osciloscopio de un canal
+#include <SPI.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_ILI9341.h>
+
+const int TFT_CS = 10, TFT_DC = 9;
+const int BOTON_TIEMPO = 2, BOTON_ESCALA = 3, BOTON_FLANCO = 4;
+const float VOLT = 1.1 / 256 * 11;          // referencia de 1,1 V, 8 bits, y divisor de 11
+const float MUESTRA = 13;                   // microsegundos por conversión
+const int N = 300, X0 = 10, ABAJO = 210, ALTO = 200;
+const byte SALTOS[6] = {1, 2, 5, 10, 25, 60};       // conversiones por cada punto
+const float PLENO[3] = {12, 6, 3};                  // volts a pantalla completa
+
+Adafruit_ILI9341 tft(TFT_CS, TFT_DC);
+byte dato[N];                               // lo que se midió
+byte linea[N];                              // la altura dibujada, para borrarla
+byte tiempo = 1, escala = 1;
+bool sube = true, quieta = false;
+byte nivel = 50, maximo = 0, minimo = 0;
+float hz = 0, eficaz = 0;
+int cuadros = 0;
+
+byte nueva() {                              // espera la próxima conversión
+  while (!(ADCSRA & bit(ADIF))) {}
+  ADCSRA |= bit(ADIF);
+  return ADCH;
+}
+
+void capturar() {
+  byte salto = SALTOS[tiempo];
+  bool lista = false;
+  unsigned long t0 = millis();
+  unsigned int k = 0;
+  quieta = false;
+  while (!quieta) {                         // disparo: cruzar el nivel, viniendo desde el otro lado
+    byte v = nueva();
+    if (sube ? v + 3 < nivel : v > nivel + 3) lista = true;
+    if (lista && (sube ? v >= nivel : v <= nivel)) quieta = true;
+    if ((++k & 511) == 0 && millis() - t0 > 80) break;      // sin disparo, muestra igual
+  }
+  for (int i = 0; i < N; i++) {
+    byte v = 0;
+    for (byte s = 0; s < salto; s++) v = nueva();
+    dato[i] = v;
+  }
+}
+
+void medir() {
+  maximo = 0;
+  minimo = 255;
+  for (int i = 0; i < N; i++) {
+    maximo = max(maximo, dato[i]);
+    minimo = min(minimo, dato[i]);
+  }
+  nivel = (maximo + minimo) / 2;            // el disparo se pone al medio
+  byte margen = (maximo - minimo) / 8 + 1;
+  float primero = -1, ultimo = -1;
+  int ciclos = -1;
+  bool abajo = false;
+  for (int i = 1; i < N; i++) {             // cruces hacia arriba, afinados entre dos muestras
+    if (dato[i] + margen < nivel) abajo = true;
+    if (abajo && dato[i] >= nivel) {
+      float x = i - (float)(dato[i] - nivel) / max(1, dato[i] - dato[i - 1]);
+      if (primero < 0) primero = x;
+      ultimo = x;
+      ciclos++;
+      abajo = false;
+    }
+  }
+  hz = ciclos > 0 && maximo - minimo > 6 ? ciclos * 1e6 / ((ultimo - primero) * SALTOS[tiempo] * MUESTRA) : 0;
+  int a = ciclos > 0 ? primero : 0, b = ciclos > 0 ? ultimo : N;      // solo ciclos completos
+  float suma = 0;
+  for (int i = a; i < b; i++) suma += (float)dato[i] * dato[i];
+  eficaz = sqrt(suma / (b - a)) * VOLT;
+}
+
+void trazo(int i, uint16_t color) {
+  int y0 = linea[i - 1], y1 = linea[i];
+  tft.drawFastVLine(X0 + i, min(y0, y1), abs(y1 - y0) + 1, color);
+}
+
+void dibujar() {
+  for (int i = 1; i < N; i++) trazo(i, ILI9341_BLACK);
+  for (int x = 0; x <= N; x += 30)
+    for (int y = 0; y <= ALTO; y += 25) tft.drawPixel(X0 + x, ABAJO - y, ILI9341_LIGHTGREY);
+  float porCuenta = VOLT / PLENO[escala] * ALTO;
+  for (int i = 0; i < N; i++) linea[i] = ABAJO - min(ALTO, (int)(dato[i] * porCuenta));
+  for (int i = 1; i < N; i++) trazo(i, ILI9341_CYAN);
+  tft.setTextColor(ILI9341_WHITE, ILI9341_BLACK);
+  tft.setCursor(4, 216);
+  tft.print(hz, hz < 1000 ? 1 : 0);
+  tft.print(" Hz   max ");
+  tft.print(maximo * VOLT, 2);
+  tft.print("  min ");
+  tft.print(minimo * VOLT, 2);
+  tft.print("  eficaz ");
+  tft.print(eficaz, 2);
+  tft.print(" V   ");
+  tft.setCursor(4, 228);
+  tft.print(30 * MUESTRA * SALTOS[tiempo] / 1000, 2);
+  tft.print(" ms y ");
+  tft.print(PLENO[escala] / 8, 2);
+  tft.print(" V por cuadro  ");
+  tft.print(sube ? "sube" : "baja");
+  tft.print(quieta ? "              " : "  sin disparo ");
+}
+
+void botones() {
+  static bool antes[3] = {false, false, false};
+  for (int i = 0; i < 3; i++) {
+    bool ahora = digitalRead(BOTON_TIEMPO + i) == LOW;
+    if (ahora && !antes[i]) {
+      if (i == 0) tiempo = (tiempo + 1) % 6;
+      if (i == 1) escala = (escala + 1) % 3;
+      if (i == 2) sube = !sube;
+    }
+    antes[i] = ahora;
+  }
+}
+
+void setup() {
+  for (int i = 0; i < 3; i++) pinMode(BOTON_TIEMPO + i, INPUT_PULLUP);
+  tft.begin();
+  tft.setRotation(1);
+  tft.fillScreen(ILI9341_BLACK);
+  for (int i = 0; i < N; i++) linea[i] = ABAJO;
+  ADMUX = bit(REFS1) | bit(REFS0) | bit(ADLAR);             // entrada A0, referencia interna, 8 bits
+  ADCSRA = bit(ADEN) | bit(ADSC) | bit(ADATE) | bit(ADPS2);  // divisor 16: una conversión cada 13 us
+}
+
+void loop() {
+  botones();
+  capturar();
+  medir();
+  dibujar();
+  cuadros++;
+}
+`,
+      dato(b) { const m = micro(b), g = b.parte("g1"), f = g.c.frec(g), hz = m.ver("hz"); return f > 38461 ? `Entran ${cifra(f, "Hz")}, y la pantalla muestra ${hz ? cifra(Math.round(hz), "Hz") : "otra cosa"}. Es una onda falsa` : hz ? `La señal es de ${cifra(f, "Hz")}. Error: ${coma((hz / f - 1) * 100, 1)} %` : ""; },
+      mide(b) {
+        const m = micro(b), g = b.parte("g1"), f = g.c.frec(g), a = g.c.amp(g), w = b.parte("w1").s, q = estable(b, "m69", `${f}|${a}|${m.ver("tiempo")}|${m.ver("escala")}|${m.ver("sube")}`), n = m.ver("cuadros"); if (!corre(b) || !w.on || !w.luz || n === b.n69) return; b.n69 = n; const l = Array.from(m.ver("dato") || []), v = b.v69; b.v69 = l; if (m.ver("tiempo") !== 1) vio(b, "tiempo"); if (m.ver("escala") !== 1) vio(b, "escala"); if (m.ver("sube") === false) vio(b, "flanco"); if (q < 0.5 || !v || l.length !== v.length) { b.q69 = 0; return; }
+        const V = (1.1 / 256) * 11, hz = m.ver("hz"), alto = m.ver("maximo") * V, bajo = m.ver("minimo") * V, dif = l.reduce((s, x, i) => s + Math.abs(x - v[i]), 0) / l.length; b.q69 = m.ver("quieta") && dif < (2 * a) / V / 14 ? (b.q69 || 0) + 1 : 0; if (b.q69 >= 5 && f < 2e4) vio(b, "quieta"); const e = Math.sqrt(2.5 ** 2 + a ** 2 / 2); if (f < 2e4 && cerca(hz, f, 0.03) && Math.abs(alto - 2.5 - a) < 0.13 && Math.abs(bajo - 2.5 + a) < 0.13 && cerca(m.ver("eficaz"), e, 0.05)) vio(b, "mide"); if (f > 4e4 && hz > 0 && hz < 0.6 * f) vio(b, "falsa");
+      },
+      revision: [
+        { t: "La onda queda quieta con el disparo", ve: (b) => visto(b, "quieta"), d: (b) => (b.q69 ? `${Math.min(5, b.q69)} cuadros iguales` : "") },
+        { t: "Frecuencia, máximo, mínimo y valor eficaz a menos de 5 %", ve: (b) => visto(b, "mide"), d: (b) => (micro(b).ver("hz") ? cifra(Math.round(micro(b).ver("hz")), "Hz") : "") },
+        { t: "Los tres pulsadores cambian el tiempo, la escala y el flanco", ve: (b) => visto(b, "tiempo", "escala", "flanco"), d: (b) => { const n = ["tiempo", "escala", "flanco"].filter((k) => visto(b, k)).length; return n ? `${n} de 3` : ""; } },
+        { t: "Pasa el límite: con 75 kHz dibuja una onda que no existe", ve: (b) => visto(b, "falsa") },
+      ],
+      guion(b) { const g = b.parte("g1"), aprieta = (id) => { b.mover(id, true); b.avanzar(420); b.mover(id, false); b.avanzar(420); }; b.avanzar(3200); g.c.tecla(g, b, 7.5e4, true); b.avanzar(1500); ["s1", "s2", "s3"].forEach(aprieta); },
+      ideas: [
+        "El conversor puede ir más rápido que con analogRead(): con divisor 16 entrega una medida cada 13 µs, casi 77 000 por segundo. Pierde algo de precisión, y por eso se usan 8 bits.",
+        "Sin disparo, cada captura empieza en un punto cualquiera y la onda corre por la pantalla. El disparo espera a que cruce un nivel, siempre en la misma dirección: así todas las capturas caen una sobre otra.",
+        "Se necesitan más de dos muestras por ciclo. Con menos, los puntos calzan con una onda más lenta que no existe. A 75 kHz se ve una de unos 2 kHz, perfecta y falsa.",
+        "El divisor de 1 MΩ y 100 kΩ deja entrar hasta 12 V y casi no carga al circuito. Los dos diodos protegen el pin si llega más.",
+        "El GND del osciloscopio es el del circuito que se mide. Con un Arduino conectado al computador, esa tierra es la del enchufe: jamás se conecta a un circuito con 220 V.",
+        "La pantalla trabaja con 3,3 V. El adaptador tiene que ser de los rápidos: aquí los datos van a 8 millones de bits por segundo.",
+      ],
+      prueba: [
+        { t: "Quita el disparo. La onda ya no se queda quieta.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("while (!quieta) {", "while (false) {")); } },
+        { t: "Sube de 10 kHz a 75 kHz, y compara la frecuencia que marca.", hace: (b) => { b.avanzar(20); const g = b.parte("g1"); g.c.tecla(g, b, 7.5e4, true); } },
+      ],
+    },
+    {
+      n: 70, id: "curva-panel", t: "Curva I-V de un panel", placa: 400,
+      o: "Recorre todas las tensiones de un panel y encuentra dónde entrega más.",
+      partes: [["u1", "uno", { monitor: 115200 }], ["g1", "panel", { sol: 1000, temp: 25, sombra: 0 }], ["i1", "ina219", {}], ["x1", "mcp4725", { dir: 0x60 }], ["u2", "mcp6002", {}], ["q1", "mosfet", { modelo: "IRLZ44N", disipador: true }], ["r1", "resistencia", { ohm: 100e3 }], ["r2", "resistencia", { ohm: 22e3 }]],
+      montaje: { u2: "e6", q1: "c15", r1: "d16 d21", r2: "c21 c26" }, ritmos: [1, 5],
+      cables: [["u1.5V", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["i1.VCC", "B+3", "rojo"], ["i1.GND", "B-3", "negro"], ["i1.SDA", "u1.A4", "verde"], ["i1.SCL", "u1.A5", "amarillo"], ["x1.VCC", "B+4", "rojo"], ["x1.GND", "B-4", "negro"], ["x1.SDA", "u1.SDA", "verde"], ["x1.SCL", "u1.SCL", "amarillo"], ["B+25", "A+25", "rojo"], ["A+5", "j6", "rojo"], ["a9", "B-7", "negro"], ["x1.OUT", "a7", "azul"], ["a8", "a21", "violeta"], ["a6", "a15", "blanco"], ["a17", "B-14", "negro"], ["a26", "B-21", "negro"], ["g1.+", "i1.VIN+", "rojo"], ["i1.VIN-", "a16", "naranjo"], ["g1.-", "B-10", "negro"]],
+      sketch: `// Trazador de la curva de un panel solar
+#include <Wire.h>
+#include <Adafruit_INA219.h>
+#include <Adafruit_MCP4725.h>
+
+const float DIVISOR = (100.0 + 22.0) / 22.0;
+const int PUNTOS = 90;
+
+Adafruit_INA219 medidor;
+Adafruit_MCP4725 pedido;                    // tensión que tiene que tener el panel, dividida
+float v = 0, i = 0;                         // último punto, en volts y amperes
+float voc = 0, isc = 0, vmp = 0, imp = 0, pmp = 0, forma = 0;
+int barridos = 0, duracion = 0;
+
+void punto(float volts) {
+  pedido.setVoltage(constrain(volts / DIVISOR / 5 * 4096, 0, 4095), false);
+  delay(2);                                 // el INA219 promedia por un milisegundo
+  i = medidor.getCurrent_mA() / 1000;
+  v = medidor.getBusVoltage_V() + i * 0.1;  // más lo que cae en su propia resistencia
+}
+
+void setup() {
+  Serial.begin(115200);
+  medidor.begin();
+  medidor.setCalibration_32V_1A();
+  pedido.begin(0x60);
+  pedido.setVoltage(4095, false);           // el MOSFET parte cortado
+}
+
+void loop() {
+  unsigned long t0 = millis();
+  punto(27);                                // pide más de lo que puede dar: queda abierto
+  voc = v;
+  punto(0);                                 // y ahora en cortocircuito
+  isc = i;
+  float mejor = 0, mejorV = 0, mejorI = 0;
+  Serial.println("inicio");
+  for (int k = 0; k <= PUNTOS; k++) {
+    punto(voc * k / PUNTOS);
+    if (v * i > mejor) { mejor = v * i; mejorV = v; mejorI = i; }
+    Serial.print(v, 2);
+    Serial.print(";");
+    Serial.println(i, 4);
+  }
+  pedido.setVoltage(4095, false);           // descansa: el MOSFET se enfría
+  duracion = millis() - t0;
+  pmp = mejor;
+  vmp = mejorV;
+  imp = mejorI;
+  forma = pmp / (voc * isc);
+  Serial.println("fin");
+  Serial.print("Pmax ");
+  Serial.print(pmp, 2);
+  Serial.print(" W en ");
+  Serial.print(vmp, 1);
+  Serial.println(" V");
+  Serial.flush();
+  barridos++;
+  delay(1200);
+}
+`,
+      acciones: [{ t: "Descansar en el punto máximo", dice: "Ahora la carga queda fija ahí. Mira la temperatura del MOSFET.", hace: (b) => { const m = micro(b); m.cargar(b.sketch("u1").replace("pedido.setVoltage(4095, false);           // descansa: el MOSFET se enfría", "punto(17.4);")); } }],
+      dato(b) { const m = micro(b), e = b.parte("g1").c.exacto(b.parte("g1")), q = b.parte("q1").m; return m.ver("pmp") ? `Voc ${volts(m.ver("voc"))}, Isc ${amps(m.ver("isc"))}. Punto máximo: ${coma(m.ver("pmp"), 2)} W a ${coma(m.ver("vmp"), 1)} V, y el modelo dice ${coma(e.pmp, 2)} W${q ? `. MOSFET a ${coma(q.temp)} °C` : ""}` : "Primer barrido…"; },
+      mide(b) {
+        const m = micro(b), g = b.parte("g1"), k = `${g.o.sol}|${g.o.temp}|${g.o.sombra}`, n = m.ver("barridos"); if (!corre(b)) return; if (b.de70 !== k) { b.de70 = k; b.n70 = n + 1; } if (n <= (b.n70 ?? 0) || n === b.ya70) return; b.ya70 = n; const f = m.monitor.texto.split("\n"), fin = f.lastIndexOf("fin"), ini = f.lastIndexOf("inicio", fin); if (fin < 0 || ini < 0) return; b.l70 = f.slice(ini + 1, fin).map((x) => x.split(";").map(Number)).filter((x) => Number.isFinite(x[1])); b.dib70 = (b.dib70 || 0) + 1; const e = g.c.exacto(g);
+        if (["voc", "isc", "pmp"].every((x) => cerca(m.ver(x), e[x], 0.03))) { const l = (b.c70 = b.c70 || new Set()); l.add(k); if (l.size >= 3) vio(b, "tres"); if (e.cima >= 2) vio(b, "sombra"); if (m.ver("duracion") < 1000) vio(b, "rapido"); const t = b.parte("q1").m; if (n > 2 && t && t.temp < 100 && m.ver("pmp") > 7) vio(b, "frio"); }
+      },
+      revision: [
+        { t: "Voc, Isc y potencia máxima a menos de 3 %, en tres condiciones", ve: (b) => visto(b, "tres"), d: (b) => (b.c70 ? `${Math.min(3, b.c70.size)} de 3` : "") },
+        { t: "Recorre la curva completa en menos de un segundo", ve: (b) => visto(b, "rapido"), d: (b) => (micro(b).ver("duracion") ? `${micro(b).ver("duracion")} ms` : "") },
+        { t: "Con sombra parcial hay dos cimas, y encuentra la más alta", ve: (b) => visto(b, "sombra") },
+        { t: "El MOSFET se mantiene bajo 100 °C", ve: (b) => visto(b, "frio"), d: (b) => { const q = b.parte("q1").m; return q ? `${coma(q.temp)} °C` : ""; } },
+      ],
+      guion(b) { b.avanzar(5600); b.girar("g1", "sol", 500); b.avanzar(3400); b.girar("g1", "temp", 60); b.avanzar(3400); b.girar("g1", "sol", 1000); b.girar("g1", "sombra", 0.5); b.avanzar(3400); },
+      curva: { titulo: "Corriente y potencia del panel", x: { t: "Tensión, V", min: 0, max: 24 }, y: { t: "% de su máximo", min: 0, max: 105 }, clave: (b) => String(b.dib70), series: (b) => { const l = b.l70 || [], im = Math.max(1e-6, ...l.map((x) => x[1])), pm = Math.max(1e-6, ...l.map((x) => x[0] * x[1])); return l.length ? [{ t: "Corriente", pts: l.map(([v, i]) => [v, (100 * i) / im]) }, { t: "Potencia", pts: l.map(([v, i]) => [v, (100 * v * i) / pm]) }] : []; }, punto: (b) => (b.l70 && micro(b).ver("vmp") ? [micro(b).ver("vmp"), 100] : null), pie: (b) => { const m = micro(b); return m.ver("pmp") ? `100 % son ${amps(m.ver("isc"))} y ${coma(m.ver("pmp"), 1)} W. Factor de forma: ${coma(m.ver("forma"), 2)}` : "Espera el primer barrido"; } },
+      ideas: [
+        "Un panel no es una fuente de tensión ni de corriente: es las dos, según cuánto se le pida. En cortocircuito entrega su corriente máxima y cero watts. Abierto, su tensión máxima y cero watts. En el codo está lo mejor.",
+        "El operacional compara la tensión del panel con la pedida, y abre o cierra el MOSFET hasta igualarlas. El programa solo va subiendo el pedido.",
+        "La corriente sigue a la luz: con la mitad del sol, la mitad de los amperes. La tensión casi no se entera, pero baja con el calor: cerca de 0,3 % por grado. Por eso un panel rinde más un día frío y despejado.",
+        "Con media superficie en sombra, los diodos de paso dejan a esa mitad fuera del camino. La curva queda con dos cimas, y un seguidor que solo mira a los lados puede quedarse en la más baja.",
+        "El factor de forma dice cuán cuadrada es la curva: potencia máxima dividida por Voc por Isc. Un panel sano pasa de 0,7. Si baja con los años, creció alguna resistencia.",
+        "Todo lo que el panel entrega termina como calor en el MOSFET. Sin disipador no aguanta 10 W.",
+        "En el simulador solar de este sitio, el inversor busca este mismo punto. Con Voc en frío se elige cuántos paneles van en serie.",
+      ],
+      prueba: [
+        { t: "Sácale el disipador al MOSFET y espera unos barridos.", hace: (b) => { b.cambiarValor("q1", "disipador", false); } },
+        { t: "Tapa media superficie con 70 % de sombra, y busca las dos cimas en la curva.", hace: (b) => { b.girar("g1", "sombra", 0.7); } },
       ],
     },
   ];

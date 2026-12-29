@@ -168,6 +168,8 @@ const Electronica3D = (() => {
     red220(p, m) { return MODELOS.modulo(p, m, "#e8e4da"); },
     pinza(p, m) { return MODELOS.modulo(p, m, "#2c5cc9"); },
     zmpt(p, m) { return MODELOS.modulo(p, m, "#1d6f42"); },
+    tft(p, m) { return MODELOS.modulo(p, m, "#a3271f"); },
+    panel(p, m) { return MODELOS.modulo(p, m, "#16305c"); },
   };
 
   /* ---------- Escena ---------- */

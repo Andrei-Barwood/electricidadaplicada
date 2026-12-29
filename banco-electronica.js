@@ -90,7 +90,7 @@ const BancoElectronica = (() => {
       const padre = Array.from({ length: C.tamano }, (_, i) => i), cual = (k) => { while (padre[k] !== k) k = padre[k] = padre[padre[k]]; return k; };
       C.elementos.forEach((e) => [e.b, e.c].forEach((q) => { if (q !== undefined) padre[cual(q)] = cual(e.a); }));
       const atado = new Set([cual(0)]), atar = (k) => { if (k && !atado.has(cual(k))) { atado.add(cual(k)); C.R(k, 0, 1); } }; partes.forEach((p) => atar(p.ref)); for (let k = 1; k < C.tamano; k++) atar(k);
-      this.finos = C.reactivos.some((e) => e.fino); this.isla = (k) => cual(k); this.dinamicas = partes.some((p) => p.c.dinamica); this.logicas = partes.filter((p) => p.c.evaluar); this.senales = partes.filter((p) => p.c.senal); this.conCruce = partes.filter((p) => p.c.cruce);
+      this.finos = C.reactivos.some((e) => e.fino); this.hayOndas = partes.some((p) => p.tipo === "generador"); this.isla = (k) => cual(k); this.dinamicas = partes.some((p) => p.c.dinamica); this.logicas = partes.filter((p) => p.c.evaluar); this.senales = partes.filter((p) => p.c.senal); this.conCruce = partes.filter((p) => p.c.cruce);
     }
 
     /* Tiempo */

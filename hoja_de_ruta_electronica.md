@@ -92,7 +92,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 66. Inductómetro por resonancia | Medir una bobina con un circuito LC. |
 | [x] | 67. Corriente AC en valor eficaz verdadero | Medir alterna sin abrir el circuito. |
 | [x] | 68. Potencia y factor de potencia | Medir potencia activa, reactiva y aparente. |
-| [ ] | 69. Osciloscopio básico | Muestrear, disparar y dibujar. |
+| [x] | 69. Osciloscopio básico | Muestrear, disparar y dibujar. |
 | [ ] | 70. Curva I-V de un panel | Encontrar el punto de máxima potencia. |
 | | **Bloque 8: IoT, redes y seguridad con ESP32** | |
 | [ ] | 71. Servidor web | Mandar salidas desde un navegador. |
@@ -1867,7 +1867,7 @@ Construye el proyecto 70 del laboratorio de electrónica: Curva I-V de un panel.
 
 Partes: Arduino Uno, panel de 10 W, IRLZ44N, MCP6002, MCP4725, INA219, resistencias de 100 kΩ y 22 kΩ, disipador.
 
-1. Carga electrónica: el operacional ajusta el MOSFET a la corriente pedida.
+1. Carga electrónica: el operacional ajusta el MOSFET hasta que el panel queda en la tensión pedida. Pedir corriente no sirve: sobre Isc el panel se desploma.
 2. Barrido desde circuito abierto hasta cortocircuito, en menos de un segundo.
 3. Curvas de corriente y potencia, con el punto máximo y el factor de forma.
 4. Mandos de irradiancia y temperatura, con el modelo de un diodo. Sombra parcial con dos máximos.
@@ -2439,3 +2439,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 66 | LC con regla del trapecio, 80 µH a 15 mH bajo 5 %, núcleo móvil y condensador electrolítico como error | Nada |
 | 67 | Pinza SCT-013 con su zener, seno, recorte y pulsos bajo 2 %, valor medio contra eficaz y fase con neutro | Nada |
 | 68 | Cinco cargas de 220 V en caja cerrada, P, Q, S y FP bajo 2 %, cos φ aparte de la distorsión y compensación con condensador | Nada |
+| 69 | TFT ILI9341 por SPI, conversión libre a 77 kS/s, disparo por nivel y flanco, medidas y onda falsa sobre el límite | Nada |
