@@ -16,7 +16,7 @@ const RedElectronica = (() => {
   }
 
   class Red {
-    constructor(b) { Object.assign(this, { b, hosts: new Map(), nombres: new Map(), trafico: [], n: 0, version: 0, semilla: 7717 }); }
+    constructor(b) { Object.assign(this, { b, hosts: new Map(), nombres: new Map(), trafico: [], n: 0, version: 0, semilla: 7717, radios: new Map() }); }
     get router() { for (const p of this.b.partes.values()) if (p.tipo === "router") return p; return null; }
     get activa() { const r = this.router; return Boolean(r && !r.o.apagado); }
     azar() { this.semilla = (this.semilla * 48271) % 2147483647; return this.semilla / 2147483647; }
@@ -26,6 +26,9 @@ const RedElectronica = (() => {
     quitar(h) { if (this.hosts.get(h.ip) === h) this.hosts.delete(h.ip); h.dentro = false; h.puertos.clear(); }
     conectado(h) { return Boolean(h && h.dentro && !h.caido && this.activa && !(h.afuera && this.router.o.sinInternet)); }
     busca(dir) { return this.hosts.get(dir) || this.nombres.get(dir) || null; }
+    // ESP-NOW: de radio a radio por dirección MAC, sin router. Solo llega si el otro está despierto, en el mismo canal y con la misma llave
+    radia(r, mac, dato, llave, fin) { const { b } = this, z = this.radios.get(mac); r.m.txHasta = b.t + 0.0015; b.en(r.m.txHasta, () => {}); this.anota({ nombre: r.nombre }, z ? z.nombre : mac, "ESP-NOW", dato.texto, Boolean(llave)); this.ultima = { r, mac, dato, llave }; b.en(b.t + 0.0015, () => { const q = this.radios.get(mac), par = q && q.pares.get(r.mac), bien = Boolean(q && q.canal === r.canal && (par && par.llave ? par.llave : null) === (llave || null)); if (bien) q.recibe(r.mac, dato); if (fin) fin(bien); }); }
+    repite() { const u = this.ultima; if (!u) return false; this.radia({ ...u.r, nombre: "Desconocido", m: {} }, u.mac, u.dato, u.llave, null); return true; }
     anota(de, a, puerto, texto, tls) { this.trafico.push({ t: this.b.t, de: de.nombre, a: typeof a === "string" ? a : a.nombre, puerto, texto: tls ? "" : String(texto).replace(/\s+/g, " ").slice(0, 220), tls: Boolean(tls), largo: String(texto).length }); if (this.trafico.length > 60) this.trafico.splice(0, 20); this.version++; }
     // Pedido HTTP completo. fin recibe { codigo, tipo, cuerpo }, o null si nadie contestó a tiempo
     http(de, { dir, puerto = 80, metodo = "GET", ruta = "/", cuerpo = "", cabeceras = {}, tls = false, plazo = 5 }, fin) {

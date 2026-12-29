@@ -500,6 +500,105 @@ void loop() {
 }
 `;
 
+  const mA = (x) => (x < 1 ? `${coma(x * 1000)} µA` : `${coma(x, 1)} mA`), dura76 = (h) => (h > 8760 * 1.5 ? `${coma(h / 8760, 1)} años` : h > 1440 ? `${coma(h / 720)} meses` : `${coma(h / 24)} días`);
+  const NODO = (n) => `// Nodo ${n}: despierta, mide, manda y vuelve a dormir
+#include <WiFi.h>
+#include <esp_now.h>
+#include <Wire.h>
+#include <Adafruit_BME280.h>
+
+const int DUERME = 300;                     // segundos
+const byte NODO = ${n};
+const byte CANAL = 1;                       // todos en el mismo
+uint8_t CENTRAL[6] = {0x24, 0x6F, 0x28, 0xAA, 0x00, 0x03};
+const char* LLAVE = "clave-del-patio${n}";     // 16 letras, distinta para cada nodo
+
+struct Dato { byte nodo; uint32_t cuenta; float t; float h; };        // igual en la central
+
+RTC_DATA_ATTR uint32_t cuenta = 0;          // no se borra al dormir
+Adafruit_BME280 sensor;
+volatile bool enviado = false;
+
+void alEnviar(const uint8_t* mac, esp_now_send_status_t estado) { enviado = true; }
+
+void setup() {
+  Wire.begin();
+  sensor.begin(0x76);
+  sensor.setSampling(Adafruit_BME280::MODE_FORCED, Adafruit_BME280::SAMPLING_X1,
+                     Adafruit_BME280::SAMPLING_X1, Adafruit_BME280::SAMPLING_X1);
+  sensor.takeForcedMeasurement();           // mide una vez y el sensor también se duerme
+  Dato d;
+  d.nodo = NODO;
+  d.cuenta = ++cuenta;
+  d.t = sensor.readTemperature();
+  d.h = sensor.readHumidity();
+
+  WiFi.mode(WIFI_STA);                      // recién ahora se enciende la radio
+  esp_now_init();
+  esp_now_register_send_cb(alEnviar);
+  esp_now_peer_info_t par = {};
+  memcpy(par.peer_addr, CENTRAL, 6);
+  memcpy(par.lmk, LLAVE, 16);
+  par.channel = CANAL;
+  par.encrypt = true;
+  esp_now_add_peer(&par);
+  esp_now_send(CENTRAL, (uint8_t*)&d, sizeof(d));
+
+  unsigned long t = millis();
+  while (!enviado && millis() - t < 50) delay(1);
+  esp_sleep_enable_timer_wakeup(DUERME * 1000000UL);
+  esp_deep_sleep_start();
+}
+
+void loop() {}                              // nunca llega aquí
+`;
+  const CENTRAL = `// Central: recibe de los nodos y descarta lo repetido
+#include <WiFi.h>
+#include <esp_now.h>
+
+const byte CANAL = 1;
+struct Dato { byte nodo; uint32_t cuenta; float t; float h; };
+
+uint8_t NODOS[2][6] = {{0x24, 0x6F, 0x28, 0xAA, 0x00, 0x01}, {0x24, 0x6F, 0x28, 0xAA, 0x00, 0x02}};
+const char* LLAVES[2] = {"clave-del-patio1", "clave-del-patio2"};
+float temp[3] = {0, 0, 0}, hum[3] = {0, 0, 0};
+uint32_t cuentas[3] = {0, 0, 0};
+int repetidos = 0;
+
+void alLlegar(const esp_now_recv_info_t* info, const uint8_t* datos, int n) {
+  Dato d;
+  if (n != sizeof(d)) return;
+  memcpy(&d, datos, n);
+  if (d.nodo < 1 || d.nodo > 2) return;
+  if (d.cuenta <= cuentas[d.nodo]) {        // ya pasó por ese número
+    repetidos++;
+    Serial.printf("Repetido del nodo %d\\n", d.nodo);
+    return;
+  }
+  cuentas[d.nodo] = d.cuenta;
+  temp[d.nodo] = d.t;
+  hum[d.nodo] = d.h;
+  Serial.printf("Nodo %d, mensaje %d: %.1f C, %.0f %%\\n", d.nodo, d.cuenta, d.t, d.h);
+}
+
+void setup() {
+  Serial.begin(115200);
+  WiFi.mode(WIFI_STA);
+  esp_now_init();
+  esp_now_register_recv_cb(alLlegar);
+  for (int i = 0; i < 2; i++) {
+    esp_now_peer_info_t par = {};
+    memcpy(par.peer_addr, NODOS[i], 6);
+    memcpy(par.lmk, LLAVES[i], 16);
+    par.channel = CANAL;
+    par.encrypt = true;
+    esp_now_add_peer(&par);
+  }
+}
+
+void loop() { delay(1000); }
+`;
+
   return [
     {
       n: 71, id: "servidor-web", t: "Servidor web", placa: 400, trafico: true,
@@ -668,6 +767,43 @@ void loop() {
       prueba: [
         { t: "Desactiva el modo solo lectura, y que el desconocido detenga el motor.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("SOLO_LECTURA = true", "SOLO_LECTURA = false")); } },
         { t: "Contesta siempre con el número de transacción cero. Los clientes ya no reconocen lo suyo.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("memcpy(sale, t, 4);", "memset(sale, 0, 4);")); } },
+      ],
+    },
+    {
+      n: 76, id: "esp-now", t: "Sensores ESP-NOW de bajo consumo", placa: 400, trafico: true, largo: 0.5, controles: ["temp", "hum"],
+      o: "Haz que un sensor a pila funcione por años.",
+      partes: [["u1", "esp32", { rotulo: "Nodo a pila", usb: false, modulo: true, monitor: 115200, mac: "24:6F:28:AA:00:01" }], ["u2", "esp32", { rotulo: "Nodo con USB", monitor: 115200, mac: "24:6F:28:AA:00:02" }], ["u3", "esp32", { rotulo: "Central", monitor: 115200, mac: "24:6F:28:AA:00:03" }], ["b1", "celda18650", {}], ["v1", "ldo", {}], ["m1", "bme280", {}], ["m2", "bme280", {}]],
+      montaje: { v1: "c3", m1: "c9", m2: "c18" }, ritmos: [1, 10, 60, 300], ritmo: 60,
+      cables: [["b1.+", "a4", "rojo"], ["b1.-", "B-1", "negro"], ["a3", "B-2", "negro"], ["a5", "B+4", "rojo"], ["u1.3V3", "B+1", "rojo"], ["u1.GND", "B-3", "negro"], ["a9", "B+7", "rojo"], ["a10", "B-8", "negro"], ["u1.22", "a11", "amarillo"], ["u1.21", "a12", "verde"], ["u2.3V3", "a18", "rojo"], ["u2.GND", "a19", "negro"], ["u2.22", "a20", "amarillo"], ["u2.21", "a21", "verde"]],
+      sketches: { u1: NODO(1), u2: NODO(2), u3: CENTRAL },
+      acciones: [{ t: "Repetir el último mensaje", dice: "Alguien grabó un mensaje del aire y lo mandó otra vez, sin entenderlo.", hace: (b) => { b.r76 = { t: b.t, n: micro(b, "u3").ver("repetidos") }; b.wifi.repite(); } }, { t: "Cambiar el nodo por una placa de desarrollo", dice: "Mismo programa, con el regulador, el LED y el chip USB de la placa. Mira cuánto gasta dormida.", hace: (b) => { const o = b.parte("u1").o; o.modulo = !o.modulo; b.cambio(); return { dice: o.modulo ? "Otra vez el módulo solo." : "Ahora es una placa de desarrollo. Mira cuánto gasta dormida." }; } }],
+      tabla: { titulo: "Lo que gasta el nodo a pila", columnas: ["", "Corriente"], vacia: "Hacen falta dos despertares para medir un ciclo.", filas: (b) => { const p = b.parte("b1"), c = p.c.ciclo(p); return c ? [["Dormido", mA(c.dormido)], ["Al transmitir", mA(c.pico)], [`Promedio de un ciclo de ${coma(c.T)} s`, mA(c.sumada)], ["Lo que pierde la celda sola", mA(60 / 720)], ["Duración con una celda de 3000 mAh", dura76(p.c.horas(p, c.sumada))]] : []; } },
+      dato(b) { const p = b.parte("b1"), c = p.c.ciclo(p); return c ? `Promedio: ${mA(c.sumada)}. La celda duraría ${dura76(p.c.horas(p, c.sumada))}` : "Midiendo el primer ciclo"; },
+      mide(b) {
+        const m = micro(b, "u3"), t = m.ver("temp"), n = m.ver("cuentas"), { temp } = b.ambiente; if (!t || !corre(b, "u3")) return; if ([1, 2].every((k) => n[k] > 1 && Math.abs(t[k] - temp) < 1)) fija(b, "llegan"); const p = b.parte("b1"), v = p.s.version; if (v !== b.v76) { b.v76 = v; const c = p.c.ciclo(p); if (c && c.T > 20) { b.c76 = c; if (cerca(c.sumada, c.media, 0.03)) { if (c.sumada < 0.1) fija(b, "poco"); if (p.c.horas(p, c.sumada) > 8760) fija(b, "dura"); } } }
+        if (b.r76 && b.t - b.r76.t > 0.02 && b.t - b.r76.t < 5 && m.ver("repetidos") === b.r76.n + 1) fija(b, "repetido");
+      },
+      revision: [
+        { t: "Las medidas de los dos nodos llegan a la central, sin router", queda: true, ve: (b) => fijo(b, "llegan"), d: (b) => { const n = micro(b, "u3").ver("cuentas"); return n ? `${n[1] + n[2]} mensajes` : ""; } },
+        { t: "El nodo a pila gasta menos de 0,1 mA en promedio", queda: true, ve: (b) => fijo(b, "poco"), d: (b) => (b.c76 ? mA(b.c76.sumada) : "") },
+        { t: "Con una celda dura más de un año", queda: true, ve: (b) => fijo(b, "dura"), d: (b) => (b.c76 ? dura76(b.parte("b1").c.horas(b.parte("b1"), b.c76.sumada)) : "") },
+        { t: "La central descarta un mensaje repetido", queda: true, ve: (b) => fijo(b, "repetido") },
+      ],
+      guion(b) { b.avanzar(620e3); this.acciones[0].hace(b); b.avanzar(3000); },
+      curva: { titulo: "Un despertar del nodo a pila", x: { t: "Milisegundos desde que despierta", min: 0, max: 400 }, y: { t: "Corriente, mA", min: 0, max: 220 }, clave: (b) => String(b.parte("b1").s.version), series: (b) => { const p = b.parte("b1"), c = p.c.ciclo(p); if (!c) return []; const pts = []; let u = 0; c.l.forEach(([t, i]) => { const x = (t - c.desde) * 1000; if (x < -5 || x > 400) return; pts.push([Math.max(0, x), u], [Math.max(0, x), i]); u = i; }); if (pts.length) pts.push([400, u]); return [{ t: "Corriente de la celda", pts }]; }, punto: () => null, pie: (b) => (b.c76 ? `Está despierto menos de medio segundo de cada ${coma(b.c76.T)}` : "Espera dos despertares") },
+      ideas: [
+        "Con WiFi, solo entrar a la red toma más de un segundo a 100 mA. ESP-NOW no se conecta a nada: manda un mensaje corto a la dirección MAC del otro, y listo.",
+        "En sueño profundo se apaga todo menos un reloj. Al despertar, el programa parte de cero en setup(). Por eso loop() queda vacío.",
+        "Lo que tiene que recordarse va en la memoria RTC, la única que no se apaga. Ahí vive la cuenta de mensajes.",
+        "Aunque transmitir pide cerca de 200 mA, dura un par de milisegundos. Lo que más pesa es el arranque. La energía es corriente por tiempo: mira el área, no la altura.",
+        "Dormido, el módulo pide unos 12 µA. Una placa de desarrollo pide casi 10 mA por su regulador, su LED y el chip del USB: la celda duraría dos semanas en vez de años.",
+        "Con tan poco gasto, la celda pierde más por sí sola que lo que usa el nodo.",
+        "El sensor también cuenta. Como viene, mide sin parar y pide 0,66 mA: diez veces más que todo lo demás. Por eso se le pide una sola medida, y se duerme.",
+        "Los mensajes van cifrados entre pares que comparten una llave. Aun así, alguien puede grabar uno y repetirlo sin entenderlo. La cuenta lo delata: la central solo acepta números mayores al último.",
+      ],
+      prueba: [
+        { t: "Despierta cada 10 segundos en vez de cada 5 minutos, y compara la duración.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("DUERME = 300", "DUERME = 10")); } },
+        { t: "Quita el sueño profundo: el nodo espera con delay().", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("  esp_deep_sleep_start();", "  delay(DUERME * 1000);\\n  ESP.restart();")); } },
       ],
     },
   ];

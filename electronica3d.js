@@ -181,6 +181,8 @@ const Electronica3D = (() => {
     medidor(p, m) { return MODELOS.modulo(p, m, "#dfe3ea"); },
     variador(p, m) { return MODELOS.modulo(p, m, "#3a3f4c"); },
     scada(p, m) { return MODELOS.modulo(p, m, "#23242b"); },
+    celda18650(p, m) { return MODELOS.modulo(p, m, "#23242b"); },
+    ldo(p, m) { return MODELOS.npn({ ...p, o: { modelo: "1700" }, dano: null }, m); },
   };
 
   /* ---------- Escena ---------- */

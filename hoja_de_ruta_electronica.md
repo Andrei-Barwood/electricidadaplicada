@@ -100,7 +100,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 73. Tablero de datos | Guardar series de tiempo y leerlas. |
 | [x] | 74. Lectura de un medidor Modbus RTU | Leer un equipo industrial. |
 | [x] | 75. Gateway Modbus RTU a TCP | Unir un bus industrial con una red. |
-| [ ] | 76. Sensores ESP-NOW de bajo consumo | Hacer que una pila dure años. |
+| [x] | 76. Sensores ESP-NOW de bajo consumo | Hacer que una pila dure años. |
 | [ ] | 77. Monitor de temperatura para tableros | Detectar un borne flojo antes de que falle. |
 | [ ] | 78. Analizador de canales WiFi | Leer el espectro de una red. |
 | [ ] | 79. Llave TOTP | Entender el segundo factor. |
@@ -2446,3 +2446,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 73 | Line protocol por lotes, un día simulado en segundos, corte de dos horas sin huecos, alertas, promedios por hora y archivo de Compose sin claves | Nada |
 | 74 | Medidor en riel DIN con mapa tipo SDM120, puerto serie real del ESP32 con paridad, cinco fallas provocadas y trama explicada byte por byte | Nada |
 | 75 | Tres clientes TCP con su transacción, un solo bus con fila, excepción 0x0B, solo lectura y un desconocido que manda detener el motor | Nada |
+| 76 | Sueño profundo con memoria RTC, consumo por etapas, celda con autodescarga, cifrado entre pares y mensaje repetido descartado | Nada |

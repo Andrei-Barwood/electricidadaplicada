@@ -62,7 +62,7 @@ const CalculoArduino = (() => {
 
   /* ---------- Árbol: del texto a sentencias y expresiones ---------- */
 
-  const NIVEL = [["||"], ["&&"], ["|"], ["^"], ["&"], ["==", "!="], ["<", ">", "<=", ">="], ["<<", ">>"], ["+", "-"], ["*", "/", "%"]], ASIGNA = ["=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>="], CALIF = new Set(["const", "static", "volatile", "inline", "constexpr", "extern", "register", "PROGMEM", "IRAM_ATTR", "ICACHE_RAM_ATTR"]);
+  const NIVEL = [["||"], ["&&"], ["|"], ["^"], ["&"], ["==", "!="], ["<", ">", "<=", ">="], ["<<", ">>"], ["+", "-"], ["*", "/", "%"]], ASIGNA = ["=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>="], CALIF = new Set(["const", "static", "volatile", "inline", "constexpr", "extern", "register", "PROGMEM", "IRAM_ATTR", "ICACHE_RAM_ATTR", "RTC_DATA_ATTR"]);
   function analizar(s, TT, clases) {
     let i = 0; const fin = { k: "fin", l: s.length ? s[s.length - 1].l : 1 }, ver = (n = 0) => s[i + n] || fin, es = (k, n = 0) => ver(n).k === k, esId = (v, n = 0) => ver(n).k === "id" && ver(n).v === v, tipos = new Map(Object.entries(TT.nombres)), estructuras = [], enumerados = [];
     Object.keys(clases).forEach((n) => tipos.set(n, { k: "obj", nombre: n, lib: clases[n] })); const previo = () => s[i - 1] || ver();
@@ -81,7 +81,7 @@ const CalculoArduino = (() => {
     }
     const lista = () => { const l = quiere("{").l, e = []; while (!es("}")) { e.push(es("{") ? lista() : inicial()); if (!si(",")) break; } quiere("}"); return { k: "lista", e, l }; }, inicial = () => { if (es(".") && es("id", 1)) { i += 2; quiere("="); } return es("{") ? lista() : asignacion(); };
     function declaracion(b, global) { // después del tipo: una o más variables
-      const vs = []; do { const d = declarador(b); d.fijo = b.fijo; d.estatica = b.static; if (si("=")) d.ini = inicial(); else if (es("{")) d.ini = lista(); else if (es("(") && (global || d.t.k === "obj" || d.t.k !== "void")) { i++; d.args = argumentos(); } vs.push(d); } while (si(",")); quiere(";"); return { k: "var", vs, l: vs[0].l };
+      const vs = []; do { const d = declarador(b); d.fijo = b.fijo; d.estatica = b.static; d.rtc = b.RTC_DATA_ATTR; if (si("=")) d.ini = inicial(); else if (es("{")) d.ini = lista(); else if (es("(") && (global || d.t.k === "obj" || d.t.k !== "void")) { i++; d.args = argumentos(); } vs.push(d); } while (si(",")); quiere(";"); return { k: "var", vs, l: vs[0].l };
     }
     const argumentos = () => { const a = []; while (!es(")")) { a.push(inicial()); if (!si(",")) break; } quiere(")"); return a; };
 
