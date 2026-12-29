@@ -4,6 +4,100 @@ const ProyectosElectronica7 = (() => {
   const { amps, volts, cifra } = typeof require === "function" ? require("./partes-electronica.js") : PartesElectronica, { anota, anotado, entre, micro, coma, corre, vio, visto, sostiene, unidos, estable } = typeof require === "function" ? require("./ayudas-electronica.js") : AyudasElectronica;
   const pantalla = (b, id = "l1") => b.parte(id).c.texto(b.parte(id)), cerca = (v, meta, e) => Math.abs(v / meta - 1) <= e, E12 = [10, 12, 15, 18, 22, 27, 33, 39, 47, 56, 68, 82];
 
+  const TRAZADOR = `// Trazador de curvas: barre la tensión y mide la corriente en 100 ohm
+#include <Wire.h>
+#include <Adafruit_MCP4725.h>
+
+const float R_MEDIDA = 100, R_BASE = 100000;
+const float VT = 0.02585;                   // tensión térmica a 27 °C
+Adafruit_MCP4725 tension, base;             // 0x60 barre; 0x61 alimenta la base
+
+float v = 0, mA = 0;                        // último punto
+float ideal = 0, interna = 0, v1mA = 0;     // resultados del diodo
+float ganancia = 0, microBase = 0, vceGanancia = 0;   // y del transistor
+int barridos = 0;
+
+float leer(int pin) {
+  long suma = 0;
+  for (int i = 0; i < 8; i++) suma += analogRead(pin);
+  return (suma / 8.0 + 0.5) * 5 / 1024;
+}
+
+void punto(float voltios) {                 // aplica una tensión y mide
+  tension.setVoltage(constrain(voltios / 5 * 4096, 0, 4095), false);
+  delay(1);
+  float arriba = leer(A0);
+  v = leer(A1);
+  mA = max(0, (arriba - v) / R_MEDIDA * 1000);
+}
+
+void mandar(float escalon) {                // escalón de base; tensión; corriente
+  Serial.print(escalon, 0);
+  Serial.print(";");
+  Serial.print(v, 3);
+  Serial.print(";");
+  Serial.println(mA, 3);
+}
+
+// En un diodo, V = n·VT·ln(I) + I·Ri + c. Con cientos de puntos y mínimos cuadrados
+// se despejan n, Ri y c: los saltos de 5 mV del conversor se compensan entre todos
+void diodo() {
+  float N = 0, L = 0, I = 0, V = 0, LL = 0, II = 0, LI = 0, LV = 0, IV = 0;
+  float ultima = -1;
+  for (float x = 0; x < 5; x += mA > 0.2 && mA < 5 ? 0.004 : 0.04) {    // pasos finos en la rodilla
+    punto(x);
+    if (x - ultima > 0.1) { mandar(0); ultima = x; }
+    if (mA < 0.5) continue;                 // más abajo, un salto pesa demasiado
+    float l = log(mA);
+    N++;
+    L += l; I += mA; V += v;
+    LL += l * l; II += mA * mA; LI += l * mA;
+    LV += l * v; IV += mA * v;
+  }
+  if (N < 20) return;
+  float a = LL - L * L / N, b = LI - L * I / N, d = II - I * I / N;
+  float p = LV - L * V / N, q = IV - I * V / N, det = a * d - b * b;
+  float porLn = (p * d - q * b) / det, porMa = (a * q - b * p) / det;
+  ideal = porLn / VT;
+  interna = porMa * 1000;
+  v1mA = (V - porLn * L - porMa * I) / N + porMa;      // con 1 mA el logaritmo vale cero
+}
+
+void transistor() {
+  for (int uA = 5; uA <= 25; uA += 5) {
+    base.setVoltage((uA * R_BASE / 1e6 + 0.65) / 5 * 4096, false);     // Ib = (V - 0,65) / 100 k
+    for (float x = 0; x <= 5; x += 0.3) { punto(x); mandar(uA); }
+    if (uA == 20) {
+      punto(4);
+      ganancia = mA * 1000 / uA;
+      microBase = uA;
+      vceGanancia = v;
+    }
+  }
+  base.setVoltage(0, false);
+}
+
+void setup() {
+  Serial.begin(115200);
+  Wire.begin();
+  tension.begin(0x60);
+  base.begin(0x61);
+  base.setVoltage(0, false);
+}
+
+void loop() {
+  punto(5);                                 // sin corriente de base, un transistor no conduce
+  bool esTransistor = mA < 0.1;
+  Serial.println("inicio");
+  if (esTransistor) transistor();
+  else diodo();
+  Serial.println("fin");
+  Serial.flush();
+  barridos++;
+  delay(200);
+}
+`;
+
   return [
     {
       n: 61, id: "ohmetro", t: "Óhmetro autorrango", placa: 400,
@@ -206,6 +300,120 @@ void loop() {
       prueba: [
         { t: "No esperes la descarga completa. La medida sale más chica.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("while (analogRead(A0) > 1) delay(1);\n  delay(5);", "delay(1);")); b.avanzar(400); b.girar("m1", "v", 47e-6); } },
         { t: "No restes la capacidad parásita, y mide 1 nF.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("c - parasita", "c")); b.avanzar(400); b.girar("m1", "v", 1e-9); } },
+      ],
+    },
+    {
+      n: 63, id: "ina219", t: "Voltímetro y amperímetro DC", placa: 400,
+      o: "Mide tensión, corriente, potencia y energía de cualquier carga de 12 V.",
+      partes: [["u1", "uno", {}], ["m1", "ina219", {}], ["f1", "fuente", { volt: 12, max: 4 }], ["k1", "carga", { que: "resistencia" }], ["w1", "oled", { dir: 0x3c }]],
+      montaje: { w1: "f19" }, ritmos: [1, 10, 60],
+      cables: [["u1.5V", "A+1", "rojo"], ["u1.GND", "A-1", "negro"], ["m1.VCC", "A+2", "rojo"], ["m1.GND", "A-2", "negro"], ["m1.SDA", "u1.A4", "verde"], ["m1.SCL", "u1.A5", "amarillo"], ["f1.+", "m1.VIN+", "rojo"], ["m1.VIN-", "k1.1", "rojo"], ["k1.2", "f1.-", "negro"], ["f1.-", "A-4", "negro"], ["A-15", "j19", "negro"], ["A+16", "j20", "rojo"], ["u1.SCL", "j21", "amarillo"], ["u1.SDA", "j22", "verde"]],
+      sketch: `// Medidor de tensión, corriente, potencia y energía
+#include <Wire.h>
+#include <Adafruit_INA219.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+
+Adafruit_INA219 medidor;                    // dirección 0x40
+Adafruit_SSD1306 pantalla(128, 64, &Wire, -1);
+float voltios = 0, miliamperes = 0, maximo = 0;
+float energia = 0;                          // mWh
+float resto = 0;                            // mJ que todavía no suman a la energía
+unsigned long antes = 0, dibujo = 0;
+
+void linea(int y, float valor, int decimales, const char* unidad) {
+  pantalla.setCursor(0, y);
+  pantalla.print(valor, decimales);
+  pantalla.print(" ");
+  pantalla.print(unidad);
+}
+
+void setup() {
+  pantalla.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+  pantalla.setTextColor(SSD1306_WHITE);
+  medidor.begin();
+  medidor.setCalibration_32V_2A();
+  antes = micros();
+}
+
+void loop() {
+  voltios = medidor.getBusVoltage_V();      // en la carga, después de la resistencia
+  miliamperes = medidor.getCurrent_mA();
+  maximo = max(maximo, miliamperes);
+
+  unsigned long ahora = micros();
+  resto += voltios * miliamperes * (ahora - antes) / 1000000.0;   // mW por segundos: mJ
+  antes = ahora;
+  if (resto > 36) {                         // sumar de a poco a un número grande pierde decimales
+    energia += resto / 3600;
+    resto = 0;
+  }
+
+  if (millis() - dibujo >= 500) {
+    dibujo = millis();
+    pantalla.clearDisplay();
+    linea(0, voltios, 2, "V");
+    linea(13, miliamperes, 1, "mA");
+    linea(26, voltios * miliamperes, 0, "mW");
+    linea(39, energia, 3, "mWh");
+    linea(52, maximo, 0, "mA max");
+    pantalla.display();
+  }
+  delay(8);
+}
+`,
+      dato(b) { const m = micro(b), p = b.parte("k1"), real = ((p.s.mJ || 0) - (b.e63 || 0)) / 3600; return p.m && m.ver("voltios") !== undefined ? `La placa mide ${volts(m.ver("voltios"))} y ${coma(m.ver("miliamperes"), 1)} mA. Lleva ${coma(m.ver("energia"), 3)} mWh, y la carga recibió ${coma(real, 3)}` : ""; },
+      mide(b) { const m = micro(b), p = b.parte("k1"), w = b.parte("w1").s; if (b.t63 !== m.t0) { b.t63 = m.t0; b.e63 = p.s.mJ || 0; } if (!corre(b) || !p.m) return; const q = estable(b, "m63", p.o.que), i = p.m.i * 1000, e = ((p.s.mJ || 0) - b.e63) / 3600; if (q > 1.2 && i > 20 && cerca(m.ver("voltios"), p.m.v, 0.01) && cerca(m.ver("miliamperes"), i, 0.012) && w.on) vio(b, `c${p.o.que}`); if ((m.R.t - m.t0) / 1e6 > 9 && e > 5 && cerca(m.ver("energia"), e, 0.01)) vio(b, "energia"); if (p.o.que === "lampara" && q > 1 && m.ver("maximo") > 2.5 * i) vio(b, "pico"); },
+      revision: [
+        { t: "Tensión y corriente con menos de 1 % de error, en tres cargas distintas", ve: (b) => ["resistencia", "lampara", "motor", "led", "cargador"].filter((k) => visto(b, `c${k}`)).length >= 3, d: (b) => { const n = ["resistencia", "lampara", "motor", "led", "cargador"].filter((k) => visto(b, `c${k}`)).length; return n ? `${n} cargas` : ""; } },
+        { t: "La energía acumulada coincide con la que recibió la carga, dentro del 1 %", ve: (b) => visto(b, "energia"), d: (b) => (micro(b).ver("energia") ? `${coma(micro(b).ver("energia"), 2)} mWh` : "") },
+        { t: "Atrapa la corriente de arranque de la lámpara", ve: (b) => visto(b, "pico"), d: (b) => (micro(b).ver("maximo") ? `${coma(micro(b).ver("maximo"))} mA` : "") },
+      ],
+      guion(b) { const p = b.parte("k1"); b.avanzar(2200); ["lampara", "motor", "cargador"].forEach((k) => { p.c.tecla(p, b, k, true); b.avanzar(2600); }); },
+      ideas: [
+        "Un amperímetro va en serie: toda la corriente pasa por él. Adentro tiene una resistencia muy chica, de 0,1 Ω. Con 1 A cae 0,1 V, y de esa caída sale la medida.",
+        "Conectado en paralelo con la fuente, esos 0,1 Ω son un cortocircuito. Es el error más caro con un amperímetro.",
+        "Va en el lado positivo. En el lado de tierra también se puede medir, pero la carga deja de estar en 0 V, y todo lo que comparte esa tierra se corre.",
+        "La energía es potencia por tiempo, sumada a cada rato. 1 mWh son 3,6 J.",
+        "El filamento frío de una lámpara resiste diez veces menos que caliente. Por eso el arranque pide varias veces la corriente normal: en un tablero, eso decide la curva de la protección.",
+      ],
+      prueba: [
+        { t: "Conecta el medidor en paralelo con la fuente. Mira qué pasa.", hace: (b) => { b.quitarCable(b.cables.find((w) => w.a === "m1.VIN-")); return b.unir("m1.VIN-", "f1.-", "negro"); } },
+        { t: "Pon el cargador de teléfono y observa: pide siempre la misma potencia, no la misma corriente.", hace: (b) => { const p = b.parte("k1"); b.avanzar(50); p.c.tecla(p, b, "cargador", true); } },
+      ],
+    },
+    {
+      n: 64, id: "trazador", t: "Trazador de curvas I-V", placa: 400,
+      o: "Dibuja la curva de un diodo o de un transistor, y saca de ella sus parámetros.",
+      partes: [["u1", "uno", { monitor: 115200 }], ["x1", "mcp4725", { dir: 0x60, pull: true }], ["x2", "mcp4725", { dir: 0x61, pull: true }], ["u2", "mcp6002", {}], ["r1", "resistencia", { ohm: 100 }], ["r2", "resistencia", { ohm: 100e3 }], ["m1", "ensayo", { que: "1N4148" }]],
+      montaje: { u2: "e6", r1: "c6 c12", r2: "g7 g13", m1: "d16" }, controles: ["temp"], ambiente: { temp: 25 }, ritmos: [1, 4],
+      cables: [["u1.5V", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["x1.VCC", "B+2", "rojo"], ["x1.GND", "B-2", "negro"], ["x1.SDA", "u1.A4", "verde"], ["x1.SCL", "u1.A5", "amarillo"], ["x2.VCC", "B+3", "rojo"], ["x2.GND", "B-3", "negro"], ["x2.SDA", "u1.SDA", "verde"], ["x2.SCL", "u1.SCL", "amarillo"], ["B+25", "A+25", "rojo"], ["A+5", "j6", "rojo"], ["a9", "B-7", "negro"], ["x1.OUT", "a8", "azul"], ["a6", "a7", "blanco"], ["x2.OUT", "j9", "violeta"], ["j7", "j8", "blanco"], ["u1.A0", "b6", "naranjo"], ["u1.A1", "b12", "naranjo"], ["a12", "a16", "azul"], ["h13", "a17", "violeta"], ["a18", "B-15", "negro"]],
+      sketch: TRAZADOR,
+      acciones: [{ t: "Escala lineal o logarítmica", dice: "Cambió la escala de la corriente.", hace: (b) => { b.log64 = !b.log64; } }, { t: "Borrar las curvas", dice: "Gráfico limpio.", hace: (b) => { b.trazos = {}; b.n64 = -1; } }],
+      dato(b) { const m = micro(b), q = b.parte("m1"), k = q.c.cual(q); return k === "2N2222" ? (m.ver("ganancia") ? `Ganancia medida: ${coma(m.ver("ganancia"))}, con ${coma(m.ver("microBase"), 1)} µA en la base` : "Midiendo el transistor…") : m.ver("ideal") ? `Factor de idealidad: ${coma(m.ver("ideal"), 2)}. Resistencia interna: ${coma(m.ver("interna"), 1)} Ω. Con 1 mA caen ${coma(m.ver("v1mA") * 1000)} mV` : "Barriendo la tensión…"; },
+      mide(b) {
+        const m = micro(b), q = b.parte("m1"), k = q.c.cual(q), n = m.ver("barridos"), T = b.ambiente.temp, l = estable(b, "m64", `${k}|${T}`); b.trazos = b.trazos || {}; if (!corre(b)) return; if (b.ini64 !== `${k}|${T}`) { b.ini64 = `${k}|${T}`; b.n64 = n; } if (n === b.n64 || l < 0.5) return; b.n64 = n; b.vez64 = (b.vez64 || 0) + 1; if (b.de64 !== b.ini64) { b.de64 = b.ini64; return; } // el primer barrido pudo empezar con el anterior
+        const f = m.monitor.texto.split("\n"), fin = f.lastIndexOf("fin"), ini = f.lastIndexOf("inicio", fin); if (fin < 0 || ini < 0) return; const c = {}; f.slice(ini + 1, fin).forEach((x) => { const [e, v, i] = x.split(";").map(Number); if (Number.isFinite(i)) (c[e] = c[e] || []).push([v, i]); }); Object.keys(b.trazos).forEach((x) => { if (x.startsWith(k)) delete b.trazos[x]; }); Object.entries(c).forEach(([e, pts]) => { b.trazos[k === "2N2222" ? `${k}, ${e} µA` : k] = pts; }); b.dib64 = (b.dib64 || 0) + 1;
+        if (k !== "2N2222") { if (cerca(m.ver("ideal"), q.c.MODELOS[k][0].n, 0.05)) { vio(b, `n${k}`); (b.v64 = b.v64 || {})[`${k}${T}`] = m.ver("v1mA"); const o = Object.entries(b.v64).filter(([x]) => x.startsWith(k)).map(([x, v]) => [Number(x.slice(k.length)), v]); if (o.length > 1) { const d = ((o[1][1] - o[0][1]) / (o[1][0] - o[0][0])) * 1000; b.pend64 = d; if (entre(d, -2.6, -1.5) && Math.abs(o[1][0] - o[0][0]) >= 15) vio(b, "temp"); } } } else if (Object.keys(c).length >= 4 && cerca(m.ver("ganancia"), 200 * (1 + m.ver("vceGanancia") / 75), 0.05)) vio(b, "beta");
+      },
+      revision: [
+        { t: "El factor de idealidad de tres diodos sale con menos de 5 % de error", ve: (b) => ["1N4148", "1N5819", "LED rojo", "LED verde", "LED azul"].filter((k) => visto(b, `n${k}`)).length >= 3, d: (b) => { const n = ["1N4148", "1N5819", "LED rojo", "LED verde", "LED azul"].filter((k) => visto(b, `n${k}`)).length; return n ? `${n} listos` : ""; } },
+        { t: "La ganancia del 2N2222 sale con menos de 5 % de error", ve: (b) => visto(b, "beta"), d: (b) => (micro(b).ver("ganancia") ? coma(micro(b).ver("ganancia")) : "") },
+        { t: "Con más temperatura, la caída del diodo baja cerca de 2 mV por grado", ve: (b) => visto(b, "temp"), d: (b) => (b.pend64 ? `${coma(b.pend64, 2)} mV/°C` : "") },
+      ],
+      guion(b) { const p = b.parte("m1"), va = (k, ms) => { p.c.tecla(p, b, k, true); b.avanzar(ms); }; b.avanzar(3400); b.ambientar("temp", 60); b.avanzar(3400); b.ambientar("temp", 25); va("1N5819", 3400); va("LED azul", 3400); va("2N2222", 6500); },
+      curva: { titulo: "Curvas medidas", x: { t: "Tensión, V", min: 0, max: 5 }, y: (b) => (b.log64 ? { t: "Corriente: 0 es 1 mA, y cada unidad la multiplica por 10", min: -2, max: 2 } : { t: "Corriente, mA", min: 0, max: 25 }), clave: (b) => `${b.dib64}|${b.log64}`, series: (b) => Object.entries(b.trazos || {}).slice(-6).map(([t, pts]) => ({ t, pts: b.log64 ? pts.filter((x) => x[1] > 0.01).map(([v, i]) => [v, Math.log10(i)]) : pts })), punto: () => null, pie: (b) => (Object.keys(b.trazos || {}).length ? (b.log64 ? "En escala logarítmica, la parte exponencial es una recta" : "Cambia de componente: las curvas se van sumando") : "Espera el primer barrido completo") },
+      ideas: [
+        "El primer conversor sube la tensión de a poco. La corriente se conoce por la caída en los 100 Ω: 1 mA son 0,1 V.",
+        "En un diodo, cada vez que la tensión sube una misma cantidad, la corriente se multiplica por un mismo número. Por eso en escala logarítmica se ve una recta. De su pendiente sale el factor de idealidad: 1 en un diodo perfecto, cerca de 2 en un LED.",
+        "Arriba la recta se dobla: es la resistencia interna, que con más corriente se empieza a notar. El programa ajusta la fórmula a cientos de puntos y separa las dos cosas. Así también se compensan los saltos de 5 mV del conversor.",
+        "En el transistor, unos pocos microamperes en la base mandan miliamperes en el colector. Cada escalón de base dibuja una curva, y la razón entre las dos corrientes es la ganancia.",
+        "Con el calor, la misma corriente pasa con menos tensión: unos 2 mV menos por grado. Es un termómetro barato, y también la razón de que dos LEDs en paralelo no se repartan bien.",
+        "Los operacionales copian la tensión de los conversores, que por sí solos no entregan corriente suficiente.",
+      ],
+      prueba: [
+        { t: "Pon el LED azul y después el 1N5819, y compara dónde empieza a conducir cada uno.", hace: (b) => { const p = b.parte("m1"); b.avanzar(20); p.c.tecla(p, b, "LED azul", true); } },
+        { t: "Saca el operacional y une el conversor directo a la resistencia de 100 Ω.", hace: (b) => { b.quitarParte("u2"); b.quitarCable(b.cables.find((w) => w.a === "x1.OUT")); return b.unir("x1.OUT", "a6", "azul"); } },
       ],
     },
   ];

@@ -218,7 +218,7 @@ const Laboratorio = (() => {
     l.forEach((p, i) => { const q = c.children[i].firstChild, k = `${p.s.version}|${Boolean(p.m && p.c.viva(p))}`; if (q._k === k) return; q._k = k; q.getContext("2d").putImageData(p.c.pantalla(p), 0, 0); });
   }
   function pintarInstrumentos() {
-    pintarPantallas(); const { p, b } = app, t = p.dato ? p.dato(b) : ""; $("dato").hidden = !t; if (t && $("dato").textContent !== t) $("dato").textContent = t; if (onda) onda.latir(b); if (trama) trama.latir(b); if (extra) extra.latir(b); if (editor) editor.latir(); if (!curva) return; const k = `${p.id}${b.version}${p.curva.clave ? p.curva.clave(b) : ""}`; if (k !== curvaDe) { curvaDe = k; app.series = p.curva.series(b); } curva.mostrar({ x: p.curva.x, y: p.curva.y, series: app.series, punto: p.curva.punto(b), pie: p.curva.pie, marcas: p.curva.marcas });
+    pintarPantallas(); const { p, b } = app, t = p.dato ? p.dato(b) : ""; $("dato").hidden = !t; if (t && $("dato").textContent !== t) $("dato").textContent = t; if (onda) onda.latir(b); if (trama) trama.latir(b); if (extra) extra.latir(b); if (editor) editor.latir(); if (!curva) return; const k = `${p.id}${b.version}${p.curva.clave ? p.curva.clave(b) : ""}`; if (k !== curvaDe) { curvaDe = k; app.series = p.curva.series(b); } curva.mostrar({ x: typeof p.curva.x === "function" ? p.curva.x(b) : p.curva.x, y: typeof p.curva.y === "function" ? p.curva.y(b) : p.curva.y, series: app.series, punto: p.curva.punto(b), pie: typeof p.curva.pie === "function" ? p.curva.pie(b) : p.curva.pie, marcas: typeof p.curva.marcas === "function" ? p.curva.marcas(b) : p.curva.marcas });
   }
 
   /* ---------- Reloj ---------- */

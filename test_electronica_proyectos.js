@@ -324,6 +324,14 @@ const PROPIAS = {
     const m = (b) => b.parte("u1").micro, pon = (b, v, ms) => { b.girar("m1", "v", v); b.avanzar(ms); return m(b).ver("faradios") / (v * 1e12) - 1; }; const b = armado(p); b.avanzar(500); [[1e-9, 700], [2.2e-9, 700], [4.7e-9, 700], [22e-9, 700], [47e-9, 800], [90e-9, 900], [1.5e-7, 900], [4.7e-7, 700], [2.2e-6, 700], [10e-6, 1200], [100e-6, 3500], [220e-6, 5500], [1e-3, 8500]].forEach(([v, t]) => { const x = pon(b, v, t); assert(Math.abs(x) < 0.05, `${v} F: ${(x * 100).toFixed(2)} %`); });
     let q = experimento(p, 0, 3000); assert(m(q).ver("faradios") / 47e6 < 0.93, `mal descargado: ${m(q).ver("faradios") / 47e6}`); q = experimento(p, 1, 900); entre(m(q).ver("faradios") / 1000 - 1, 0.02, 0.09, "sin restar la parásita");
   },
+  63(p) {
+    const m = (b) => b.parte("u1").micro, k = (b) => b.parte("k1"); let b = armado(p); b.avanzar(3.6e6); const real = k(b).s.mJ / 3600; entre(real, 5900, 6050, "una hora con 24 Ω: cerca de 6 Wh"); entre(m(b).ver("energia") / real, 0.99, 1.01, "energía de una hora"); ["lampara", "motor", "led", "cargador"].forEach((t) => { k(b).c.tecla(k(b), b, t, true); b.avanzar(2500); entre(m(b).ver("miliamperes") / (k(b).m.i * 1000), 0.985, 1.015, `corriente de ${t}`); entre(m(b).ver("voltios") / k(b).m.v, 0.99, 1.01, `tensión de ${t}`); }); assert(!b.fallas().length, JSON.stringify(b.fallas()));
+    b = experimento(p, 0, 600); dice(b, /INA219 se quemó|cortocircuito/);
+  },
+  64(p) {
+    const m = (b) => b.parte("u1").micro, q = (b) => b.parte("m1"), va = (b, k, ms) => { q(b).c.tecla(q(b), b, k, true); b.avanzar(ms); }; const b = armado(p); Object.entries(q(b).c.MODELOS).forEach(([k, [x]]) => { va(b, k, k === "2N2222" ? 7000 : 3600); if (x) { entre(m(b).ver("ideal") / x.n, 0.95, 1.05, `idealidad del ${k}`); entre(m(b).ver("interna"), x.rs - 1.2, x.rs + 1.2, `resistencia interna del ${k}`); } else entre(m(b).ver("ganancia") / (200 * (1 + m(b).ver("vceGanancia") / 75)), 0.95, 1.05, "ganancia"); }); const s = p.curva.series(b); assert(s.length >= 6 && s.every((x) => x.pts.length > 10), "curvas en el gráfico");
+    [0, 25, 60].reduce((antes, T) => { b.ambientar("temp", T); va(b, "1N4148", 3800); const v = m(b).ver("v1mA"); if (antes) entre((v - antes[1]) / (T - antes[0]) * 1000, -2.4, -1.6, "mV por grado"); return [T, v]; }, null);
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */
