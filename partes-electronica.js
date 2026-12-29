@@ -1037,6 +1037,14 @@ const PartesElectronica = (() => {
       },
       tras(p, dt, b) { const { s } = p; p.m = { i: 0, v: 0 }; if (!s.va) return; if (s.va.mira) s.va.mira(); if (s.va && b.t - s.va.t > 40) { if (s.va.corta) s.va.corta(); this.fin(p, b, s.va.id, false, "el nodo no contestó"); s.r[s.va ? s.va.id : ""] = s.r[s.va ? s.va.id : ""] || {}; } }, lecturas: (p) => Object.entries(p.c.NOMBRES).map(([k, t]) => [t, p.s.r && p.s.r[k] ? (p.s.r[k].pasa ? "pasó" : "detenido") : "sin probar"]),
     },
+    // Bloque de aluminio con su calefactor, un termistor y un corte bimetálico. La medida llega tarde: dos inercias y cuatro segundos de viaje
+    horno: {
+      nombre: () => "bloque calefactor", patas: ["C1", "C2", "H+", "H-", "N1", "N2"], textos: { C1: "corte por temperatura", C2: "corte por temperatura", "H+": "calefactor", "H-": "calefactor", N1: "termistor", N2: "termistor" }, mesa: { w: 24, h: 15, altura: 3, bornes: [[2.5, 13.8], [5.5, 13.8], [9.5, 13.8], [12.5, 13.8], [18, 13.8], [21, 13.8]] },
+      OHM: 14.4, K: 8.5, T1: 12, T2: 110, L: 4, ntc: (t) => 1e4 * Math.exp(3950 * (1 / (t + 273.15) - 1 / 298.15)), giros: () => [{ clave: "aire", texto: "Corriente de aire", min: 0, max: 1, paso: 0.05, dice: (v) => (v ? `${Math.round(v * 100)} %` : "nada") }], ajustar() {},
+      armar(p, n, C, b) { const { s } = p, amb = b.ambiente.temp; p.ref = n.N2; s.a = s.a ?? 0; s.t = s.t ?? amb; s.x = s.x ?? amb; s.cola = s.cola || []; p.e = C.R(n["H+"], n["H-"], this.OHM); p.k = C.S(n.C1, n.C2, !s.abierto, 0.05, 1e7); p.r = C.R(n.N1, n.N2, this.ntc(s.x)); },
+      tras(p, dt, b) { const { s } = p, amb = b.ambiente.temp, w = p.e.v * p.e.i, g = 1 + 0.8 * (p.o.aire || 0); p.m = { i: p.e.i, v: p.e.v, w }; s.a = suave(s.a, w, dt, this.T1); s.t = suave(s.t, amb + (this.K * s.a) / g, dt, this.T2 / g); if (!s.cola.length || b.t - s.cola[s.cola.length - 1][0] > 0.2) s.cola.push([b.t, s.t]); while (s.cola.length > 1 && s.cola[1][0] <= b.t - this.L) s.cola.shift(); s.x = s.cola[0][1]; const o = this.ntc(s.x); if (Math.abs(o / p.r.ohm - 1) > 4e-4) { p.r.ohm = o; b.cambio(); } if (!s.abierto && s.t > 90) { s.abierto = true; s.cortes = (s.cortes || 0) + 1; p.k.on = false; b.cambio(); } else if (s.abierto && s.t < 70) { s.abierto = false; p.k.on = true; b.cambio(); } },
+      porPata: (p) => ({ "H+": p.e.i, "H-": -p.e.i, C1: p.k.i, C2: -p.k.i, N1: p.r.i, N2: -p.r.i }), lecturas: (p) => [["Temperatura", `${p.s.t.toFixed(1).replace(".", ",")} °C`], ["Potencia", cifra(p.m.w, "W", 1)], ["Termistor", cifra(p.r.ohm, "Ω")], ["Corte", p.s.abierto ? "abierto" : "cerrado"]],
+    },
   };
 
   // El de cuatro dígitos comparte los segmentos: cambia solo la forma y qué pata es cada cosa

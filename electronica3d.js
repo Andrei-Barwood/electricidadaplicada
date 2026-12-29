@@ -193,6 +193,7 @@ const Electronica3D = (() => {
     acceso(p, m) { return MODELOS.modulo(p, m, "#23242b"); },
     central(p, m) { return MODELOS.modulo(p, m, "#2b2f3b"); },
     atacante(p, m) { return MODELOS.modulo(p, m, "#23242b"); },
+    horno(p, m) { return MODELOS.modulo(p, m, "#e4e7ee"); },
   };
 
   /* ---------- Escena ---------- */
