@@ -98,7 +98,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 71. Servidor web | Mandar salidas desde un navegador. |
 | [x] | 72. Estación meteorológica MQTT | Publicar datos a muchos lectores. |
 | [x] | 73. Tablero de datos | Guardar series de tiempo y leerlas. |
-| [ ] | 74. Lectura de un medidor Modbus RTU | Leer un equipo industrial. |
+| [x] | 74. Lectura de un medidor Modbus RTU | Leer un equipo industrial. |
 | [ ] | 75. Gateway Modbus RTU a TCP | Unir un bus industrial con una red. |
 | [ ] | 76. Sensores ESP-NOW de bajo consumo | Hacer que una pila dure años. |
 | [ ] | 77. Monitor de temperatura para tableros | Detectar un borne flojo antes de que falle. |
@@ -2444,3 +2444,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 71 | Placa ESP32, red WiFi simulada, navegador real en un marco aislado, estado en JSON, clave que se ve en la red y pines de arranque | Nada |
 | 72 | Broker con temas, retenidos y última voluntad, presión al nivel del mar, hora por NTP y reconexión con esperas crecientes | Nada |
 | 73 | Line protocol por lotes, un día simulado en segundos, corte de dos horas sin huecos, alertas, promedios por hora y archivo de Compose sin claves | Nada |
+| 74 | Medidor en riel DIN con mapa tipo SDM120, puerto serie real del ESP32 con paridad, cinco fallas provocadas y trama explicada byte por byte | Nada |
