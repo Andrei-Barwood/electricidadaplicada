@@ -332,6 +332,13 @@ const PROPIAS = {
     const m = (b) => b.parte("u1").micro, q = (b) => b.parte("m1"), va = (b, k, ms) => { q(b).c.tecla(q(b), b, k, true); b.avanzar(ms); }; const b = armado(p); Object.entries(q(b).c.MODELOS).forEach(([k, [x]]) => { va(b, k, k === "2N2222" ? 7000 : 3600); if (x) { entre(m(b).ver("ideal") / x.n, 0.95, 1.05, `idealidad del ${k}`); entre(m(b).ver("interna"), x.rs - 1.2, x.rs + 1.2, `resistencia interna del ${k}`); } else entre(m(b).ver("ganancia") / (200 * (1 + m(b).ver("vceGanancia") / 75)), 0.95, 1.05, "ganancia"); }); const s = p.curva.series(b); assert(s.length >= 6 && s.every((x) => x.pts.length > 10), "curvas en el gráfico");
     [0, 25, 60].reduce((antes, T) => { b.ambientar("temp", T); va(b, "1N4148", 3800); const v = m(b).ver("v1mA"); if (antes) entre((v - antes[1]) / (T - antes[0]) * 1000, -2.4, -1.6, "mV por grado"); return [T, v]; }, null);
   },
+  65(p) {
+    const m = (b) => b.parte("u1").micro, g = (b) => b.parte("g1"), b = armado(p); b.avanzar(400); [[1e5, 1900], [54321, 1500], [10500, 1500], [9000, 1100], [3e3, 1100], [777, 1100], [150, 1100], [37, 1100], [5, 1500], [0.7, 8000], [0.5, 11000]].forEach(([f, ms]) => { b.girar("g1", "x", g(b).c.lugar(f)); b.avanzar(ms); const r = g(b).c.frec(g(b)); assert(Math.abs(m(b).ver("hz") / r - 1) < 0.001, `${r} Hz: midió ${m(b).ver("hz")}`); }); b.girar("g1", "x", g(b).c.lugar(100)); b.girar("g1", "amp", 1); b.avanzar(6000); assert.strictEqual(m(b).ver("metodo"), 0, "con ±1 V no cruza los umbrales");
+    let q = experimento(p, 0, 1400); entre(m(q).ver("hz") / g(q).c.frec(g(q)) - 1, -0.0024, -0.0018, "sin calibrar"); q = experimento(p, 1, 2500); assert(Math.abs(m(q).ver("hz") / 10 - 1) > 0.005, `contando 10 Hz: ${m(q).ver("hz")}`);
+  },
+  66(p) {
+    const m = (b) => b.parte("u1").micro, b = armado(p); b.avanzar(300); [8e-5, 1e-4, 1.5e-4, 2.2e-4, 4.7e-4, 1e-3, 2.2e-3, 4.7e-3, 1e-2, 15e-3].forEach((v) => { b.girar("m1", "v", v); b.avanzar(900); const x = m(b).ver("microhenrios") / 1e6 / v - 1; assert(Math.abs(x) < 0.05, `${v} H: ${(x * 100).toFixed(2)} %`); }); const q = experimento(p, 0, 900); entre(m(q).ver("microhenrios") / 100, 0.5, 0.72, "con electrolítico");
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

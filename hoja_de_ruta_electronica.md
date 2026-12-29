@@ -87,7 +87,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 61. Óhmetro autorrango | Medir bien en varias décadas. |
 | [x] | 62. Capacímetro | Medir un tiempo para conocer una capacidad. |
 | [x] | 63. Voltímetro y amperímetro DC | Medir potencia y energía en continua. |
-| [ ] | 64. Trazador de curvas I-V | Sacar la curva de un semiconductor. |
+| [x] | 64. Trazador de curvas I-V | Sacar la curva de un semiconductor. |
 | [ ] | 65. Frecuencímetro | Usar la captura de un temporizador. |
 | [ ] | 66. Inductómetro por resonancia | Medir una bobina con un circuito LC. |
 | [ ] | 67. Corriente AC en valor eficaz verdadero | Medir alterna sin abrir el circuito. |
@@ -2434,3 +2434,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 62 | De 1 nF a 1000 µF bajo 5 %, descarga comprobada, capacidad parásita restada y código de tres cifras | Nada |
 | 61 | Cinco referencias sin relés, error menor que 3 % de 10 Ω a 1 MΩ, puntas abiertas o en corto y resistencia sorpresa | Nada |
 | 63 | INA219 en serie, cinco cargas con su comportamiento propio, energía de una hora dentro del 1 % y cortocircuito del shunt | Nada |
+| 64 | Seis semiconductores, factor de idealidad por mínimos cuadrados bajo 5 %, familia de curvas del 2N2222 y −2 mV/°C | Nada |

@@ -162,6 +162,9 @@ const Electronica3D = (() => {
     ina219(p, m) { return MODELOS.modulo(p, m, "#5b2a86"); },
     carga(p, m) { return MODELOS.modulo(p, m, "#2d3040"); },
     ensayo(p, m) { const { k, q } = m, hace = (r) => (r.c.MODELOS[r.c.cual(r)][0] ? k.grupo(/LED/.test(r.c.cual(r)) ? k.grupo(k.cilindro(k.mat(r.c.MODELOS[r.c.cual(r)][1], 0, 0.3), 0.95, 1.6, 0, 2.2), k.esfera(k.mat(r.c.MODELOS[r.c.cual(r)][1], 0, 0.3), 0.95, 0, 3)) : (() => { const c = k.cilindro(k.mat(r.c.MODELOS[r.c.cual(r)][1], 0, 0.5), 0.42, 1.7, 0, 1.4); c.rotation.z = Math.PI / 2; return c; })(), [-1, 1].map((x) => k.bloque(k.M.pata, 0.14, 1.8, 0.14, x, 0.4))) : null), pone = (g, r) => { g.clear(); const x = hace(r); if (x) { x.position.set(q[1].x, CARA, q[1].z); x.rotation.y = -Math.atan2(q[2].z - q[0].z, q[2].x - q[0].x); g.add(x); } else g.add(MODELOS.npn({ ...r, dano: null }, m).grupo); }, g = k.grupo(); pone(g, p); let e = p.o.que; return { grupo: g, vivo(r) { if (r.o.que === e) return false; e = r.o.que; pone(g, r); return true; } }; },
+    generador(p, m) { return MODELOS.modulo(p, m, "#d8dce4"); },
+    lm393(p, m) { return MODELOS.chip(p, m); },
+    pelicula(p, m) { const { k, q: [a, b] } = m, hace = (r) => (r.o.barato ? k.cilindro(k.mat("#26334f", 0, 0.4), 1.2, 3, 0, 1.6) : k.bloque(k.mat("#c8432f", 0, 0.5), 3.2, 2.6, 1.4, 0, 1.4)), g = k.grupo(hace(p)), t = k.dosPatas(a, b, g, { alto: 0.4, dePie: true }); let e = p.o.barato; return { grupo: t, vivo(r) { if (r.o.barato === e) return false; e = r.o.barato; g.clear(); g.add(hace(r)); return true; } }; },
   };
 
   /* ---------- Escena ---------- */

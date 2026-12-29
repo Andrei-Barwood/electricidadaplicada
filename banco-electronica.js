@@ -90,7 +90,7 @@ const BancoElectronica = (() => {
       const padre = Array.from({ length: C.tamano }, (_, i) => i), cual = (k) => { while (padre[k] !== k) k = padre[k] = padre[padre[k]]; return k; };
       C.elementos.forEach((e) => [e.b, e.c].forEach((q) => { if (q !== undefined) padre[cual(q)] = cual(e.a); }));
       const atado = new Set([cual(0)]), atar = (k) => { if (k && !atado.has(cual(k))) { atado.add(cual(k)); C.R(k, 0, 1); } }; partes.forEach((p) => atar(p.ref)); for (let k = 1; k < C.tamano; k++) atar(k);
-      this.isla = (k) => cual(k); this.dinamicas = partes.some((p) => p.c.dinamica); this.logicas = partes.filter((p) => p.c.evaluar); this.senales = partes.filter((p) => p.c.senal); this.conCruce = partes.filter((p) => p.c.cruce);
+      this.finos = C.reactivos.some((e) => e.fino); this.isla = (k) => cual(k); this.dinamicas = partes.some((p) => p.c.dinamica); this.logicas = partes.filter((p) => p.c.evaluar); this.senales = partes.filter((p) => p.c.senal); this.conCruce = partes.filter((p) => p.c.cruce);
     }
 
     /* Tiempo */
@@ -101,13 +101,13 @@ const BancoElectronica = (() => {
     // Con placas, el programa y el circuito avanzan por turnos cortos
     hasta(fin) {
       if (!this.micros.length) { this.fisica(fin); return; } if (this.sucio) this.fisica(this.t);
-      while (fin - this.t > 1e-9) { const h = Math.min(fin, this.t + (this.micros.some((m) => m.vigila.size) || this.micros.length > 1 ? 2e-4 : 2e-3)); this.micros.forEach((m) => m.correr(h)); this.fisica(h); }
+      while (fin - this.t > 1e-9) { const h = Math.min(fin, this.t + (this.micros.some((m) => m.vigila.size) || this.micros.length > 1 ? 2e-4 : 2e-3), ...this.micros.map((m) => m.corte)); this.micros.forEach((m) => m.correr(h)); this.fisica(h); }
     }
     // Eventos con hora: flancos de PWM, rebotes de un pulsador, respuestas de un sensor
     en(t, f) { const l = this.agenda; let i = l.length; while (i > 0 && l[i - 1].t <= t) i--; l.splice(i, 0, { t, f }); }
     get proximo() { const l = this.agenda; return l.length ? l[l.length - 1].t : Infinity; }
     // ¿Se puede leer un pin sin mover el circuito? Sí, si nada cambia de aquí a t
-    reposo(t) { return !this.sucio && !this.pendiente && this.proximo > t && !this.dinamicas && !this.aire && (this.C.reactivos.length ? this.C.quieto || t - this.t < 2e-5 : true); }
+    reposo(t) { return !this.sucio && !this.pendiente && this.proximo > t && !this.dinamicas && !this.aire && (this.C.reactivos.length ? this.C.quieto || t - this.t < (this.finos ? 1e-6 : 2e-5) : true); }
     alAire(nodo) { return this.C.alAire(nodo); }
     fisica(fin) {
       const revisar = (dt) => { let f = 1; for (const p of this.conCruce) f = Math.min(f, p.c.cruce(p, this)); return f; }; if (this.sucio) { this.armar(); this.estabilizar(); this.contar(0); } // así cada parte sabe si tiene tensión antes de que el programa le hable
@@ -155,6 +155,10 @@ const BancoElectronica = (() => {
     receptores(f) { this.puestas.filter((p) => p.tipo === "irx").forEach(f); }
     // Señal rápida (más de 5 kHz) que llega a un punto: { f, trabajo } o null
     rapida(punto) { const r = this.red(punto); for (const m of this.micros) for (const q of m.pines) if (q.onda && q.onda.rapida && this.red(this.dePata(m.p, m.d.pata(q.n))) === r) return q.onda.rapida; return null; }
+    // Señal de un generador o de un pin que va demasiado rápido para seguirla flanco por flanco. Se busca de dónde viene, a través
+    // de resistencias y compuertas: { f, fase, trabajo, min, max }. La fase vale 0 cuando sube
+    veloz(punto) { if (this.velozDe !== this.version || this.velozM !== this.marca) { this.velozDe = this.version; this.velozM = this.marca; this.veloces = new Map(); } const r = this.red(punto); if (!this.veloces.has(r)) this.veloces.set(r, this.rastrea(r, [])); return this.veloces.get(r); }
+    rastrea(r, por) { if (por.length > 4) return null; const q = this.rapida(r); if (q) return { f: q.f, fase: 0, trabajo: q.trabajo, min: 0, max: 5 }; for (const p of this.puestas) { if (!p.c.veloz || por.includes(p)) continue; const s = p.c.veloz(p, this, r, (x) => this.rastrea(x, [...por, p])); if (s) return s; } return null; }
     // Sigue una señal cuadrada: periodo, tiempo en alto y cuándo cambió por última vez. Se llama en cada paso desde mide(b)
     pulsos(nombre, v, nivel) {
       const m = this.senales || (this.senales = {}), q = m[nombre] && m[nombre].version === this.version ? m[nombre] : (m[nombre] = { version: this.version, alto: v > nivel, sube: null, baja: null, periodo: 0, enAlto: 0, veces: 0 }), alto = v !== null && v > nivel; if (alto === q.alto) return q; q.alto = alto;

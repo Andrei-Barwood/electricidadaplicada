@@ -3,7 +3,8 @@
 
    Análisis nodal. Toda fuente lleva su resistencia interna, como en la realidad, así que las incógnitas son solo las
    tensiones de los nodos. El nodo 0 es la referencia. Diodos y transistores se resuelven por Newton-Raphson; los
-   condensadores y bobinas, con Euler implícito y paso variable según el error de cada paso.
+   condensadores y bobinas, con Euler implícito y paso variable según el error de cada paso. Euler frena un poco lo que oscila:
+   los marcados «fino» usan la regla del trapecio, que no le quita energía.
    Convención: e.v = v(a) − v(b) y e.i = corriente que entra por a y sale por b. */
 const CalculoCircuito = (() => {
   "use strict";
@@ -53,15 +54,15 @@ const CalculoCircuito = (() => {
     I: { sellar(c, e) { par(c, e.a, e.b, 0, e.amp); }, medir(e) { e.i = e.amp; } },
     C: {
       reactivo: true,
-      sellar(c, e, dt) { if (dt === Infinity) { par(c, e.a, e.b, e.fuga, 0); return; } const g = 1 / (e.esr + dt / e.f); e.g = g; par(c, e.a, e.b, g + e.fuga, -g * e.vc); },
-      medir(e, dt) { e.i = dt === Infinity ? 0 : e.g * (e.v - e.vc); },
+      sellar(c, e, dt) { if (dt === Infinity) { par(c, e.a, e.b, e.fuga, 0); return; } const m = e.fino && dt > SALTO ? 0.5 : 1, g = 1 / (e.esr + (m * dt) / e.f); e.g = g; e.vp = e.vc + (((1 - m) * dt) / e.f) * e.i0; par(c, e.a, e.b, g + e.fuga, -g * e.vp); },
+      medir(e, dt) { e.i = dt === Infinity ? 0 : e.g * (e.v - e.vp); },
       error(e, dt) { return ((0.5 * dt * Math.abs(e.i - e.i0)) / e.f) * e.escala; }, // en volts
-      aceptar(e, dt) { if (dt !== Infinity) { e.vc += (e.i * dt) / e.f; e.i0 = e.i; } },
+      aceptar(e, dt) { if (dt !== Infinity) { e.vc = e.v - e.i * e.esr; e.i0 = e.i; } },
     },
     L: {
       reactivo: true,
-      sellar(c, e, dt) { const k = dt === Infinity ? 0 : e.h / dt, g = 1 / (e.r + k); e.g = g; e.k = k; par(c, e.a, e.b, g, g * k * e.il); },
-      medir(e) { e.i = e.g * (e.v + e.k * e.il); },
+      sellar(c, e, dt) { const m = e.fino && dt > SALTO ? 0.5 : 1, k = dt === Infinity ? 0 : e.h / (m * dt), g = 1 / (e.r + k); e.g = g; e.k = k; e.vp = m < 1 ? e.v0 - e.r * e.il : 0; par(c, e.a, e.b, g, g * (k * e.il + e.vp)); },
+      medir(e) { e.i = e.g * (e.v + e.k * e.il + e.vp); },
       error(e, dt) { return ((0.5 * dt * Math.abs(e.v - e.v0)) / e.h) * e.escala; },
       aceptar(e, dt) { e.il = e.i; e.v0 = e.v; },
     },
@@ -127,9 +128,9 @@ const CalculoCircuito = (() => {
     S(a, b, on = false, ron = 0.05, roff = 1e10) { return this.sumar("S", { a, b, on, ron, roff }); }
     V(a, b, volt, rs = 0.05) { return this.sumar("V", { a, b, volt, rs, on: true }); }
     I(a, b, amp) { return this.sumar("I", { a, b, amp }); }
-    C(a, b, f, { v0 = 0, esr = 0.01, fuga = 1e-12, escala = 1 } = {}) { return this.sumar("C", { a, b, f, esr, fuga, vc: v0, i0: 0, escala }); }
+    C(a, b, f, { v0 = 0, esr = 0.01, fuga = 1e-12, escala = 1, fino = false } = {}) { return this.sumar("C", { a, b, f, esr, fuga, vc: v0, vp: v0, i0: 0, escala, fino }); }
     // escala lleva el error de corriente a la tolerancia en volts: 100 equivale a tolerar 20 µA
-    L(a, b, h, { r = 0.1, i0 = 0, escala = 1 } = {}) { return this.sumar("L", { a, b, h, r, il: i0, v0: 0, escala }); }
+    L(a, b, h, { r = 0.1, i0 = 0, escala = 1, fino = false } = {}) { return this.sumar("L", { a, b, h, r, il: i0, v0: 0, vp: 0, escala, fino }); }
     D(a, b, { is = 2.5e-9, n = 1.75, rs = 0.6, vz = 0 } = {}) { return this.sumar("D", { a, b, is, n, rs, vz }); } // por defecto, un 1N4148
     Q(colector, base, emisor, { s = 1, is = 1.4e-14, bf = 200, br = 3, va = 75, rb = 10 } = {}) { return this.sumar("Q", { a: colector, b: base, c: emisor, s, is, bf, br, va, rb, ic: 0, ib: 0, vbe: 0, vce: 0 }); }
 

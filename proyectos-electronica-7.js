@@ -385,7 +385,7 @@ void loop() {
     {
       n: 64, id: "trazador", t: "Trazador de curvas I-V", placa: 400,
       o: "Dibuja la curva de un diodo o de un transistor, y saca de ella sus parámetros.",
-      partes: [["u1", "uno", { monitor: 115200 }], ["x1", "mcp4725", { dir: 0x60, pull: true }], ["x2", "mcp4725", { dir: 0x61, pull: true }], ["u2", "mcp6002", {}], ["r1", "resistencia", { ohm: 100 }], ["r2", "resistencia", { ohm: 100e3 }], ["m1", "ensayo", { que: "1N4148" }]],
+      partes: [["u1", "uno", { monitor: 115200 }], ["x1", "mcp4725", { dir: 0x60, pull: true }], ["x2", "mcp4725", { dir: 0x61 }], ["u2", "mcp6002", {}], ["r1", "resistencia", { ohm: 100 }], ["r2", "resistencia", { ohm: 100e3 }], ["m1", "ensayo", { que: "1N4148" }]],
       montaje: { u2: "e6", r1: "c6 c12", r2: "g7 g13", m1: "d16" }, controles: ["temp"], ambiente: { temp: 25 }, ritmos: [1, 4],
       cables: [["u1.5V", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["x1.VCC", "B+2", "rojo"], ["x1.GND", "B-2", "negro"], ["x1.SDA", "u1.A4", "verde"], ["x1.SCL", "u1.A5", "amarillo"], ["x2.VCC", "B+3", "rojo"], ["x2.GND", "B-3", "negro"], ["x2.SDA", "u1.SDA", "verde"], ["x2.SCL", "u1.SCL", "amarillo"], ["B+25", "A+25", "rojo"], ["A+5", "j6", "rojo"], ["a9", "B-7", "negro"], ["x1.OUT", "a8", "azul"], ["a6", "a7", "blanco"], ["x2.OUT", "j9", "violeta"], ["j7", "j8", "blanco"], ["u1.A0", "b6", "naranjo"], ["u1.A1", "b12", "naranjo"], ["a12", "a16", "azul"], ["h13", "a17", "violeta"], ["a18", "B-15", "negro"]],
       sketch: TRAZADOR,
@@ -413,7 +413,210 @@ void loop() {
       ],
       prueba: [
         { t: "Pon el LED azul y después el 1N5819, y compara dónde empieza a conducir cada uno.", hace: (b) => { const p = b.parte("m1"); b.avanzar(20); p.c.tecla(p, b, "LED azul", true); } },
-        { t: "Saca el operacional y une el conversor directo a la resistencia de 100 Ω.", hace: (b) => { b.quitarParte("u2"); b.quitarCable(b.cables.find((w) => w.a === "x1.OUT")); return b.unir("x1.OUT", "a6", "azul"); } },
+        { t: "Saca el operacional y une el conversor directo a la resistencia de 100 Ω.", hace: (b) => { b.quitarParte("u2"); b.quitarCable(b.cables.find((w) => w.a === "x1.OUT")); return b.unir("x1.OUT", "d6", "azul"); } },
+      ],
+    },
+    {
+      n: 65, id: "frecuencimetro", t: "Frecuencímetro", placa: 400,
+      o: "Mide de 0,5 Hz a 100 kHz con el temporizador de la placa.",
+      partes: [["u1", "uno", { deriva: 0.0021 }], ["l1", "lcd", { dir: 0x27, contraste: 0.5 }], ["g1", "generador", { x: 0.6227, amp: 8, lista: [0.5, 10, 100, 1e3, 5e3, 2e4, 1e5] }], ["u2", "compuerta", { modelo: "74HC14", diodos: true }], ["r1", "resistencia", { ohm: 10e3 }], ["d1", "diodo", { modelo: "1N4148" }], ["d2", "diodo", { modelo: "1N4148" }]],
+      montaje: { u2: "e10", r1: "c4 c10", d1: "b10 B+6", d2: "B-10 a10" }, ritmos: [1, 5],
+      cables: [["u1.5V", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["l1.VCC", "B+2", "rojo"], ["l1.GND", "B-2", "negro"], ["l1.SDA", "u1.A4", "verde"], ["l1.SCL", "u1.A5", "amarillo"], ["g1.OUT", "a4", "naranjo"], ["g1.GND", "B-3", "negro"], ["B+25", "A+25", "rojo"], ["A+8", "j10", "rojo"], ["a16", "B-13", "negro"], ["b11", "u1.8", "azul"], ["c11", "u1.5", "violeta"]],
+      sketch: `// Frecuencímetro: mide el periodo en baja frecuencia y cuenta pulsos en alta
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+
+// La señal llega a dos pines: el 8 captura el instante de cada flanco, y el 5 cuenta pulsos
+const float RELOJ = 16033600;               // hercios de ESTA placa, medidos contra un patrón
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+
+volatile unsigned long vueltas = 0;         // desbordes: cada uno son 65536 cuentas
+volatile unsigned long primero = 0, ultimo = 0;
+volatile long flancos = 0;
+float hz = 0;
+int metodo = 0;                             // 0 sin señal, 1 periodo, 2 pulsos
+
+ISR(TIMER1_OVF_vect) { vueltas++; }
+
+ISR(TIMER1_CAPT_vect) {                     // el valor de ICR1 lo guardó el hardware, en el flanco
+  unsigned int cuenta = ICR1;
+  unsigned long v = vueltas;
+  if ((TIFR1 & bit(TOV1)) && cuenta < 32768) v++;    // desborde que aún no se atiende
+  ultimo = (v << 16) | cuenta;
+  if (flancos++ == 0) primero = ultimo;
+}
+
+unsigned long contar(unsigned long us) {    // pulsos en el pin 5 durante un tiempo fijo
+  TCCR1A = 0;
+  TCCR1B = 0;
+  TCNT1 = 0;
+  vueltas = 0;
+  TIFR1 = bit(TOV1);
+  TIMSK1 = bit(TOIE1);
+  unsigned long t0 = micros();
+  TCCR1B = bit(CS12) | bit(CS11) | bit(CS10);        // el reloj es la señal de afuera
+  while (micros() - t0 < us) {}
+  TCCR1B = 0;
+  TIMSK1 = 0;
+  return (vueltas << 16) + TCNT1;
+}
+
+float porPeriodo() {                        // tiempo entre el primer flanco y el último
+  TCCR1A = 0;
+  TCCR1B = 0;
+  TCNT1 = 0;
+  vueltas = 0;
+  flancos = 0;
+  TIFR1 = bit(TOV1) | bit(ICF1);
+  TCCR1B = bit(ICES1) | bit(CS10);          // 16 MHz: cada cuenta son 62,5 ns
+  TIMSK1 = bit(ICIE1) | bit(TOIE1);
+  unsigned long t0 = millis();
+  while (millis() - t0 < 4500) {            // en baja espera dos flancos; si no, 0,3 s
+    if (flancos > 1 && millis() - t0 > 300) break;
+  }
+  TIMSK1 = 0;
+  if (flancos < 2) return 0;
+  return (flancos - 1) * RELOJ / (ultimo - primero);
+}
+
+void mostrar() {
+  char numero[12], fila[17];
+  dtostrf(hz, 1, hz < 100 ? 3 : hz < 10000 ? 2 : 0, numero);
+  if (metodo) sprintf(fila, "%s Hz", numero);
+  else sprintf(fila, "Sin senal");
+  sprintf(fila + strlen(fila), "%*s", 16 - (int)strlen(fila), "");
+  lcd.setCursor(0, 0);
+  lcd.print(fila);
+  lcd.setCursor(0, 1);
+  lcd.print(metodo == 1 ? "por periodo     " : metodo == 2 ? "por pulsos      " : "                ");
+}
+
+void setup() {
+  pinMode(8, INPUT);
+  pinMode(5, INPUT);
+  Wire.begin();
+  lcd.init();
+  lcd.backlight();
+}
+
+void loop() {
+  if (contar(20000) > 200) {                // un vistazo: sobre 10 kHz conviene contar
+    hz = contar(500000) * 2.0 * RELOJ / 16000000;
+    metodo = 2;
+  } else {
+    hz = porPeriodo();
+    metodo = hz > 0 ? 1 : 0;
+  }
+  mostrar();
+}
+`,
+      dato(b) { const m = micro(b), g = b.parte("g1"), f = g.c.frec(g), hz = m.ver("hz"); return hz ? `Error de la medida: ${coma((hz / f - 1) * 100, 3)} %` : m.ver("metodo") === 0 ? "Esperando pulsos en el pin 8" : ""; },
+      mide(b) { const m = micro(b), g = b.parte("g1"), f = g.c.frec(g), q = estable(b, "m65", `${f}|${g.o.amp}`), hz = m.ver("hz"), d = ["d1", "d2"].map((k) => b.parte(k)); if (g.c.amp(g) >= 5 && b.parte("u2").m) d.forEach((x, i) => { if (x.m && x.m.i > 2e-4 && x.m.i < 0.02) vio(b, `d${i}`); }); if (!corre(b) || q < 0.6 || !cerca(hz, f, 0.001) || !/Hz/.test(pantalla(b)[0])) return; if (f <= 1) vio(b, "baja"); else if (f >= 300 && f <= 5000 && m.ver("metodo") === 1) vio(b, "media"); else if (f >= 9e4 && m.ver("metodo") === 2) vio(b, "alta"); },
+      revision: [
+        { t: "Menos de 0,1 % de error con 0,5 Hz, cerca de 1 kHz y con 100 kHz", ve: (b) => visto(b, "baja", "media", "alta"), d: (b) => { const l = [["baja", "baja"], ["media", "media"], ["alta", "alta"]].filter(([k]) => visto(b, k)).map(([, t]) => t); return l.length ? `lista: ${l.join(", ")}` : ""; } },
+        { t: "Los dos diodos recortan lo que pasa de 5 V y lo que baja de 0 V", ve: (b) => visto(b, "d0", "d1"), d: (b) => { const v = b.v("u2.1", "u1.GND"); return v === null ? "" : `entrada en ${volts(v)}`; } },
+      ],
+      guion(b) { const g = b.parte("g1"), va = (f, ms) => { g.c.tecla(g, b, f, true); b.avanzar(ms); }; b.avanzar(1500); va(100, 900); va(1e5, 2200); va(1e3, 1500); va(0.5, 11000); },
+      curva: { titulo: "Error de cada método", x: { t: "Frecuencia: 0 es 1 Hz, y cada unidad la multiplica por 10", min: -0.3, max: 5 }, y: { t: "Error en %: 0 es 1 %", min: -6, max: 3 }, series: () => [{ t: "Medir el periodo", pts: Array.from({ length: 60 }, (_, i) => { const x = -0.3 + (i / 59) * 5, f = 10 ** x; return [x, Math.log10((100 * 62.5e-9) / Math.max(0.3, 1 / f))]; }) }, { t: "Contar pulsos por 0,5 s", pts: Array.from({ length: 60 }, (_, i) => { const x = -0.3 + (i / 59) * 5.3; return [x, Math.min(3, Math.log10(100 / (0.5 * 10 ** x)))]; }) }], punto: () => null, pie: "Por periodo siempre se ve mejor, mientras la placa alcance a atender cada flanco. Con 50 kHz ya no le queda tiempo para nada más" },
+      ideas: [
+        "Contar pulsos durante medio segundo falla en uno. Con 100 000 pulsos no importa; con 5, es un error de 20 %.",
+        "Medir el periodo es al revés: se cuentan los tictacs del reloj entre dos flancos. El temporizador anota el instante exacto en ICR1, sin esperar al programa.",
+        "Si se promedian muchos periodos seguidos, el error de un tictac se reparte entre todos.",
+        "El contador llega a 65535 y vuelve a cero cada 4 ms. Hay que sumar esas vueltas, y cuidar el caso en que el flanco cae justo en el cambio.",
+        "Los umbrales separados del 74HC14 convierten una onda lenta en flancos limpios. Los 10 kΩ y los diodos dejan entrar ±10 V sin daño.",
+        "El reloj del Uno es un resonador cerámico, que puede apartarse 0,5 %. Un cristal se aparta unas 50 partes por millón. Aquí se comparó una vez con un patrón, y se anotó su frecuencia real en RELOJ.",
+      ],
+      prueba: [
+        { t: "Confía en que el reloj es de 16 MHz justos.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("16033600", "16000000")); } },
+        { t: "Usa solo el conteo de pulsos, y mide 10 Hz.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("contar(20000) > 200", "true")); b.avanzar(20); const g = b.parte("g1"); g.c.tecla(g, b, 10, true); } },
+      ],
+    },
+    {
+      n: 66, id: "inductometro", t: "Inductómetro por resonancia", placa: 400,
+      o: "Golpea una bobina con un pulso y mide a qué frecuencia suena.",
+      partes: [["u1", "uno", {}], ["l1", "lcd", { dir: 0x27, contraste: 0.5 }], ["u2", "lm393", {}], ["c1", "pelicula", { f: 2.2e-6 }], ["d1", "diodo", { modelo: "1N4148" }], ["r1", "resistencia", { ohm: 150 }], ["r2", "resistencia", { ohm: 10e3 }], ["r3", "resistencia", { ohm: 10e3 }], ["m1", "muestra", { tipo: "l", v: 1e-4, nucleo: 0, lista: [["80 µH", 8e-5], ["100 µH", 1e-4], ["470 µH", 4.7e-4], ["2,2 mH", 2.2e-3], ["15 mH", 15e-3]] }]],
+      montaje: { u2: "e15", r1: "b3 b8", d1: "c8 c12", r2: "b10 b15", r3: "d12 d17", c1: "c22 c26", m1: "e22 e26" }, ritmos: [1, 0.05, 0.005],
+      cables: [["u1.5V", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["l1.VCC", "B+2", "rojo"], ["l1.GND", "B-2", "negro"], ["l1.SDA", "u1.A4", "verde"], ["l1.SCL", "u1.A5", "amarillo"], ["u1.7", "a3", "azul"], ["a10", "B+8", "rojo"], ["a15", "u1.11", "violeta"], ["a12", "a22", "naranjo"], ["a16", "B-13", "negro"], ["a18", "B-15", "negro"], ["a26", "B-21", "negro"], ["B+25", "A+25", "rojo"], ["j15", "A+12", "rojo"]],
+      sketch: `// Inductómetro: un pulso deja oscilando la bobina con un condensador conocido
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+
+const int PULSO = 7, ENTRADA = 11;
+const float C = 2.2e-6;                     // condensador de película, medido antes
+const int GOLPES = 10;
+
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+float microhenrios = 0, hz = 0;
+
+// Medio ciclo en microsegundos, promedio de varios golpes. 0 si no hay oscilación
+float medioCiclo() {
+  unsigned long suma = 0;
+  int buenos = 0;
+  for (int i = 0; i < GOLPES; i++) {
+    pinMode(PULSO, OUTPUT);
+    digitalWrite(PULSO, HIGH);              // la bobina se carga de corriente
+    delay(2);
+    digitalWrite(PULSO, LOW);
+    pinMode(PULSO, INPUT);                  // y se suelta: queda sonando sola
+    unsigned long t = pulseIn(ENTRADA, HIGH, 3000);
+    if (t > 0) { suma += t; buenos++; }
+    delay(6);
+  }
+  return buenos < GOLPES - 1 ? 0 : (float)suma / buenos;
+}
+
+void mostrar() {
+  char numero[10], fila[17];
+  lcd.setCursor(0, 0);
+  if (hz == 0) { lcd.print("Pon una bobina  "); lcd.setCursor(0, 1); lcd.print("                "); return; }
+  bool mili = microhenrios >= 1000;
+  float v = mili ? microhenrios / 1000 : microhenrios;
+  dtostrf(v, 1, v < 10 ? 2 : 1, numero);
+  sprintf(fila, "%s %s", numero, mili ? "mH" : "uH");
+  sprintf(fila + strlen(fila), "%*s", 16 - (int)strlen(fila), "");
+  lcd.print(fila);
+  lcd.setCursor(0, 1);
+  dtostrf(hz / 1000, 1, 2, numero);
+  sprintf(fila, "%s kHz", numero);
+  sprintf(fila + strlen(fila), "%*s", 16 - (int)strlen(fila), "");
+  lcd.print(fila);
+}
+
+void setup() {
+  pinMode(ENTRADA, INPUT);
+  Wire.begin();
+  lcd.init();
+  lcd.backlight();
+}
+
+void loop() {
+  float t = medioCiclo();
+  hz = t > 0 ? 500000 / t : 0;
+  microhenrios = hz > 0 ? 1e6 / (4 * PI * PI * hz * hz * C) : 0;
+  mostrar();
+  delay(200);
+}
+`,
+      onda: { titulo: "Osciloscopio: la bobina suena y se apaga", ventana: 0.0012, rango: [-3, 5.2], u: "V", disparo: { nivel: -0.03, flanco: -1, antes: 0.1 }, canales: [{ t: "Bobina y condensador", v: (b) => b.v("a22", "u1.GND") ?? 0 }, { t: "Salida del comparador", v: (b) => b.v("a15", "u1.GND") ?? 0 }] },
+      dato(b) { const m = micro(b), p = b.parte("m1"), l = m.ver("microhenrios"); return l ? `La bobina tiene ${cifra(p.c.valor(p), "H")}. Error: ${coma((l / 1e6 / p.c.valor(p) - 1) * 100, 1)} %` : ""; },
+      mide(b) { const m = micro(b), p = b.parte("m1"), v = p.c.valor(p), q = estable(b, "m66", String(v)), l = m.ver("microhenrios") / 1e6; if (!corre(b) || q < 0.7 || !cerca(l, v, 0.05) || !/[um]H/.test(pantalla(b)[0])) return; if (p.o.v < 9e-5) vio(b, "chica"); if (p.o.v > 1e-4 && p.o.v < 5e-3) vio(b, "media"); if (p.o.v > 0.01) vio(b, "grande"); if (!p.o.nucleo) b.sin66 = [p.o.v, l]; else if (b.sin66 && b.sin66[0] === p.o.v && l > 2 * b.sin66[1]) vio(b, "nucleo"); },
+      revision: [
+        { t: "Menos de 5 % de error, de 80 µH a 15 mH", ve: (b) => visto(b, "chica", "media", "grande"), d: (b) => { const n = ["chica", "media", "grande"].filter((k) => visto(b, k)).length; return n ? `${n} de 3 tamaños` : ""; } },
+        { t: "Al meter el núcleo, la inductancia sube a más del doble", ve: (b) => visto(b, "nucleo"), d: (b) => (micro(b).ver("hz") ? `${coma(micro(b).ver("hz") / 1000, 2)} kHz` : "") },
+      ],
+      guion(b) { b.avanzar(900); [8e-5, 4.7e-4, 15e-3].forEach((v) => { b.girar("m1", "v", v); b.avanzar(1300); }); b.girar("m1", "nucleo", 0.9); b.avanzar(1300); },
+      ideas: [
+        "La bobina guarda energía como corriente, y el condensador, como tensión. Al soltarlos se la pasan de uno a otro, como un péndulo. Mientras más grande la bobina, más lento el vaivén.",
+        "La frecuencia sale de los dos: f = 1 / (2π·√(L·C)). Si C se conoce, midiendo f queda L.",
+        "La resistencia del alambre gasta un poco de energía en cada vaivén, y por eso se apaga. Casi no cambia la frecuencia.",
+        "El comparador convierte la oscilación en una cuadrada. Su salida solo sabe bajar: los 10 kΩ la suben.",
+        "La oscilación baja de 0 V. Los otros 10 kΩ, en serie con la entrada, evitan que esa parte negativa dañe al LM393.",
+        "El condensador tiene que ser de película. Uno electrolítico pierde capacidad a 10 kHz, y la cuenta sale mal.",
+        "Un núcleo de hierro concentra el campo y sube la inductancia. Así funcionan los sensores de posición por bobina, y también un detector de metales.",
+      ],
+      prueba: [
+        { t: "Cambia el condensador de película por uno electrolítico del mismo valor.", hace: (b) => { b.cambiarValor("c1", "barato", true); } },
+        { t: "Mete y saca el núcleo de la bobina de 470 µH, y mira la onda.", hace: (b) => { b.girar("m1", "v", 4.7e-4); b.girar("m1", "nucleo", 0.8); } },
       ],
     },
   ];
