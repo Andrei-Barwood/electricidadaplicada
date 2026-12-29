@@ -999,6 +999,370 @@ void setup() {
 void loop() { vTaskDelete(NULL); }          // todo vive en las tareas
 `;
 
+  const ANALIZADOR = `// Analizador de red trifásico
+#include <WiFi.h>
+#include <WiFiClientSecure.h>
+#include <PubSubClient.h>
+#include <SPI.h>
+#include <SD.h>
+#include <Wire.h>
+#include <RTClib.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_ILI9341.h>
+#include "credenciales.h"                   // certificados y claves: aparte, y fuera del repositorio
+
+const int CS_MEDIDOR = 5, CS_PANTALLA = 14, DC = 27, CS_TARJETA = 13;
+const int TENSION[3] = {36, 39, 34}, CORRIENTE[3] = {35, 32, 33};     // todos del ADC1: el ADC2 no anda con WiFi
+const int HABLA = 4;                        // MAX3485: alto para transmitir
+const byte DIRECCION = 1;
+const uint16_t GANANCIA_U = 20200, GANANCIA_I = 27961;                // calibración de estos transformadores y pinzas
+const float VOLT = 311 / 1.05, AMPERE = 1 / 0.0085;                   // lo mismo, para el conversor del ESP32
+const float HUECO = 190, ELEVACION = 245, DESBALANCE = 2;             // volts, volts y por ciento: los elige quien mide
+const int N = 64, ORDEN = 25;               // muestras por ciclo y último armónico
+
+Adafruit_ILI9341 pantalla(CS_PANTALLA, DC);
+RTC_DS3231 reloj;
+WiFiServer servidor(502);
+WiFiClient cliente;
+WiFiClientSecure segura;
+PubSubClient mqtt(segura);
+
+float u[3], i[3], p[3], q[3], s[3], fp[3];  // lo que entrega el ATM90E32
+float neutro, hz, desbalance;
+float ihr[3][26], ihi[3][26], ih[3][26], nh[26], thd[3], fase[3];     // lo que calcula el ESP32
+float seno[N];
+float dato[26];                             // el mapa Modbus: cada número ocupa dos registros
+int toca = 0, vueltas = 0, publicados = 0, negados = 0, certificadoMalo = 0, anotados = 0;
+bool hayTarjeta = false;
+unsigned long tPantalla = 0, tPublica = 0, tIntento = 0;
+
+/* ---------- ATM90E32: 16 bits de dirección y 16 de dato, por SPI ---------- */
+
+uint16_t leer(uint16_t r) {
+  digitalWrite(CS_MEDIDOR, LOW);
+  SPI.transfer16(0x8000 | r);               // el bit alto pide leer
+  uint16_t v = SPI.transfer16(0);
+  digitalWrite(CS_MEDIDOR, HIGH);
+  return v;
+}
+
+void escribir(uint16_t r, uint16_t v) {
+  digitalWrite(CS_MEDIDOR, LOW);
+  SPI.transfer16(r);
+  SPI.transfer16(v);
+  digitalWrite(CS_MEDIDOR, HIGH);
+}
+
+float potencia(uint16_t r) {                // parte alta en r, parte baja en r + 0x10
+  int32_t v = (int32_t)((uint32_t)leer(r) << 16 | leer(r + 0x10));
+  return v * 0.00032;
+}
+
+uint16_t umbral(float volts) { return volts * 100 * sqrt(2) / (GANANCIA_U / 16384.0); }
+
+bool iniciarMedidor() {
+  escribir(0x70, 0x789A);                   // reinicio
+  delay(6);
+  escribir(0x7F, 0x55AA);                   // abre la configuración
+  escribir(0x00, 0x0001);                   // empieza a medir
+  escribir(0x33, 0x0087);                   // tres fases, cuatro hilos, 50 Hz
+  for (int k = 0; k < 3; k++) {
+    escribir(0x61 + 4 * k, GANANCIA_U);
+    escribir(0x62 + 4 * k, GANANCIA_I);
+  }
+  escribir(0x08, umbral(HUECO));
+  escribir(0x06, umbral(ELEVACION));
+  escribir(0x7F, 0x0000);                   // y la cierra
+  return leer(0x00) == 1;
+}
+
+void leerMedidor() {
+  for (int k = 0; k < 3; k++) {
+    u[k] = leer(0xD9 + k) / 100.0;
+    i[k] = leer(0xDD + k) / 1000.0;
+    p[k] = potencia(0xB1 + k);
+    q[k] = potencia(0xB5 + k);
+    s[k] = potencia(0xB9 + k);
+    fp[k] = (int16_t)leer(0xBD + k) / 1000.0;
+  }
+  neutro = leer(0xD8) / 1000.0;             // el chip lo calcula sumando las tres
+  hz = leer(0xF8) / 100.0;
+  float m = (u[0] + u[1] + u[2]) / 3, lejos = 0;
+  for (int k = 0; k < 3; k++) lejos = max(lejos, fabs(u[k] - m));
+  desbalance = m > 50 ? 100 * lejos / m : 0;
+}
+
+/* ---------- Armónicos: 64 muestras por ciclo y una cuenta por cada orden ---------- */
+
+void capturar(int k) {
+  static float mu[N], mi[N];
+  const float LADO = 20000.0 / N;
+  unsigned long t0 = micros();
+  t0 += 40000 - t0 % 20000;                 // siempre en el mismo punto del ciclo: así las tres fases se pueden sumar
+  delayMicroseconds(t0 - micros());
+  for (int n = 0; n < N; n++) {
+    long falta = (long)(t0 + n * LADO) - (long)micros();
+    if (falta > 0) delayMicroseconds(falta);
+    mu[n] = analogReadMilliVolts(TENSION[k]) / 1000.0;                // con la calibración de fábrica del ESP32
+    mi[n] = analogReadMilliVolts(CORRIENTE[k]) / 1000.0;
+  }
+  float ur = 0, ui = 0;
+  for (int n = 0; n < N; n++) { ur += mu[n] * seno[n]; ui += mu[n] * seno[(n + N / 4) % N]; }
+  fase[k] = atan2(ui, ur);
+  float resto = 0;
+  for (int h = 1; h <= ORDEN; h++) {
+    float a = 0, b = 0;
+    for (int n = 0; n < N; n++) {
+      int j = h * n % N;
+      a += mi[n] * seno[j];
+      b += mi[n] * seno[(j + N / 4) % N];
+    }
+    ihr[k][h] = a * sqrt(2) / N * AMPERE;   // eficaces
+    ihi[k][h] = b * sqrt(2) / N * AMPERE;
+    ih[k][h] = sqrt(ihr[k][h] * ihr[k][h] + ihi[k][h] * ihi[k][h]);
+    if (h > 1) resto += ih[k][h] * ih[k][h];
+  }
+  thd[k] = ih[k][1] > 0.05 ? 100 * sqrt(resto) / ih[k][1] : 0;
+  if (k == 2) {
+    for (int h = 1; h <= ORDEN; h++) {      // los múltiplos de 3 llegan juntos, y no se cancelan
+      float a = ihr[0][h] + ihr[1][h] + ihr[2][h], b = ihi[0][h] + ihi[1][h] + ihi[2][h];
+      nh[h] = sqrt(a * a + b * b);
+    }
+    vueltas++;
+  }
+}
+
+/* ---------- Eventos: tres huecos, tres elevaciones, desbalance y secuencia ---------- */
+
+struct Evento { bool activo; unsigned long desde; float extremo; int veces; };
+Evento evento[8];
+const char* NOMBRE[8] = {"hueco", "hueco", "hueco", "elevacion", "elevacion", "elevacion", "desbalance", "secuencia"};
+const char* DONDE[8] = {"L1", "L2", "L3", "L1", "L2", "L3", "todas", "todas"};
+
+void anotar(int n) {
+  DateTime f = reloj.now();
+  char linea[80];
+  sprintf(linea, "%04d-%02d-%02d %02d:%02d:%02d;%s;%s;%d;%lu", f.year(), f.month(), f.day(), f.hour(), f.minute(), f.second(),
+          NOMBRE[n], DONDE[n], (int)round(evento[n].extremo * 10), millis() - evento[n].desde);
+  File a = SD.open("/EVENTOS.CSV", FILE_APPEND);
+  if (!a) return;
+  a.println(linea);                         // fecha; tipo; fase; extremo por diez; milisegundos
+  a.close();
+  anotados++;
+}
+
+void vigilar() {
+  uint16_t e0 = leer(0x71), e1 = leer(0x72);
+  bool sana = !(e0 & 0x1C00) && !(e1 & 0x7000);
+  for (int n = 0; n < 8; n++) {
+    bool ahora;
+    float v;
+    if (n < 3) { ahora = e1 >> (14 - n) & 1; v = leer(0xD9 + n) / 100.0; }
+    else if (n < 6) { ahora = e0 >> (15 - n) & 1; v = leer(0xD9 + n - 3) / 100.0; }
+    else if (n == 6) { evento[6].veces = sana && desbalance > DESBALANCE ? evento[6].veces + 1 : 0; ahora = evento[6].veces > 5; v = desbalance; }
+    else { ahora = e0 >> 9 & 1; v = 0; }    // la secuencia la detecta el chip
+    if (ahora && !evento[n].activo) { evento[n].activo = true; evento[n].desde = millis(); evento[n].extremo = v; }
+    if (ahora) evento[n].extremo = n < 3 ? min(evento[n].extremo, v) : max(evento[n].extremo, v);
+    if (!ahora && evento[n].activo) { evento[n].activo = false; anotar(n); }
+  }
+}
+
+/* ---------- Modbus: el mismo mapa por la red y por RS-485, solo de lectura ---------- */
+
+uint16_t registro(int r) {
+  uint32_t b;
+  memcpy(&b, &dato[r / 2], 4);
+  return r & 1 ? b & 0xFFFF : b >> 16;
+}
+
+int responder(const byte* d, int n, byte* r) {                        // desde la función en adelante
+  int desde = d[1] << 8 | d[2], cuantos = d[3] << 8 | d[4];
+  r[0] = d[0] | 0x80;
+  if (d[0] != 3 && d[0] != 4) { r[1] = 1; negados++; return 2; }      // nadie escribe aquí
+  if (n < 5 || cuantos < 1 || cuantos > 24 || desde + cuantos > 52) { r[1] = 2; return 2; }
+  r[0] = d[0];
+  r[1] = 2 * cuantos;
+  for (int k = 0; k < cuantos; k++) { uint16_t v = registro(desde + k); r[2 + 2 * k] = v >> 8; r[3 + 2 * k] = v & 255; }
+  return 2 + 2 * cuantos;
+}
+
+void porRed() {
+  WiFiClient nuevo = servidor.accept();
+  if (nuevo) cliente = nuevo;
+  if (cliente.available() < 12) return;
+  byte t[64], r[64];
+  cliente.read(t, 7);
+  int n = (t[4] << 8 | t[5]) - 1;
+  if (t[2] || t[3] || n < 1 || n > 50) { cliente.stop(); return; }    // no es Modbus
+  cliente.read(t + 7, n);
+  memcpy(r, t, 7);
+  int m = responder(t + 7, n, r + 7);
+  r[4] = 0;
+  r[5] = m + 1;
+  cliente.write(r, m + 7);
+}
+
+uint16_t crc(const byte* d, int n) {
+  uint16_t c = 0xFFFF;
+  for (int k = 0; k < n; k++) {
+    c ^= d[k];
+    for (int j = 0; j < 8; j++) c = c & 1 ? (c >> 1) ^ 0xA001 : c >> 1;
+  }
+  return c;
+}
+
+void porCable() {
+  if (Serial2.available() < 8) return;
+  byte d[16], r[64];
+  int n = 0;
+  while (Serial2.available() && n < 16) d[n++] = Serial2.read();
+  if (n != 8 || d[0] != DIRECCION || crc(d, 6) != (d[6] | d[7] << 8)) return;
+  r[0] = DIRECCION;
+  int m = 1 + responder(d + 1, 5, r + 1);
+  uint16_t c = crc(r, m);
+  r[m] = c & 255;
+  r[m + 1] = c >> 8;
+  digitalWrite(HABLA, HIGH);
+  delay(1);
+  Serial2.write(r, m + 2);
+  Serial2.flush();
+  digitalWrite(HABLA, LOW);
+}
+
+/* ---------- MQTT con TLS: el broker prueba quién es, y el equipo también ---------- */
+
+void publicar() {
+  if (!mqtt.connected()) {
+    if (WiFi.status() != WL_CONNECTED || millis() - tIntento < 4000) return;
+    tIntento = millis();
+    if (!mqtt.connect("analizador")) { certificadoMalo++; return; }
+  }
+  mqtt.loop();
+  if (millis() - tPublica < 2000 || vueltas < 1) return;
+  tPublica = millis();
+  char t[160];
+  snprintf(t, 160, "{\\"kW\\":%.2f,\\"kvar\\":%.2f,\\"IN\\":%.2f,\\"THD\\":%.1f,\\"Hz\\":%.2f}",
+           dato[18] / 1000, (q[0] + q[1] + q[2]) / 1000, neutro, thd[0], hz);
+  if (mqtt.publish("obra/tablero", t)) publicados++;
+}
+
+/* ---------- Pantalla ---------- */
+
+const uint16_t COLOR[3] = {0xFA25, 0x3BDF, 0x2CEA};
+
+void fila(int y, const char* t, const float* v, int dec, float por) {
+  pantalla.setCursor(4, y);
+  pantalla.setTextColor(0xAD55, 0);
+  pantalla.print(t);
+  for (int k = 0; k < 3; k++) {
+    char x[10];
+    dtostrf(v[k] * por, 9, dec, x);
+    pantalla.setCursor(50 + 66 * k, y);
+    pantalla.setTextColor(COLOR[k], 0);
+    pantalla.print(x);
+  }
+}
+
+void dibujar() {
+  fila(18, "V", u, 1, 1);
+  fila(30, "A", i, 2, 1);
+  fila(42, "kW", p, 2, 0.001);
+  fila(54, "kVAr", q, 2, 0.001);
+  fila(66, "FP", fp, 3, 1);
+  fila(78, "THD %", thd, 1, 1);
+  pantalla.setTextColor(0xFFFF, 0);
+  pantalla.setCursor(4, 94);
+  pantalla.printf("Total %.2f kW   Neutro %.2f A    ", dato[18] / 1000, neutro);
+
+  float mayor = 1;
+  for (int h = 1; h <= ORDEN; h += 2) mayor = max(mayor, max(ih[0][h], nh[h]));
+  for (int h = 1; h <= ORDEN; h += 2) {     // barras: L1 a la izquierda y el neutro a la derecha
+    int x = 6 + (h - 1) / 2 * 14, a = 100 * ih[0][h] / mayor, b = 100 * nh[h] / mayor;
+    pantalla.fillRect(x, 120, 11, 100 - max(a, b), 0);
+    pantalla.fillRect(x, 220 - max(a, b), 5, max(a, b) - a, 0);
+    pantalla.fillRect(x + 6, 220 - max(a, b), 5, max(a, b) - b, 0);
+    pantalla.fillRect(x, 220 - a, 5, a, COLOR[0]);
+    pantalla.fillRect(x + 6, 220 - b, 5, b, 0xFFFF);
+  }
+  pantalla.fillCircle(256, 170, 50, 0);     // fasores: con L1 hacia arriba
+  pantalla.drawCircle(256, 170, 50, 0x528A);
+  for (int k = 0; k < 3; k++) {
+    float a = fase[k] - fase[0], g = atan2(ihi[k][1], ihr[k][1]) - fase[0], l = 45 * i[k] / max(1, max(i[0], max(i[1], i[2])));
+    pantalla.drawLine(256, 170, 256 - 48 * sin(a), 170 - 48 * cos(a), COLOR[k]);
+    pantalla.drawLine(255, 170, 255 - l * sin(g), 170 - l * cos(g), COLOR[k]);
+    pantalla.drawLine(257, 170, 257 - l * sin(g), 170 - l * cos(g), COLOR[k]);
+  }
+  int cual = -1;
+  for (int n = 0; n < 8; n++) if (evento[n].activo) cual = n;
+  pantalla.setCursor(4, 228);
+  pantalla.setTextColor(cual < 0 ? 0x07E0 : 0xF800, 0);
+  if (cual < 0) pantalla.printf("Red normal. %d eventos en la tarjeta ", anotados);
+  else pantalla.printf("%s en %s                      ", NOMBRE[cual], DONDE[cual]);
+}
+
+void setup() {
+  Serial.begin(115200);
+  const int SALIDAS[4] = {CS_MEDIDOR, CS_PANTALLA, CS_TARJETA, HABLA};
+  for (int k = 0; k < 4; k++) { pinMode(SALIDAS[k], OUTPUT); digitalWrite(SALIDAS[k], k < 3); }
+  for (int n = 0; n < N; n++) seno[n] = sin(2 * PI * n / N);
+  SPI.begin();
+  pantalla.begin();
+  pantalla.setRotation(1);
+  pantalla.fillScreen(0);
+  pantalla.setCursor(4, 4);
+  pantalla.print("ANALIZADOR TRIFASICO        L1         L2         L3");
+  if (!iniciarMedidor()) Serial.println("El ATM90E32 no contesta");
+  hayTarjeta = SD.begin(CS_TARJETA);
+  if (!hayTarjeta) Serial.println("Sin tarjeta: los eventos no se guardan");
+  Wire.begin();
+  reloj.begin();
+  Serial2.begin(9600, SERIAL_8N1, 16, 17);
+  segura.setCACert(CERT_AUTORIDAD);         // solo cree en lo que firmó mi autoridad
+  segura.setCertificate(CERT_EQUIPO);       // y el broker comprueba quién soy
+  segura.setPrivateKey(LLAVE_EQUIPO);
+  mqtt.setServer("broker.local", 8883);
+  WiFi.begin("Laboratorio", CLAVE_WIFI);
+  servidor.begin();
+}
+
+void loop() {
+  leerMedidor();
+  vigilar();
+  capturar(toca);
+  toca = (toca + 1) % 3;
+  for (int k = 0; k < 3; k++) {
+    dato[k] = u[k]; dato[3 + k] = i[k]; dato[6 + k] = p[k]; dato[9 + k] = q[k]; dato[12 + k] = s[k]; dato[15 + k] = fp[k]; dato[20 + k] = thd[k];
+  }
+  dato[18] = p[0] + p[1] + p[2];
+  dato[19] = neutro;
+  dato[23] = desbalance;
+  dato[24] = hz;
+  dato[25] = anotados;
+  porRed();
+  porCable();
+  publicar();
+  if (millis() - tPantalla > 1000 && vueltas > 0) { tPantalla = millis(); dibujar(); }
+}
+`;
+  // Lo que midió el equipo contra el valor exacto de la caja. Devuelve el error mayor, en veces
+  const caja90 = (b) => { const p = b.parte("k1"); return p.c.fasores(p, b); };
+  function filas90(b) { const m = micro(b), f = caja90(b), t = (l) => l.reduce((a, v) => a + v, 0); if (!m.ver("vueltas")) return []; const S3 = f.s.map((x) => x); return [["Tensión, V", m.ver("u"), f.u, 1], ["Corriente, A", m.ver("i"), f.i, 2], ["Activa, W", m.ver("p"), f.p, 0], ["Reactiva, VAr", m.ver("q"), f.q, 0], ["Aparente, VA", m.ver("s"), S3, 0], ["Factor de potencia", m.ver("fp"), f.fp, 3], ["Neutro, A", [m.ver("neutro")], [f.in], 2]].map(([n, x, y, d]) => ({ n, x: Array.from(x), y, d, t })); }
+  function calza90(b) { const f = caja90(b), S = f.s; return filas90(b).every(({ n, x, y }) => y.every((v, k) => Math.abs(x[k] - v) <= 0.01 * Math.max(Math.abs(v), n.startsWith("React") ? S[k] : n.startsWith("Neutro") ? Math.max(...f.i) : 0.05))); }
+  const peorArm90 = (b) => { const m = micro(b), f = caja90(b), ih = m.ver("ih"); let e = 0; for (let k = 0; k < 3; k++) for (let h = 1; h < 26; h++) e = Math.max(e, Math.abs(ih[k][h] - f.ih[k][h]) / Math.max(1, f.ih[k][1])); return e; };
+  // Un ajeno manda escribir por Modbus TCP
+  function ajeno90(b) { const w = b.micros[0].wifi, z = w && w.host; if (!z) return; const h = (b.h90 = b.h90 || b.wifi.equipo("Desconocido")), i = (b.i90 = { t: b.t, exc: null }); b.wifi.conectar(h, z.ip, 502, (c) => { if (!c) return; c.lados[0].recibe = (d) => { i.exc = d[7] & 0x80 ? d[8] : 0; c.cierra(0); }; c.envia(0, Uint8Array.from([0x13, 0x37, 0, 0, 0, 6, 1, 6, 0, 0, 0, 0]), "escribir 0 en el registro 0"); }); }
+  // Un equipo se hace pasar por el broker, con un certificado que firmó otra autoridad
+  function impostor90(b, si) { const { s } = b.parte("t2"); if (!si) { b.wifi.desvios.delete("broker.local"); return; } if (!b.x90) { b.x90 = b.wifi.equipo("Intermediario"); b.x90.cert = () => { const m = CriptoElec().material(); return m && m.cert.brokerfalso; }; b.x90.puertos.set(8883, (c) => { c.lados[1].recibe = (m) => { b.robo90 = m; if (m.tipo === "CONNECT") c.envia(1, { tipo: "CONNACK", codigo: 0 }, "CONNACK"); }; }); } b.wifi.desvios.set("broker.local", b.x90); s.clientes.forEach((x) => { x.c.abierta = false; }); s.clientes.clear(); }
+  const CriptoElec = () => (typeof require === "function" ? require("./cripto-electronica.js") : CriptoElectronica);
+  const evento90 = (b, que, k, seg) => { const p = b.parte("k1"); p.c.evento(p, b, que, k, seg); if (seg || !p.c.vigente(p, b, que)) return; };
+  function lineas90(b) { return ((b.parte("m1").s.arch || {})["EVENTOS.CSV"] || "").split("\n").map((x) => x.trim()).filter(Boolean).map((x) => x.split(";")); }
+  function mide90(b) {
+    const m = micro(b), k = b.parte("k1"); if (b.ini90 !== m.t0) { b.ini90 = m.t0; b.v90 = b.t; b.n90 = lineas90(b).length; } if (!corre(b) || !m.it || !k.s.on || !m.ver("vueltas")) return; const f = caja90(b); if (b.key90 !== f.key) { b.key90 = f.key; b.v90 = b.t; b.w90 = m.ver("vueltas"); } const v = m.ver("vueltas"); if (b.m90 === v) return; b.m90 = v; const quieto = v - b.w90 >= 2 && b.t - b.v90 > 0.4;
+    if (quieto) { const e = peorArm90(b), th = m.ver("thd"); b.e90 = e; const w = b.parte("w1").s, a = m.ver("fase"), g = (x) => Math.abs(x - 2 * Math.PI * Math.round(x / (2 * Math.PI))) * 57.3, derecho = f.U.every((z, j) => g(a[j] - Math.atan2(z[1][1], z[1][0])) < 3); if (calza90(b) && Math.max(...f.i) > 5 && w.on && w.luz) fija(b, "calza"); b.der90 = derecho ? b.der90 ?? b.t : undefined; if (derecho && b.t - b.der90 > 1.5 && e < 0.01 && f.thd.every((x, j) => f.ih[j][1] < 1 || Math.abs(th[j] - 100 * x) < 1) && Math.max(...f.thd) > 0.05) fija(b, "armonicos"); const n3 = m.ver("nh")[3], suma = f.ih.reduce((a, z) => a + z[3], 0); if (n3 > 1.5 && n3 > 0.95 * suma && n3 > 2 * Math.max(...f.ih.map((z) => z[3])) && cerca(m.ver("neutro"), f.in, 0.01)) fija(b, "neutro"); }
+    const l = lineas90(b); if (l.length > b.n90) { l.slice(b.n90).forEach(([fecha, que]) => { const c = b.parte("c1"), seg = Date.parse(`${fecha.replace(" ", "T")}Z`) / 1000; if (c.m && Math.abs(seg - c.c.hora(c, b)) < 60) fija(b, `ev ${que}`); }); }
+    const t = b.parte("t1").s, h = b.parte("h1").s, q = b.parte("t2").s.temas.get("obra/tablero"), P = f.p.reduce((a, x) => a + x, 0); if (t.valor && quieto && cerca(t.valor, P, 0.02)) fija(b, "tcp"); if (h.v && quieto && b.t - h.tr < 0.6 && cerca(h.v[0], P, 0.02)) fija(b, "rtu"); if (q && b.t - q.t < 3 && /"kW":/.test(q.valor)) fija(b, "mqtt"); if (b.i90 && b.i90.exc === 1) fija(b, "niega"); if (b.wifi.desvios.has("broker.local") && m.ver("certificadoMalo") > 0 && !b.robo90) fija(b, "impostor");
+  }
+
   return [
     {
       n: 81, id: "pid-temperatura", t: "Control PID de temperatura", placa: 400, largo: 0.5,
@@ -1331,6 +1695,46 @@ void loop() { vTaskDelete(NULL); }          // todo vive en las tareas
         { t: "Dale a la vigilancia menos prioridad que al barrido, parte el motor y cuelga el barrido.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("4096, NULL, 4, NULL, 1);", "4096, NULL, 1, NULL, 1);")); b.avanzar(700); const k = b.parte("k1"); practica89(b, "directo"); b.avanzar(200); k.c.tecla(k, b, "marcha", true); b.avanzar(150); k.c.tecla(k, b, "marcha", false); b.avanzar(150); manda89(b, "X"); } },
         { t: "Carga una inversión sin enclavamiento y aprieta los dos sentidos. Se nota.", hace: (b) => { const k = b.parte("k1"); practica89(b, "inversion", "I1 I2>Q1;Q1 I2>Q1;I3 I2>Q2;Q2 I2>Q2"); b.avanzar(200); ["marcha", "atras"].forEach((t) => { k.c.tecla(k, b, t, true); b.avanzar(120); k.c.tecla(k, b, t, false); }); } },
         { t: "Cambia las resistencias de entrada por otras de 220 Ω.", hace: (b) => { b.parte("e1").o.r = 220; b.rearmar(); } },
+      ],
+    },
+    {
+      n: 90, id: "analizador-trifasico", t: "Analizador de red trifásico", placa: 400, trafico: true,
+      o: "Reúne todo: mide una obra completa, encuentra sus armónicos y guarda lo que le pasa a la red.",
+      partes: [["u1", "esp32", { monitor: 115200, rotulo: "Analizador" }], ["a1", "atm90e32", {}], ["k1", "obra", { obra: 0 }], ["w1", "tft", {}], ["m1", "sd", { rotulo: "Tarjeta" }], ["c1", "ds3231", { fecha: "2026-12-30T09:00:00Z" }], ["x1", "max485", { v3: true }], ["h1", "hmi", { dir: 1, baud: 9600, reg: 36, n: 6, campos: [["Potencia", "W", 0], ["Neutro", "A", 2], ["THD L1", "%", 1]] }], ["r1", "router", { ssid: "Laboratorio", clave: "arduino123" }], ["t1", "scada", { rotulo: "SCADA de la obra", unidad: 1, f: 4, reg: 36, n: 2, u: "W", ms: 500 }], ["t2", "broker", { tls: true }]],
+      montaje: {}, ritmos: [1, 0.2], aLado: ["k1", "h1"],
+      cables: [["u1.3V3", "A+1", "rojo"], ["u1.GND", "A-1", "negro"], ["a1.VCC", "A+2", "rojo"], ["a1.GND", "A-2", "negro"], ["k1.VA", "a1.UA", "rojo"], ["k1.VB", "a1.UB", "azul"], ["k1.VC", "a1.UC", "verde"], ["k1.IA", "a1.IA", "rojo"], ["k1.IB", "a1.IB", "azul"], ["k1.IC", "a1.IC", "verde"], ["k1.COM", "a1.REF", "negro"], ["a1.AU1", "u1.36", "rojo"], ["a1.AU2", "u1.39", "azul"], ["a1.AU3", "u1.34", "verde"], ["a1.AI1", "u1.35", "rojo"], ["a1.AI2", "u1.32", "azul"], ["a1.AI3", "u1.33", "verde"], ["u1.18", "a3", "amarillo"], ["u1.23", "a5", "blanco"], ["u1.19", "a8", "violeta"], ["b3", "a1.SCK", "amarillo"], ["b5", "a1.MOSI", "blanco"], ["b8", "a1.MISO", "violeta"], ["c3", "w1.SCK", "amarillo"], ["c5", "w1.MOSI", "blanco"], ["d3", "m1.SCK", "amarillo"], ["d5", "m1.MOSI", "blanco"], ["c8", "m1.MISO", "violeta"], ["u1.5", "a1.CS", "naranjo"], ["u1.14", "w1.CS", "naranjo"], ["u1.27", "w1.DC", "azul"], ["u1.13", "m1.CS", "naranjo"], ["w1.VCC", "A+4", "rojo"], ["w1.RST", "A+5", "rojo"], ["w1.LED", "A+6", "rojo"], ["w1.GND", "A-4", "negro"], ["m1.VCC", "u1.VIN", "rojo"], ["m1.GND", "A-5", "negro"], ["c1.VCC", "A+8", "rojo"], ["c1.GND", "A-8", "negro"], ["c1.SDA", "u1.21", "verde"], ["c1.SCL", "u1.22", "amarillo"], ["x1.VCC", "A+10", "rojo"], ["x1.GND", "A-10", "negro"], ["u1.17", "x1.DI", "verde"], ["u1.16", "x1.RO", "azul"], ["u1.4", "j14", "violeta"], ["i14", "x1.DE", "violeta"], ["h14", "x1.RE", "violeta"], ["x1.A", "h1.A", "amarillo"], ["x1.B", "h1.B", "blanco"], ["h1.GND", "A-12", "negro"]],
+      sketch: ANALIZADOR,
+      acciones: [{ t: "Hueco en L2", dice: "L2 baja a 60 % durante 0,4 s, como cuando parte un motor grande en la línea.", hace: (b) => evento90(b, "hueco", 1, 0.4) }, { t: "Elevación en L1", dice: "L1 sube 18 % durante 0,5 s.", hace: (b) => evento90(b, "elevacion", 0, 0.5) }, { t: "Desbalance, poner o quitar", dice: "L3 cambia 7 % respecto de las otras.", hace: (b) => evento90(b, "desbalance", 2) }, { t: "Cruzar dos fases, poner o quitar", dice: "L2 y L3 cambian de lugar en la acometida. Los motores girarían al revés.", hace: (b) => evento90(b, "secuencia", 0) },
+        { t: "Dejar solo lo electrónico", dice: "Quedan las luces y los enchufes. Mira el neutro.", hace: (b) => { const p = b.parte("k1"); p.c.deja(p, b, (c) => c.forma === "fuente" || c.forma === "mixta"); } }, { t: "Conectar todo", dice: "Toda la obra está andando.", hace: (b) => { const p = b.parte("k1"); p.c.deja(p, b, () => true); } }, { t: "Un desconocido manda escribir por Modbus", dice: "Mira qué le contesta.", hace: (b) => ajeno90(b) }, { t: "Un falso broker, poner o quitar", hace: (b) => { const si = !b.wifi.desvios.has("broker.local"); impostor90(b, si); return { dice: si ? "Un equipo ajeno contesta por el nombre del broker, con otro certificado." : "Volvió el broker verdadero." }; } }],
+      curvas: [{ titulo: "Las corrientes de la obra en un ciclo", x: { t: "Milisegundos", min: 0, max: 20 }, y: (b) => { const f = caja90(b), m = Math.max(5, ...f.i, f.in) * 1.9; return { t: "A", min: -Math.ceil(m / 5) * 5, max: Math.ceil(m / 5) * 5 }; }, clave: (b) => caja90(b).key, series: (b) => { const p = b.parte("k1"), f = caja90(b); return [["L1", (t) => p.c.onda(p, b, "I", 0, t)], ["L2", (t) => p.c.onda(p, b, "I", 1, t)], ["L3", (t) => p.c.onda(p, b, "I", 2, t)], ["Neutro", (t) => { let v = 0; for (let h = 1; h < 26; h++) v += f.N[h][0] * Math.sin(h * p.c.W * t) + f.N[h][1] * Math.cos(h * p.c.W * t); return v * Math.SQRT2; }]].map(([t, g]) => ({ t, pts: Array.from({ length: 201 }, (_, i) => [i / 10, g(i / 1e4)]) })); }, pie: "Tres corrientes corridas 120° se cancelan en el neutro. Sus terceros armónicos, no" },
+        { titulo: "Armónicos medidos por el ESP32", x: { t: "Orden", min: 0, max: 26 }, y: (b) => { const m = micro(b).ver("nh"), f = caja90(b), x = Math.max(1, ...f.ih.map((z) => Math.max(...z.slice(2))), ...(m ? Array.from(m).slice(2) : [])); return { t: "A eficaces, desde el orden 2", min: 0, max: Math.ceil(x * 11) / 10 }; }, clave: (b) => micro(b).ver("vueltas") || 0, series: (b) => { const m = micro(b), ih = m.ver("ih"), nh = m.ver("nh"); return ih && nh ? [["L1", ih[0], -0.24], ["L2", ih[1], -0.08], ["L3", ih[2], 0.08], ["Neutro", nh, 0.24]].map(([t, z, d]) => ({ t, pts: Array.from({ length: 24 }, (_, i) => i + 2).flatMap((h) => [[h + d - 1e-3, 0], [h + d, z[h]], [h + d + 1e-3, 0]]) })) : []; }, pie: "Los órdenes 3, 9, 15 y 21 se suman en el neutro" }],
+      tabla: { titulo: "Lo que mide, contra el valor exacto", columnas: ["", "L1", "L2", "L3", "Error mayor"], vacia: "Todavía parte.", filas: (b) => { const f = caja90(b); return filas90(b).map(({ n, x, y, d }) => { const base = (k) => Math.max(Math.abs(y[k]), n.startsWith("React") ? f.s[k] : n.startsWith("Neutro") ? Math.max(...f.i) : 0.05); return [n, ...[0, 1, 2].map((k) => (k < x.length ? coma(x[k], d) : "")), `${coma(100 * Math.max(...y.map((v, k) => Math.abs(x[k] - v) / base(k))), 2)} %`]; }).concat([["Distorsión, %", ...Array.from(micro(b).ver("thd") || []).map((v) => coma(v, 1)), b.e90 === undefined ? "—" : `armónicos: ${coma(100 * b.e90, 2)} %`]].filter((l) => l.length === 5)); } },
+      dato(b) { const l = lineas90(b), u = l[l.length - 1], m = micro(b); return `${b.parte("k1").c.NOMBRES[b.parte("k1").o.obra || 0]}. ${u ? `Último evento: ${u[1]} en ${u[2]}, ${u[1] === "secuencia" ? "" : `${coma(Number(u[3]) / 10, 1)} ${u[1] === "desbalance" ? "%" : "V"}, `}${coma(Number(u[4]))} ms, a las ${u[0].slice(11)}` : "Sin eventos en la tarjeta"}. Publicó ${m.ver("publicados") || 0} mensajes`; },
+      mide(b) { mide90(b); },
+      revision: [
+        { t: "Tensiones, corrientes, potencias, factor y neutro, a menos de 1 % del valor exacto", queda: true, ve: (b) => fijo(b, "calza") },
+        { t: "Armónicos hasta el 25 y distorsión total, iguales al cálculo", queda: true, ve: (b) => fijo(b, "armonicos"), d: (b) => (b.e90 === undefined ? "" : `se aparta ${coma(100 * b.e90, 2)} %`) },
+        { t: "Con cargas electrónicas, los terceros armónicos se suman en el neutro", queda: true, ve: (b) => fijo(b, "neutro") },
+        { t: "La tarjeta guarda los cuatro tipos de evento, con fecha y duración", queda: true, ve: (b) => fijo(b, "ev hueco", "ev elevacion", "ev desbalance", "ev secuencia"), d: (b) => { const n = ["hueco", "elevacion", "desbalance", "secuencia"].filter((x) => fijo(b, `ev ${x}`)).length; return `${n} de 4`; } },
+        { t: "Entrega sus datos por Modbus TCP, por RS-485 y por MQTT con TLS", queda: true, ve: (b) => fijo(b, "tcp", "rtu", "mqtt") },
+        { t: "Rechaza una escritura ajena y un broker falso", queda: true, ve: (b) => fijo(b, "niega", "impostor") },
+      ],
+      guion(b) { const A = this.acciones; b.avanzar(4500); A[0].hace(b); b.avanzar(900); A[1].hace(b); b.avanzar(1000); A[2].hace(b); b.avanzar(1500); A[2].hace(b); b.avanzar(700); A[3].hace(b); b.avanzar(600); A[3].hace(b); b.avanzar(600); A[4].hace(b); b.avanzar(1200); A[5].hace(b); A[6].hace(b); b.avanzar(1500); A[7].hace(b); b.avanzar(5500); A[7].hace(b); },
+      ideas: [
+        "El ATM90E32 mide las tres fases a la vez, y entrega tensiones, corrientes, potencias, factor y neutro ya calculados. También avisa huecos, elevaciones y fases cruzadas con un bit cada uno.",
+        "Los armónicos los calcula el ESP32: toma 64 muestras de un ciclo y pregunta cuánto se parecen a un seno de 50 Hz, a uno de 100, y así hasta 1250 Hz. No encontré registros de armónicos ni de distorsión en el controlador de ESPHome, y no pude abrir la hoja de datos para confirmarlo.",
+        "Tres corrientes iguales y corridas 120° suman cero en el neutro. El tercer armónico corre 3 × 120 = 360°: llega igual en las tres, y se suma. Por eso un edificio lleno de computadores puede cargar su neutro más que sus fases.",
+        "Un fasor que se adelanta es capacitivo, y uno que se atrasa es inductivo. En los motores la corriente viene atrasada.",
+        "Los umbrales de hueco, elevación y desbalance los eliges tú aquí. En un informe de verdad salen de la norma que corresponda.",
+        "Nadie puede escribir por Modbus, y por MQTT cada lado muestra su certificado. Son las defensas de los proyectos 75 y 80, ahora en un instrumento.",
+        "Las cargas son las de una plantilla del sitio, con las corrientes que calcula el módulo de cargas. Trabajan todas a plena carga, y la caja no genera nada sobre el armónico 25.",
+        "El conversor del ESP32 real tiene ruido y no es parejo en sus extremos. Para armónicos de verdad conviene uno externo.",
+        "El lado de red va en una caja cerrada, con fusibles y aislación, y lo instala solo una persona con licencia, sin tensión. Un secundario de pinza jamás se deja abierto.",
+      ],
+      prueba: [
+        { t: "Cruza dos pinzas. Las corrientes se ven bien, y las potencias salen mal.", hace: (b) => { b.cables.filter((w) => [w.a, w.b].some((x) => x === "a1.IA" || x === "a1.IB")).forEach((w) => b.quitarCable(w)); b.unir("k1.IA", "a1.IB", "rojo"); b.unir("k1.IB", "a1.IA", "azul"); } },
+        { t: "Olvida la calibración: deja las ganancias que trae el chip.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("GANANCIA_U = 20200, GANANCIA_I = 27961", "GANANCIA_U = 32768, GANANCIA_I = 32768")); } },
+        { t: "Mide con 16 muestras por ciclo. Los armónicos altos se disfrazan de bajos.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("N = 64, ORDEN = 25", "N = 16, ORDEN = 25")); } },
       ],
     },
   ];

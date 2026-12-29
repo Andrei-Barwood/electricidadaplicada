@@ -473,6 +473,18 @@ const PROPIAS = {
     p.acciones[0].hace(b); b.avanzar(80); pulsa(b, "marcha"); assert(k(b).s.k[0]); b.quitarCable(b.cables.find((w) => w.a === "k1.S2")); b.avanzar(120); assert(!k(b).s.k[0], "cable de parada cortado");
     let e = experimento(p, 0, 400); assert(k(e).s.k[0] && !m(e).ver("falla"), "sin prioridad, la vigilancia no alcanza a actuar"); T(e, "emergencia", true); e.avanzar(60); assert(!k(e).s.k[0], "y la emergencia corta igual"); dice(experimento(p, 1, 100), /Cortocircuito entre fases/); dice(experimento(p, 2, 1500), /optoacopladores/);
   },
+  90(p) {
+    const k = (b) => b.parte("k1"), m = (b) => b.parte("u1").micro, A = p.acciones, b = armado(p), csv = (q) => ((q.parte("m1").s.arch || {})["EVENTOS.CSV"] || "").split("\n").filter(Boolean).map((x) => x.split(";"));
+    // Las tres obras: lo medido contra las ondas integradas punto a punto, no contra los fasores
+    const integra = () => { const c = k(b), N = 4000, T = 0.02, r = { u: [0, 0, 0], i: [0, 0, 0], p: [0, 0, 0], n: 0 }; for (let j = 0; j < N; j++) { const t = ((j + 0.5) * T) / N; let s = 0; for (let f = 0; f < 3; f++) { const u = c.c.onda(c, b, "U", f, t), i = c.c.onda(c, b, "I", f, t); r.u[f] += (u * u) / N; r.i[f] += (i * i) / N; r.p[f] += (u * i) / N; s += i; } r.n += (s * s) / N; } return { u: r.u.map(Math.sqrt), i: r.i.map(Math.sqrt), p: r.p, n: Math.sqrt(r.n) }; };
+    b.avanzar(2500); [0, 1, 2].forEach((o) => { b.girar("k1", "obra", o); b.avanzar(900); const r = integra(), x = m(b); [0, 1, 2].forEach((f) => { entre(x.ver("u")[f] / r.u[f], 0.995, 1.005, `obra ${o}, tensión ${f}`); entre(x.ver("i")[f] / r.i[f], 0.995, 1.005, `obra ${o}, corriente ${f}`); entre(x.ver("p")[f] / r.p[f], 0.99, 1.01, `obra ${o}, potencia ${f}`); assert(x.ver("s")[f] >= x.ver("p")[f] * 0.999); }); entre(x.ver("neutro") / r.n, 0.99, 1.01, `obra ${o}, neutro`); assert(b.e90 < 0.01, `obra ${o}, armónicos: ${b.e90}`); });
+    // Las corrientes son las del módulo de cargas del sitio
+    { const C = require("./calculo-cargas.js"), c = k(b).c.circuitos(k(b)).find((x) => /amasadora/i.test(x.n)); entre(c.I / C.MOTORES.get(3)[1500][1], 0.99, 1.01, "motor de 3 kW"); }
+    b.girar("k1", "obra", 0); A[4].hace(b); b.avanzar(900); const f = k(b).c.fasores(k(b), b); entre(m(b).ver("nh")[3] / (f.ih[0][3] + f.ih[1][3] + f.ih[2][3]), 0.97, 1.03, "los terceros se suman"); assert(f.in > Math.max(...f.i) * 0.7, `neutro ${f.in} contra ${f.i}`); A[5].hace(b); b.avanzar(500);
+    const n0 = csv(b).length; A[0].hace(b); b.avanzar(900); let l = csv(b).slice(n0); assert.strictEqual(l.length, 1, JSON.stringify(l)); assert.deepStrictEqual(l[0].slice(1, 3), ["hueco", "L2"]); entre(Number(l[0][3]) / 10, 128, 136, "tensión del hueco"); entre(Number(l[0][4]), 300, 520, "duración del hueco"); A[3].hace(b); b.avanzar(500); assert(m(b).ver("evento")[7].activo, "secuencia"); A[3].hace(b); b.avanzar(500); l = csv(b).slice(n0); assert.strictEqual(l[1][1], "secuencia"); assert.strictEqual(l.length, 2, JSON.stringify(l));
+    A[7].hace(b); b.avanzar(5000); assert(!b.robo90, "el falso broker no recibió nada"); assert(m(b).ver("certificadoMalo") > 0); A[7].hace(b); b.avanzar(5500); assert(m(b).ver("publicados") > 0 && b.t - b.parte("t2").s.temas.get("obra/tablero").t < 3, "vuelve a publicar");
+    let e = experimento(p, 0, 2500); { const y = k(e).c.fasores(k(e), e), x = m(e); entre(x.ver("i")[0] / y.i[1], 0.99, 1.01, "pinza cruzada"); assert(Math.abs(x.ver("p")[0] / y.p[0] - 1) > 0.2, "la potencia sale mal"); } e = experimento(p, 1, 2500); entre(m(e).ver("u")[0] / 220, 1.55, 1.7, "sin calibrar"); e = experimento(p, 2, 2500); assert(e.e90 === undefined || e.e90 > 0.01, `con 16 muestras: ${e.e90}`);
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

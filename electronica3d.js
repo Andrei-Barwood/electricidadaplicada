@@ -213,6 +213,8 @@ const Electronica3D = (() => {
     reles4(p, m) { const { k } = m, r = MODELOS.modulo(p, m, "#1f3f7d"); [0, 1, 2, 3].forEach((i) => r.grupo.add(k.bloque(k.mat("#3f7bff", 0, 0.4), 3, 3, 4, 6.1 + i * 3.6, 2.9, 6))); return r; },
     fuerza(p, m) { const { k } = m, r = MODELOS.modulo(p, m, "#e9edf4"), g = r.grupo, tapas = [0, 1, 2].map((i) => { g.add(k.bloque(k.mat("#3a3f4c", 0, 0.5), 4, 4, 6, 19 + i * 5, 3.2, 9)); const t = k.bloque(k.mat("#ffcf2e", 0, 0.5), 2.6, 1, 2, 19 + i * 5, 5.6, 8.4); g.add(t); return t; }), hongo = k.grupo(k.cilindro(k.mat("#d0261a", 0, 0.4), 1.8, 1, 0, 0, 0)), motor = k.cilindro(k.mat("#5f6b80", 0.3, 0.5), 4.4, 8, 0, 0, 0), eje = k.grupo(k.cilindro(k.M.gris, 0.7, 2.4, 0, 0, 0), k.bloque(k.M.rojo, 0.5, 0.6, 5, 0, 0.8, 0)); hongo.position.set(11.6, 2.4, 9); motor.rotation.x = Math.PI / 2; motor.position.set(37.5, 5.8, 10); eje.rotation.x = Math.PI / 2; eje.position.set(37.5, 5.8, 15); g.add(hongo, motor, eje, k.cilindro(k.mat("#2f9e57", 0, 0.4), 1.2, 0.9, 5, 1.8, 6.8), k.cilindro(k.mat("#c8432f", 0, 0.4), 1.2, 0.9, 5, 1.8, 11), k.cilindro(k.M.negro, 1.2, 0.9, 5, 1.8, 15.2)); return { grupo: g, vivo(q) { const { s } = q; tapas.forEach((t, i) => { t.position.y = s.k && s.k[i] ? 5.2 : 5.8; }); hongo.position.y = s.em ? 1.9 : 2.4; eje.rotation.y = s.giro || 0; return r.vivo(q); } }; },
     hmi(p, m) { return MODELOS.modulo(p, m, "#3a3f4c"); },
+    obra(p, m) { const { k } = m, r = MODELOS.modulo(p, m, "#d9dee8"), t = k.bloque(k.mat("#cfd5e1", 0, 0.5), 46, 4, 31, 23, 2.6, 15.5); r.grupo.children.forEach((o) => { if (o.material && o.material.map) o.position.y += 3.9; }); r.grupo.add(t); return r; },
+    atm90e32(p, m) { return MODELOS.modulo(p, m, "#6b1f2b", [[6, 4.2, 17, 6.5]]); },
   };
 
   /* ---------- Escena ---------- */

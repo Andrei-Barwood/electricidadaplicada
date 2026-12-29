@@ -37,9 +37,9 @@ const RedElectronica = (() => {
         s({ metodo, ruta, cuerpo, cabeceras, de, cert }, (codigo, tipo, texto, cab = {}) => { this.anota(z, de, puerto, `${codigo}  ${texto}`, tls); b.en(b.t + this.demora(), () => { if (this.conectado(de)) termina({ codigo, tipo, cuerpo: texto, cabeceras: cab }); }); }); });
     }
     // Conexión que queda abierta. alAbrir recibe la conexión, o null si el otro no está
-    conectar(de, dir, puerto, alAbrir, { tls = false, plazo = 3 } = {}) {
+    conectar(de, dir, puerto, alAbrir, { tls = false, plazo = 3, cert = null } = {}) {
       let listo = false; const { b } = this, z = this.busca(dir), termina = (c) => { if (listo) return; listo = true; alAbrir(c); }; b.en(b.t + plazo, () => termina(null)); if (!this.conectado(de) || !z) return;
-      b.en(b.t + 2 * this.demora(), () => { if (!this.conectado(z) || !this.conectado(de)) return; const s = z.puertos.get(puerto); if (!s) { termina(null); return; } const c = new Conexion(this, de, z, puerto, tls); if (s(c, 1) === false) { termina(null); return; } termina(c); });
+      b.en(b.t + 2 * this.demora(), () => { if (!this.conectado(z) || !this.conectado(de)) return; const s = z.puertos.get(puerto); if (!s) { termina(null); return; } const c = new Conexion(this, de, z, puerto, tls); c.cert = cert; if (s(c, 1) === false) { termina(null); return; } termina(c); });
     }
   }
 

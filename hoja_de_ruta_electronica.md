@@ -115,7 +115,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 87. Inversor SPWM | Formar una senoide con interruptores. |
 | [x] | 88. Control vectorial de un motor brushless | Controlar torque con precisión. |
 | [x] | 89. PLC casero | Construir un controlador industrial. |
-| [ ] | 90. Analizador de red trifásico | Reunir todo en un instrumento. |
+| [x] | 90. Analizador de red trifásico | Reunir todo en un instrumento. |
 
 ## Reglas comunes
 
@@ -2476,3 +2476,4 @@ Al terminar el 90, falta la revisión del bloque 9:
 - Repetir las pruebas antiguas del sitio y armarlo en una copia.
 | 88 | Motor de 7 pares de polos con AS5600, alineación y sentido automáticos, Park y Clarke dibujados, torque, velocidad, posición y topes virtuales, y rizado contra seis pasos | Controla la tensión, no la corriente medida |
 | 89 | Barrido de 10 ms en tareas de FreeRTOS, editor de contactos con el formato de industrial.js, temporizadores y contadores, Modbus RTU, vigilancia con prioridad, tres prácticas y emergencia por cableado | El programa cargado no sobrevive a un reinicio de la placa |
+| 90 | Obra real tomada de las plantillas y del cálculo de cargas, ATM90E32 por SPI, armónicos al 25 en el ESP32, neutro con terceros sumados, cuatro eventos en microSD, y datos por Modbus TCP, RS-485 y MQTT con TLS | Confirmar en la hoja de datos del ATM90E32 que no entrega distorsión: no se pudo abrir desde aquí |
