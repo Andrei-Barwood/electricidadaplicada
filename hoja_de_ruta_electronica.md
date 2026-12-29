@@ -81,7 +81,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 56. Afinador cromático | Encontrar la frecuencia de un sonido. |
 | [x] | 57. Analizador de espectro | Ver un sonido por frecuencias. |
 | [x] | 58. Tanpura electrónica | Sostener un bordón en afinación justa. |
-| [ ] | 59. Mandala LED | Llevar geometría a luz. |
+| [x] | 59. Mandala LED | Llevar geometría a luz. |
 | [x] | 60. Figuras de Lissajous | Ver un intervalo musical como curva. |
 | | **Bloque 7: Instrumentación y medición eléctrica** | |
 | [ ] | 61. Óhmetro autorrango | Medir bien en varias décadas. |
@@ -2430,3 +2430,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 57 | FFT de 128 puntos con ventana de Hann, ocho columnas, tono falso sobre la mitad del muestreo y límite de corriente | Nada |
 | 58 | Cuatro cuerdas en afinación justa con razones exactas, jawari, Pa/Ma/Ni, amplificador con su perilla y sonido tomado del circuito | La hora completa se probó saltando el reloj, no de corrido |
 | 60 | Dos conversores por I2C a 400 kHz, osciloscopio XY con persistencia, ocho intervalos y batido visible | Nada |
+| 59 | 256 LEDs en polares con simetría de 3 a 12, límite de corriente y construcción con regla y compás calculada paso a paso | Nada |
