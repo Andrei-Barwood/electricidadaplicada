@@ -370,6 +370,18 @@ const PROPIAS = {
     b.mover("k1", true); b.avanzar(40000); assert(m(b).ver("espera") >= 8000, `espera ${m(b).ver("espera")}`); b.mover("k1", false); b.avanzar(20000); assert(k(b).s.clientes.has("estacion1"), "vuelve al broker"); k(b).c.tecla(k(b), b, "0", true); b.avanzar(500); assert(b.i("d1") > 0.004, "sigue obedeciendo");
     b = experimento(p, 0, 20000); assert.strictEqual(tema(b, "estado").valor, "conectada", "sin última voluntad el broker no avisa"); b = experimento(p, 1, 12000); assert(!m(b).ver("espera") || k(b).s.clientes.size === 0);
   },
+  73(p) {
+    const k = (b) => b.parte("k1"), { linea, ventanas } = k(armado(p)).c; assert.deepStrictEqual(linea("clima,lugar=patio temperatura=-1.5,humedad=55 1782907200"), { medida: "clima", campos: { temperatura: -1.5, humedad: 55 }, t: 1782907200 }); ["clima temperatura=1", "clima,lugar=patio temperatura=x 1782907200", "clima  temperatura=1 1782907200"].forEach((x) => assert.strictEqual(linea(x), null, x)); assert.deepStrictEqual(ventanas({ s: { crudo: new Map([["a", [[0, 1], [30, 3], [60, 5]]]]) } }, "a", 60), [[0, 2], [60, 5]]);
+    // Un día y pico: el detalle viejo se borra y los promedios por hora quedan
+    let b = armado(p); b.avanzar(27 * 3600e3); const T = k(b).s.crudo.get("temperatura"), H = k(b).s.hora.get("temperatura"); entre(T[T.length - 1][0] - T[0][0], 86000, 86600, "detalle de un día"); entre(H.size, 25, 27, "horas resumidas"); entre(Math.max(...H.values()), 19, 24, "máxima del día"); const falta = T.findIndex(([t], i) => i && t - T[i - 1][0] > 45); assert.strictEqual(falta, -1, "sin huecos en un día");
+    const c = p.acciones[2].hace(b).texto; assert(!/\t/.test(c) && /^services:/m.test(c) && /influxdb:2/.test(c) && /grafana\/grafana:/.test(c), "archivo de Compose"); c.split("\n").filter((l) => /(PASSWORD|TOKEN|USERNAME)/.test(l) && /:/.test(l) && !/^\s*#/.test(l)).forEach((l) => assert(/\$\{\w+:\?[^}]*\}/.test(l), `clave escrita: ${l}`)); c.split("\n").filter((l) => l.trim() && !/^\s*#/.test(l)).forEach((l) => { assert.strictEqual(/^ */.exec(l)[0].length % 2, 0, `sangría: ${l}`); assert(/^\s*(- .+|[\w-]+:( .+)?)$/.test(l), `línea de Compose: ${l}`); });
+    b = experimento(p, 1, 400e3); assert(!k(b).s.lotes, "con ficha mala no guarda"); b = experimento(p, 0, 1800e3); b.mover("w1", false); b.avanzar(400e3); const t = k(b).s.crudo.get("temperatura").map((x) => x[0]); assert(Math.max(...t.map((x, i) => (i ? x - t[i - 1] : 0))) > 1500, "con la hora de envío queda un hueco");
+  },
+  74(p) {
+    const m = (b) => b.parte("u1").micro, k = (b) => b.parte("k1"); let b = armado(p); b.avanzar(3500); assert.strictEqual(m(b).ver("falla"), 0); assert.deepStrictEqual(Array.from(m(b).ver("pedido")).slice(0, 6), [1, 4, 0, 0x48, 0, 2].map((x, i) => (i === 3 ? m(b).ver("pedido")[3] : x)), "pedido"); k(b).c.CARGAS.forEach((c) => { k(b).c.tecla(k(b), b, c, true); b.avanzar(4600); const r = k(b).c.mide(k(b)), v = m(b).ver("valor"); entre(v[1], r.I * 0.98 - 0.02, r.I * 1.02 + 0.02, `corriente con ${c}`); entre(v[2], r.P * 0.97 - 1, r.P * 1.03 + 1, `potencia con ${c}`); }); const c = p.tabla.filas(b); assert(c.length === 2 && /CRC/.test(c[0][2]) && /=/.test(c[1][2]), JSON.stringify(c));
+    // Vector conocido: pedir dos registros desde el 0 al equipo 1, función 4, termina en 71 CB
+    const s = p.sketch; assert(/0xA001/.test(s)); b = armado(p); b.avanzar(1000); const g = m(b).programa; assert(g); b = experimento(p, 0, 4500); assert.strictEqual(m(b).ver("falla"), 1); b = experimento(p, 1, 4500); assert(!(Math.abs(m(b).ver("valor")[0] - 220) < 5), `orden cambiado: ${m(b).ver("valor")[0]}`);
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

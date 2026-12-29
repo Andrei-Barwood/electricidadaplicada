@@ -19,6 +19,8 @@ const BancoElectronica = (() => {
     Object.entries(RIELES).forEach(([r, y]) => { for (let i = 0; i < porRiel; i++) poner(`${r}${i + 1}`, x0 + i + Math.floor(i / 5), y, r); });
     return (PLACAS[puntos] = { puntos, columnas, ancho: columnas + 1, alto: 17, agujeros, lugar });
   }
+  // Bit de paridad: 2 par, 3 impar, como en los registros del chip
+  const paridad = (c, par) => { let n = par === 3 ? 1 : 0; for (let i = 0; i < 8; i++) n ^= (c >> i) & 1; return n; };
   const GIROS = [([x, y]) => [x, y], ([x, y]) => [-y, x], ([x, y]) => [-x, -y], ([x, y]) => [y, -x]];
 
   /* ---------- Banco ---------- */
@@ -101,7 +103,9 @@ const BancoElectronica = (() => {
     // Con placas, el programa y el circuito avanzan por turnos cortos
     hasta(fin) {
       if (!this.micros.length) { this.fisica(fin); return; } if (this.sucio) this.fisica(this.t);
-      while (fin - this.t > 1e-9) { const h = Math.min(fin, this.t + (this.micros.some((m) => m.vigila.size) || this.micros.length > 1 ? 2e-4 : 2e-3), ...this.micros.map((m) => m.corte)); this.micros.forEach((m) => m.correr(h)); this.fisica(h); }
+      const { largo } = this.proyecto; // en proyectos de horas o días, cuando todo espera se avanza a trancos
+      while (fin - this.t > 1e-9) { if (largo && !this.pendiente && (!this.C.reactivos.length || this.C.quieto)) { const h = Math.min(fin, this.t + largo, this.proximo, ...this.micros.map((m) => (m.vigila.size || m.cola.length || m.periodicas.length ? 0 : m.it ? m.R.t / 1e6 : Infinity))); if (h > this.t + 2e-3) { this.micros.forEach((m) => { if (!m.it) m.correr(h); }); this.fisica(h); continue; } }
+        const h = Math.min(fin, this.t + (this.micros.some((m) => m.vigila.size) || this.micros.length > 1 ? 2e-4 : 2e-3), ...this.micros.map((m) => m.corte)); this.micros.forEach((m) => m.correr(h)); this.fisica(h); }
     }
     // Eventos con hora: flancos de PWM, rebotes de un pulsador, respuestas de un sensor
     en(t, f) { const l = this.agenda; let i = l.length; while (i > 0 && l[i - 1].t <= t) i--; l.splice(i, 0, { t, f }); }
@@ -112,7 +116,7 @@ const BancoElectronica = (() => {
     fisica(fin) {
       const revisar = (dt) => { let f = 1; for (const p of this.conCruce) f = Math.min(f, p.c.cruce(p, this)); return f; }; if (this.sucio) { this.armar(); this.estabilizar(); this.contar(0); } // así cada parte sabe si tiene tensión antes de que el programa le hable
       for (;;) {
-        while (this.proximo <= this.t + 1e-9) this.agenda.pop().f(); if (fin - this.t <= 1e-9) { if (this.pendiente && !this.C.reactivos.length) { this.estabilizar(); this.contar(0); } return; } if (this.sucio) this.armar(); const { C } = this, tope = Math.max(1e-9, Math.min(fin, this.proximo, this.t + 0.01) - this.t); let dt;
+        while (this.proximo <= this.t + 1e-9) this.agenda.pop().f(); if (fin - this.t <= 1e-9) { if (this.pendiente && !this.C.reactivos.length) { this.estabilizar(); this.contar(0); } return; } if (this.sucio) this.armar(); const { C } = this, tope = Math.max(1e-9, Math.min(fin, this.proximo, this.t + (this.proyecto.largo || 0.01)) - this.t); let dt;
         // Una entrada al aire cambia sola: se vuelve a leer cada tanto, y solo se resuelve de nuevo si movió una salida
         if (this.aire && !this.pendiente && this.t > (this.proximoAire || 0)) { this.aire = false; this.proximoAire = this.t + 0.015; if (this.evaluar()) this.pendiente = true; }
         if (!C.reactivos.length) { if (this.pendiente) { this.estabilizar(); this.contar(0); } dt = Math.max(1e-9, Math.min(tope, this.proximo - this.t)); } // contar(0): quien mide ve el cambio en su instante exacto, y puede agendar algo para antes de «tope»
@@ -147,10 +151,10 @@ const BancoElectronica = (() => {
     /* Medidas */
 
     // Puerto serie de verdad: cada bit dura lo suyo en el cable. habla() cambia una salida; oye() arma los bytes como un UART, mirando a la mitad de cada bit
-    habla(pone, bytes, us, t0) { const T = us / 1e6; bytes.forEach((c, i) => { let antes = 1; for (let k = 0; k < 10; k++) { const v = k === 0 ? 0 : k === 9 ? 1 : (c >> (k - 1)) & 1; if (v !== antes || k === 0) this.en(t0 + (i * 10 + k) * T, () => { pone(v); this.pendiente = true; }); antes = v; } }); return t0 + bytes.length * 10 * T; }
+    habla(pone, bytes, us, t0, par = 0) { const T = us / 1e6, N = par ? 11 : 10; bytes.forEach((c, i) => { let antes = 1; for (let k = 0; k < N; k++) { const v = k === 0 ? 0 : k === N - 1 ? 1 : k === 9 ? paridad(c, par) : (c >> (k - 1)) & 1; if (v !== antes || k === 0) this.en(t0 + (i * N + k) * T, () => { pone(v); this.pendiente = true; }); antes = v; } }); return t0 + bytes.length * N * T; }
     oye(o) {
       if (o.leyendo) return; const v = o.nivel(), a = o.antes; o.antes = v; if (v || a !== 1 || (o.sordo && o.sordo())) return; o.leyendo = true; const T = o.us / 1e6, t0 = this.t; let c = 0;
-      this.en(t0 + T / 2, () => { if (o.nivel()) { o.leyendo = false; o.antes = 1; return; } for (let i = 0; i < 8; i++) this.en(t0 + T * (1.5 + i), () => { if (o.nivel()) c |= 1 << i; }); this.en(t0 + T * 9.5, () => { const alto = o.nivel(); o.leyendo = false; o.antes = alto; o.recibe(c, Boolean(alto)); }); });
+      this.en(t0 + T / 2, () => { if (o.nivel()) { o.leyendo = false; o.antes = 1; return; } for (let i = 0; i < 8; i++) this.en(t0 + T * (1.5 + i), () => { if (o.nivel()) c |= 1 << i; }); let bien = true; if (o.par) this.en(t0 + T * 9.5, () => { bien = o.nivel() === paridad(c, o.par); }); this.en(t0 + T * (o.par ? 10.5 : 9.5), () => { const alto = o.nivel(); o.leyendo = false; o.antes = alto; o.recibe(c, Boolean(alto), bien); }); });
     }
     receptores(f) { this.puestas.filter((p) => p.tipo === "irx").forEach(f); }
     // Señal rápida (más de 5 kHz) que llega a un punto: { f, trabajo } o null

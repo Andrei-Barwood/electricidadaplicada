@@ -97,7 +97,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | | **Bloque 8: IoT, redes y seguridad con ESP32** | |
 | [x] | 71. Servidor web | Mandar salidas desde un navegador. |
 | [x] | 72. Estación meteorológica MQTT | Publicar datos a muchos lectores. |
-| [ ] | 73. Tablero de datos | Guardar series de tiempo y leerlas. |
+| [x] | 73. Tablero de datos | Guardar series de tiempo y leerlas. |
 | [ ] | 74. Lectura de un medidor Modbus RTU | Leer un equipo industrial. |
 | [ ] | 75. Gateway Modbus RTU a TCP | Unir un bus industrial con una red. |
 | [ ] | 76. Sensores ESP-NOW de bajo consumo | Hacer que una pila dure años. |
@@ -2443,3 +2443,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 70 | Carga electrónica por tensión en vez de por corriente, que se desploma sobre Isc; Voc, Isc y Pmáx bajo 1 %, sombra con dos cimas | Nada |
 | 71 | Placa ESP32, red WiFi simulada, navegador real en un marco aislado, estado en JSON, clave que se ve en la red y pines de arranque | Nada |
 | 72 | Broker con temas, retenidos y última voluntad, presión al nivel del mar, hora por NTP y reconexión con esperas crecientes | Nada |
+| 73 | Line protocol por lotes, un día simulado en segundos, corte de dos horas sin huecos, alertas, promedios por hora y archivo de Compose sin claves | Nada |

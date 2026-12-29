@@ -61,7 +61,17 @@ const LibreriasEsp32 = (() => {
   }
   const bytes = new TextEncoder();
 
+  /* ---------- Pedidos HTTP hacia otros equipos ---------- */
+
+  function Pide(m) {
+    const { R, b } = m; let u = null, cab = {}, resp = "", plazo = 5; const abre = (x) => { const q = /^(https?):\/\/([^/:]+)(?::(\d+))?(\/.*)?$/.exec(x); return q && { tls: q[1] === "https", dir: q[2], puerto: Number(q[3] || (q[1] === "https" ? 443 : 80)), ruta: q[4] || "/" }; };
+    const va = function* (metodo, cuerpo = "") { R.e = true; R.t += 900; resp = ""; const w = wifi(m); if (!u) return -1; if (!w.host) return -1; let r; b.wifi.http(w.host, { ...u, metodo, cuerpo: txt(cuerpo), cabeceras: cab, plazo }, (x) => { r = x; }); yield* espera(m, () => r !== undefined); cab = {}; if (!r) return -11; if (!r.codigo) return -1; resp = r.cuerpo; return r.codigo; };
+    return { begin(a, c) { u = abre(txt(c === undefined ? a : c)); cab = {}; return Boolean(u); }, addHeader(k, v) { cab[txt(k)] = txt(v); }, setTimeout(ms) { plazo = ms / 1000; }, setReuse() {}, *POST(t) { return yield* va("POST", t); }, *PUT(t) { return yield* va("PUT", t); }, *GET() { return yield* va("GET"); }, getString: () => resp, end() { u = null; }, getSize: () => resp.length };
+  }
+
   /* ---------- Sensores I2C ---------- */
+
+  const Luz = (m) => ({ begin() { m.R.t += 300; m.R.e = true; return Boolean(m.i2c(0x23)); }, readLightLevel() { m.R.t += 400; m.R.e = true; const p = m.i2c(0x23); return p ? Math.fround(Math.round(Math.min(54612, p.s.lux) * 1.2) / 1.2) : -1; } });
 
   const Bme = (m) => { let dir = 0x76; const p = () => { m.R.t += 300; m.R.e = true; const q = m.i2c(dir); return q && q.tipo === "bme280" ? q : null; }; return { begin(d = 0x77) { dir = d; return Boolean(p()); }, readTemperature: () => { const q = p(); return q ? Math.fround(Math.round(q.s.t * 100) / 100) : NaN; }, readHumidity: () => { const q = p(); return q ? Math.fround(Math.round(q.s.h * 10) / 10) : NaN; }, readPressure: () => { const q = p(); return q ? Math.fround(Math.round(q.c.local(q) * 100)) : NaN; }, seaLevelForAltitude: (h, v) => Math.fround(v / (1 - h / 44330) ** 5.255), readAltitude: (v) => { const q = p(); return q ? Math.fround(44330 * (1 - (q.c.local(q) / v) ** 0.1903)) : NaN; } }; };
 
@@ -70,6 +80,8 @@ const LibreriasEsp32 = (() => {
   const LISTA = [
     { ...SOLO, cabecera: "time.h", clases: { tm: { ram: 36, campos: TM, metodos: {} } }, funciones: { configTime: "void", time: "long", getLocalTime: "bool", localtime_r: "void", strftime: "int" }, hace: { tm: () => partes(0) }, instala(H, m) { if (m.d.chip === "ESP32") reloj(H, m); } },
     { ...SOLO, cabecera: "PubSubClient.h", necesita: ["WiFi.h"], ram: 260, clases: { PubSubClient: { ram: 60, metodos: { setServer: "void", setCallback: "void", setKeepAlive: "void", setBufferSize: "bool", state: "int", connected: "bool", connect: "bool*", publish: "bool", subscribe: "bool", unsubscribe: "bool", disconnect: "void", loop: "bool*" } } }, hace: { PubSubClient: Mqtt } },
+    { ...SOLO, cabecera: "HTTPClient.h", necesita: ["WiFi.h"], ram: 700, clases: { HTTPClient: { ram: 60, metodos: { begin: "bool", addHeader: "void", setTimeout: "void", setReuse: "void", POST: "int*", PUT: "int*", GET: "int*", getString: "String", getSize: "int", end: "void" } } }, hace: { HTTPClient: Pide } },
+    { cabecera: "BH1750.h", necesita: ["Wire.h"], pasiva: true, clases: { BH1750: { ram: 8, metodos: { begin: "bool", readLightLevel: "float" } } }, hace: { BH1750: Luz } },
     { cabecera: "Adafruit_BME280.h", necesita: ["Wire.h"], pasiva: true, clases: { Adafruit_BME280: { ram: 40, metodos: { begin: "bool", readTemperature: "float", readHumidity: "float", readPressure: "float", readAltitude: "float", seaLevelForAltitude: "float" } } }, hace: { Adafruit_BME280: Bme } },
     { ...SOLO, cabecera: "WiFi.h", ram: 38000, constantes: { WL_IDLE_STATUS: 0, WL_NO_SSID_AVAIL: 1, WL_SCAN_COMPLETED: 2, WL_CONNECTED: 3, WL_CONNECT_FAILED: 4, WL_CONNECTION_LOST: 5, WL_DISCONNECTED: 6, WIFI_OFF: 0, WIFI_STA: 1, WIFI_AP: 2, WIFI_AP_STA: 3 }, clases: { IPAddress: { ram: 4, texto: true, metodos: { toString: "String" } }, WiFiClient: { ram: 20, metodos: { connected: "bool", stop: "void" } }, WiFiClass: { ram: 0, metodos: { begin: "int", status: "int", isConnected: "bool", localIP: "IPAddress", gatewayIP: "IPAddress", RSSI: "int", SSID: "String", macAddress: "String", channel: "int", disconnect: "bool", reconnect: "bool", setAutoReconnect: "bool", mode: "bool", setHostname: "bool", setSleep: "bool" } } }, objetos: { WiFi: "WiFiClass" }, hace: { WiFiClient: () => ({ connected: () => false, stop() {} }), IPAddress: (m, a, b, c, d) => new IP(b === undefined ? a : `${a}.${b}.${c}.${d}`) }, instala(H, m) { if (m.wifi) m.wifi.suelta(); m.wifi = null; H.o.WiFi = new Proxy({}, { get: (_, k) => wifi(m).api[k] }); } },
     { ...SOLO, cabecera: "WebServer.h", necesita: ["WiFi.h"], ram: 900, constantes: METODOS, clases: { WebServer: { ram: 180, metodos: { begin: "void", on: "void", onNotFound: "void", handleClient: "void*", send: "void", sendHeader: "void", arg: "String", argName: "String", args: "int", hasArg: "bool", uri: "String", method: "int", header: "String", hasHeader: "bool", collectHeaders: "void", clientIP: "IPAddress" } } }, hace: { WebServer: Servidor } },

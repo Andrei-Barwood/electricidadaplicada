@@ -2,7 +2,7 @@
 const ProyectosElectronica8 = (() => {
   "use strict";
   const { amps, volts, cifra } = typeof require === "function" ? require("./partes-electronica.js") : PartesElectronica, { anota, anotado, entre, micro, coma, corre, vio, visto, sostiene, unidos, estable } = typeof require === "function" ? require("./ayudas-electronica.js") : AyudasElectronica;
-  const pantalla = (b, id = "l1") => b.parte(id).c.texto(b.parte(id)), json = (t) => { try { return JSON.parse(t); } catch (e) { return null; } };
+  const cerca = (v, meta, e) => Math.abs(v / meta - 1) <= e, pantalla = (b, id = "l1") => b.parte(id).c.texto(b.parte(id)), json = (t) => { try { return JSON.parse(t); } catch (e) { return null; } };
 
   const CLAVE71 = "luz-4721", LUCES = `// Cuatro luces desde cualquier navegador de la red
 #include <WiFi.h>
@@ -171,6 +171,235 @@ void loop() {
 }
 `;
 
+  const EPOCA73 = Date.UTC(2026, 6, 1, 16) / 1000, serie73 = (b) => b.parte("k1").c.ventanas(b.parte("k1"), b.ver73 || "temperatura", b.w73 || 60).map(([t, v]) => [12 + (t - EPOCA73) / 3600, v]);
+  const REGISTRO = `// Registro de clima que no pierde medidas
+#include <WiFi.h>
+#include <HTTPClient.h>
+#include <Wire.h>
+#include <Adafruit_BME280.h>
+#include <BH1750.h>
+#include <time.h>
+
+const char* RED = "Laboratorio";
+const char* CLAVE_RED = "arduino123";
+const char* BASE = "http://influx.local:8086/api/v2/write?org=casa&bucket=clima&precision=s";
+const char* FICHA = "solo-escritura-patio"; // en un equipo real va en un archivo aparte
+const int CADA = 30;                        // segundos entre medidas
+const int CABEN = 2880;                     // un día completo sin red
+const int LOTE = 60;
+
+struct Medida { unsigned long hora; float t, h, p, l; };
+Medida cola[CABEN];
+int primera = 0, hay = 0;
+unsigned long ultima = 0, intento = 0;
+Adafruit_BME280 clima;
+BH1750 luz;
+
+void medir(unsigned long ahora) {
+  Medida m;
+  m.hora = ahora;                           // la hora en que se midió, no en la que se manda
+  m.t = clima.readTemperature();
+  m.h = clima.readHumidity();
+  m.p = clima.readPressure() / 100;
+  m.l = luz.readLightLevel();
+  if (hay == CABEN) { primera = (primera + 1) % CABEN; hay--; }       // llena: se pierde la más vieja
+  cola[(primera + hay) % CABEN] = m;
+  hay++;
+}
+
+bool mandar() {
+  int n = min(hay, LOTE);
+  String cuerpo;
+  for (int k = 0; k < n; k++) {
+    Medida m = cola[(primera + k) % CABEN];
+    cuerpo += "clima,lugar=patio temperatura=" + String(m.t, 2) + ",humedad=" + String(m.h, 0);
+    cuerpo += ",presion=" + String(m.p, 1) + ",luz=" + String(m.l, 0) + " " + String(m.hora) + "\\n";
+  }
+  HTTPClient http;
+  http.begin(BASE);
+  http.addHeader("Authorization", String("Token ") + FICHA);
+  int r = http.POST(cuerpo);
+  http.end();
+  if (r != 204) return false;               // sin confirmación no se borra nada
+  primera = (primera + n) % CABEN;
+  hay -= n;
+  return true;
+}
+
+void setup() {
+  Serial.begin(115200);
+  Wire.begin();
+  clima.begin(0x76);
+  luz.begin();
+  WiFi.begin(RED, CLAVE_RED);
+  configTime(0, 0, "pool.ntp.org");         // en UTC: sin cambios de horario
+}
+
+void loop() {
+  unsigned long ahora = time(nullptr);
+  if (ahora > 1700000000UL && ahora - ultima >= CADA) {               // ya tiene la hora de verdad
+    ultima = ahora;
+    medir(ahora);
+  }
+  if (hay >= 4 && WiFi.status() == WL_CONNECTED && millis() - intento > 2000) {
+    intento = millis();
+    if (!mandar()) Serial.println("La base no confirmó");
+  }
+  delay(250);
+}
+`, COMPOSE = `# InfluxDB y Grafana para guardar y mirar las series.
+# Las claves no van aquí. Crea al lado un archivo .env con estas líneas, y no lo subas a ningún repositorio:
+#   INFLUX_USER=...
+#   INFLUX_PASSWORD=...
+#   INFLUX_TOKEN=...
+#   GRAFANA_PASSWORD=...
+# Después: docker compose up -d
+services:
+  influxdb:
+    image: influxdb:2.7
+    restart: unless-stopped
+    ports:
+      - "8086:8086"
+    environment:
+      DOCKER_INFLUXDB_INIT_MODE: setup
+      DOCKER_INFLUXDB_INIT_USERNAME: \${INFLUX_USER:?falta en .env}
+      DOCKER_INFLUXDB_INIT_PASSWORD: \${INFLUX_PASSWORD:?falta en .env}
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: \${INFLUX_TOKEN:?falta en .env}
+      DOCKER_INFLUXDB_INIT_ORG: casa
+      DOCKER_INFLUXDB_INIT_BUCKET: clima
+      DOCKER_INFLUXDB_INIT_RETENTION: 30d
+    volumes:
+      - influx-datos:/var/lib/influxdb2
+      - influx-config:/etc/influxdb2
+  grafana:
+    image: grafana/grafana:11.2.0
+    restart: unless-stopped
+    depends_on:
+      - influxdb
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: \${GRAFANA_PASSWORD:?falta en .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana-datos:/var/lib/grafana
+volumes:
+  influx-datos:
+  influx-config:
+  grafana-datos:
+`;
+
+  // Notas que duran aunque cambien los cables o el programa: aquí la gracia es provocar fallas
+  const fija = (b, c) => { (b.fijas = b.fijas || {})[c] = true; }, fijo = (b, ...l) => l.every((c) => b.fijas && b.fijas[c]);
+  const hexa = (l) => Array.from(l, (x) => x.toString(16).toUpperCase().padStart(2, "0")).join(" ");
+  function conversa(b) {
+    const m = micro(b), p = m.ver("pedido"), r = m.ver("r"), n = m.ver("llegaron"), v = m.ver("ultimoValor"); if (!p || !m.ver("vueltas")) return []; const l = [["Pregunta", hexa(p), `equipo ${p[0]}, función ${p[1]}, registro 0x${hexa([p[2], p[3]]).replace(" ", "")}, ${p[5]} registros, CRC`]]; if (!n) l.push(["Respuesta", "—", "nadie contestó en 0,3 s"]); else l.push(["Respuesta", hexa(Array.from(r).slice(0, n)), r[1] & 0x80 ? `equipo ${r[0]}, excepción ${r[2]}, CRC` : `equipo ${r[0]}, función ${r[1]}, ${r[2]} bytes = ${coma(v, 2)}, CRC`]); return l;
+  }
+  const LECTOR = `// Lector de un medidor de energía por Modbus RTU
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+
+const int RX = 16, TX = 17, HABLA = 4;      // HABLA manda DE y RE juntos
+const byte EQUIPO = 1;
+const long BAUDIOS = 2400;
+const int N = 5;
+const uint16_t REGISTRO[N] = {0x0000, 0x0006, 0x000C, 0x0048, 0x0046};
+const char* UNIDAD[N] = {"V", "A", "W", "kWh", "Hz"};
+
+Adafruit_SSD1306 pantalla(128, 64, &Wire, -1);
+float valor[N] = {0, 0, 0, 0, 0};
+float ultimoValor = 0;
+byte pedido[8], r[16];
+int llegaron = 0, vueltas = 0;
+int falla = 0;                              // 0 bien, 1 nadie contesta, 2 CRC malo, 10 + código de excepción
+
+uint16_t crc(const byte* d, int n) {
+  uint16_t c = 0xFFFF;
+  for (int i = 0; i < n; i++) {
+    c ^= d[i];
+    for (int k = 0; k < 8; k++) c = c & 1 ? (c >> 1) ^ 0xA001 : c >> 1;
+  }
+  return c;
+}
+
+float juntar(byte a, byte b, byte c, byte d) {       // cuatro bytes son un float
+  uint32_t x = ((uint32_t)a << 24) | ((uint32_t)b << 16) | ((uint32_t)c << 8) | d;
+  float f;
+  memcpy(&f, &x, 4);
+  return f;
+}
+
+int leer(uint16_t registro, float &sale) {
+  pedido[0] = EQUIPO;
+  pedido[1] = 4;                            // función 4: registros de medida
+  pedido[2] = registro >> 8;
+  pedido[3] = registro & 0xFF;
+  pedido[4] = 0;
+  pedido[5] = 2;                            // un float son dos registros
+  uint16_t c = crc(pedido, 6);
+  pedido[6] = c & 0xFF;                     // el byte bajo del CRC va primero
+  pedido[7] = c >> 8;
+  while (Serial2.available()) Serial2.read();
+
+  digitalWrite(HABLA, HIGH);
+  delay(2);
+  Serial2.write(pedido, 8);
+  Serial2.flush();                          // hasta que salga el último bit
+  digitalWrite(HABLA, LOW);                 // y a escuchar
+
+  llegaron = 0;
+  unsigned long t = millis();
+  while (millis() - t < (llegaron ? 25 : 300) && llegaron < 16) {     // 25 ms de silencio cierran la trama
+    if (Serial2.available()) { r[llegaron++] = Serial2.read(); t = millis(); }
+    else delay(1);
+  }
+  if (llegaron < 5 || r[0] != EQUIPO) { llegaron = 0; return 1; }
+  uint16_t suyo = r[llegaron - 2] | (r[llegaron - 1] << 8);
+  if (crc(r, llegaron - 2) != suyo) return 2;
+  if (r[1] & 0x80) return 10 + r[2];        // el equipo contestó que no puede
+  sale = ultimoValor = juntar(r[3], r[4], r[5], r[6]);
+  return 0;
+}
+
+void mostrar() {
+  pantalla.clearDisplay();
+  pantalla.setCursor(0, 0);
+  for (int i = 0; i < N; i++) {
+    pantalla.print(valor[i], i == 2 ? 0 : 2);
+    pantalla.print(" ");
+    pantalla.println(UNIDAD[i]);
+  }
+  pantalla.println();
+  if (falla == 0) pantalla.print("Bien");
+  else if (falla == 1) pantalla.print("Nadie contesta");
+  else if (falla == 2) pantalla.print("CRC malo");
+  else { pantalla.print("Excepcion "); pantalla.print(falla - 10); }
+  pantalla.display();
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(HABLA, OUTPUT);
+  Serial2.begin(BAUDIOS, SERIAL_8N1, RX, TX);
+  pantalla.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+  pantalla.setTextColor(SSD1306_WHITE);
+}
+
+void loop() {
+  int peor = 0;
+  for (int i = 0; i < N; i++) {
+    int e = leer(REGISTRO[i], valor[i]);
+    if (e) { peor = e; valor[i] = 0; break; }
+    delay(60);
+  }
+  falla = peor;
+  vueltas++;
+  mostrar();
+  delay(400);
+}
+`;
+
   return [
     {
       n: 71, id: "servidor-web", t: "Servidor web", placa: 400, trafico: true,
@@ -237,6 +466,75 @@ void loop() {
       prueba: [
         { t: "Quita la última voluntad y apaga el WiFi. El broker sigue creyendo que está conectada.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace('mqtt.connect("estacion1", (BASE + "estado").c_str(), 1, true, "desconectada")', 'mqtt.connect("estacion1")')); b.avanzar(5000); b.mover("w1", true); } },
         { t: "Bota el broker, espera, y vuelve a levantarlo.", hace: (b) => { b.avanzar(20); b.mover("k1", true); } },
+      ],
+    },
+    {
+      n: 73, id: "tablero-datos", t: "Tablero de datos", placa: 400, largo: 0.5, trafico: true,
+      o: "Guarda el clima de cada minuto, y no pierdas nada aunque se corte la red.",
+      partes: [["u1", "esp32", { monitor: 115200 }], ["w1", "router", { ssid: "Laboratorio", clave: "arduino123" }], ["k1", "influx", { ficha: "solo-escritura-patio", limite: 28, dias: 1 }], ["a1", "dia", { calor: 0 }], ["m1", "bme280", { altura: 520 }], ["m2", "bh1750", {}]],
+      montaje: { m1: "c5", m2: "c14" }, ritmos: [1, 60, 600], ritmo: 60,
+      cables: [["u1.3V3", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["a5", "B+4", "rojo"], ["a6", "B-5", "negro"], ["u1.22", "a7", "amarillo"], ["u1.21", "a8", "verde"], ["b7", "b16", "amarillo"], ["b8", "a17", "verde"], ["a14", "B+11", "rojo"], ["a15", "B-12", "negro"]],
+      sketch: REGISTRO,
+      acciones: [{ t: "Ver otra magnitud", dice: "Cambió la serie del gráfico.", hace: (b) => { const l = ["temperatura", "humedad", "presion", "luz"]; b.ver73 = l[(l.indexOf(b.ver73 || "temperatura") + 1) % 4]; } }, { t: "Cambiar la ventana de promedio", dice: "Cada punto del gráfico promedia más o menos tiempo.", hace: (b) => { const l = [60, 300, 900, 3600]; b.w73 = l[(l.indexOf(b.w73 || 60) + 1) % 4]; } }, { t: "Bajar docker-compose.yml", dice: "Con ese archivo montas InfluxDB y Grafana de verdad. Lee sus primeras líneas.", hace: () => ({ archivo: "docker-compose.yml", texto: COMPOSE }) }],
+      tabla: { titulo: "Tablero", columnas: ["Serie", "Último", "Mínimo", "Máximo", "Promedio"], vacia: "Esperando el primer lote.", filas: (b) => { const k = b.parte("k1"), u = { temperatura: "°C", humedad: "%", presion: "hPa", luz: "lux" }, n = (x) => x.toLocaleString("es-CL", { maximumFractionDigits: 1 }); return [...(k.s.crudo || new Map())].map(([q, l]) => { const v = l.map((x) => x[1]); return [`${q}, ${u[q] || ""}`, n(v[v.length - 1]), n(Math.min(...v)), n(Math.max(...v)), n(v.reduce((a, x) => a + x, 0) / v.length)]; }); } },
+      dato(b) { const m = micro(b), k = b.parte("k1").s, n = m.ver("hay"); return k.alerta ? `Alerta: más de ${b.parte("k1").o.limite} °C por cinco minutos` : b.parte("w1").o.apagado ? `Sin red. La placa guarda ${n} medidas en su memoria` : k.lotes ? `${k.lotes} lotes recibidos. El último traía ${k.ultimoLote} medidas` : "Esperando la hora y el primer lote"; },
+      mide(b) {
+        const k = b.parte("k1").s, T = k.crudo && k.crudo.get("temperatura"), cortado = b.parte("w1").o.apagado; if (cortado) b.off73 = b.off73 ?? b.t; else if (b.off73 !== undefined) { b.corte73 = [b.off73, b.t]; b.off73 = undefined; } if (!T || k.version === b.v73) return; b.v73 = k.version;
+        if (["temperatura", "humedad", "presion", "luz"].every((s) => (k.crudo.get(s) || []).length > 4) && k.ultimoLote > 1 && Math.abs(T[T.length - 1][1] - b.ambiente.temp) < 1.5 && cerca(k.crudo.get("luz").at(-1)[1] + 50, b.ambiente.lux + 50, 0.3)) vio(b, "lotes"); if (k.alerta) vio(b, "alerta"); const c = b.corte73; if (c && c[1] - c[0] >= 7200) { const a = EPOCA73 + c[0] - 120, z = EPOCA73 + c[1], l = T.filter(([t]) => t >= a && t <= z + 60).map(([t]) => t); if (l.length > 10 && l[l.length - 1] >= z - 40 && l.every((t, i) => !i || t - l[i - 1] <= 45)) vio(b, "huecos"); }
+      },
+      revision: [
+        { t: "Las cuatro series llegan por lotes, cada medida con su hora", ve: (b) => visto(b, "lotes") },
+        { t: "Un corte de dos horas no deja huecos", ve: (b) => visto(b, "huecos"), d: (b) => (b.off73 !== undefined ? `${coma((b.t - b.off73) / 60)} min cortada` : "") },
+        { t: "Avisa cuando la temperatura pasa el límite por cinco minutos", ve: (b) => visto(b, "alerta") },
+      ],
+      guion(b) { b.avanzar(400e3); b.mover("w1", true); b.avanzar(7300e3); b.mover("w1", false); b.avanzar(400e3); b.girar("a1", "calor", 15); b.avanzar(700e3); },
+      curva: { titulo: "Serie en el tiempo", x: (b) => { const l = serie73(b), z = l.length ? l[l.length - 1][0] : 12, a = l.length ? l[0][0] : 11; return { t: "Hora del día", min: Math.floor(a * 4) / 4, max: Math.max(Math.floor(a * 4) / 4 + 0.5, z) }; }, y: (b) => { const v = serie73(b).map((x) => x[1]), k = b.ver73 || "temperatura", a = Math.min(...v, Infinity), z = Math.max(...v, -Infinity), m = Math.max({ temperatura: 2, humedad: 5, presion: 2, luz: 500 }[k], (z - a) * 0.1); return { t: { temperatura: "Temperatura, °C", humedad: "Humedad, %", presion: "Presión, hPa", luz: "Luz, lux" }[k], min: v.length ? Math.floor(a - m) : 0, max: v.length ? Math.ceil(z + m) : 1 }; }, clave: (b) => `${b.parte("k1").s.version}|${b.ver73}|${b.w73}`, series: (b) => { const l = serie73(b); return l.length ? [{ t: `Promedio cada ${(b.w73 || 60) / 60} min`, pts: l }] : []; }, punto: () => null, pie: (b) => { const k = b.parte("k1").s, n = k.crudo && k.crudo.get("temperatura"), h = k.hora && k.hora.get("temperatura"); return n ? `Detalle: ${n.length} medidas, que se guardan un día. Promedios por hora: ${h ? h.size : 0}, que no se borran` : "Espera el primer lote"; } },
+      ideas: [
+        "Cada medida lleva su propia hora, tomada de internet por NTP. Así no importa cuándo llegue: la base la pone en su lugar.",
+        "Si no hay red, la placa las guarda en una cola circular. Al volver manda lo pendiente, de a 60 por vez. Solo borra lo que la base confirmó.",
+        "El formato se llama line protocol: el nombre, las etiquetas, los valores y la hora. Las etiquetas dicen de dónde viene, y sirven para buscar.",
+        "Mandar de a varias juntas gasta mucho menos que abrir una conexión por cada medida.",
+        "Un promedio por ventana limpia el ruido, pero esconde los extremos. Para una alerta conviene mirar el detalle, y exigir que dure unos minutos.",
+        "Guardar cada medio minuto por años no sirve a nadie. Se conserva el detalle por unos días, y promedios por hora para la historia.",
+      ],
+      prueba: [
+        { t: "Manda cada medida con la hora en que sale, no con la hora en que se tomó. Corta la red media hora y mira el gráfico.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace('String(m.hora)', 'String((unsigned long)time(nullptr))')); b.avanzar(300e3); b.mover("w1", true); } },
+        { t: "Usa una ficha equivocada. La base contesta 401 y no guarda nada.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("solo-escritura-patio", "adivina")); } },
+      ],
+    },
+    {
+      n: 74, id: "modbus-rtu", t: "Lectura de un medidor Modbus RTU", placa: 400, opcionales: ["r1"],
+      o: "Pregúntale a un medidor de tablero cuánto consume la carga.",
+      partes: [["u1", "esp32", { monitor: 115200 }], ["x1", "max485", { v3: true }], ["k1", "medidor", { dir: 1, baud: 2400, par: 0, que: "hervidor" }], ["w1", "oled", { dir: 0x3c }], ["r1", "resistencia", { ohm: 120 }]],
+      montaje: { w1: "f22", r1: "c4 c9" }, ritmos: [1],
+      cables: [["u1.3V3", "A+1", "rojo"], ["u1.GND", "A-1", "negro"], ["x1.VCC", "A+2", "rojo"], ["x1.GND", "A-2", "negro"], ["u1.17", "x1.DI", "verde"], ["u1.16", "x1.RO", "azul"], ["u1.4", "j2", "violeta"], ["i2", "x1.DE", "violeta"], ["h2", "x1.RE", "violeta"], ["x1.A", "a4", "amarillo"], ["x1.B", "a9", "blanco"], ["b4", "k1.A", "amarillo"], ["b9", "k1.B", "blanco"], ["A-4", "k1.GND", "negro"], ["A-18", "j22", "negro"], ["A+18", "j23", "rojo"], ["u1.22", "j24", "amarillo"], ["u1.21", "j25", "verde"]],
+      sketch: LECTOR,
+      acciones: [{ t: "Cruzar A con B", dice: "Los dos hilos del medidor quedaron cambiados.", hace: (b) => { ["b4", "b9"].forEach((h) => b.quitarCable(b.cables.find((w) => w.a === h && /^k1/.test(w.b)))); return b.unir("b4", "k1.B", "blanco") || b.unir("b9", "k1.A", "amarillo"); } }, { t: "Cambiar la dirección del medidor a 7", dice: "El programa sigue preguntándole al 1.", hace: (b) => { b.parte("k1").o.dir = 7; } }, { t: "Medidor a 9600 baudios", dice: "El programa sigue a 2400.", hace: (b) => { b.parte("k1").o.baud = 9600; } }, { t: "Medidor con paridad par", dice: "El programa manda sin paridad.", hace: (b) => { b.parte("k1").o.par = 2; } }, { t: "Pedir un registro que no existe", dice: "Ahora pide el registro 0x0300.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("{0x0000,", "{0x0300,")); } }, { t: "Dejar todo como estaba", dice: "Medidor en la dirección 1, a 2400 baudios y sin paridad.", hace: (b) => { Object.assign(b.parte("k1").o, { dir: 1, baud: 2400, par: 0 }); const w = b.cables.filter((q) => /^k1\.[AB]$/.test(q.b)); if (w.length === 2 && w.some((q) => q.a === "b4" && q.b === "k1.B")) { w.forEach((q) => b.quitarCable(q)); b.unir("b4", "k1.A", "amarillo"); b.unir("b9", "k1.B", "blanco"); } micro(b).cargar(b.sketch("u1")); } }],
+      tabla: { titulo: "La última conversación, byte por byte", columnas: ["", "Bytes", "Qué dicen"], filas: (b) => conversa(b) },
+      dato(b) { const m = micro(b), f = m.ver("falla"); return f === undefined || !m.ver("vueltas") ? "" : f === 0 ? `El medidor contesta: ${coma(m.ver("valor")[0], 1)} V, ${coma(m.ver("valor")[1], 2)} A y ${coma(m.ver("valor")[2])} W` : f === 1 ? "Sin respuesta. Puede ser el cableado, la dirección, la velocidad o la paridad" : f === 2 ? "Llegó una respuesta con el CRC malo" : `El medidor contesta con la excepción ${f - 10}`; },
+      mide(b) {
+        const m = micro(b), k = b.parte("k1"), r = k.c.mide(k), v = m.ver("valor"), f = m.ver("falla"), n = m.ver("vueltas"), q = estable(b, "m74", `${k.o.que}|${k.o.dir}|${k.o.baud}|${k.o.par}|${b.version}|${m.t0}`); if (!corre(b) || !b.parte("w1").s.on || q < 3 || !n || !v) return; const recto = b.red("k1.A") === b.red("x1.A") && b.red("k1.B") === b.red("x1.B"), bien = recto && k.o.dir === 1 && k.o.baud === 2400 && !k.o.par;
+        if (f === 0 && bien && Math.abs(v[0] - r.V) < 1.5 && Math.abs(v[1] - r.I) < 0.03 * r.I + 0.02 && Math.abs(v[2] - r.P) < 0.03 * r.P + 1 && Math.abs(v[3] - r.kWh) < 0.02 && Math.abs(v[4] - r.Hz) < 0.05) fija(b, `c${k.o.que}`); if (f === 1) { if (!recto) fija(b, "cruzado"); else if (k.o.dir !== 1) fija(b, "direccion"); else if (k.o.baud !== 2400) fija(b, "velocidad"); else if (k.o.par) fija(b, "paridad"); } if (f === 12 && bien) fija(b, "excepcion");
+      },
+      revision: [
+        { t: "Las cinco lecturas coinciden con el medidor, con dos cargas distintas", queda: true, ve: (b) => ["hervidor", "motor", "fluor", "fuente", "nada"].filter((k) => fijo(b, `c${k}`)).length >= 2, d: (b) => { const n = ["hervidor", "motor", "fluor", "fuente", "nada"].filter((k) => fijo(b, `c${k}`)).length; return n ? `${n} ${n === 1 ? "carga" : "cargas"}` : ""; } },
+        { t: "Con A y B cruzados, u otra dirección, velocidad o paridad, avisa que nadie contesta", queda: true, ve: (b) => fijo(b, "cruzado", "direccion", "velocidad", "paridad"), d: (b) => { const n = ["cruzado", "direccion", "velocidad", "paridad"].filter((k) => fijo(b, k)).length; return n ? `${n} de 4 fallas` : ""; } },
+        { t: "Con un registro que no existe, muestra la excepción 2", queda: true, ve: (b) => fijo(b, "excepcion") },
+      ],
+      guion(b) { const k = b.parte("k1"), a = this.acciones, haz = (i, ms) => { a[i].hace(b); b.avanzar(ms); }; b.avanzar(4600); k.c.tecla(k, b, "motor", true); b.avanzar(4600); for (const i of [0, 1, 2, 3, 4]) { haz(i, 5200); haz(5, 300); } },
+      ideas: [
+        "En Modbus uno pregunta y los demás solo contestan. El pedido lleva la dirección del equipo, la función, el primer registro, cuántos se piden, y dos bytes de control.",
+        "Cada registro tiene 16 bits. Un número con decimales ocupa 32, así que va repartido en dos. Algunos fabricantes mandan primero la mitad alta y otros la baja: si el valor sale absurdo, prueba al revés.",
+        "El CRC se calcula con todos los bytes. Si uno solo cambió en el camino, no calza y la trama se bota.",
+        "El silencio también informa. Si nadie contesta, el problema está en el cable, la dirección, la velocidad o la paridad. Si llega una excepción, la comunicación está bien y lo malo es el pedido.",
+        "El chip es un MAX3485, de 3,3 V. Un MAX485 común entrega 5 V, y daña al ESP32.",
+        "A 2400 baudios y pocos metros, los 120 Ω casi no se notan. En líneas largas o rápidas son obligatorios: lo viste en el bus RS-485.",
+        "Este mapa se parece al del SDM120. Antes de usarlo en terreno, confirma los registros en el manual de tu equipo.",
+        "El medidor va en el tablero, en riel DIN y con su protección. A la protoboard solo llegan los hilos de comunicación.",
+      ],
+      prueba: [
+        { t: "Cruza A con B. No se quema nada, y nadie contesta.", hace(b) { return b.proyecto.acciones[0].hace(b); } },
+        { t: "Junta las dos mitades del número en el orden contrario.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("r[3], r[4], r[5], r[6]", "r[5], r[6], r[3], r[4]")); } },
       ],
     },
   ];
