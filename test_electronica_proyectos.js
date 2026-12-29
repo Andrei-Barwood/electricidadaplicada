@@ -446,6 +446,16 @@ const PROPIAS = {
     p.acciones[1].hace(b); b.avanzar(80); r = b.r87; assert(!r.modo && r.de[1].thd > 0.01 && r.de[1].thd < 0.03, `bipolar: ${r.de[1].thd}`); assert(alta(r.de[0], 10e3) > 4, "en bipolar, a los 10 kHz"); q = niveles(); assert(q.v === "-12,12", q.v); b.girar("c1", "amp", 0.5); b.avanzar(70); assert(b.r87.de[1].v1 > r.de[1].v1, "con menos carga cae menos tensión");
     dice(experimento(p, 0, 150), /explotaron/); let e = experimento(p, 1, 120); assert(e.r87.de[1].thd > 0.05, `con 1 kHz: ${e.r87.de[1].thd}`); e = experimento(p, 2, 120); assert(e.r87.de[1].thd > 0.05, `con índice 1,3: ${e.r87.de[1].thd}`); assert(e.r87.de[1].v1 > 8.5, "más tensión, pero deformada");
   },
+  88(p) {
+    const k = (b) => b.parte("k1"), m = (b) => b.parte("u1").micro, M = (b, c, ms) => { [...`${c}\n`].forEach((x) => m(b).serie.recibir(x)); b.avanzar(ms); }, G = 180 / Math.PI, eje = (b) => (k(b).s.th + k(b).c.IMAN) * G, b = armado(p); b.avanzar(1700);
+    // A pulso: la posición contra el ángulo verdadero del eje, con freno y sin él
+    [[90, 0], [-40, 0], [200, 6], [250, 12]].forEach(([a, f]) => { b.girar("k1", "freno", f); M(b, `P${a}`, 1300); const e = eje(b) - a, d = e - 360 * Math.round(e / 360); assert(Math.abs(d) < 1, `a ${a}° queda corrido ${d}°`); });
+    // Torque = 1,5 · Ke · Iq, y el coseno al correr el ángulo
+    b.girar("k1", "freno", 0); k(b).c.tecla(k(b), b, "sujeta", true); M(b, "T2", 100); const t0 = k(b).s.par, i0 = k(b).s.iq; entre(t0 / (1.5 * 0.025 * i0), 0.999, 1.001, "torque"); entre(i0, (2 / 5.48) * 0.9, (2 / 5.48) * 1.02, "corriente q"); assert(Math.abs(k(b).s.id) < 0.1 * i0, "sin corriente d"); [30, 60, 90].forEach((g) => { M(b, `C${g}`, 100); entre(k(b).s.par / t0, Math.cos(g / G) - 0.09, Math.cos(g / G) + 0.09, `torque corrido ${g}°`); }); M(b, "C0", 50); k(b).c.tecla(k(b), b, "libre", true);
+    // Los topes: con el dedo pasado de largo, el eje no se va más allá
+    M(b, "P0", 900); M(b, "H0", 200); k(b).s.dedo = k(b).s.th + 15 / G; b.avanzar(300); k(b).s.dedo = undefined; b.avanzar(400); const c = eje(b) - 360 * Math.round(eje(b) / 360); assert(Math.min(Math.abs(c - 15), Math.abs(c)) < 3, `queda en un clic: ${c}`);
+    let q = experimento(p, 0, 2000); M(q, "P90", 1200); const e0 = eje(q) - 90; assert(Math.abs(e0 - 360 * Math.round(e0 / 360)) > 3 || Math.abs(k(q).s.id) > 0.1, "sin el desfase no controla"); q = experimento(p, 1, 2000); M(q, "P-60", 1500); const e1 = eje(q) + 60; assert(Math.abs(e1 - 360 * Math.round(e1 / 360)) > 3 || Math.abs(k(q).s.w) > 0.5, `con 6 pares no llega: ${e1}`); q = experimento(p, 2, 2000); assert.strictEqual(m(q).ver("sentido"), -1); M(q, "P90", 1300); const e2 = eje(q) - 90; assert(Math.abs(e2 - 360 * Math.round(e2 / 360)) < 1, `con dos fases cruzadas igual llega: ${e2}`);
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

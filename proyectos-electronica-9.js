@@ -659,6 +659,138 @@ void loop() {
   function cuenta87(x) { const re = Float64Array.from(x), im = new Float64Array(N87); fft87(re, im); const h = []; for (let k = 0; k < N87 / 2; k++) { const s = k ? Math.sin((Math.PI * k) / N87) / ((Math.PI * k) / N87) : 1; h.push(((k ? Math.SQRT2 : 1) * Math.hypot(re[k], im[k])) / N87 / s); } let suma = 0; for (let k = 2; k < h.length; k++) suma += h[k] ** 2; return { h, v1: h[1], thd: h[1] > 0.1 ? Math.sqrt(suma) / h[1] : null, cc: h[0], rms: Math.sqrt(suma + h[1] ** 2 + h[0] ** 2) }; }
   function fft87(re, im) { const n = re.length; for (let i = 1, j = 0; i < n; i++) { let m = n >> 1; for (; j & m; m >>= 1) j ^= m; j ^= m; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } } for (let l = 2; l <= n; l <<= 1) { const g = (-2 * Math.PI) / l; for (let i = 0; i < n; i += l) for (let k = 0; k < l / 2; k++) { const c = Math.cos(g * k), s = Math.sin(g * k), u = i + k, w = u + l / 2, x = re[w] * c - im[w] * s, y = re[w] * s + im[w] * c; re[w] = re[u] - x; im[w] = im[u] - y; re[u] += x; im[u] += y; } } }
 
+  function manda88(b, c) { [...`${c}\n`].forEach((x) => micro(b).serie.recibir(x)); }
+  // Lo que el programa cree del eje, contra lo que de verdad ocurre
+  const error88 = (b) => { const m = micro(b), { s, c } = b.parte("k1"); return s.th === undefined || !m.it ? 0 : ((m.ver("meta") || 0) - (m.ver("angulo") || 0) + ((m.ver("angulo") || 0) - s.th - c.IMAN - 2 * Math.PI * Math.round(((m.ver("angulo") || 0) - s.th - c.IMAN) / (2 * Math.PI)))) * 57.3; };
+  function desfase88(b) { const m = micro(b), { s, c } = b.parte("k1"), cero = m.ver("cero"); if (!cero || s.th === undefined) return null; const q = m.ver("sentido"), g = Math.PI * 2, orden = ["U", "V", "W"].map((k) => [1, 2, 3].findIndex((i) => b.red(`h1.OUT${i}`) === b.red(`k1.${k}`))), giro = (orden[1] - orden[0] + 3) % 3 === 1 ? 1 : -1; if (giro !== q || orden.includes(-1)) return 180; const d = q * (7 * c.IMAN + (g / 3) * orden.indexOf(0)) - cero; return ((d - g * Math.round(d / g)) * 180) / Math.PI; }
+  function mide88(b, dt) {
+    const m = micro(b), k = b.parte("k1"), { s } = k; if (b.ini88 !== m.t0) { b.ini88 = m.t0; b.rizo88 = {}; b.q88 = null; b.g88 = null; b.par88 = {}; } if (!corre(b) || !s.is || !m.ver("antes")) return; const q = m.ver("modo"), modo = typeof q === "number" ? String.fromCharCode(q) : q, seis = m.ver("seisPasos"), fuera = m.ver("corre") || 0, meta = m.ver("meta") || 0, d = desfase88(b); if (d !== null && Math.abs(d) < 8) fija(b, "cero");
+    if (modo === "P" && s.dedo === undefined) { const mal = Math.abs(error88(b)) > 1; if (mal) b.mal88 = b.t; if (b.t - (b.mal88 ?? b.t) > 0.3) { fija(b, "quieto"); if (b.g88 && b.t > s.golpe.hasta + 0.1) { fija(b, "vuelve"); b.g88 = null; } } if (s.golpe && b.t < s.golpe.hasta) b.g88 = true; }
+    if (s.sujeto && modo === "T" && !seis) { const c = `${meta}|${fuera.toFixed(2)}`; if (b.c88 !== c) { b.c88 = c; b.tc88 = b.t; } if (b.t - b.tc88 > 0.05) { b.par88[Math.abs(fuera) < 0.02 ? "justo" : Math.abs(Math.abs(fuera) - Math.PI / 4) < 0.02 ? "corrido" : "otro"] = [meta, Math.abs(s.par)]; const { justo: a, corrido: z } = b.par88; if (a && z && a[0] === z[0] && a[1] > 0.004 && cerca(z[1] / a[1], Math.SQRT1_2, 0.13)) fija(b, "cuadra"); } } else b.c88 = "";
+    const v = `${modo}|${meta}|${seis}|${k.o.freno}|${fuera}`; if (modo !== "V" || Math.abs(meta) < 0.5 || Math.abs(fuera) > 0.02 || s.dedo !== undefined || s.sujeto) { b.q88 = null; return; } if (!b.q88 || b.q88.v !== v) b.q88 = { v, t: b.t, a: 0, a2: 0, n: 0 }; const r = b.q88; if (b.t - r.t < 0.7 || dt <= 0) return; r.n += dt; r.a += s.par * dt; r.a2 += s.par * s.par * dt; if (r.n > 0.9) { const media = r.a / r.n; if (cerca(s.w, meta, 0.25) && Math.abs(media) > 0.004) { b.rizo88[seis ? "seis" : "foc"] = { media: Math.abs(media), rizo: (2 * Math.SQRT2 * Math.sqrt(Math.max(0, r.a2 / r.n - media * media))) / Math.abs(media) }; const { foc, seis: x } = b.rizo88; if (foc && x && foc.rizo < x.rizo * 0.75) fija(b, "rizado"); } b.q88 = { v, t: b.t - 0.7, a: 0, a2: 0, n: 0 }; }
+  }
+  const VECTORIAL = `// Control vectorial de un motor sin escobillas, con sensor magnético
+#include <Wire.h>
+
+const int U = 9, V = 10, W = 11, HABILITA = 8, SENSOR = 0x36;
+const int PARES = 7;                        // pares de polos del motor
+const float VM = 12, LIMITE = 5;            // volts
+const float VUELTA = 2 * PI, SEXTO = PI / 3;
+
+float angulo = 0, velocidad = 0;            // del eje, en radianes y rad/s
+float cero = 0;                             // desfase entre el sensor y el imán
+int sentido = 1;                            // depende de cómo se conectaron las fases
+long vueltas = 0;
+int crudo = 0;
+char modo = 'P';                            // T torque, V velocidad, P posición, H topes virtuales
+float meta = 0, integral = 0, corre = 0;
+bool seisPasos = false;
+unsigned long antes = 0;
+
+int leerSensor() {
+  Wire.beginTransmission(SENSOR);
+  Wire.write(0x0E);
+  Wire.endTransmission(false);
+  Wire.requestFrom(SENSOR, 2);
+  int a = Wire.read() << 8;
+  return (a | Wire.read()) & 4095;
+}
+
+void medir(float dt) {
+  int nuevo = leerSensor();
+  if (nuevo - crudo > 2048) vueltas--;      // pasó por cero
+  if (nuevo - crudo < -2048) vueltas++;
+  crudo = nuevo;
+  float a = (vueltas + crudo / 4096.0) * VUELTA;
+  if (dt > 0) velocidad += dt / (dt + 0.005) * ((a - angulo) / dt - velocidad);
+  angulo = a;
+}
+
+// Del marco que gira con el imán (d, q) a las tres fases
+void campo(float ud, float uq, float el) {
+  float s = sin(el), c = cos(el);
+  float a = ud * c - uq * s;                // Park al revés: de girar a estar quieto
+  float b = ud * s + uq * c;
+  float u = a;                              // Clarke al revés: de dos ejes a tres fases
+  float v = -0.5 * a + 0.8660 * b;
+  float w = -0.5 * a - 0.8660 * b;
+  float centro = VM / 2 - (max(u, max(v, w)) + min(u, min(v, w))) / 2;
+  analogWrite(U, (u + centro) / VM * 255);
+  analogWrite(V, (v + centro) / VM * 255);
+  analogWrite(W, (w + centro) / VM * 255);
+}
+
+void alinear() {                            // el imán se va detrás del campo: así se sabe dónde está
+  campo(3, 0, 0);
+  delay(400);
+  medir(0);
+  float desde = angulo;
+  for (int i = 0; i <= 100; i++) { campo(3, 0, VUELTA * i / 100); delay(5); medir(0); }
+  delay(300);
+  medir(0);
+  sentido = angulo > desde ? 1 : -1;
+  cero = sentido * PARES * angulo;
+}
+
+void atender() {
+  if (!Serial.available()) return;
+  char c = Serial.read();
+  if (c == 'S') { seisPasos = !seisPasos; return; }
+  float x = Serial.parseFloat();
+  if (c == 'C') { corre = x * DEG_TO_RAD; return; }
+  if (c != 'T' && c != 'V' && c != 'P' && c != 'H') return;
+  modo = c;
+  meta = c == 'P' ? x * DEG_TO_RAD : x;
+  integral = 0;
+}
+
+void setup() {
+  Serial.begin(115200);
+  Serial.setTimeout(5);
+  pinMode(HABILITA, OUTPUT);
+  TCCR1B = (TCCR1B & 0b11111000) | 1;       // 31 kHz en los pines 9 y 10
+  TCCR2B = (TCCR2B & 0b11111000) | 1;       // y en el 11
+  Wire.begin();
+  Wire.setClock(400000);
+  digitalWrite(HABILITA, HIGH);
+  alinear();
+  meta = angulo;                            // se queda donde está
+  antes = micros();
+}
+
+void loop() {
+  atender();
+  unsigned long ya = micros();
+  float dt = (ya - antes) * 1e-6;
+  antes = ya;
+  medir(dt);
+
+  float uq = 0;
+  if (modo == 'T') uq = meta;
+  if (modo == 'V') {
+    float e = meta - velocidad;
+    integral = constrain(integral + 1.5 * e * dt, -LIMITE, LIMITE);
+    uq = 0.08 * e + integral;
+  }
+  if (modo == 'P') {
+    float e = meta - angulo;
+    if (fabs(e) < 0.2) integral = constrain(integral + 150 * e * dt, -LIMITE, LIMITE);
+    uq = 18 * e + integral - 0.35 * velocidad;
+  }
+  if (modo == 'H') {                        // un clic cada 15°, y un tope duro a cada lado
+    float g = (angulo * RAD_TO_DEG) - meta;
+    float ir = constrain(round(g / 15) * 15, -45, 45);
+    float duro = fabs(g) > 52 ? 40 : 14;
+    uq = duro * (ir - g) * DEG_TO_RAD - 0.12 * velocidad;
+  }
+  uq = sentido * constrain(uq, -LIMITE, LIMITE);
+
+  float el = sentido * PARES * angulo - cero;                         // ángulo eléctrico
+  if (seisPasos) el = floor(el / SEXTO) * SEXTO + SEXTO / 2;          // el campo salta de a 60°
+  campo(0, uq, el + corre);                 // a 90° del imán: todo el esfuerzo es torque
+}
+`;
+
   return [
     {
       n: 81, id: "pid-temperatura", t: "Control PID de temperatura", placa: 400, largo: 0.5,
@@ -914,6 +1046,41 @@ void loop() {
         { t: "Maneja las compuertas sin los IR2104.", hace: (b) => { const k = b.parte("k1"); k.c.tecla(k, b, "directo", true); } },
         { t: "Baja los pulsos a 1 kHz. El filtro ya no alcanza.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("TOPE = 800", "TOPE = 8000").replace("PASOS = 200", "PASOS = 20")); } },
         { t: "Pide un índice de 1,3. La senoide se aplasta arriba.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("INDICE = 0.92", "INDICE = 1.3")); } },
+      ],
+    },
+    {
+      n: 88, id: "foc", t: "Control vectorial de un motor brushless", placa: 400,
+      o: "Controla el torque de un motor sin escobillas, y siéntelo con el dedo.",
+      partes: [["u1", "uno", { monitor: 115200 }], ["k1", "gimbal", { freno: 0 }], ["h1", "drv8313", {}], ["f1", "fuente", { volt: 12, max: 3 }]],
+      montaje: {}, ritmos: [1, 0.1, 0.02],
+      cables: [["u1.5V", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["f1.+", "h1.VM", "rojo"], ["f1.-", "B-2", "negro"], ["h1.GND", "B-3", "negro"], ["u1.9", "h1.IN1", "verde"], ["u1.10", "h1.IN2", "amarillo"], ["u1.11", "h1.IN3", "blanco"], ["u1.8", "h1.EN", "violeta"], ["h1.OUT1", "k1.U", "rojo"], ["h1.OUT2", "k1.V", "azul"], ["h1.OUT3", "k1.W", "verde"], ["k1.VCC", "B+5", "rojo"], ["k1.GND", "B-5", "negro"], ["k1.SCL", "u1.A5", "amarillo"], ["k1.SDA", "u1.A4", "verde"]],
+      sketch: VECTORIAL,
+      acciones: [["Ir a 90°", "P90"], ["Ir a 200°", "P200"], ["Girar a 4 rad/s", "V4"], ["Torque parejo", "T1.5"], ["Topes virtuales", "H60"], ["Vectorial o seis pasos", "S"], ["Correr el ángulo 45°", "C45"], ["Volver a 90° justos", "C0"]].map(([t, c]) => ({ t, dice: `Se mandó ${c} por el monitor serie.`, hace: (b) => manda88(b, c) })),
+      onda: { titulo: "Las tres corrientes, y las mismas vistas desde el imán", ventana: 1.5, rango: [-1.1, 1.1], u: "A", canales: [["Fase U", (s) => s.is[0]], ["Fase V", (s) => s.is[1]], ["Fase W", (s) => s.is[2]], ["d, a lo largo del imán", (s) => s.id], ["q, a 90° del imán", (s) => s.iq]].map(([t, f]) => ({ t, v: (b) => { const { s } = b.parte("k1"); return s.is ? f(s) : 0; } })) },
+      curvas: [{ titulo: "Torque según el ángulo entre la corriente y el imán", x: { t: "Grados", min: 0, max: 180 }, y: { t: "Del máximo, %", min: 0, max: 110 }, clave: () => "seno", series: () => [{ t: "Seno del ángulo", pts: Array.from({ length: 91 }, (_, i) => [i * 2, 100 * Math.sin((i * Math.PI) / 90)]) }], punto: (b) => { const { s } = b.parte("k1"), m = Math.hypot(s.iq || 0, s.id || 0); return m > 0.03 ? [Math.abs(Math.atan2(s.iq, s.id)) * 57.3, (100 * Math.abs(s.iq)) / m] : null; }, pie: "A 90° todo empuja. Lo demás solo calienta el cobre" }],
+      tabla: { titulo: "Rizado de torque girando a velocidad pareja", columnas: ["Conmutación", "Torque medio", "Rizado"], vacia: "Gira a 4 rad/s con el freno puesto, y prueba los dos modos.", filas: (b) => [["Vectorial", "foc"], ["Seis pasos", "seis"]].filter(([, k]) => b.rizo88 && b.rizo88[k]).map(([t, k]) => { const r = b.rizo88[k]; return [t, `${coma(r.media * 1000, 1)} mN·m`, `${coma(r.rizo * 100)} %`]; }) },
+      dato(b) { const m = micro(b), { s } = b.parte("k1"); if (!s.is) return ""; const q = m.ver("modo"), c = typeof q === "number" ? String.fromCharCode(q) : q; return `${{ T: "Torque parejo", V: `Velocidad: pide ${coma(m.ver("meta") || 0, 1)} rad/s y va a ${coma(s.w, 1)}`, P: `Posición: se corre ${coma(Math.abs(error88(b)), 2)}°`, H: "Topes virtuales: gira el eje con el dedo" }[c] || "Alineando el sensor"}. ${m.ver("seisPasos") ? "Conmuta en seis pasos" : "Control vectorial"}. Hace ${coma(s.par * 1000, 1)} mN·m`; },
+      mide(b, dt) { mide88(b, dt || 0); },
+      revision: [
+        { t: "Encuentra el desfase entre el sensor y el imán", queda: true, ve: (b) => fijo(b, "cero"), d: (b) => { const e = desfase88(b); return e === null ? "" : `se equivoca en ${coma(Math.abs(e), 1)}° eléctricos`; } },
+        { t: "Mantiene una posición con menos de 1° de error, y vuelve si la empujan", queda: true, ve: (b) => fijo(b, "quieto", "vuelve"), d: (b) => `${coma(Math.abs(error88(b)), 2)}°` },
+        { t: "Con la corriente corrida 45°, el torque baja cerca de un 30 %", queda: true, ve: (b) => fijo(b, "cuadra") },
+        { t: "El rizado de torque es menor que en seis pasos", queda: true, ve: (b) => fijo(b, "rizado"), d: (b) => (b.rizo88 && b.rizo88.foc && b.rizo88.seis ? `${coma(b.rizo88.foc.rizo * 100)} % contra ${coma(b.rizo88.seis.rizo * 100)} %` : "") },
+      ],
+      guion(b) { const k = b.parte("k1"), m = (c, ms) => { manda88(b, c); b.avanzar(ms); }; b.avanzar(1700); m("P200", 900); k.c.tecla(k, b, "empuja", true); b.avanzar(1200); k.c.tecla(k, b, "sujeta", true); m("T1.5", 200); m("C45", 200); m("C0", 50); k.c.tecla(k, b, "libre", true); b.girar("k1", "freno", 8); m("V4", 1800); m("S", 1800); m("S", 100); },
+      ideas: [
+        "El motor tiene 7 pares de polos: por cada vuelta del eje, las corrientes dan siete. Ángulo eléctrico = 7 × ángulo del eje, menos el desfase con que quedó pegado el imán del sensor.",
+        "Al partir, el programa manda la corriente hacia un ángulo conocido y el imán se alinea solo. Lo que marca el sensor en ese momento es el desfase. El roce lo deja unos grados corrido: se nota poco, porque cerca de los 90° el torque casi no cambia.",
+        "Las tres corrientes son senoides que se persiguen. Clarke las resume en una flecha, y Park mira esa flecha parado sobre el imán: desde ahí ya no gira. Controlar algo quieto es fácil.",
+        "La parte d va a lo largo del imán y no empuja nada. La parte q va a 90° y es puro torque. Por eso se pide d = 0.",
+        "En seis pasos el campo salta de a 60°. El ángulo con el imán se mueve entre 60 y 120°, y el torque sube y baja con él: cerca de un 15 %.",
+        "Los topes virtuales no existen: el motor empuja hacia el clic más cercano. Con el dedo se sienten como de metal.",
+        "Aquí se controla la tensión y se supone la corriente. Un controlador completo la mide en cada fase y corrige miles de veces por segundo. Tampoco está el tirón de los dientes del estator, que en un motor real también se siente.",
+      ],
+      prueba: [
+        { t: "Olvida el desfase: pon el cero en cualquier parte.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("cero = sentido * PARES * angulo;", "cero = sentido * PARES * angulo + 1.6;")); } },
+        { t: "Dile que el motor tiene 6 pares de polos. Cerca de donde alineó parece andar bien; media vuelta más allá pierde el control.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("PARES = 7", "PARES = 6")); } },
+        { t: "Cruza dos fases. El programa se da cuenta y gira al revés.", hace: (b) => { b.cables.filter((w) => [w.a, w.b].some((x) => x === "k1.V" || x === "k1.W")).forEach((w) => b.quitarCable(w)); b.unir("h1.OUT2", "k1.W", "verde"); b.unir("h1.OUT3", "k1.V", "azul"); micro(b).reiniciar(); } },
       ],
     },
   ];

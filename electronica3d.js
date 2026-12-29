@@ -207,6 +207,8 @@ const Electronica3D = (() => {
     inversor(p, m) { const { k } = m, r = MODELOS.modulo(p, m, "#4a2030", [[4.2, 3.4, 7.5, 4.1], [4.2, 3.4, 7.5, 10.7]]); [0, 1].forEach((i) => [3.8, 10.8].forEach((z) => r.grupo.add(k.bloque(k.M.negro, 3.2, 4.4, 1.2, 13.7 + i * 5, 3.4, z), k.bloque(k.M.gris, 3.2, 2, 0.3, 13.7 + i * 5, 6.2, z - 0.4)))); return r; },
     toroide(p, { k, q: [a, b] }) { const g = k.grupo(k.toro(k.mat("#b5531f", 0.3, 0.5), 1.1, 0.5)); return { grupo: k.dosPatas(a, b, g, { alto: 1.7, dePie: true }) }; },
     pelicula(p, { k, q: [a, b] }) { const g = k.grupo(k.bloque(k.mat("#c8432f", 0, 0.4), 3.4, 2, 1.7, 0, 0)); return { grupo: k.dosPatas(a, b, g, { alto: 1.1, dePie: true }) }; },
+    drv8313(p, m) { return MODELOS.modulo(p, m, "#123a5c", [[5.4, 4.8, 10.1, 6]]); },
+    gimbal(p, m) { const { k } = m, r = MODELOS.modulo(p, m, "#e9edf4"), eje = k.grupo(k.cilindro(k.mat("#b9c0cc", 0.7, 0.3), 5.8, 3, 0, 0, 0), k.cilindro(k.M.negro, 1, 0.6, 0, 1.8, 0), k.bloque(k.M.rojo, 4.6, 0.3, 0.6, 3, 1.6, 0)); r.grupo.add(k.cilindro(k.mat("#3a3f4c", 0.3, 0.5), 6.3, 1.6, 9, 2.2, 10.8)); eje.position.set(9, 4.6, 10.8); r.grupo.add(eje); return { grupo: r.grupo, vivo(q) { eje.rotation.y = -(q.s.th || 0); return r.vivo(q); } }; },
   };
 
   /* ---------- Escena ---------- */

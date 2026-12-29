@@ -113,7 +113,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 85. Convertidor buck en lazo cerrado | Regular una tensión con alta frecuencia. |
 | [x] | 86. Cargador solar MPPT | Sacar la mayor potencia de un panel. |
 | [x] | 87. Inversor SPWM | Formar una senoide con interruptores. |
-| [ ] | 88. Control vectorial de un motor brushless | Controlar torque con precisión. |
+| [x] | 88. Control vectorial de un motor brushless | Controlar torque con precisión. |
 | [ ] | 89. PLC casero | Construir un controlador industrial. |
 | [ ] | 90. Analizador de red trifásico | Reunir todo en un instrumento. |
 
@@ -2474,3 +2474,4 @@ Al terminar el 90, falta la revisión del bloque 9:
 - Correr `test_electronica_arduino.js`, y las pruebas de página del 84 al 90 más `mano2d`, `mano3d`, `objetos` y `navegador`.
 - Mirar las láminas en 2D y 3D del 87 al 90.
 - Repetir las pruebas antiguas del sitio y armarlo en una copia.
+| 88 | Motor de 7 pares de polos con AS5600, alineación y sentido automáticos, Park y Clarke dibujados, torque, velocidad, posición y topes virtuales, y rizado contra seis pasos | Controla la tensión, no la corriente medida |
