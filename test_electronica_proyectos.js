@@ -431,6 +431,10 @@ const PROPIAS = {
     const s = (b) => b.parte("k1").s, m = (b) => b.parte("u1").micro, T = (b, id) => b.parte("k1").c.tecla(b.parte("k1"), b, id, true); let b = armado(p); b.avanzar(22e3); assert(s(b).libre && !s(b).caido, "de pie"); assert(Math.abs(s(b).x) < 0.08, `se corrió ${s(b).x} m`); entre(m(b).ver("x") - s(b).x, -0.01, 0.01, "posición medida"); T(b, "atras"); let mx = 0; for (let i = 0; i < 100; i++) { b.avanzar(25); mx = Math.max(mx, Math.abs(s(b).th) * 57.3); } entre(mx, 4.5, 9, "inclinación por el empujón"); assert(!s(b).caido && Math.abs(s(b).th) * 57.3 < 2, "se recupera");
     b = experimento(p, 0, 9000); for (let i = 0; i < 8 && !s(b).caido; i++) b.avanzar(2000); assert(s(b).caido, "con 60 ms de retardo cae"); T(b, "para"); assert(!s(b).caido); b = experimento(p, 1, 20e3); assert(s(b).caido || Math.abs(s(b).x) > 0.15, `sin el lazo de afuera se va: ${s(b).x}`); b = experimento(p, 2, 20e3); assert(s(b).caido || b.e84.angAcc > 1.5, "solo con acelerómetro tiembla");
   },
+  85(p) {
+    const k = (b) => b.parte("k1"), c = (b) => b.parte("c1"), v = (b) => b.v("a3", "u1.GND"), b = armado(p); b.avanzar(600); assert(k(b).s.voMax < 5.25 && k(b).s.ilMax < 2, `arranque: ${k(b).s.voMax} V y ${k(b).s.ilMax} A`); [0.3, 0.5, 0.8, 1].forEach((a) => { b.girar("c1", "amp", a); b.avanzar(400); entre(v(b), 4.9, 5.1, `con ${a} A`); const z = k(b).c.conmuta(k(b)), D = k(b).s.D - 5.2e-7 * 62500; entre(z.di / (((k(b).m.vin - k(b).m.v) * D) / (1e-4 * 62500)), 0.9, 1.1, `rizado con ${a} A`); assert(a > 0.25 ? z.min > 0 || a < 0.31 : true, "conducción"); assert(z.pts.length > 100 && z.dv < 0.05); }); b.girar("c1", "amp", 0.1); b.avanzar(400); assert(k(b).c.conmuta(k(b)).min < 0, "con poca carga la corriente se invierte");
+    let q = experimento(p, 0, 500); b.girar("c1", "amp", 0.3); q.girar("c1", "amp", 1.5); q.avanzar(300); assert(Math.abs(v(q) - 5) > 0.1, `sin lazo se corre: ${v(q)}`); q = experimento(p, 1, 400); assert(k(q).s.ilMax > 2 || k(q).s.voMax > 5.25, "sin arranque suave"); q = experimento(p, 2, 400); dice(q, /se quedó sin compuerta/);
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

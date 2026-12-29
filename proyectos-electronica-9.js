@@ -390,6 +390,60 @@ void loop() {
 }
 `;
 
+  // La conmutación detallada se recalcula solo cuando cambia el punto de trabajo
+  function lento85(b) { const p = b.parte("k1"); if (!p.m || !p.s.on || p.m.v < 0.5) return b.len85 || (b.len85 = { k: "", pts: [] }); const k = `${(p.s.D || 0).toFixed(3)}|${p.m.i.toFixed(2)}`; if (!b.len85 || b.len85.k !== k) b.len85 = { k, ...p.c.conmuta(p) }; return b.len85; }
+  const formula85 = (b) => { const { s, m, c } = b.parte("k1"); return ((m.vin - m.v) * (s.D - c.MUERTO * c.F)) / (c.L * c.F); };
+  const BUCK = `// Fuente de 12 a 5 V: PWM de 62,5 kHz y lazo PI cada milisegundo
+#include <Wire.h>
+#include <Adafruit_INA219.h>
+
+const int PWM = 9, HABILITA = 8, SALIDA = A0;
+const float META = 5.0, ENTRADA = 12.0;
+const float SUAVE = 0.06;                   // segundos en llegar a la tensión final
+const float KP = 0.012, KI = 7;             // ciclo por volt, y por volt y segundo
+const float MAXIMO = 0.85;                  // nunca 100 %: el excitador necesita recargarse
+
+Adafruit_INA219 medidor;
+volatile bool toca = false;
+float salida = 0, meta = 0, integral = 0, corriente = 0;
+int vueltas = 0;
+
+ISR(TIMER2_COMPA_vect) { toca = true; }     // cada 1 ms
+
+void setup() {
+  pinMode(PWM, OUTPUT);
+  pinMode(HABILITA, OUTPUT);
+  digitalWrite(HABILITA, LOW);
+  medidor.begin();
+  TCCR1A = bit(COM1A1) | bit(WGM11);
+  TCCR1B = bit(WGM13) | bit(WGM12) | bit(CS10);
+  ICR1 = 255;                               // 16 MHz / 256 = 62,5 kHz
+  OCR1A = 0;
+  TCCR2A = bit(WGM21);
+  TCCR2B = bit(CS22);                       // 16 MHz / 64 / 250 = 1 kHz
+  OCR2A = 249;
+  TIMSK2 = bit(OCIE2A);
+  digitalWrite(HABILITA, HIGH);
+}
+
+void loop() {
+  if (!toca) return;
+  toca = false;
+  long suma = 0;
+  for (int i = 0; i < 4; i++) suma += analogRead(SALIDA);
+  salida = suma / 4.0 * 5 / 1024 * 2;       // el divisor la parte en dos
+
+  meta = min(META, meta + META * 0.001 / SUAVE);
+  float e = meta - salida;
+  float u = meta / ENTRADA + KP * e + integral;
+  if ((u < MAXIMO || e < 0) && (u > 0 || e > 0)) integral += KI * e * 0.001;
+  u = constrain(u, 0, MAXIMO);
+  OCR1A = u * 256;
+
+  if (++vueltas % 50 == 0) corriente = medidor.getCurrent_mA() / 1000;
+}
+`;
+
   return [
     {
       n: 81, id: "pid-temperatura", t: "Control PID de temperatura", placa: 400, largo: 0.5,
@@ -535,6 +589,44 @@ void loop() {
         { t: "Haz el lazo cada 60 ms en vez de cada 5.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("CADA = 5000", "CADA = 60000")); } },
         { t: "Quita el lazo de afuera: se equilibra, pero se va.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("KX = 0.3, KV = 0.45", "KX = 0, KV = 0")); } },
         { t: "Usa solo el acelerómetro.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("float th = angulo * DEG_TO_RAD;", "float th = angAcc * DEG_TO_RAD;")); } },
+      ],
+    },
+    {
+      n: 85, id: "buck", t: "Convertidor buck en lazo cerrado", placa: 400,
+      o: "Baja 12 V a 5 sin convertir la diferencia en calor.",
+      partes: [["u1", "uno", {}], ["k1", "buck", {}], ["f1", "fuente", { volt: 12, max: 3 }], ["i1", "ina219", {}], ["c1", "reostato", { amp: 0.5 }], ["r1", "resistencia", { ohm: 10e3 }], ["r2", "resistencia", { ohm: 10e3 }]],
+      montaje: { r1: "c3 c7", r2: "d7 d11" }, ritmos: [1, 0.1, 0.02],
+      cables: [["u1.5V", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["f1.+", "k1.VIN", "rojo"], ["f1.-", "B-2", "negro"], ["k1.GND", "B-3", "negro"], ["u1.9", "k1.IN", "verde"], ["u1.8", "k1.SD", "azul"], ["k1.VOUT", "i1.VIN+", "rojo"], ["i1.VIN-", "a3", "rojo"], ["b3", "c1.1", "rojo"], ["c1.2", "B-10", "negro"], ["a7", "u1.A0", "naranjo"], ["a11", "B-9", "negro"], ["i1.VCC", "B+3", "rojo"], ["i1.GND", "B-5", "negro"], ["i1.SDA", "u1.A4", "verde"], ["i1.SCL", "u1.A5", "amarillo"]],
+      sketch: BUCK,
+      onda: { titulo: "Tensión de salida", ventana: 0.2, rango: [0, 6], u: "V", canales: [{ t: "Salida", v: (b) => b.v("a3", "u1.GND") ?? 0 }], marcas: [{ y: 5, t: "5 V" }] },
+      curvas: [{ titulo: "Cámara lenta: el nodo donde se juntan los MOSFET", x: { t: "Microsegundos", min: 0, max: 48 }, y: { t: "Tensión, V", min: -2, max: 14 }, clave: (b) => lento85(b).k, series: (b) => [{ t: "Nodo de conmutación", pts: lento85(b).pts.map((x) => [x[0], x[1]]) }], pie: (b) => `Conmuta 62 500 veces por segundo, con ${coma((b.parte("k1").s.D || 0) * 100, 1)} % de ciclo` },
+        { titulo: "Cámara lenta: corriente de la bobina", x: { t: "Microsegundos", min: 0, max: 48 }, y: (b) => { const l = lento85(b).pts.map((x) => x[2]); return { t: "Corriente, A", min: Math.min(0, Math.floor(Math.min(0, ...l) * 5) / 5), max: Math.ceil(Math.max(0.6, ...l) * 5) / 5 }; }, clave: (b) => lento85(b).k, series: (b) => [{ t: "Corriente de la bobina", pts: lento85(b).pts.map((x) => [x[0], x[2]]) }], marcas: (b) => (b.parte("k1").m ? [{ y: b.parte("k1").m.i, t: "promedio" }] : []), pie: (b) => { const q = lento85(b); return q.di ? `Sube y baja ${coma(q.di * 1000)} mA. La fórmula dice ${coma(formula85(b) * 1000)}. La salida tiembla ${coma(q.dv * 1000, 1)} mV` : "Esperando"; } }],
+      dato(b) { const m = micro(b), p = b.parte("k1"); return p.m ? `Salen ${volts(b.v("a3", "u1.GND") ?? 0)} con ${amps(b.parte("c1").m ? b.parte("c1").m.i : 0)}. La placa mide ${coma(m.ver("salida") || 0, 2)} V. Al partir llegó a ${volts(p.s.voMax || 0)}` : ""; },
+      mide(b) {
+        const m = micro(b), p = b.parte("k1"), c = b.parte("c1"), v = b.v("a3", "u1.GND"); if (b.ini85 !== m.t0) { b.ini85 = m.t0; if (p.s) p.s.voMax = p.s.ilMax = 0; } if (!corre(b) || v === null || !p.m || !c.m) return; const bien = Math.abs(v - 5) < 0.1; if (!bien) b.mal85 = b.t; const q = b.t - (b.mal85 ?? b.t), k = `${c.o.amp}`; if (b.k85 !== k) { b.k85 = k; b.tk85 = b.t; } const mA = (m.ver("corriente") || 0);
+        if (q > 0.25 && b.t - b.tk85 > 0.25 && Math.abs(mA - c.m.i) < 0.02) { if (c.o.amp <= 0.35) fija(b, "poca"); if (c.o.amp >= 0.95) fija(b, "mucha"); if (p.s.voMax < 5.25 && p.s.ilMax < 2.5) fija(b, "suave"); if (!b.r85 || b.r85 !== k) { b.r85 = k; const z = p.c.conmuta(p); if (cerca(z.di, formula85(b), 0.1)) fija(b, "rizado"); b.di85 = z.di; } }
+        const s = c.s.tSalto; if (s && b.t - s > 0.12 && b.sal85 !== s) { b.sal85 = s; b.rec85 = Math.max(0, (b.mal85 ?? 0) - s); if (b.rec85 < 0.05 && bien) fija(b, "salto"); }
+      },
+      revision: [
+        { t: "La salida queda en 5 V ±2 %, con 0,3 y con 1 A", queda: true, ve: (b) => fijo(b, "poca", "mucha"), d: (b) => { const v = b.v("a3", "u1.GND"); return v === null ? "" : volts(v); } },
+        { t: "Parte de a poco, sin pasarse de 5,25 V", queda: true, ve: (b) => fijo(b, "suave"), d: (b) => (b.parte("k1").s.voMax ? `llegó a ${volts(b.parte("k1").s.voMax)}` : "") },
+        { t: "Tras un salto de carga vuelve en menos de 50 ms", queda: true, ve: (b) => fijo(b, "salto"), d: (b) => (b.rec85 !== undefined ? `${coma(b.rec85 * 1000)} ms` : "") },
+        { t: "El rizado de la bobina coincide con la fórmula", queda: true, ve: (b) => fijo(b, "rizado"), d: (b) => (b.di85 ? `${coma(b.di85 * 1000)} mA` : "") },
+      ],
+      guion(b) { const c = b.parte("c1"); b.avanzar(900); c.c.tecla(c, b, "salto", true); b.avanzar(700); c.c.tecla(c, b, "salto", true); b.avanzar(700); },
+      ideas: [
+        "Un regulador lineal bota como calor los 7 V que sobran. Aquí un interruptor conecta y corta 62 500 veces por segundo, y la bobina y el condensador alisan el resultado. La salida es la entrada por la fracción de tiempo conectado.",
+        "Mientras conduce el MOSFET de arriba, la corriente de la bobina sube. Cuando conduce el de abajo, baja. El vaivén es (Vin − Vout)·D / (L·f): cerca de 0,47 A.",
+        "Con menos de 0,23 A de carga, la corriente llega a invertirse en cada ciclo. Con un diodo abajo, en vez de un MOSFET, ahí quedaría cortada.",
+        "Los dos MOSFET jamás conducen juntos: el IR2104 deja medio microsegundo entre uno y otro. Ese tiempo muerto le quita un poco a cada pulso, y el lazo lo compensa solo.",
+        "Con más carga cae más tensión en las resistencias. El integrador sube el ciclo hasta volver a 5 V.",
+        "Partir de golpe pediría una corriente enorme para cargar el condensador. La consigna sube en 60 ms.",
+        "La potencia va en su propia placa, con el camino de la corriente bien corto. A esta velocidad, unos centímetros de cable de protoboard ya son una bobina, y levantan picos que matan al MOSFET.",
+      ],
+      prueba: [
+        { t: "Deja el ciclo fijo, sin lazo, y salta la carga.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("OCR1A = u * 256;", "OCR1A = 0.455 * 256;")); } },
+        { t: "Quita el arranque suave.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("meta = min(META, meta + META * 0.001 / SUAVE);", "meta = META;")); } },
+        { t: "Pide 100 % de ciclo. El MOSFET de arriba se queda sin alimentación.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("OCR1A = u * 256;", "OCR1A = 255;")); } },
       ],
     },
   ];

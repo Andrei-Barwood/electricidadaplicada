@@ -88,6 +88,13 @@ const CalculoCircuito = (() => {
     },
   };
 
+  // Rama de dos interruptores que conmuta rápido, vista en promedio: un transformador de continua. Entra por a, sale por b, con la
+  // tierra en c. volt es el ciclo de trabajo d. Con u = (d, −1, 1 − d), la corriente es u·x / rs, y lo que sale de cada nodo, u por ella
+  TIPOS.K = {
+    sellar(c, e) { if (!e.on) return; const { G, n } = c, d = e.volt, g = 1 / e.rs, l = [[e.a, d], [e.b, -1], [e.c, 1 - d]]; for (const [i, u] of l) if (i) for (const [j, w] of l) if (j) G[i * n + j] += u * w * g; },
+    medir(e, dt, c) { const x = c.x; e.i = e.on ? (e.volt * x[e.a] - x[e.b] + (1 - e.volt) * x[e.c]) / e.rs : 0; },
+  };
+
   // Amplificador operacional de riel a riel: salida a, entradas b (+) y c (−), alimentación p y q. La salida sigue a la tangente
   // hiperbólica de la diferencia: recta en el centro y aplanada en los rieles. En realimentación, la diferencia avanza de a poco para no oscilar
   TIPOS.A = {
@@ -137,6 +144,8 @@ const CalculoCircuito = (() => {
     Q(colector, base, emisor, { s = 1, is = 1.4e-14, bf = 200, br = 3, va = 75, rb = 10 } = {}) { return this.sumar("Q", { a: colector, b: base, c: emisor, s, is, bf, br, va, rb, ic: 0, ib: 0, vbe: 0, vce: 0 }); }
 
     M(drenador, compuerta, surtidor, { vt = 1.5, kp = 13 } = {}) { return this.sumar("M", { a: drenador, b: compuerta, c: surtidor, vt, kp, id: 0, gm: 0, gds: 0, vgs: 0, vds: 0 }); }
+
+    K(entra, sale, tierra, d, rs = 0.05) { return this.sumar("K", { a: entra, b: sale, c: tierra, volt: d, rs, on: true }); }
 
     A(sale, mas, menos, vdd, vss, { gana = 3000, ro = 80 } = {}) { return this.sumar("A", { a: sale, b: mas, c: menos, p: vdd, q: vss, gana, ro, i: 0 }); }
 

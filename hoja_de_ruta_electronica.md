@@ -110,7 +110,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 82. Control PID de velocidad | Mantener las rpm con carga variable. |
 | [x] | 83. Seguidor solar de dos ejes | Orientar un panel y medir la ganancia. |
 | [x] | 84. Robot autobalanceado | Unir sensores y estabilizar un sistema inestable. |
-| [ ] | 85. Convertidor buck en lazo cerrado | Regular una tensión con alta frecuencia. |
+| [x] | 85. Convertidor buck en lazo cerrado | Regular una tensión con alta frecuencia. |
 | [ ] | 86. Cargador solar MPPT | Sacar la mayor potencia de un panel. |
 | [ ] | 87. Inversor SPWM | Formar una senoide con interruptores. |
 | [ ] | 88. Control vectorial de un motor brushless | Controlar torque con precisión. |
@@ -2455,3 +2455,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 82 | Motor con encoder y reductor, PWM de 20 kHz promediado en el puente, lazo por temporizador, prealimentación más PI y límite de corriente calculado | Nada |
 | 83 | Sol real por latitud, mes y hora con calculo-solar.js, LDR con cruz, cálculo con nubes, protección por viento y ganancia neta contra un panel fijo | Nada |
 | 84 | Péndulo invertido con motores y roce, MPU6050 con vibración y deriva, complementario contra Kalman, lazo de ángulo y de velocidad, empujones y caída por retardo | Los dos motores comparten canal: no gira |
+| 85 | Rama promediada en el motor y conmutación detallada para el osciloscopio, tiempo muerto, arranque suave, salto de carga y excitador sin recarga | Nada |
