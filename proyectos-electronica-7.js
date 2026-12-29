@@ -419,7 +419,7 @@ void loop() {
     {
       n: 65, id: "frecuencimetro", t: "Frecuencímetro", placa: 400,
       o: "Mide de 0,5 Hz a 100 kHz con el temporizador de la placa.",
-      partes: [["u1", "uno", { deriva: 0.0021 }], ["l1", "lcd", { dir: 0x27, contraste: 0.5 }], ["g1", "generador", { x: 0.6227, amp: 8, lista: [0.5, 10, 100, 1e3, 5e3, 2e4, 1e5] }], ["u2", "compuerta", { modelo: "74HC14", diodos: true }], ["r1", "resistencia", { ohm: 10e3 }], ["d1", "diodo", { modelo: "1N4148" }], ["d2", "diodo", { modelo: "1N4148" }]],
+      partes: [["u1", "uno", { deriva: 0.0021 }], ["l1", "lcd", { dir: 0x27, contraste: 0.5 }], ["g1", "generador", { x: 0.6227, amp: 8, lista: [0.5, 5, 100, 1e3, 5e3, 2e4, 1e5] }], ["u2", "compuerta", { modelo: "74HC14", diodos: true }], ["r1", "resistencia", { ohm: 10e3 }], ["d1", "diodo", { modelo: "1N4148" }], ["d2", "diodo", { modelo: "1N4148" }]],
       montaje: { u2: "e10", r1: "c4 c10", d1: "b10 B+6", d2: "B-10 a10" }, ritmos: [1, 5],
       cables: [["u1.5V", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["l1.VCC", "B+2", "rojo"], ["l1.GND", "B-2", "negro"], ["l1.SDA", "u1.A4", "verde"], ["l1.SCL", "u1.A5", "amarillo"], ["g1.OUT", "a4", "naranjo"], ["g1.GND", "B-3", "negro"], ["B+25", "A+25", "rojo"], ["A+8", "j10", "rojo"], ["a16", "B-13", "negro"], ["b11", "u1.8", "azul"], ["c11", "u1.5", "violeta"]],
       sketch: `// Frecuencímetro: mide el periodo en baja frecuencia y cuenta pulsos en alta
@@ -528,7 +528,7 @@ void loop() {
       ],
       prueba: [
         { t: "Confía en que el reloj es de 16 MHz justos.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("16033600", "16000000")); } },
-        { t: "Usa solo el conteo de pulsos, y mide 10 Hz.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("contar(20000) > 200", "true")); b.avanzar(20); const g = b.parte("g1"); g.c.tecla(g, b, 10, true); } },
+        { t: "Usa solo el conteo de pulsos, y mide 5 Hz.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("contar(20000) > 200", "true")); b.avanzar(20); const g = b.parte("g1"); g.c.tecla(g, b, 5, true); } },
       ],
     },
     {
