@@ -791,6 +791,214 @@ void loop() {
 }
 `;
 
+  // Los programas en contactos, con el mismo formato de celdas que industrial.js: { type: NO, NC, WIRE, EMPTY o COIL, operand }
+  function celdas89(t, filas = 8) { const g = Array.from({ length: filas }, () => Array.from({ length: 6 }, () => ({ type: "WIRE", operand: "" }))); t.split(";").filter(Boolean).forEach((r, i) => { const [a, z] = r.split(">"); a.trim().split(" ").filter(Boolean).forEach((x, j) => { g[i][j] = { type: x[0] === "!" ? "NC" : "NO", operand: x.replace("!", "") }; }); g[i][5] = { type: "COIL", operand: z.trim() }; }); return g; }
+  // Un renglón cortado no se cumple nunca, así que no viaja
+  const texto89 = (g) => g.filter((r) => r[5].type === "COIL" && !r.slice(0, 5).some((c) => c.type === "EMPTY")).map((r) => `${r.slice(0, 5).filter((c) => c.type === "NO" || c.type === "NC").map((c) => (c.type === "NC" ? "!" : "") + c.operand).join(" ")}>${r[5].operand}`).join(";");
+  const LADDER89 = { directo: "I1 I2 I4 I5>Q1;Q1 I2 I4 I5>Q1;!I4>Q4", inversion: "I1 I2 I4 !Q2 !I7>Q1;Q1 I2 I4 !Q2 !I7>Q1;I3 I2 I4 !Q1 !I6>Q2;Q2 I2 I4 !Q1 !I6>Q2;!I4>Q4", estrella: "I1 I2 I4 I5>Q1;Q1 I2 I4 I5>Q1;I6>T1;Q1 !T1 !I7>Q3;Q1 T1 !I8>Q2;!I4>Q4" }; Object.keys(LADDER89).forEach((k) => { LADDER89[k] = celdas89(LADDER89[k]); });
+  const MODOS89 = { directo: "arranque directo", inversion: "inversión de giro", estrella: "estrella-triángulo" };
+  const manda89 = (b, t) => [...`${t}\n`].forEach((x) => micro(b).serie.recibir(x)), carga89 = (b) => manda89(b, `L${texto89(b.parte("k1").o.ladder)}`);
+  function practica89(b, modo, t) { const k = b.parte("k1"); k.o.modo = modo; k.o.ladder = t ? celdas89(t) : JSON.parse(JSON.stringify(LADDER89[modo])); carga89(b); }
+  function mide89(b) {
+    const m = micro(b), k = b.parte("k1"), { s, o } = k, e = b.e89 || (b.e89 = { on: 0, off: 0 }); if (!corre(b) || !s.k || !k.m || k.dano) return; const im = m.ver("imagen") || 0, [k1, k2, k3] = s.k, vuelta = m.ver("latido") || 0, falla = m.ver("falla"), colgar = m.ver("colgar"); if (vuelta > 10) { e.on |= im & 255; e.off |= ~im & 255; if (e.on === 255 && e.off === 255) fija(b, "entradas"); }
+    const v = `${o.modo}|${s.marcha}|${s.parada}|${s.atras}|${s.k}|${s.em}|${s.f1}|${colgar}`; if (e.v !== v) { e.v = v; e.t = b.t; } const q = b.t - e.t, sola = !s.marcha && !s.atras && !s.parada && !s.em && !s.f1 && !colgar;
+    if (o.modo === "directo" && !colgar) { if (k1 && sola && q > 0.1) e.dura = true; if (e.dura && s.parada && !k1) fija(b, "retiene"); if (s.f1 && !k1 && e.dura && s.luz) fija(b, "termico"); } else e.dura = false;
+    if (o.modo === "inversion") { if (k1 && !k2 && s.atras && q > 0.08) fija(b, "cruce"); if (k2 && !k1 && sola && q > 0.1 && b.fijas && b.fijas.cruce) fija(b, "invierte"); }
+    if (o.modo === "estrella") { if (k1 && k3 && !k2) { if (!e.y) e.y = b.t; } else if (k1 && k2 && !k3 && e.y && b.t - e.y > 2.8 && b.t - e.y < 3.6) fija(b, "triangulo"); else if (!k1) e.y = 0; }
+    if (s.em && s.tEm && b.t - s.tEm < 0.2 && !k1 && !k2 && !k3 && b.v("k1.24E", "k1.0V") < 1) fija(b, "cable"); const w = b.parte("w1").s; if (vuelta > 100 && (m.ver("atraso") || 0) < 500 && m.ver("peor") > 5 && m.ver("peor") < 2000 && w.r && w.n > 2 && b.t - w.tr < 0.5) fija(b, "barrido");
+    if (colgar && falla && !k1 && !k2 && !k3 && e.iba) fija(b, "reposo"); if (!colgar) e.iba = k1;
+  }
+  const PLC = `// PLC casero: barrido, comunicaciones y vigilancia, cada uno en su tarea
+const int ENTRADA[8] = {32, 33, 25, 26, 27, 14, 13, 23}, SALIDA[4] = {18, 19, 21, 22};
+const int HABLA = 4;                        // MAX3485: alto para transmitir
+const byte DIRECCION = 1;
+const unsigned long ESPERA = 3000;          // temporizadores T1 y T2, en ms
+const int CUENTA = 3;                       // contadores C1 y C2
+
+// La imagen: un bit por operando. I1 a I8: 0-7. Q1 a Q4: 8-11. T1, T2: 12-13. C1, C2: 14-15. R, que borra las cuentas: 16
+struct Peldano { byte n; byte op[5]; byte bobina; };                  // op con el bit 7 en 1: contacto cerrado
+Peldano programa[12], nuevo[12];
+int peldanos = 0, nuevos = 0;
+volatile bool hayNuevo = false, colgar = false, falla = false;
+volatile uint32_t imagen = 0, latido = 0;
+TaskHandle_t tareaBarrido;
+uint32_t bobinasAntes = 0, desde[2];
+int cuentas[2];
+int dura = 0, peor = 0, atraso = 0, pedidos = 0;
+
+/* ---------- Barrido: leer, resolver, escribir ---------- */
+
+void resolver() {
+  uint32_t bobinas = 0;
+  for (int i = 0; i < peldanos; i++) {
+    bool pasa = true;
+    for (int j = 0; j < programa[i].n; j++) {
+      byte op = programa[i].op[j];
+      bool cerrado = (imagen >> (op & 127)) & 1;
+      if (op & 128) cerrado = !cerrado;
+      pasa = pasa && cerrado;
+    }
+    if (pasa) bobinas |= 1UL << programa[i].bobina;
+  }
+  uint32_t sale = bobinas & 0x0F00;                                   // Q1 a Q4
+  for (int i = 0; i < 2; i++) {
+    if (!(bobinas >> (12 + i) & 1)) desde[i] = millis();              // temporizador a la conexión
+    else if (millis() - desde[i] >= ESPERA) sale |= 1UL << (12 + i);
+    uint32_t bit1 = 1UL << (14 + i);
+    if ((bobinas & bit1) && !(bobinasAntes & bit1)) cuentas[i]++;     // cuenta cada vez que se cierra
+    if (bobinas >> 16 & 1) cuentas[i] = 0;
+    if (cuentas[i] >= CUENTA) sale |= bit1;
+  }
+  bobinasAntes = bobinas;
+  imagen = (imagen & 0xFF) | sale;
+}
+
+void escribir(uint32_t q) {                 // los relés cierran con un cero
+  for (int i = 0; i < 4; i++) digitalWrite(SALIDA[i], !(q >> (8 + i) & 1));
+}
+
+void barrido(void* p) {
+  TickType_t ultimo = xTaskGetTickCount();
+  unsigned long antes = 0;
+  for (;;) {
+    vTaskDelayUntil(&ultimo, pdMS_TO_TICKS(10));
+    unsigned long t0 = micros();
+    if (antes && latido > 5) atraso = max(atraso, abs((int)(t0 - antes) - 10000));
+    antes = t0;
+    while (colgar) {}                       // para probar la vigilancia
+    if (hayNuevo) {                         // el programa cambia entre dos barridos, nunca al medio
+      for (int i = 0; i < nuevos; i++) programa[i] = nuevo[i];
+      peldanos = nuevos;
+      imagen = bobinasAntes = 0;
+      cuentas[0] = cuentas[1] = 0;
+      hayNuevo = false;
+    }
+    uint32_t foto = 0;
+    for (int i = 0; i < 8; i++) if (!digitalRead(ENTRADA[i])) foto |= 1UL << i;
+    imagen = (imagen & ~0xFFUL) | foto;
+    resolver();
+    if (!falla) escribir(imagen);
+    latido++;
+    dura = micros() - t0;
+    peor = max(peor, dura);
+  }
+}
+
+/* ---------- Vigilancia: si el barrido no avanza, todo a reposo ---------- */
+
+void vigilancia(void* p) {
+  uint32_t visto = 0;
+  for (;;) {
+    vTaskDelay(pdMS_TO_TICKS(50));
+    if (latido == visto) {
+      falla = true;
+      vTaskSuspend(tareaBarrido);           // que no siga ocupando el procesador: el Modbus tiene que avisar
+      escribir(0);
+    }
+    visto = latido;
+  }
+}
+
+/* ---------- Comunicaciones: programa por USB y Modbus RTU por RS-485 ---------- */
+
+int operando(char letra, char cifra) {      // 'Q' y '2' es el 9
+  int n = cifra - '1';
+  switch (letra) {
+    case 'I': return n;
+    case 'Q': return 8 + n;
+    case 'T': return 12 + n;
+    case 'C': return 14 + n;
+    case 'R': return 16;
+  }
+  return -1;
+}
+
+void compilar(const char* s, int i) {       // "I1 !Q2>Q1;Q1 !Q2>Q1", desde la letra i
+  nuevos = 0;
+  Peldano r;
+  r.n = 0;
+  bool bobina = false, cerrado = false;
+  for (; s[i] && nuevos < 12; i++) {
+    char c = s[i];
+    if (c == ' ') continue;
+    if (c == '!') { cerrado = true; continue; }
+    if (c == '>') { bobina = true; continue; }
+    if (c == ';') { r.n = 0; bobina = false; continue; }
+    int op = operando(c, s[i + 1]);
+    if (op < 0) return;                     // no se entiende: sigue el programa anterior
+    if (bobina) { r.bobina = op; nuevo[nuevos++] = r; }
+    else if (r.n < 5) r.op[r.n++] = op | (cerrado ? 128 : 0);
+    cerrado = false;
+    if (op < 16) i++;                       // ya leyó su número
+  }
+  hayNuevo = true;
+}
+
+uint16_t crc(const byte* d, int n) {
+  uint16_t c = 0xFFFF;
+  for (int i = 0; i < n; i++) {
+    c ^= d[i];
+    for (int k = 0; k < 8; k++) c = c & 1 ? (c >> 1) ^ 0xA001 : c >> 1;
+  }
+  return c;
+}
+
+void contestar(const byte* d, int n) {      // función 4: entradas, salidas, barrido y falla
+  if (n != 8 || d[0] != DIRECCION || d[1] != 4) return;
+  uint16_t c = crc(d, 6);
+  if (d[6] != (c & 255) || d[7] != c >> 8) return;
+  int desdeR = d[2] << 8 | d[3], cuantos = d[4] << 8 | d[5];
+  if (desdeR + cuantos > 4) return;
+  uint16_t valor[4] = {imagen & 0xFF, falla ? 0 : (imagen >> 8) & 15, dura, falla};
+  byte r[16] = {DIRECCION, 4, cuantos * 2};
+  for (int i = 0; i < cuantos; i++) { r[3 + 2 * i] = valor[desdeR + i] >> 8; r[4 + 2 * i] = valor[desdeR + i]; }
+  int largo = 3 + 2 * cuantos;
+  c = crc(r, largo);
+  r[largo] = c;
+  r[largo + 1] = c >> 8;
+  digitalWrite(HABLA, HIGH);
+  vTaskDelay(1);
+  Serial2.write(r, largo + 2);
+  vTaskDelay((largo + 2) * 11000 / 9600 + 2);                         // que salga el último bit
+  digitalWrite(HABLA, LOW);
+  pedidos++;
+}
+
+void comunicaciones(void* p) {
+  static char linea[200];
+  static byte d[32];
+  int n = 0, k = 0;
+  unsigned long ultimo = 0;
+  for (;;) {
+    vTaskDelay(pdMS_TO_TICKS(2));
+    while (Serial.available()) {
+      char c = Serial.read();
+      if (c != '\\n') { if (n < 199) linea[n++] = c; continue; }
+      linea[n] = 0;
+      if (linea[0] == 'L') compilar(linea, 1);
+      if (linea[0] == 'X') colgar = true;
+      n = 0;
+    }
+    while (Serial2.available()) { byte c = Serial2.read(); if (k < 32) d[k++] = c; ultimo = millis(); }
+    if (k && millis() - ultimo >= 5) { contestar(d, k); k = 0; }      // silencio: terminó el pedido
+  }
+}
+
+void setup() {
+  for (int i = 0; i < 4; i++) { digitalWrite(SALIDA[i], HIGH); pinMode(SALIDA[i], OUTPUT); digitalWrite(SALIDA[i], HIGH); }
+  for (int i = 0; i < 8; i++) pinMode(ENTRADA[i], INPUT_PULLUP);
+  pinMode(HABLA, OUTPUT);
+  Serial.begin(115200);
+  Serial2.begin(9600, SERIAL_8N1, 16, 17);
+  compilar("I1 I2 I4 I5>Q1;Q1 I2 I4 I5>Q1;!I4>Q4", 0);
+  xTaskCreatePinnedToCore(vigilancia, "vigila", 4096, NULL, 4, NULL, 1);
+  xTaskCreatePinnedToCore(barrido, "barrido", 4096, NULL, 3, &tareaBarrido, 1);
+  xTaskCreatePinnedToCore(comunicaciones, "comunica", 4096, NULL, 2, NULL, 1);
+}
+
+void loop() { vTaskDelete(NULL); }          // todo vive en las tareas
+`;
+
   return [
     {
       n: 81, id: "pid-temperatura", t: "Control PID de temperatura", placa: 400, largo: 0.5,
@@ -1081,6 +1289,48 @@ void loop() {
         { t: "Olvida el desfase: pon el cero en cualquier parte.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("cero = sentido * PARES * angulo;", "cero = sentido * PARES * angulo + 1.6;")); } },
         { t: "Dile que el motor tiene 6 pares de polos. Cerca de donde alineó parece andar bien; media vuelta más allá pierde el control.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("PARES = 7", "PARES = 6")); } },
         { t: "Cruza dos fases. El programa se da cuenta y gira al revés.", hace: (b) => { b.cables.filter((w) => [w.a, w.b].some((x) => x === "k1.V" || x === "k1.W")).forEach((w) => b.quitarCable(w)); b.unir("h1.OUT2", "k1.W", "verde"); b.unir("h1.OUT3", "k1.V", "azul"); micro(b).reiniciar(); } },
+      ],
+    },
+    {
+      n: 89, id: "plc", t: "PLC casero", placa: 400,
+      o: "Construye el controlador que manda un tablero, y prográmalo con contactos.",
+      partes: [["u1", "esp32", { monitor: 115200 }], ["e1", "entradas8", {}], ["r1", "reles4", {}], ["k1", "fuerza", { modo: "directo", ladder: LADDER89.directo }], ["f1", "fuente", { volt: 24, max: 3 }], ["x1", "max485", { v3: true }], ["w1", "hmi", { dir: 1, baud: 9600 }]],
+      montaje: {}, ritmos: [1, 0.1],
+      cables: [["u1.3V3", "A+1", "rojo"], ["u1.GND", "A-1", "negro"], ["f1.+", "k1.24V", "rojo"], ["f1.-", "k1.0V", "negro"], ["k1.0V2", "e1.0V", "negro"], ["k1.S1", "e1.E1", "verde"], ["k1.S2", "e1.E2", "rojo"], ["k1.S3", "e1.E3", "blanco"], ["k1.F1", "e1.E4", "amarillo"], ["k1.EM", "e1.E5", "naranjo"], ["k1.KA1", "e1.E6", "azul"], ["k1.KA2", "e1.E7", "azul"], ["k1.KA3", "e1.E8", "azul"], ["e1.GND", "A-2", "negro"], ...[32, 33, 25, 26, 27, 14, 13, 23].map((n, i) => [`e1.S${i + 1}`, `u1.${n}`, ["verde", "rojo", "blanco", "amarillo", "naranjo", "azul", "azul", "azul"][i]]), ["r1.VCC", "A+3", "rojo"], ["r1.JD", "u1.VIN", "rojo"], ["r1.GND", "A-3", "negro"], ...[18, 19, 21, 22].map((n, i) => [`u1.${n}`, `r1.IN${i + 1}`, "violeta"]), ["k1.24E", "r1.COM", "rojo"], ["r1.NA1", "k1.KM1", "naranjo"], ["r1.NA2", "k1.KM2", "naranjo"], ["r1.NA3", "k1.KM3", "naranjo"], ["r1.NA4", "k1.HL", "naranjo"], ["x1.VCC", "A+5", "rojo"], ["x1.GND", "A-5", "negro"], ["u1.17", "x1.DI", "verde"], ["u1.16", "x1.RO", "azul"], ["u1.4", "j12", "violeta"], ["i12", "x1.DE", "violeta"], ["h12", "x1.RE", "violeta"], ["x1.A", "w1.A", "amarillo"], ["x1.B", "w1.B", "blanco"], ["w1.GND", "A-7", "negro"]],
+      sketch: PLC,
+      ladder: { titulo: "Programa en contactos", de: (b) => b.parte("k1").o.ladder, pone: (b, g) => { b.parte("k1").o.ladder = g; }, imagen: (b) => (micro(b).it ? micro(b).ver("imagen") || 0 : 0), carga: (b) => carga89(b) },
+      acciones: [["Marcha y parada", "directo"], ["Inversión de giro", "inversion"], ["Estrella-triángulo", "estrella"]].map(([t, k]) => ({ t, dice: `Quedó cargado el programa de ${MODOS89[k]}, y el tablero de fuerza con esa conexión.`, hace: (b) => practica89(b, k) })).concat([{ t: "Colgar la tarea del barrido", dice: "El barrido quedó en un ciclo sin fin. Mira qué hace la vigilancia.", hace: (b) => manda89(b, "X") }]),
+      onda: { titulo: "Entradas y contactores en el tiempo", ventana: 6, rango: [0, 1.15], carriles: true, canales: [["Marcha", (s) => s.marcha], ["K1", (s) => s.k && s.k[0]], ["K2", (s) => s.k && s.k[1]], ["K3", (s) => s.k && s.k[2]]].map(([t, f]) => ({ t, v: (b) => (f(b.parte("k1").s) ? 1 : 0) })) },
+      tabla: { titulo: "Las tareas del ESP32", columnas: ["Tarea", "Prioridad", "Cada", "Qué hace"], filas: (b) => { const m = micro(b); return [["Vigilancia", "4", "50 ms", m.ver("falla") ? "Llevó las salidas a reposo" : "Revisa que el barrido siga vivo"], ["Barrido", "3", "10 ms", m.ver("colgar") ? "Colgado" : `Demora ${m.ver("dura") || 0} µs, y a lo más ${m.ver("peor") || 0}. Se atrasó ${m.ver("atraso") || 0} µs`], ["Comunicaciones", "2", "2 ms", `Contestó ${m.ver("pedidos") || 0} pedidos Modbus`]]; } },
+      dato(b) { const m = micro(b), { s, o } = b.parte("k1"); return !s.k ? "" : `Conexión: ${MODOS89[o.modo]}. ${s.em ? "Emergencia apretada: no hay 24 V para los contactores" : m.ver("falla") ? "El barrido se colgó y las salidas quedaron en reposo. Reinicia la placa" : `Motor al ${coma(Math.abs(s.w) * 100)} %${s.w < -0.02 ? ", hacia atrás" : ""}`}`; },
+      mide(b) { mide89(b); },
+      revision: [
+        { t: "Marcha y parada: arranca, se retiene y para", queda: true, ve: (b) => fijo(b, "retiene") },
+        { t: "Inversión: no pasa de adelante a atrás sin parar", queda: true, ve: (b) => fijo(b, "cruce", "invierte") },
+        { t: "Estrella-triángulo: cambia a los 3 s y nunca junta K2 con K3", queda: true, ve: (b) => fijo(b, "triangulo") },
+        { t: "Las 8 entradas responden, y el térmico para el motor y enciende la luz de falla", queda: true, ve: (b) => fijo(b, "entradas", "termico") },
+        { t: "Barre cada 10 ms, y el panel lo lee por Modbus", queda: true, ve: (b) => fijo(b, "barrido"), d: (b) => (micro(b).ver("peor") ? `${micro(b).ver("peor")} µs de trabajo` : "") },
+        { t: "La emergencia corta por cableado, aunque el programa siga mandando", queda: true, ve: (b) => fijo(b, "cable") },
+        { t: "Con el barrido colgado, las salidas quedan en reposo", queda: true, ve: (b) => fijo(b, "reposo") },
+        { t: "El campo y la lógica no comparten tierra", ok: (b) => Boolean(b.parte("k1").m) && b.red("k1.0V") !== b.red("u1.GND") && b.red("k1.0V") === b.red("e1.0V") },
+      ],
+      guion(b) {
+        const k = b.parte("k1"), a = (id, ms = 120) => { k.c.tecla(k, b, id, true); b.avanzar(ms); k.c.tecla(k, b, id, false); b.avanzar(ms); }; b.avanzar(900); practica89(b, "directo"); b.avanzar(150); a("marcha"); b.avanzar(300); a("parada"); a("marcha"); a("termico", 100); a("termico", 60);
+        practica89(b, "inversion"); b.avanzar(150); a("marcha"); a("atras"); a("parada"); a("atras"); b.avanzar(200); a("parada"); practica89(b, "estrella"); b.avanzar(150); a("marcha"); b.avanzar(3300); k.c.tecla(k, b, "emergencia", true); b.avanzar(120); k.c.tecla(k, b, "emergencia", true); b.avanzar(100); practica89(b, "directo"); b.avanzar(150); a("marcha"); manda89(b, "X"); b.avanzar(300);
+      },
+      ideas: [
+        "Cada entrada pide (24 − 1,2) / 2200 = 10 mA, y su resistencia disipa 0,24 W. Por eso es de ½ W. Entre el campo y el ESP32 solo pasa luz: un cable de 24 V mal puesto no llega a la lógica.",
+        "Un PLC repite siempre lo mismo: toma una foto de las entradas, resuelve los renglones de arriba a abajo y recién ahí mueve las salidas. Todos los renglones ven la misma foto.",
+        "Este programa usa los mismos contactos y bobinas que el editor del simulador industrial del sitio, con sus temporizadores de 3 s. Si dos renglones terminan en la misma bobina, basta que uno se cumpla.",
+        "La parada va con un contacto cerrado. Si se corta su cable, el motor para solo. Con uno abierto, el mismo corte te dejaría sin parada y sin aviso.",
+        "La vigilancia tiene más prioridad que el barrido. Por eso puede quitarle el turno, aunque se haya quedado pegado, y soltar las salidas.",
+        "La emergencia corta los 24 V de los contactores con su propio contacto. Además avisa al programa, pero no depende de él.",
+        "Es un modelo para aprender. En una máquina de verdad, la emergencia lleva un relé de seguridad, y los contactores se enclavan entre ellos con sus auxiliares.",
+      ],
+      prueba: [
+        { t: "Dale a la vigilancia menos prioridad que al barrido, parte el motor y cuelga el barrido.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("4096, NULL, 4, NULL, 1);", "4096, NULL, 1, NULL, 1);")); b.avanzar(700); const k = b.parte("k1"); practica89(b, "directo"); b.avanzar(200); k.c.tecla(k, b, "marcha", true); b.avanzar(150); k.c.tecla(k, b, "marcha", false); b.avanzar(150); manda89(b, "X"); } },
+        { t: "Carga una inversión sin enclavamiento y aprieta los dos sentidos. Se nota.", hace: (b) => { const k = b.parte("k1"); practica89(b, "inversion", "I1 I2>Q1;Q1 I2>Q1;I3 I2>Q2;Q2 I2>Q2"); b.avanzar(200); ["marcha", "atras"].forEach((t) => { k.c.tecla(k, b, t, true); b.avanzar(120); k.c.tecla(k, b, t, false); }); } },
+        { t: "Cambia las resistencias de entrada por otras de 220 Ω.", hace: (b) => { b.parte("e1").o.r = 220; b.rearmar(); } },
       ],
     },
   ];
