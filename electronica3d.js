@@ -204,6 +204,9 @@ const Electronica3D = (() => {
     buck(p, m) { const { k } = m, r = MODELOS.modulo(p, m, "#15603a", [[4.4, 3.4, 6.2, 3.1], [3.6, 3, 11.4, 2.9], [3.6, 3, 11.4, 7.9]]), b = k.cilindro(k.mat("#c77f42", 0.3, 0.5), 2.6, 2.6, 17, 2.6, 5), c = k.cilindro(k.mat("#26334f", 0, 0.4), 1.9, 5, 22, 3.8, 9.4); r.grupo.add(b, c); return r; },
     reostato(p, m) { return MODELOS.modulo(p, m, "#3a3f4c"); },
     bateria(p, m) { const { k } = m, r = MODELOS.modulo(p, m, "#23242b"), caja3 = k.bloque(k.mat("#23242b", 0, 0.6), 18, 5, 8.6, 9, 3.4, 6.4), a = k.cilindro(k.M.rojo, 0.8, 1.4, 3, 2, 1.4), z = k.cilindro(k.M.gris, 0.8, 1.4, 15, 2, 1.4); r.grupo.children.forEach((o) => { if (o.material && o.material.map) o.position.y += 5.2; }); r.grupo.add(caja3, a, z); return r; },
+    inversor(p, m) { const { k } = m, r = MODELOS.modulo(p, m, "#4a2030", [[4.2, 3.4, 7.5, 4.1], [4.2, 3.4, 7.5, 10.7]]); [0, 1].forEach((i) => [3.8, 10.8].forEach((z) => r.grupo.add(k.bloque(k.M.negro, 3.2, 4.4, 1.2, 13.7 + i * 5, 3.4, z), k.bloque(k.M.gris, 3.2, 2, 0.3, 13.7 + i * 5, 6.2, z - 0.4)))); return r; },
+    toroide(p, { k, q: [a, b] }) { const g = k.grupo(k.toro(k.mat("#b5531f", 0.3, 0.5), 1.1, 0.5)); return { grupo: k.dosPatas(a, b, g, { alto: 1.7, dePie: true }) }; },
+    pelicula(p, { k, q: [a, b] }) { const g = k.grupo(k.bloque(k.mat("#c8432f", 0, 0.4), 3.4, 2, 1.7, 0, 0)); return { grupo: k.dosPatas(a, b, g, { alto: 1.1, dePie: true }) }; },
   };
 
   /* ---------- Escena ---------- */

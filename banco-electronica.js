@@ -121,7 +121,7 @@ const BancoElectronica = (() => {
         if (this.aire && !this.pendiente && this.t > (this.proximoAire || 0)) { this.aire = false; this.proximoAire = this.t + 0.015; if (this.evaluar()) this.pendiente = true; }
         if (!C.reactivos.length) { if (this.pendiente) { this.estabilizar(); this.contar(0); } dt = Math.max(1e-9, Math.min(tope, this.proximo - this.t)); } // contar(0): quien mide ve el cambio en su instante exacto, y puede agendar algo para antes de «tope»
         else if (C.quieto && !this.pendiente) dt = tope;
-        else { if (this.pendiente) { C.salto = true; this.pendiente = false; } dt = C.paso(tope, this.conCruce.length ? revisar : null); if (this.evaluar()) this.pendiente = true; }
+        else { const flanco = this.pendiente && this.proyecto.flancos; if (this.pendiente) { C.salto = true; this.pendiente = false; } dt = C.paso(flanco ? Math.min(tope, 2e-8) : tope, /* tras un flanco, un paso mínimo: quien lo espera se entera ahí mismo */ this.conCruce.length ? revisar : null); if (this.evaluar()) this.pendiente = true; }
         this.t += dt; this.contar(dt);
       }
     }

@@ -112,7 +112,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 84. Robot autobalanceado | Unir sensores y estabilizar un sistema inestable. |
 | [x] | 85. Convertidor buck en lazo cerrado | Regular una tensión con alta frecuencia. |
 | [x] | 86. Cargador solar MPPT | Sacar la mayor potencia de un panel. |
-| [ ] | 87. Inversor SPWM | Formar una senoide con interruptores. |
+| [x] | 87. Inversor SPWM | Formar una senoide con interruptores. |
 | [ ] | 88. Control vectorial de un motor brushless | Controlar torque con precisión. |
 | [ ] | 89. PLC casero | Construir un controlador industrial. |
 | [ ] | 90. Analizador de red trifásico | Reunir todo en un instrumento. |
@@ -2457,3 +2457,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 84 | Péndulo invertido con motores y roce, MPU6050 con vibración y deriva, complementario contra Kalman, lazo de ángulo y de velocidad, empujones y caída por retardo | Los dos motores comparten canal: no gira |
 | 85 | Rama promediada en el motor y conmutación detallada para el osciloscopio, tiempo muerto, arranque suave, salto de carga y excitador sin recarga | Nada |
 | 86 | Perturbar y observar con recorrido, nube rápida, sombra con la zona que un buck alcanza, tres etapas de carga, noche sin descarga y día completo contra PWM | Con una batería de 12 V la cima falsa queda fuera del alcance del buck: se explica en vez de inventarla |
+| 87 | Puente completo que conmuta flanco por flanco con tiempo muerto, unipolar y bipolar, filtro LC, espectro y distorsión total medidos en cada ciclo, y puente quemado sin tiempo muerto | Nada |

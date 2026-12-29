@@ -599,6 +599,66 @@ void loop() {
 }
 `;
 
+  const INVERSOR = `// Inversor: una senoide de 50 Hz hecha con pulsos
+const int PIN_A = 9, PIN_B = 10, HABILITA = 8;
+const int TOPE = 800;                       // sube y baja: 16 MHz / (2 x 800) = 10 kHz
+const int PASOS = 200;                      // 10 kHz / 50 Hz
+const float INDICE = 0.92;                  // cuánto del máximo se usa
+
+int seno[PASOS];
+volatile int paso = 0;
+volatile bool unipolar = true;
+
+ISR(TIMER1_OVF_vect) {                      // una vez por pulso, con la cuenta en cero
+  if (++paso >= PASOS) paso = 0;
+  int x = seno[paso];
+  OCR1A = TOPE / 2 + x;
+  OCR1B = unipolar ? TOPE / 2 - x : TOPE / 2 + x;
+}
+
+void modo(bool uni) {
+  unipolar = uni;                           // en bipolar, el pin B es el inverso exacto de A
+  TCCR1A = bit(COM1A1) | bit(COM1B1) | bit(WGM11) | (uni ? 0 : bit(COM1B0));
+}
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(PIN_A, OUTPUT);
+  pinMode(PIN_B, OUTPUT);
+  pinMode(HABILITA, OUTPUT);
+  for (int i = 0; i < PASOS; i++) {
+    int x = INDICE * TOPE / 2 * sin(2 * PI * i / PASOS);
+    seno[i] = constrain(x, -TOPE / 2 + 10, TOPE / 2 - 10);              // el de abajo siempre conduce un poco
+  }
+  ICR1 = TOPE;
+  OCR1A = OCR1B = TOPE / 2;
+  modo(true);
+  TCCR1B = bit(WGM13) | bit(CS10);          // fase correcta: el pulso queda centrado
+  TIMSK1 = bit(TOIE1);
+  digitalWrite(HABILITA, HIGH);
+  Serial.println("u: unipolar   b: bipolar");
+}
+
+void loop() {
+  if (!Serial.available()) return;
+  char c = Serial.read();
+  if (c == 'u') modo(true);
+  if (c == 'b') modo(false);
+}
+`;
+  // Análisis de un ciclo completo: el valor medio en cada una de 2048 ranuras, su espectro y la distorsión total
+  const N87 = 2048, T87 = 0.02;
+  function mira87(b, dt) {
+    const t1 = b.t, t0 = t1 - dt, w = T87 / N87, v = [["k1.A", "k1.B"], ["a9", "a14"]].map(([x, y]) => b.v(x, y) ?? 0), a = b.a87 || (b.a87 = { k: Math.floor(t0 / w + 1e-6), v, l: null }), c = b.parte("c1"), k = b.parte("k1");
+    for (let t = t0; t < t1 - 1e-12; ) {
+      if (!a.l || a.k >= (a.n + 1) * N87) { const uni = micro(b).ver("unipolar"), n = Math.floor(a.k / N87); if (a.l && a.sano && uni === a.uni) b.r87 = { n: a.n, de: a.l.map((x) => cuenta87(x)), modo: uni, i: a.i, cruz: a.cruz }; Object.assign(a, { sano: a.k === n * N87, n, uni, l: [new Float64Array(N87), new Float64Array(N87)], i: 0, cruz: 0 }); }
+      const f = Math.min(t1, (a.k + 1) * w), d = f - t, q = a.k - a.n * N87; a.l[0][q] += (v[0] * d) / w; a.l[1][q] += ((a.v[1] + ((v[1] - a.v[1]) * ((t + f) / 2 - t0)) / dt) * d) / w; if (f >= (a.k + 1) * w - 1e-12) a.k++; t = f;
+    }
+    a.v = v; if (c.m) a.i = Math.max(a.i, Math.abs(c.m.i)); a.cruz = Math.max(a.cruz, k.s.cruz || 0);
+  }
+  function cuenta87(x) { const re = Float64Array.from(x), im = new Float64Array(N87); fft87(re, im); const h = []; for (let k = 0; k < N87 / 2; k++) { const s = k ? Math.sin((Math.PI * k) / N87) / ((Math.PI * k) / N87) : 1; h.push(((k ? Math.SQRT2 : 1) * Math.hypot(re[k], im[k])) / N87 / s); } let suma = 0; for (let k = 2; k < h.length; k++) suma += h[k] ** 2; return { h, v1: h[1], thd: h[1] > 0.1 ? Math.sqrt(suma) / h[1] : null, cc: h[0], rms: Math.sqrt(suma + h[1] ** 2 + h[0] ** 2) }; }
+  function fft87(re, im) { const n = re.length; for (let i = 1, j = 0; i < n; i++) { let m = n >> 1; for (; j & m; m >>= 1) j ^= m; j ^= m; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } } for (let l = 2; l <= n; l <<= 1) { const g = (-2 * Math.PI) / l; for (let i = 0; i < n; i += l) for (let k = 0; k < l / 2; k++) { const c = Math.cos(g * k), s = Math.sin(g * k), u = i + k, w = u + l / 2, x = re[w] * c - im[w] * s, y = re[w] * s + im[w] * c; re[w] = re[u] - x; im[w] = im[u] - y; re[u] += x; im[u] += y; } } }
+
   return [
     {
       n: 81, id: "pid-temperatura", t: "Control PID de temperatura", placa: 400, largo: 0.5,
@@ -820,6 +880,40 @@ void loop() {
         { t: "Usa un paso 24 veces más grande, y mira cuánto baila el punto.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("PASO = 1", "PASO = 24")); } },
         { t: "Quita el recorrido. Parte donde el panel no entrega nada, ningún paso mejora, y ahí se queda.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace(/\n( *)barrer\(\);/g, "").replace("barrer();\n    else", "seguir();\n    else").replace("> BARRE_CADA) barrer()", "> BARRE_CADA) seguir()")); } },
         { t: "Olvida las etapas: siempre a máxima potencia. La batería pasa de largo.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("if (etapa == 0 && vBat >= ABSORCION)", "if (false)").replace("if (vBat > 15) soltar();", "")); b.girar("b1", "carga", 0.95); } },
+      ],
+    },
+    {
+      n: 87, id: "spwm", t: "Inversor SPWM", placa: 400, flancos: true,
+      o: "Convierte 12 V de continua en una senoide de 50 Hz, a puros interruptores.",
+      partes: [["u1", "uno", { monitor: 9600 }], ["k1", "inversor", {}], ["f1", "fuente", { volt: 12, max: 3 }], ["l1", "toroide", { h: 1e-3 }], ["l2", "toroide", { h: 1e-3 }], ["x1", "pelicula", { f: 1e-5 }], ["c1", "reostato", { amp: 1, volt: 8 }]],
+      montaje: { l1: "c3 c9", l2: "c14 c20", x1: "e9 e14" }, ritmos: [0.05, 0.01, 0.002],
+      cables: [["f1.+", "k1.VIN", "rojo"], ["f1.-", "B-2", "negro"], ["k1.GND", "B-3", "negro"], ["u1.GND", "B-1", "negro"], ["u1.9", "k1.IN1", "verde"], ["u1.10", "k1.IN2", "amarillo"], ["u1.8", "k1.SD", "azul"], ["k1.A", "a3", "naranjo"], ["k1.B", "a20", "violeta"], ["a9", "c1.1", "naranjo"], ["a14", "c1.2", "violeta"]],
+      sketch: INVERSOR,
+      acciones: [{ t: "Modo unipolar", dice: "Se le mandó una u por el monitor serie.", hace: (b) => { micro(b).serie.recibir("u"); } }, { t: "Modo bipolar", dice: "Se le mandó una b por el monitor serie.", hace: (b) => { micro(b).serie.recibir("b"); } }],
+      onda: { titulo: "Antes y después del filtro", ventana: 0.02, rango: [-14, 14], u: "V", disparo: { nivel: 0, canal: 1, antes: 0.02 }, canales: [{ t: "Puente", v: (b) => b.v("k1.A", "k1.B") ?? 0 }, { t: "Salida", v: (b) => b.v("a9", "a14") ?? 0 }] },
+      curvas: [{ titulo: "Espectro: qué frecuencias hay", x: { t: "Frecuencia, kHz", min: 0, max: 25 }, y: { t: "Volts eficaces", min: 0, max: 9 }, clave: (b) => (b.r87 ? b.r87.n : ""), series: (b) => (b.r87 ? [["Puente", 0], ["Salida", 1]].map(([t, i]) => ({ t, pts: b.r87.de[i].h.slice(0, 501).flatMap((v, k) => (v > 0.02 ? [[k * 0.05 - 1e-3, 0], [k * 0.05, v], [k * 0.05 + 1e-3, 0]] : [])) })) : []), pie: "En unipolar, lo que sobra aparece al doble de frecuencia y es más fácil de filtrar" }],
+      tabla: { titulo: "Último ciclo completo", columnas: ["", "50 Hz", "Eficaz total", "Distorsión total"], vacia: "Espera un ciclo completo.", filas: (b) => (b.r87 ? [["Puente", 0], ["Salida", 1]].map(([t, i]) => { const q = b.r87.de[i]; return [t, volts(q.v1), volts(q.rms), q.thd === null ? "—" : `${coma(q.thd * 100, 1)} %`]; }) : []) },
+      dato(b) { const r = b.r87; return !r ? "Espera un ciclo completo" : `Salida: ${volts(r.de[1].v1)} eficaces de 50 Hz con ${coma((r.de[1].thd || 0) * 100, 1)} % de distorsión, en modo ${r.modo ? "unipolar" : "bipolar"}. El reloj de la simulación va lento para que veas los pulsos`; },
+      mide(b, dt) { if (!b.C || !b.parte("k1").m) return; if (dt > 0) mira87(b, dt); const r = b.r87; if (!r || r.n === b.v87 || !corre(b)) return; b.v87 = r.n; const [p, s] = r.de; if (s.v1 > 7 && s.v1 < 8.5 && s.thd < 0.05 && r.i > 1.2) { fija(b, r.modo ? "uni" : "bi"); if (p.thd > 0.4) fija(b, "filtro"); if (r.cruz < 0.5) fija(b, "muerto"); } },
+      revision: [
+        { t: "Entrega entre 7 y 8,5 V eficaces de 50 Hz con 1 A", queda: true, ve: (b) => Boolean(b.fijas && (b.fijas.uni || b.fijas.bi)), d: (b) => (b.r87 ? volts(b.r87.de[1].v1) : "") },
+        { t: "La distorsión total queda bajo 5 %, en unipolar y en bipolar", queda: true, ve: (b) => fijo(b, "uni", "bi"), d: (b) => (b.r87 && b.r87.de[1].thd !== null ? `${coma(b.r87.de[1].thd * 100, 1)} %` : "") },
+        { t: "El puente entrega pulsos y el filtro deja la senoide", queda: true, ve: (b) => fijo(b, "filtro") },
+        { t: "Los dos MOSFET de una rama nunca conducen juntos", queda: true, ve: (b) => fijo(b, "muerto") },
+      ],
+      guion(b) { b.avanzar(62); micro(b).serie.recibir("b"); b.avanzar(62); },
+      ideas: [
+        "Los MOSFET solo saben estar abiertos o cerrados. Si el ancho de los pulsos sigue a un seno, su promedio también. La bobina y el condensador hacen ese promedio.",
+        "En bipolar, la salida salta entre +12 y −12. En unipolar, cada rama lleva su propio seno y la salida pasa por cero: los saltos son de la mitad, y ocurren el doble de veces.",
+        "El filtro corta cerca de 1,1 kHz: deja intactos los 50 Hz y casi borra los 10 kHz.",
+        "Al cambiar, primero se apaga un MOSFET, se espera medio microsegundo y recién se prende el otro. Sin esa espera, los dos quedan de puente entre 12 V y tierra.",
+        "El máximo de la senoide es la tensión de entrada: 12 V de máximo son 8,5 V eficaces. Un inversor comercial primero sube la continua a más de 311 V, o usa un transformador a la salida. Además aísla, regula y se protege.",
+        "Esta salida no se conecta a la red eléctrica. Para eso hay que estar en fase con ella y cortar en el acto si se va la luz, para no electrocutar a quien trabaja en la línea. Lo hace un equipo certificado, con autorización de la distribuidora.",
+      ],
+      prueba: [
+        { t: "Maneja las compuertas sin los IR2104.", hace: (b) => { const k = b.parte("k1"); k.c.tecla(k, b, "directo", true); } },
+        { t: "Baja los pulsos a 1 kHz. El filtro ya no alcanza.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("TOPE = 800", "TOPE = 8000").replace("PASOS = 200", "PASOS = 20")); } },
+        { t: "Pide un índice de 1,3. La senoide se aplasta arriba.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("INDICE = 0.92", "INDICE = 1.3")); } },
       ],
     },
   ];
