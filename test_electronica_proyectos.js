@@ -306,6 +306,16 @@ const PROPIAS = {
     [3.6e6, 4294967295 - 9e3 - 3.6e6].forEach((ms) => { b.parte("u1").micro.saltoMs += ms; const c0 = b.parte("u1").micro.ver("cual"); b.avanzar(2600); assert(Math.sqrt(b.parte("k1").s.rms) > 0.05, "sigue sonando"); assert.notStrictEqual(b.parte("u1").micro.ver("cual"), undefined); void c0; });
     b = experimento(p, 0, 1200); const P = b.parte("u1").micro.ver("paso"); entre(Math.abs(1200 * Math.log2(P[0] / P[1] / 0.75)), 1.9, 2.0, "centésimas entre la justa y la temperada");
   },
+  59(p) {
+    const C = require("./construcciones-electronica.js"), m = (b) => b.parte("u1").micro, w = (b) => b.parte("w1"); for (let n = 3; n <= 12; n++) { const q = C.poligono(n), l = q.v.map((x, i) => C.dist(x, q.v[(i + 1) % n])); if ([3, 4, 5, 6, 8, 10, 12].includes(n)) { assert(q.exacto && Math.abs(q.error) < 1e-12, `polígono de ${n}`); l.forEach((x) => entre(x / l[0], 1 - 1e-12, 1 + 1e-12, `lados iguales, ${n}`)); } else { assert(!q.exacto && Math.abs(q.error) < 0.02 && Math.abs(q.error) > 1e-4, `${n} es aproximado`); } q.v.forEach((x) => entre(Math.hypot(...x), 1 - 1e-12, 1 + 1e-12, "sobre la circunferencia")); Object.keys(C.FIGURAS).forEach((f) => { const r = C.FIGURAS[f](n); assert(r.pasos.length >= 3 && r.pasos.every((x) => x.t && x.d.length && !x.d.flat(3).some((v) => Number.isNaN(v))), `${f} de ${n}`); }); }
+    // La simetría pedida se cumple, y una que no es la suya no
+    const b = armado(p); b.avanzar(800); [[5, 7], [7, 5], [4, 5], [9, 5]].forEach(([n, otra]) => { for (let k = 0; k < 30 && m(b).ver("n") !== n; k++) { b.mover("k1", b.parte("k1").o.giro + Math.sign(n - m(b).ver("n"))); b.avanzar(320); } b.avanzar(400); assert.strictEqual(m(b).ver("n"), n); // de a un clic: girando rápido se pierden pasos mientras salen los datos
+       const s = p.simetria(w(b).s.px, n), t = p.simetria(w(b).s.px, otra); assert(s >= 0.93, `orden ${n}: ${s}`); if (n < 6) assert(t < s - 0.05, `orden ${otra} en vez de ${n}: ${t} contra ${s}`); }); let q = experimento(p, 0, 1200); assert(w(q).s.mayor > 3, `sin límite pide ${w(q).s.mayor}`); q = experimento(p, 1, 700); assert(!w(q).s.px.some(Boolean));
+  },
+  60(p) {
+    const m = (b) => b.parte("u1").micro, o = (b) => b.parte("o1"); let b = armado(p); p.INTERVALOS.forEach(({ r: [a, c], t }, k) => { b.mover("p1", (k + 0.5) / p.INTERVALOS.length); b.avanzar(900); assert.deepStrictEqual(p.toques(o(b).c.reciente(o(b), 1 / 27.5)), [a, c], t); entre(o(b).s.c[0].f / o(b).s.c[1].f / (a / c), 0.98, 1.02, `razón de ${t}`); });
+    b.mover("p3", 1); b.avanzar(300); const d = m(b).ver("desafina"); entre(d, 0.9, 1.1, "un batido por segundo al tope"); b = experimento(p, 1, 500); const lento = o(b).c.reciente(o(b), 1 / 27.5).length; b = armado(p); b.avanzar(500); assert(o(b).c.reciente(o(b), 1 / 27.5).length > 2.2 * lento, "a 100 kHz, menos puntos"); b = experimento(p, 2, 500); assert(o(b).c.reciente(o(b), 0.03).every(([x, y]) => Math.abs(x - y) < 0.05), "la misma dirección da una diagonal");
+  },
 };
 
 /* ---------- Lo que se exige a todos ---------- */

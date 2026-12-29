@@ -82,7 +82,7 @@ Van en orden: cada proyecto usa piezas de los anteriores. Para seguir donde qued
 | [x] | 57. Analizador de espectro | Ver un sonido por frecuencias. |
 | [x] | 58. Tanpura electrónica | Sostener un bordón en afinación justa. |
 | [ ] | 59. Mandala LED | Llevar geometría a luz. |
-| [ ] | 60. Figuras de Lissajous | Ver un intervalo musical como curva. |
+| [x] | 60. Figuras de Lissajous | Ver un intervalo musical como curva. |
 | | **Bloque 7: Instrumentación y medición eléctrica** | |
 | [ ] | 61. Óhmetro autorrango | Medir bien en varias décadas. |
 | [ ] | 62. Capacímetro | Medir un tiempo para conocer una capacidad. |
@@ -2429,3 +2429,4 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 | 55 | Escalera de 8 bits en el puerto D, cuatro ondas por acumulador de fase, seguidor, filtro y tolerancias | Corre más lento que el tiempo real: parte en cámara lenta |
 | 57 | FFT de 128 puntos con ventana de Hann, ocho columnas, tono falso sobre la mitad del muestreo y límite de corriente | Nada |
 | 58 | Cuatro cuerdas en afinación justa con razones exactas, jawari, Pa/Ma/Ni, amplificador con su perilla y sonido tomado del circuito | La hora completa se probó saltando el reloj, no de corrido |
+| 60 | Dos conversores por I2C a 400 kHz, osciloscopio XY con persistencia, ocho intervalos y batido visible | Nada |

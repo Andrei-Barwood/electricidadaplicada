@@ -513,6 +513,161 @@ void loop() {
 }
 `;
 
+  const CONS = typeof require === "function" ? require("./construcciones-electronica.js") : ConstruccionesElectronica, luzDe = (px, i) => Math.max(px[i * 3], px[i * 3 + 1], px[i * 3 + 2]), encendidos = (px) => { let k = 0; for (let i = 0; i < 256; i++) if (luzDe(px, i) > 6) k++; return k; };
+  // Qué parte de los LEDs encendidos, girados 360/n grados, cae sobre otro encendido. Tolera un LED, porque la matriz es cuadrada
+  const simetria = (px, n) => { const l = []; for (let i = 0; i < 256; i++) if (luzDe(px, i) > 6) l.push([(i % 16) - 7.5, 7.5 - (i >> 4)]); const g = (2 * Math.PI) / n, c = Math.cos(g), s = Math.sin(g); let bien = 0, van = 0; l.forEach(([x, y]) => { if (Math.hypot(x, y) > 7.6) return; van++; const u = x * c - y * s, v = x * s + y * c; if (l.some(([p, q]) => Math.hypot(p - u, q - v) < 1.05)) bien++; }); return van ? bien / van : 0; };
+  const MANDALA = `// Mandala: cada LED en coordenadas polares, y una simetría de orden n
+#include <Adafruit_NeoPixel.h>
+
+const int DATOS = 6, CLK_ = 2, DT = 3, BOTON = 4;
+const int LADO = 16, LEDS = 256;
+const int BRILLO = 60;                     // de 255
+const long LIMITE_MA = 2000;               // lo que se le permite pedir a la fuente
+Adafruit_NeoPixel matriz(LEDS, DATOS, NEO_GRB + NEO_KHZ800);
+
+byte radio[LEDS], angulo[LEDS];            // r en tercios de LED; 256 partes por vuelta
+const int RADIOS = 25, PARTES = 16;
+byte mapa[RADIOS][PARTES];                 // la figura, en medio sector: 0 apagado
+int n = 6, figura = 0;                     // polígono, estrella, semilla y roseta
+unsigned int giro = 0;                     // 65536 es una vuelta
+bool cambio = true;
+volatile int cuartos = 0;
+volatile byte previo = 3;
+int leido = 0;
+bool antes = HIGH;
+const int8_t TABLA[] = {0, -1, 1, 0, 1, 0, 0, -1, -1, 0, 0, 1, 0, 1, -1, 0};
+
+void girar() {                             // la perilla, como en el proyecto 38
+  previo = ((previo << 2) | (digitalRead(CLK_) << 1) | digitalRead(DT)) & 15;
+  cuartos += TABLA[previo];
+}
+
+// Calcula la figura una sola vez. Basta medio sector: el resto sale por giro y por reflejo
+void calcular() {
+  const float A = 7.4, R = 3.6, paso = 2 * PI / n;
+  for (int k = 0; k < PARTES; k++) {
+    float f = k * paso / 2 / (PARTES - 1);              // 0 en una punta, paso/2 en el valle
+    float b = A * 0.42, borde = A;
+    if (figura == 0) borde = A * cos(paso / 2) / cos(paso / 2 - f);                      // lado recto
+    if (figura == 1) borde = A * b * sin(paso / 2) / (A * sin(f) + b * sin(paso / 2 - f));   // de punta a valle
+    if (figura == 3) borde = A * cos(n * f / 2);                                          // pétalo
+    float c0 = cos(f), c1 = cos(paso - f), c2 = cos(paso + f);
+    for (int i = 0; i < RADIOS; i++) {
+      float r = i / 3.0, d;
+      if (figura == 0) d = min(fabs(r - borde), min(fabs(r - borde * 0.62), fabs(r - borde * 0.28)));
+      else if (figura == 2) {                            // n circunferencias que pasan por el centro
+        d = fabs(r - R);
+        d = min(d, fabs(sqrt(r * r + R * R - 2 * r * R * c0) - R));
+        d = min(d, fabs(sqrt(r * r + R * R - 2 * r * R * c1) - R));
+        d = min(d, fabs(sqrt(r * r + R * R - 2 * r * R * c2) - R));
+      }
+      else d = r < borde ? 0 : r - borde;                // estrella y roseta van llenas
+      mapa[i][k] = d < 0.62 ? 255 : 0;
+    }
+  }
+  cambio = false;
+}
+
+void dibujar() {
+  const unsigned int SECTOR = 65536UL / n, MEDIO = SECTOR / 2;
+  long suma = 0;
+  matriz.clear();
+  for (int i = 0; i < LEDS; i++) {
+    byte r = radio[i];
+    if (r >= RADIOS) continue;                           // las esquinas quedan fuera del círculo
+    unsigned int t = (unsigned int)(angulo[i] * 256) - giro;
+    t %= SECTOR;                                         // la simetría entera está en esta línea
+    if (t > MEDIO) t = SECTOR - t;                       // y el reflejo en esta
+    if (mapa[r][(t * (long)(PARTES - 1) + MEDIO / 2) / MEDIO] == 0) continue;
+    unsigned long c = matriz.ColorHSV(r * 1700 + figura * 9000, 220, 255);
+    matriz.setPixelColor(i, c);
+    suma += (c >> 16 & 255) + (c >> 8 & 255) + (c & 255);
+  }
+  long mA = suma * 20 / 255 * BRILLO / 256 + LEDS;       // 20 mA por color, y 1 por LED
+  matriz.setBrightness(mA > LIMITE_MA ? BRILLO * LIMITE_MA / mA : BRILLO);
+  matriz.show();
+}
+
+void setup() {
+  pinMode(CLK_, INPUT);
+  pinMode(DT, INPUT);
+  pinMode(BOTON, INPUT_PULLUP);
+  attachInterrupt(digitalPinToInterrupt(CLK_), girar, CHANGE);
+  attachInterrupt(digitalPinToInterrupt(DT), girar, CHANGE);
+  matriz.begin();
+  for (int i = 0; i < LEDS; i++) {         // una sola vez: de cuadrícula a polares
+    float x = i % LADO - 7.5, y = 7.5 - i / LADO;
+    radio[i] = round(3 * sqrt(x * x + y * y));
+    float t = atan2(y, x);
+    angulo[i] = round((t < 0 ? t + 2 * PI : t) * 256 / (2 * PI));
+  }
+}
+
+void loop() {
+  noInterrupts();
+  int c = cuartos;
+  interrupts();
+  int clics = (c + (c >= 0 ? 2 : -2)) / 4;
+  if (clics != leido) {
+    n = constrain(n + clics - leido, 3, 12);
+    leido = clics;
+    cambio = true;
+  }
+  bool ahora = digitalRead(BOTON);
+  if (ahora == LOW && antes == HIGH) { figura = (figura + 1) % 4; cambio = true; }
+  antes = ahora;
+  if (cambio) calcular();
+  giro += 120;                              // cerca de una vuelta cada 15 segundos
+  dibujar();
+}
+`;
+  const INTERVALOS = [{ t: "Unísono", r: [1, 1] }, { t: "Octava", r: [2, 1] }, { t: "Quinta", r: [3, 2] }, { t: "Cuarta", r: [4, 3] }, { t: "Tercera mayor", r: [5, 4] }, { t: "Sexta mayor", r: [5, 3] }, { t: "Tercera menor", r: [6, 5] }, { t: "Duodécima", r: [3, 1] }];
+  // Cuenta en un ciclo completo cuántas veces la curva llega al lado derecho y al de arriba de su rectángulo
+  const toques = (l) => { if (l.length < 40) return null; return [0, 1].map((e) => { const v = l.map((p) => p[e]), a = Math.max(...v), z = Math.min(...v), m = (a + z) / 2, h = (a - z) * 0.25; let alto = v[0] > m, k = 0; v.forEach((x) => { if (!alto && x > m + h) { alto = true; k++; } else if (alto && x < m - h) alto = false; }); if (v[0] > m && !(v[v.length - 1] > m + h)) k++; else if (v[0] > m && k && v[v.length - 1] > m) { /* el mismo toque, partido en dos por el corte */ } return k; }); };
+  const LISSAJOUS = `// Dos tonos en X e Y: la razón entre ellos dibuja la curva
+#include <Wire.h>
+#include <Adafruit_MCP4725.h>
+
+const float BASE = 27.5;                   // La0: la figura completa se repite 27,5 veces por segundo
+const byte RAZON[8][2] = {{1, 1}, {2, 1}, {3, 2}, {4, 3}, {5, 4}, {5, 3}, {6, 5}, {3, 1}};
+Adafruit_MCP4725 ejeX, ejeY;
+int seno[256];
+int intervalo = 0;
+float desafina = 0;                        // Hz
+unsigned long desfase = 0, leido = 0;
+
+int onda(unsigned long fase) {             // tabla, y una recta entre dos valores
+  byte i = fase >> 24;
+  long resto = fase >> 16 & 255;
+  int a = seno[i], b = seno[(byte)(i + 1)];
+  return a + ((b - a) * resto >> 8);
+}
+
+void leerPerillas() {
+  intervalo = analogRead(A0) * 8L / 1024;
+  desfase = (unsigned long)analogRead(A1) << 22;        // toda la perilla, una vuelta
+  int d = analogRead(A2);
+  desafina = d < 12 ? 0 : d / 1023.0;
+}
+
+void setup() {
+  for (int i = 0; i < 256; i++) seno[i] = 2048 + 1900 * sin(2 * PI * i / 256);
+  Wire.begin();
+  ejeX.begin(0x60);
+  ejeY.begin(0x61);
+  Wire.setClock(400000);
+}
+
+void loop() {
+  if (millis() - leido > 50) { leido = millis(); leerPerillas(); }
+  unsigned long t = micros();
+  unsigned long ciclo = t * (unsigned long)(BASE * 4294.967296);          // la vuelta completa vale 2^32
+  unsigned long corre = t * (unsigned long)(desafina * 4294.967296);
+  ejeX.setVoltage(onda(ciclo * RAZON[intervalo][0] + corre), false);
+  ejeY.setVoltage(onda(ciclo * RAZON[intervalo][1] + desfase), false);
+}
+`;
+
   return [
     {
       n: 51, id: "teclado", t: "Teclado sintetizador", placa: 830,
@@ -937,6 +1092,71 @@ void loop() {
       prueba: [
         { t: "Afina la quinta temperada: cambia base / 4 * 3 por base * pow(2, -5 / 12.0). Escucha el batido lento.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("base / 4 * 3", "base * pow(2, -5 / 12.0)")); } },
         { t: "Saca el condensador de 100 nF. Vuelve el silbido del PWM.", hace: (b) => { b.quitarParte("c1"); } },
+      ],
+    },
+    {
+      n: 59, id: "mandala", t: "Mandala LED", placa: 400,
+      o: "Lleva polígonos, estrellas y la semilla de la vida a una matriz de 256 LEDs.",
+      partes: [["u1", "uno", {}], ["w1", "ws2812", { lado: 16 }], ["f1", "fuente", { volt: 5, max: 10 }], ["k1", "encoder", { giro: 0, rotulo: "Lados" }], ["r1", "resistencia", { ohm: 330 }], ["c1", "electrolitico", { f: 1000e-6 }]],
+      montaje: { r1: "c4 c8", k1: "e14", c1: "A+5 A-5" }, ritmos: [1],
+      cables: [["f1.+", "A+1", "rojo"], ["f1.-", "A-1", "negro"], ["w1.5V", "A+3", "rojo"], ["w1.GND", "A-3", "negro"], ["u1.GND", "A-4", "negro"], ["u1.6", "a4", "verde"], ["a8", "w1.DIN", "verde"], ["u1.2", "a14", "verde"], ["u1.3", "a15", "azul"], ["u1.4", "a16", "blanco"], ["u1.5V", "a17", "rojo"], ["u1.GND2", "a18", "negro"]],
+      sketch: MANDALA, simetria,
+      acciones: [{ t: "Apretar la perilla", dice: "Pasó a la figura que sigue.", hace: (b) => { const p = b.parte("k1"); p.o.apretado = true; if (b.sucio) return; p.c.ajustar(p, b); b.en(b.t + 0.15, () => { p.o.apretado = false; if (p.w) { p.w.on = false; b.cambio(); } }); } }],
+      construccion: { titulo: "Con regla y compás", de(b) { const m = micro(b), n = m.ver("n"), f = ["poligono", "estrella", "semilla", "roseta"][m.ver("figura")]; if (!n || !f) return null; const r = CONS.FIGURAS[f](n); return { clave: `${f}${n}`, titulo: r.titulo, pasos: r.pasos, nota: r.exacto ? (f === "roseta" ? "" : "Construcción exacta") : `Construcción aproximada: el lado queda ${coma(r.error * 100, 2)} % más largo que el ideal` }; } },
+      dato(b) { const m = micro(b), w = b.parte("w1"); return m.ver("n") ? `${["Polígono", "Estrella", "Semilla", "Roseta"][m.ver("figura")]} con simetría de orden ${m.ver("n")}: se repite cada ${coma(360 / m.ver("n"), 1)}°. La matriz pide ${amps(w.m ? w.m.i : 0)}` : ""; },
+      mide(b) { const m = micro(b), w = b.parte("w1"), n = m.ver("n"), f = m.ver("figura"); if (!corre(b) || !w.s.px || !n) return; if (w.s.version === b.v59) return; b.v59 = w.s.version; const q = estable(b, "f59", `${n}|${f}`); if (q < 0.12) return; const s = simetria(w.s.px, n), L = encendidos(w.s.px); b.sim59 = s; if (s >= 0.93 && s - simetria(w.s.px, n === 12 ? 11 : n + 1) > 0.06) vio(b, "propia"); if (L > 15 && s >= 0.93) { vio(b, `f${f}`); vio(b, `n${n}`); } if (L > 15 && w.s.mayor < 2.1) vio(b, "corriente"); },
+      revision: [
+        { t: "Las cuatro figuras aparecen en la matriz", ve: (b) => visto(b, "f0", "f1", "f2", "f3") },
+        { t: "La perilla cambia el orden de la simetría, de 3 a 12", ve: (b) => visto(b, "n3", "n12") && [4, 5, 6, 7, 8, 9, 10, 11].filter((k) => visto(b, `n${k}`)).length >= 2, d: (b) => (micro(b).ver("n") ? `orden ${micro(b).ver("n")}` : "") },
+        { t: "Girada 360/n grados, la figura coincide consigo misma", ve: (b) => visto(b, "propia"), d: (b) => (b.sim59 !== undefined ? `${coma(b.sim59 * 100)} % de los LEDs` : "") },
+        { t: "La corriente queda bajo 2 A", ve: (b) => visto(b, "corriente"), d: (b) => (b.parte("w1").s.mayor ? amps(b.parte("w1").s.mayor) : "") },
+        { t: "330 Ω en la línea de datos y 1000 µF en la alimentación", ok: (b) => { const w = [b.nodo("w1.5V"), b.nodo("w1.GND")], c = [b.nodo("c1.+"), b.nodo("c1.-")], r = [b.nodo("r1.1"), b.nodo("r1.2")]; return b.parte("c1").o.f >= 4.7e-4 && c[0] !== undefined && c[0] === w[0] && c[1] === w[1] && r.includes(b.nodo("u1.6")) && r.includes(b.nodo("w1.DIN")) && b.nodo("u1.6") !== b.nodo("w1.DIN"); } },
+      ],
+      guion(b) { b.avanzar(900); for (let i = 0; i < 3; i++) { this.acciones[0].hace(b); b.avanzar(500); } [0, 0, 0, 0].forEach(() => { b.mover("k1", (b.parte("k1").o.giro || 0) - 1); b.avanzar(330); }); for (let i = 0; i < 14; i++) { b.mover("k1", b.parte("k1").o.giro + 1); b.avanzar(330); } },
+      ideas: [
+        "Cada LED se ubica por su distancia al centro, r, y su ángulo, θ. Así, girar o repetir una figura es solo sumar o doblar un ángulo.",
+        "La simetría sale de una operación: el ángulo se toma en módulo 360/n. Lo que se dibuja en un sector aparece en todos.",
+        "El borde de un polígono regular, visto desde el centro, es r(θ) = a·cos(π/n) / cos(θ − π/n). El numerador es la apotema.",
+        "Gauss demostró, a los 19 años, qué polígonos se construyen exactos con regla y compás. Con 7, 9 y 11 lados no se puede: solo aproximarse.",
+        "En la semilla de la vida, seis circunferencias iguales rodean a una séptima, y cada una pasa por el centro de sus vecinas. El radio cabe seis veces justas en la circunferencia.",
+        "256 LEDs ocupan 768 bytes, más de un tercio de la memoria del Uno. El programa suma lo que va a pedir el cuadro y baja el brillo si se pasa de 2 A.",
+        "Mientras manda los datos, la placa detiene las interrupciones por 8 ms. Si giras muy rápido, la perilla puede perder un paso.",
+      ],
+      prueba: [
+        { t: "Quita el límite de corriente y sube el brillo al máximo. Mira cuánto pide la matriz.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("const int BRILLO = 60", "const int BRILLO = 255").replace("LIMITE_MA = 2000", "LIMITE_MA = 20000").replace("int figura = 0", "int figura = 3")); } },
+        { t: "Desconecta la tierra del Arduino. Los datos quedan sin referencia y la matriz no se entera.", hace: (b) => { b.quitarCable(b.cables.find((w) => w.a === "u1.GND")); } },
+      ],
+    },
+    {
+      n: 60, id: "lissajous", t: "Figuras de Lissajous", placa: 400,
+      o: "Mira los intervalos musicales como curvas, y el batido como un giro.",
+      partes: [["u1", "uno", {}], ["x1", "mcp4725", { dir: 0x60 }], ["x2", "mcp4725", { dir: 0x61 }], ["o1", "osciloxy", {}], ["r1", "resistencia", { ohm: 4700 }], ["r2", "resistencia", { ohm: 4700 }], ["p1", "potenciometro", { ohm: 10e3, pos: 0.32, rotulo: "Intervalo" }], ["p2", "potenciometro", { ohm: 10e3, pos: 0.25, rotulo: "Fase" }], ["p3", "potenciometro", { ohm: 10e3, pos: 0, rotulo: "Desafinar" }]],
+      montaje: { r1: "b10 B+8", r2: "b15 B+12", p1: "c18", p2: "c24", p3: "g20" }, ritmos: [1, 0.1],
+      cables: [["u1.5V", "B+1", "rojo"], ["u1.GND", "B-1", "negro"], ["u1.A4", "a10", "verde"], ["u1.A5", "a15", "amarillo"], ["x1.VCC", "B+2", "rojo"], ["x1.GND", "B-2", "negro"], ["x1.SDA", "c10", "verde"], ["x1.SCL", "c15", "amarillo"], ["x2.VCC", "B+3", "rojo"], ["x2.GND", "B-3", "negro"], ["x2.SDA", "d10", "verde"], ["x2.SCL", "d15", "amarillo"], ["x1.OUT", "o1.CH1", "azul"], ["x2.OUT", "o1.CH2", "violeta"], ["o1.GND", "B-4", "negro"], ["a18", "B-15", "negro"], ["u1.A0", "a20", "naranjo"], ["a22", "B+18", "rojo"], ["a24", "B-20", "negro"], ["u1.A1", "a26", "naranjo"], ["a28", "B+23", "rojo"], ["B+25", "A+25", "rojo"], ["B-25", "A-25", "negro"], ["f20", "A-16", "negro"], ["u1.A2", "f22", "naranjo"], ["f24", "A+20", "rojo"]],
+      sketch: LISSAJOUS, INTERVALOS, toques,
+      xy: { titulo: "Osciloscopio XY", rango: [0, 5], puntos: (b) => { const p = b.parte("o1"); return p.s.l ? p.c.reciente(p, 1.15 / 27.5) : []; }, pie(b) { const [a, c] = micro(b).ver("intervalo") !== undefined ? INTERVALOS[micro(b).ver("intervalo")].r : [0, 0]; return a ? `${INTERVALOS[micro(b).ver("intervalo")].t}, ${a}:${c}. Toca ${a} ${a === 1 ? "vez" : "veces"} cada lado vertical y ${c} cada horizontal` : ""; } },
+      dato(b) { const { c } = b.parte("o1").s, m = micro(b); return c && c[0].f && c[1].f ? `Canal 1 en ${coma(c[0].f, 1)} Hz y canal 2 en ${coma(c[1].f, 1)} Hz. ${Math.abs(m.ver("desafina") || 0) > 0.001 ? `Desafinado ${coma(m.ver("desafina"), 2)} Hz: la figura da una vuelta cada ${coma(1 / Math.abs(m.ver("desafina")), 1)} s` : "Afinado: la figura está quieta"}` : ""; },
+      mide(b) { const m = micro(b), p = b.parte("o1"), k = m.ver("intervalo"), ps = [1, 2, 3].map((i) => b.parte(`p${i}`).o.pos); if (!corre(b) || k === undefined || !p.s.l) return; if (b.t < (b.sig60 || 0)) return; b.sig60 = b.t + 0.02; const q = estable(b, "p60", ps.join()); if (q < 0.16) return; const r = toques(p.c.reciente(p, 1 / 27.5)), [a, c] = INTERVALOS[k].r, des = Math.abs(m.ver("desafina")); if (des < 1e-6 && r && r[0] === a && r[1] === c) { vio(b, `i${k}`); if (Math.abs(m.ver("desfase") / 2 ** 32 - ps[1]) < 0.01) vio(b, ps[1] < 0.3 ? "fase1" : "fase2"); } const { c: C } = p.s; if (ps[2] > 0.3 && Math.abs(des - ps[2]) < 0.02 && C[0].f && C[1].f) vio(b, "gira"); },
+      revision: [
+        { t: "Cada intervalo dibuja su curva: contando los toques sale su razón", ve: (b) => INTERVALOS.every((_, k) => visto(b, `i${k}`)), d: (b) => { const n = INTERVALOS.filter((_, k) => visto(b, `i${k}`)).length; return n ? `${n} de ${INTERVALOS.length}` : ""; } },
+        { t: "La perilla de fase cambia la forma sin cambiar la razón", ve: (b) => visto(b, "fase1", "fase2") },
+        { t: "Al desafinar uno, la figura gira", ve: (b) => visto(b, "gira") },
+        { t: "El bus lleva sus dos resistencias a 5 V", ok: (b) => ["A4", "A5"].every((k) => ["r1", "r2"].some((r) => unidos(b, r, `u1.${k}`, "u1.5V"))) },
+      ],
+      guion(b) { INTERVALOS.forEach((_, i) => { b.mover("p1", (i + 0.5) / INTERVALOS.length); b.avanzar(240); }); b.mover("p2", 0.55); b.avanzar(240); b.mover("p3", 0.8); b.avanzar(400); },
+      onda: { titulo: "Las dos señales en el tiempo", ventana: 0.04, rango: [0, 5.2], u: "V", carriles: true, disparo: { nivel: 2.5, flanco: 1, antes: 0.05 }, canales: [{ t: "Canal 1, eje X", v: (b) => b.v("o1.CH1", "o1.GND") ?? 0 }, { t: "Canal 2, eje Y", v: (b) => b.v("o1.CH2", "o1.GND") ?? 0 }] },
+      ideas: [
+        "Una señal mueve el haz de lado y la otra de arriba abajo. Si las frecuencias están en una razón simple, el haz vuelve al mismo punto y la curva se cierra.",
+        "Mientras más simple la razón, más consonante el intervalo y más simple la figura: octava 2:1, quinta 3:2, cuarta 4:3. Pitágoras lo oyó en las cuerdas; aquí se ve.",
+        "Encierra la curva en un rectángulo. Las veces que toca un lado vertical y uno horizontal dan la razón.",
+        "Si una señal se desafina apenas, la fase cambia de a poco y la figura parece girar. Da una vuelta por cada batido que se oye.",
+        "Los conversores van en el mismo bus, con direcciones 0x60 y 0x61. A 400 kHz, cada dato demora unos 100 µs.",
+        "Lo que se escucha está dos octavas más arriba que lo que se dibuja, para que un parlante chico lo alcance.",
+      ],
+      prueba: [
+        { t: "Desafina un poco la octava y cuenta cuánto demora en dar una vuelta.", hace: (b) => { b.avanzar(50); b.mover("p1", 0.15); b.mover("p3", 0.6); } },
+        { t: "Baja el bus a 100 kHz. Caben cuatro veces menos puntos y la curva se vuelve angulosa.", hace: (b) => { micro(b).cargar(b.sketch("u1").replace("Wire.setClock(400000)", "Wire.setClock(100000)")); } },
+        { t: "Pon los dos conversores en la misma dirección. Reciben lo mismo y queda una diagonal.", hace: (b) => { b.cambiarValor("x2", "dir", 0x60); micro(b).cargar(b.sketch("u1").replace("ejeY.begin(0x61)", "ejeY.begin(0x60)")); } },
       ],
     },
   ];

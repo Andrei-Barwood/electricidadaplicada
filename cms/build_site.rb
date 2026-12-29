@@ -192,6 +192,7 @@ module SubestacionesCMS
       proyectos-electronica-4.js
       proyectos-electronica-5.js
       proyectos-electronica-6.js
+      construcciones-electronica.js
       _headers
       favicon.jpeg
       vista-previa.jpg

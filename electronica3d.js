@@ -156,6 +156,8 @@ const Electronica3D = (() => {
     ws2812(p, m) { const r = MODELOS.modulo(p, m, "#101116"); return r; },
     tono(p, m) { return MODELOS.modulo(p, m, "#23344a"); },
     pam8403(p, m) { return MODELOS.modulo(p, m, "#1f7a48", [[3.8, 2.2, 6.5, 7.7]], 0.6); },
+    mcp4725(p, m) { return MODELOS.modulo(p, m, "#5b2a86"); },
+    osciloxy(p, m) { const r = MODELOS.cajita(p, m, "#c3c9d4", 5); return r; },
   };
 
   /* ---------- Escena ---------- */
