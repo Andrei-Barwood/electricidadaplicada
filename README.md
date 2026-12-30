@@ -417,7 +417,7 @@ Ejecución se reparte en varios motores:
 
 ### Fuera de la portada
 
-- `electronica.html`: laboratorio de electrónica con protoboard y Arduino, en construcción. Sigue su [hoja de ruta](hoja_de_ruta_electronica.md) de 90 proyectos. Se prueba con `node test_electronica_circuito.js`, `node test_electronica_proyectos.js` y `node test_electronica_pagina.js`; las dos últimas aceptan un rango, por ejemplo `1-10`, para repartirlas en varias terminales. La de la página necesita `playwright`.
+- `electronica.html`: laboratorio de electrónica con protoboard, Arduino y ESP32. Trae los 90 proyectos de su [hoja de ruta](hoja_de_ruta_electronica.md). Todavía no se enlaza desde la portada. Se prueba con `node test_electronica_circuito.js`, `node test_electronica_proyectos.js` y `node test_electronica_pagina.js`; las dos últimas aceptan un rango, por ejemplo `1-10`, para repartirlas en varias terminales. La de la página necesita `playwright`.
 - `magia/`: el taller del mago Vaelithor, con 14 pisos y 56 tutoriales en p5.js para jugar con un adulto. Se copia al publicar, pero hoy ninguna página lo carga.
 - `subestaciones_posts/`: los artículos se compilan, pero la portada actual no los muestra.
 - `planos/`: 13 planos isométricos en DXF, 8 domiciliarios y 5 industriales, con sus generadores en Python (`ezdxf`). No se publica.
