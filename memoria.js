@@ -49,7 +49,7 @@ const Memoria = (() => {
 
     const api = {
       capitulo(t) { doc.addPage(); y = 24; cap += 1; sec = 0; sub = 0; helv(16, "bold", 30); doc.text(`${cap}. ${t}`, X, y); indice.push([0, `${cap}. ${t}`, doc.getNumberOfPages()]); y += 3; doc.setDrawColor(206, 177, 67); doc.setLineWidth(0.6); doc.line(X, y, X + ANCHO, y); y += 7; },
-      seccion(t) { espacio(36); sec += 1; sub = 0; y += 3.5; const n = `${cap ? `${cap}.` : ""}${sec}`; helv(12.5, "bold", 30); doc.text(`${n}${cap ? "" : "."} ${t}`, X, y); indice.push([1, `${n}${cap ? "" : "."} ${t}`, doc.getNumberOfPages()]); y += 2; doc.setDrawColor(173, 186, 209); doc.setLineWidth(0.2); doc.line(X, y, X + ANCHO, y); y += 6; },
+      seccion(t, junto = 36) { espacio(junto); /* junto: lo que tiene que caber con el título, para que no quede solo al pie */ sec += 1; sub = 0; y += 3.5; const n = `${cap ? `${cap}.` : ""}${sec}`; helv(12.5, "bold", 30); doc.text(`${n}${cap ? "" : "."} ${t}`, X, y); indice.push([1, `${n}${cap ? "" : "."} ${t}`, doc.getNumberOfPages()]); y += 2; doc.setDrawColor(173, 186, 209); doc.setLineWidth(0.2); doc.line(X, y, X + ANCHO, y); y += 6; },
       sub(t) { espacio(20); sub += 1; y += 1.5; helv(10.5, "bold", 45); doc.text(`${cap ? `${cap}.` : ""}${sec}.${sub} ${t}`, X, y); y += 5.6; },
       texto(t, o) { bloque(t, X, ANCHO, o); },
       punto(t) { espacio(6); const p = doc.getNumberOfPages(), y0 = y; bloque(t, X + 6, ANCHO - 6, { tras: 1 }); if (doc.getNumberOfPages() === p) { doc.setFillColor(150, 125, 40); doc.circle(X + 2.6, y0 - 1.2, 0.65, "F"); } },

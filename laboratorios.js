@@ -25,7 +25,7 @@ class EquipoObra {
   get closed() { return !this.q.corta || tension; }
   get on() { return tension && Boolean(this.q.luz) && this.nodes.some((n) => circuitAnalysis.tiene && circuitAnalysis.tiene(n.id)); }
   get lectura() { return tension ? circuitAnalysis.medidor : null; }
-  get aviso() { if (ob.avisa) { const d = ob.avisa(this.q, est.ajustes); if (d !== undefined) return d; } const v = est.ajustes[this.id]; return this.q.corta && v && v.cal ? `${v.cal} A${v.curva ? `, curva ${v.curva}` : ""}` : ""; }
+  get aviso() { const m = this.lectura && this.lectura.avisos; if (m && m[this.id]) return m[this.id]; if (ob.avisa) { const d = ob.avisa(this.q, est.ajustes); if (d !== undefined) return d; } const v = est.ajustes[this.id]; return this.q.corta && v && v.cal ? `${v.cal} A${v.curva ? `, curva ${v.curva}` : ""}` : ""; }
   onPress() {}
   move(x, y) { this.x = x; this.y = y; this.nodes.forEach((n) => { n.x = x + n.dx; n.y = y + n.dy; }); }
   contains(mx, my) { return Math.abs(mx - this.x) <= this.w / 2 && Math.abs(my - this.y) <= this.h / 2; }
@@ -63,7 +63,7 @@ function enfocar(k) { const f = document.querySelector(`[data-campo="${k}"]`); i
 
 /* ---------- Panel ---------- */
 
-const valorDe = (c, v) => (c.u === "m" ? `${num(+v, 2)} m` : c.u === "%" ? `${num(+v)} %` : num(+v, 2));
+const valorDe = (c, v) => `${num(+v, 2)}${c.u ? ` ${c.u}` : ""}`;
 function escribirCampos() {
   const casos = lab.caso.casos; $("campos").replaceChildren(...EM.campos(lab).map((c) => {
     if (c.op || c.si) { const ops = c.op || [[true, "Sí"], [false, "No"]], f = crea("fieldset", { className: "campo" }, crea("legend", {}, casos && c.k[0] === "d" ? `${c.caso + 1}. ${c.t}` : c.t), casos && c.k[0] === "d" ? crea("ul", { className: "ve" }, casos[c.caso].ve.map((t) => crea("li", {}, t))) : null, crea("div", { className: "opciones" }, ops.map(([v, t]) => { const i = crea("input", { type: "radio", name: c.k, value: String(v) }); i.addEventListener("change", () => { elegir({ [c.k]: v }); if (terreno3d && !ob) terreno3d.enfocar(c.k); }); return crea("label", {}, i, t); }))); f.dataset.campo = c.k; return f; }
