@@ -1,5 +1,18 @@
 Todo el sitio en un solo ejecutable de Swift, sin conexión y sin instalar nada más: simuladores, pasos de proyecto, plantillas y componentes en 3D. Para macOS 12 o superior, Apple Silicon e Intel.
 
+### Cambios en 1.6.0
+
+**Laboratorios de empalmes.** Veintisiete prácticas en 3D con todo el RIC N°01 y las normas constructivas de SAESA de 2026, desde el poste hasta el día de conectar. Están en la portada, en Simuladores.
+
+- Son nueve temas: el terreno, la acometida, la caja monofásica, tierra y ducto, trifásico directo, semidirecto, el recinto de un edificio, la caja general y la vertical. En cada uno decides, montas y encuentras la falla que dejó otro.
+- En el terreno arrastras el medidor, tensas el cable o separas las barras, y las medidas cambian mientras lo haces. En las cajas cableas de borne a borne, y el medidor marca lo que marcaría de verdad: también si quedó al revés o si un transformador de corriente resta.
+- Cada error dice qué provoca y en qué punto de la norma está.
+- Trae un manual en PDF para llevar a terreno, y las láminas A1 de cada laboratorio en DXF, PDF y Excel.
+
+**Circuitos en contexto.** Veintisiete circuitos de sensores, energía solar y lazo de 4 a 20 mA, cada uno en su lugar: un auto, una mina, una sala de música. Arriba está la maqueta en 3D y abajo, el tablero que se cablea, se mide y se repara.
+
+**Corrección.** Las láminas de Ejecución y de Vehículos rotulaban el interruptor del empalme con curva C. El RIC N°01, 8.1, pide la más lenta: ahora dicen curva D.
+
 ### Cambios en 1.5.0
 
 **Laboratorio de electrónica.** Noventa proyectos para armar en una protoboard, en 2D y en 3D, del primer LED a un analizador de red trifásico. Está en la portada, en Simuladores.
