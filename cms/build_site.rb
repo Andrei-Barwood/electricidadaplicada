@@ -81,6 +81,11 @@ module SubestacionesCMS
       piscinas.css
       piscinas.js
       calculo-piscinas.js
+      recarga.html
+      recarga.css
+      recarga.js
+      calculo-recarga.js
+      laminas-recarga.js
       ascensores.html
       ascensores.css
       ascensores.js

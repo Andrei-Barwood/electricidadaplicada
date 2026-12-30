@@ -122,7 +122,7 @@ const Laminas = (() => {
     const xt = h.todo ? X0 + 5 : COLUMNA + BORDE, wt = XM - xt - 4, l = partir(h.nombre, 5, wt).slice(0, 3); let y = Y0 + 9; l.forEach((t) => { pon(t, xt, y, 5, "i", wt); y += 7.2; }); partir(h.sub || "", 2.5, wt).slice(0, l.length > 2 ? 1 : 3).forEach((t) => { pon(t, xt, y - 1.2, 2.5, "i", wt); y += 3.8; });
     if (!h.todo) raya(COLUMNA, Y0, COLUMNA, YF);
     // Franja: espacio para un cuadro, croquis de ubicación, timbre y rotulación
-    if (h.franja) tabla(z, h.franja, X0 + 4, YF + 3, Y1 - 8); pon(CREDITO, X0 + 4, Y1 - 2, 2); pon(AVISO, X0 + 78, Y1 - 2, 2, "i", XC - X0 - 82); pon("CROQUIS DE UBICACIÓN", (XC + XT) / 2, YF + 5, 2.5, "c"); pon("TIMBRE DE INSCRIPCIÓN", (XT + XR) / 2, YF + 5, 2.5, "c");
+    if (h.franja) tabla(z, h.franja, X0 + 4, YF + 3, Y1 - 8); pon(CREDITO, X0 + 4, Y1 - 2, 2); pon(d.aviso || AVISO, X0 + 78, Y1 - 2, 2, "i", XC - X0 - 82); pon("CROQUIS DE UBICACIÓN", (XC + XT) / 2, YF + 5, 2.5, "c"); pon("TIMBRE DE INSCRIPCIÓN", (XT + XR) / 2, YF + 5, 2.5, "c");
     partir(d.croquis || "Ejercicio sin ubicación real. En un proyecto van aquí las calles que delimitan la manzana, y en la primera lámina, las coordenadas UTM o WGS84.", 2.5, 70).forEach((t, j) => pon(t, (XC + XT) / 2, YF + 30 + j * 4, 2.5, "c"));
     const xm = XR + 55, cara = (x) => x + 3; partir(d.proyecto, 4.5, 102).slice(0, 3).forEach((t, j, q) => pon(t, xm, YF + 14.6 - (q.length - 1) * 3.4 + j * 6.8, 4.5, "c", 104)); raya(XR, YF + 25, X1, YF + 25); raya(xm, YF + 25, xm, Y1); raya(XR, YF + 45, X1, YF + 45);
     pon(`COMUNA: ${d.comuna || ""}`, cara(XR), YF + 30.5, 2.5, "i", 50); pon(`CALLE: ${d.calle || ""}`, cara(XR), YF + 36.5, 2.5, "i", 50); pon(d.destino ? `DESTINO: ${d.destino}` : "", cara(XR), YF + 42.3, 2.5, "i", 50);

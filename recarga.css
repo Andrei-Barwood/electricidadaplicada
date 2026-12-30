@@ -1,0 +1,5 @@
+/* Recarga de vehículos. Usa además lo de piscinas.css: vista, listas y campos de cada equipo. */
+.vista svg { max-width: none; max-height: 78vh; } .vista.ancha { grid-template-columns: minmax(0, 1fr); } .vista.ancha svg { order: 2; max-height: 88vh; }
+#svg { color: var(--foam); } #svg path, #svg rect, #svg ellipse, #svg polyline, #svg polygon { fill: none; stroke: currentColor; stroke-width: .35; stroke-linejoin: round; } #svg .BARRAS { stroke-width: 1; } #svg .TABLEROS { stroke-width: .25; stroke-dasharray: 3 1.5; stroke: var(--muted); } #svg .LIMITE { stroke-dasharray: 8 3; stroke: var(--muted); } #svg .NEUTRO { stroke: #6D78DB; } #svg .TIERRA { stroke: #3E9B4F; stroke-dasharray: 3 1.5; } #svg .lleno { fill: currentColor; } #svg text { fill: currentColor; font-family: Arial, Helvetica, sans-serif; }
+.exporta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 18px; } .exporta[hidden], [data-si][hidden] { display: none !important; } .exporta p { flex: 1 1 240px; margin: 0; } #te-dice { max-width: 66ch; }
+@media (max-width: 860px) { .vista svg, .vista.ancha svg { max-width: none; max-height: none; } }

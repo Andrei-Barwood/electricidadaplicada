@@ -1,5 +1,16 @@
 Todo el sitio en una app para Android 8 o superior: simuladores, pasos de proyecto, plantillas y componentes en 3D. Funciona sin conexión y no pide ningún permiso.
 
+### Cambios en 1.4.0
+
+**Recarga de vehículos eléctricos.** La página nueva «Vehículos», en Especial, sigue el RIC N°15 en su versión de 2024 y la Instrucción Técnica TE6 de 2026.
+
+- Calcula el circuito, la protección, el diferencial según el modo de carga, el alimentador y el empalme, con o sin gestión de carga. Cada regla cita su punto.
+- Dibuja el unilineal mientras escribes, para las tres formas de conectarse que da el pliego.
+- Exporta láminas A1 en DXF, PDF y Excel con los cuadros que pide la TE6, y la memoria en PDF.
+- Avisa si el corte del cargador y el del empalme quedan tan cerca que pueden abrir los dos.
+
+**Una obra nueva para practicar.** «Casa con cargador de auto», la número 49: se cablea, se conecta el auto y se provoca una fuga en continua, que es lo que un diferencial común no ve.
+
 ### Cambios en 1.3.0
 
 **Buscar actualización.** En la portada está la versión que tienes y un botón para ver si hay otra. Abre el sitio en el navegador, te dice cuál es la última y la descarga: se instala encima y conserva tus datos. La app sigue sin pedir permiso de internet, y si pasan meses sin actualizarla te lo recuerda.

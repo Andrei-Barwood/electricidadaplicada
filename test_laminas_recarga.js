@@ -1,0 +1,26 @@
+// Láminas de la recarga de vehículos: cada cargador llega a su fase, su neutro y su tierra pasando por sus protecciones. Uso: node test_laminas_recarga.js
+const assert = require("assert"); global.window = { jspdf: require("./vendor/jspdf.umd.min.js") }; global.Ruteador = require("./ruteador.js");
+const R = require("./calculo-recarga.js"), L = require("./laminas-recarga.js"), H = require("./calculo-hojas.js"), A = require("./laminas.js"), Q = (m, x = {}) => ({ id: `q${m}${x.id || ""}`, ...R.nuevo(m), ...x }), G = (x = {}) => Q(3, { red: "380", kw: 22, amp: 32, ...x }), TRI = { sistema: "tri" };
+const CASOS = {
+  "casa con tablero nuevo": { otras: 6, emp: 63, puntos: [Q(3)] }, "casa, todo con diferencial": { otras: 6, emp: 63, difTodos: true, dps: true, puntos: [Q(3, { dif: "B" })] }, "casa desde su tablero": { conexion: "tablero", otras: 3, emp: 63, puntos: [Q(3), Q(1)] }, "empalme propio": { conexion: "propio", puntos: [Q(3)] }, "enchufes": { ...TRI, conexion: "propio", puntos: [Q(2), Q(2, { id: "b", pcs: "I32", red: "380" })] },
+  "tablero aparte": { ...TRI, conexion: "tablero", propio: true, otras: 20, emp: 125, puntos: [Q(3, { cantidad: 7 })] }, "nuevo con tablero aparte": { ...TRI, conexion: "nuevo", propio: true, otras: 20, emp: 100, dps: true, puntos: [G({ cantidad: 2, tomas: 2, dif: "interno", kw: 14, amp: 22 })] }, "edificio de 20": { ...TRI, servicio: "edificio", conexion: "propio", sgc: true, estac: 20, La: 30, puntos: [Q(3, { cantidad: 20, L: 30 })] },
+  "pública": { ...TRI, servicio: "publico", conexion: "propio", vereda: true, puntos: [Q(4), G({ cantidad: 2 })] }, "flota": { ...TRI, servicio: "flota", conexion: "propio", La: 20, puntos: [Q(4, { kw: 120, cantidad: 2, dif: "interno" }), G({ cantidad: 6 })] },
+};
+(async () => {
+  let laminas = 0, cables = 0; for (const [nombre, e] of Object.entries(CASOS)) {
+    const r = R.evaluar(e); assert.deepStrictEqual(r.avisos, [], nombre); const p = L.proyecto(r, {}, "01-01-2027"); assert(!p.falta, `${nombre}: ${p.falta}`); const hojas = L.hojas(r), vistos = new Set();
+    hojas.forEach((o) => {
+      const cierra = (sin) => o.comps.filter((c) => c.corta && c.id !== sin).flatMap((c) => c.polos.map(([a, b]) => [`${c.id}.${a}`, `${c.id}.${b}`])), n = H.redes(o, o.sol, cierra()), F = o.porId.get("emp").tipo === "red3" ? ["L1", "L2", "L3"] : ["L"];
+      assert.strictEqual(new Set([...F, "N", "PE"].map((k) => n(`emp.${k}`))).size, F.length + 2, `${nombre}: hay un corto`);
+      o.comps.filter((c) => ["save", "toma", "equipo"].includes(c.tipo)).forEach((c) => {
+        const id = c.id.slice(1), vivos = c.bornes.filter((b) => b.papel[0] === "L"), quiere = vivos.map((b) => n(F.length === 1 ? "emp.L" : `emp.${b.papel}`)); assert.deepStrictEqual(vivos.map((b) => n(b.id)), quiere, `${nombre}: ${c.nombre} en otra fase`); assert.strictEqual(n(`${c.id}.N`), n("emp.N")); assert.strictEqual(n(`${c.id}.PE`), n("emp.PE"));
+        // Al abrir su automático, su diferencial o el general, queda sin fase y sin neutro
+        [`q${id}`, ...(o.porId.has(`d${id}`) ? [`d${id}`] : []), ...(o.porId.has("qg") ? ["qg"] : [])].forEach((q) => { const z = H.redes(o, o.sol, cierra(q)); c.bornes.filter((b) => b.papel !== "PE").forEach((b) => assert.notStrictEqual(z(b.id), z(`emp.${b.papel === "N" ? "N" : F.length === 1 ? "L" : b.papel}`), `${nombre}: ${c.nombre} sigue con tensión al abrir ${q}`)); }); if (/^\d+$/.test(id)) { assert(!vistos.has(id)); vistos.add(id); assert(o.porId.has(`d${id}`), `${nombre}: ${c.nombre} sin diferencial`); const u = r.unidades[id - 1], q = r.puntos[u.j]; assert.strictEqual(vivos.length, q.tres ? 3 : 1); if (!q.tres) assert.strictEqual(vivos[0].papel, u.fase); }
+      });
+      o.comps.filter((c) => c.tipo === "dps3").forEach((c) => { assert(o.sol.some((s) => s.a.startsWith("qd.o") && s.b.startsWith("ds.")), `${nombre}: el protector va después de su corte (12.7.3)`); assert.strictEqual(n("ds.PE"), n("emp.PE")); }); cables += o.sol.length;
+    }); assert.strictEqual(vistos.size, r.unidades.length, `${nombre}: falta un cargador en las conexiones`); assert.strictEqual(hojas.some((o) => o.porId.has("ds")), r.dps, nombre); assert.strictEqual(p.planilla.reduce((s, h) => s + h.filas.length, 0), hojas.reduce((s, o) => s + o.sol.length, 0));
+    const irve = L.cuadros(r)[0]; assert.strictEqual(irve.filas.length, r.unidades.length + 1); irve.filas.forEach((f) => assert.strictEqual(f.length, irve.cols.length));
+    const x = await A.armar(p), textos = x.laminas.flatMap((l) => [...(l.modelo || []), ...l.papel]).filter(([q]) => q === "texto").map(([, , t]) => String(t)); laminas += x.laminas.length; textos.forEach((t) => assert(!/undefined|NaN|null|Infinity|\[object/.test(t), `${nombre}: ${t}`)); assert(textos.some((t) => /EMPRESA DISTRIBUIDORA/.test(t)) && textos.some((t) => t === "SAVE" || /PCS/.test(t)));
+  }
+  const falta = (e) => L.proyecto(R.evaluar(e)).falta; assert(falta({})); assert(/no cumplen/.test(falta({ conexion: "propio", puntos: [Q(3, { conector: "t1", amp: 40 })] }))); assert(/largo/.test(falta({ conexion: "propio", puntos: [Q(3, { L: "" })] }))); console.log(`Láminas de recarga: ${Object.keys(CASOS).length} instalaciones, ${laminas} láminas y ${cables} conexiones revisadas.`);
+})().catch((e) => { console.error(e.message || e); process.exit(1); });
