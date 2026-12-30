@@ -1,6 +1,6 @@
 # Electricidad Aplicada
 
-Ocho simuladores. Diecisiete pasos de proyecto. Siete aparatos en 3D.
+Nueve simuladores. Diecisiete pasos de proyecto. Siete aparatos en 3D.
 
 [electricidadaplicada.app](https://electricidadaplicada.app)
 
@@ -21,6 +21,7 @@ Material de apoyo académico. No sustituye los pliegos vigentes, los catálogos,
 | [Industrial](industrial.html) | 38 prácticas de fuerza y mando: 24 de control y 14 de PLC, con inversión de giro, estrella-triángulo, relé térmico y variador. |
 | [Solar](simulador-solar.html) | 24 instalaciones: strings, microinversores, inyección cero, baterías, aisladas y trifásicas. |
 | [Eólico](simulador-eolico.html) | 24 instalaciones: turbina, freno, rectificador, bombeo, viento con sol y trifásicas. |
+| [En contexto](simulador-guia.html) | 27 circuitos de la guía de 288 ejercicios (sensores, fotovoltaico y lazo de 4 a 20 mA), cada uno en un lugar distinto: automotriz, ciberseguridad, sonido, minería, medicina y otros. |
 | [Hospital](hospital.html) | 89 casos en dos aventuras, Cyberia (48) y Hob Mills × Celeste Mirage (41), con una [biblioteca](biblioteca-hospital.html) de 26 referencias. |
 | [Subestaciones](SubstationTopologySim/README.md) | 18 topologías en un patio 3D, con enclavamientos, contingencia N-1, costos de ciclo de vida y el proyecto completo en DXF. |
 | [Electrónica](electronica.html) | 90 proyectos en protoboard, del primer LED a un analizador de red trifásico, en 2D y 3D. Los programas de Arduino y ESP32 se editan y corren de verdad sobre el circuito simulado. |
@@ -28,6 +29,17 @@ Material de apoyo académico. No sustituye los pliegos vigentes, los catálogos,
 Hogar, Industrial, Solar, Eólico y Ejecución se cablean en plano 2D o en tablero 3D. En Hogar, Industrial y Ejecución, el plano 2D está adaptado para usarlo con el dedo, en el teléfono.
 
 Subestaciones se arma en plano unifilar o en un patio 3D: el mismo unifilar acostado en el suelo, con cada equipo en sus tres fases. Se opera desde el mando de cada interruptor y seccionador, y se ve qué bloquea una maniobra y qué cargas se pierden con una falla. Las medidas son ilustrativas: no es un plano de disposición.
+
+### Circuitos en su contexto
+
+Un simulador por cada uno de los 24 bloques de la guía y un integrador por taller. Arriba, una maqueta 3D del lugar; abajo, el tablero que se cablea de borne a borne. Lo tendido se resuelve por análisis nodal, así que un error tiene su consecuencia: el fusible se funde, el lazo se queda sin tensión o el controlador se quema.
+
+- **Puesta en marcha:** pruebas que ponen el circuito a trabajar, y aceptan cualquier cableado equivalente.
+- **Multímetro:** tensión con energía, resistencia sin energía y pinza sobre cualquier cable.
+- **Buscar una falla:** un cable queda cortado o flojo sin que se note, y se encuentra midiendo.
+- **Calcula:** tres ejercicios de la guía por caso, con su desarrollo.
+
+La alterna se trabaja con valores eficaces y las cargas, por su impedancia. Las pruebas están en `test_circuito_guia.js` y `test_casos_guia.js`, que admite `sensores`, `solar` o `lazo` para correr un taller a la vez.
 
 ### Ejecución de obras
 

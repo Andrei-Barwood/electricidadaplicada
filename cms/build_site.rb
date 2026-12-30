@@ -119,6 +119,14 @@ module SubestacionesCMS
       casos-solares.js
       simulador-eolico.html
       casos-eolicos.js
+      simulador-guia.html
+      simulador-guia.css
+      simulador-guia.js
+      circuito-guia.js
+      equipos-guia.js
+      casos-guia.js
+      piezas-guia.js
+      maquetas-guia.js
       componente.css
       visor3d.js
       aparatos3d.js

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Circuitos en su contexto | Electricidad Aplicada</title>
+  <meta name="description" content="27 simuladores en 3D para cablear sensores, sistemas fotovoltaicos y lazos de 4 a 20 mA en contextos reales: automotriz, ciberseguridad, sonido, minería, medicina y más.">
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://electricidadaplicada.app/simulador-guia.html" />
+  <meta property="og:title" content="Circuitos en su contexto | Electricidad Aplicada" />
+  <meta property="og:description" content="27 simuladores en 3D para cablear sensores, sistemas fotovoltaicos y lazos de 4 a 20 mA en contextos reales." />
+  <meta property="og:image" content="https://electricidadaplicada.app/vista-previa.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:alt" content="Contactor abierto en 3D, con la bobina de cobre y los contactos a la vista, junto al nombre Electricidad Aplicada" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="favicon.jpeg?v=1" type="image/jpeg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <script>
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem("ea-theme"); } catch (e) { /* sin almacenamiento */ }
+      if (t !== "day" && t !== "night") t = window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="simulador.css">
+  <link rel="stylesheet" href="simulador-guia.css">
+</head>
+<body>
+  <main class="app-shell guia">
+    <header class="topbar">
+      <p class="eyebrow volver"><a href="index.html">← Electricidad Aplicada</a></p>
+      <h1>Circuitos en su contexto</h1>
+      <p class="intro">Los 24 bloques de la guía de 288 ejercicios, aplicados en 27 lugares donde se usan. Cablea de borne a borne, energiza, mide y calcula.</p>
+    </header>
+
+    <section class="catalog" aria-label="Taller y simulador">
+      <div class="tier-tabs" id="talleres" role="group" aria-label="Taller"></div>
+      <div class="elige">
+        <button id="anterior" class="button" type="button" aria-label="Simulador anterior">←</button>
+        <label class="level-picker"><span class="oculto">Simulador</span><select id="caso"></select></label>
+        <button id="siguiente" class="button" type="button" aria-label="Simulador siguiente">→</button>
+      </div>
+    </section>
+
+    <section class="mesa" aria-label="Simulador">
+      <div class="board-card escena">
+        <div id="lienzo">
+          <canvas id="tres" tabindex="0" aria-label="Tablero y maqueta en 3D. Para cablear con teclado, usa «Conectar con listas», más abajo."></canvas>
+          <div class="ficha"><span id="sector"></span><strong id="titulo"></strong></div>
+          <div class="vistas" role="group" aria-label="Vista"><button type="button" data-vista="todo" aria-pressed="true">Todo</button><button type="button" data-vista="tablero" aria-pressed="false">Tablero</button><button type="button" data-vista="maqueta" aria-pressed="false">Maqueta</button><button type="button" id="mas" aria-label="Acercar">+</button><button type="button" id="menos" aria-label="Alejar">−</button></div>
+          <div id="tester" hidden><span id="tester-modo"></span><output id="tester-valor"></output><small id="tester-donde"></small></div>
+          <p id="globo" hidden></p>
+          <div id="bornes" hidden></div>
+          <p id="aviso" role="status" hidden></p>
+        </div>
+        <div class="toolbar">
+          <div class="wire-tools" role="group" aria-label="Herramienta">
+            <button class="wire-tool active" data-uso="cable" type="button" aria-pressed="true">Cablear</button>
+            <button class="wire-tool" data-uso="medir" type="button" aria-pressed="false">Medir</button>
+            <button class="wire-tool" data-uso="borrar" type="button" aria-pressed="false">Borrar</button>
+            <button class="wire-tool" data-uso="falla" type="button" aria-pressed="false" id="uso-falla" hidden>Señalar la falla</button>
+          </div>
+          <div class="toolbar-actions">
+            <button id="deshacer" class="button" type="button">Deshacer</button>
+            <button id="limpiar" class="button" type="button">Limpiar</button>
+            <button id="pista" class="button" type="button">Tender un cable</button>
+            <button id="solucion" class="button" type="button">Solución</button>
+            <button id="falla" class="button" type="button">Buscar una falla</button>
+          </div>
+        </div>
+      </div>
+
+      <aside class="status-card panel" aria-label="Mandos y lecturas">
+        <button id="energia" type="button" aria-pressed="false"><i aria-hidden="true"></i><span>Energizar</span></button>
+        <button id="reponer" class="button" type="button" hidden>Reponer lo quemado</button>
+        <div id="mandos"></div>
+        <button id="sonido" class="button" type="button" aria-pressed="false" hidden>Activar sonido</button>
+        <h2>Lecturas</h2>
+        <dl id="lecturas"></dl>
+        <figure id="curva" hidden><figcaption>Potencia del panel según su tensión, W</figcaption><svg role="img" aria-label="Curva de potencia del panel con su punto de trabajo"></svg></figure>
+        <button id="anotar" class="button" type="button">Anotar en la bitácora</button>
+      </aside>
+    </section>
+
+    <section class="abajo">
+      <article class="status-card" id="marcha">
+        <h2>Puesta en marcha</h2>
+        <p id="estado" aria-live="polite"></p>
+        <ul id="faltas"></ul>
+        <ul id="pruebas"></ul>
+      </article>
+      <article class="status-card">
+        <h2 id="tema"></h2>
+        <p id="ctx"></p>
+        <p id="obj"></p>
+        <ul class="colores" id="colores" aria-label="Color de los conductores"></ul>
+      </article>
+      <article class="status-card" id="calcula">
+        <h2>Calcula y comprueba</h2>
+        <div id="ejercicios"></div>
+      </article>
+    </section>
+
+    <section class="status-card" id="caja-bitacora" hidden>
+      <h2>Bitácora de mediciones</h2>
+      <div class="tabla"><table><thead id="bit-cabeza"></thead><tbody id="bit-cuerpo"></tbody></table></div>
+      <button id="bit-borrar" class="button" type="button">Borrar bitácora</button>
+    </section>
+
+    <details class="status-card" id="listas">
+      <summary>Conectar con listas</summary>
+      <form id="conectar"><label>Desde<select id="desde"></select></label><label>Hasta<select id="hasta"></select></label><button class="button" type="submit">Conectar</button></form>
+      <ol id="cables"></ol>
+    </details>
+
+    <section class="indice" aria-label="Los 27 simuladores por contexto"><h2>Los 27, por contexto</h2><div id="indice"></div></section>
+
+    <p class="disclaimer">Son ejercicios de estudio y cada uno aísla una parte de la instalación. En obra van además la tierra de protección de cada equipo de 220 V, las protecciones diferenciales que exigen los RIC y los datos del fabricante. No reemplazan el proyecto ni la declaración ante la SEC.</p>
+  </main>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="visor3d.js"></script>
+  <script src="ruteador.js"></script>
+  <script src="circuito-guia.js"></script>
+  <script src="equipos-guia.js"></script>
+  <script src="casos-guia.js"></script>
+  <script src="piezas-guia.js"></script>
+  <script src="maquetas-guia.js"></script>
+  <script src="simulador-guia.js"></script>
+</body>
+</html>
