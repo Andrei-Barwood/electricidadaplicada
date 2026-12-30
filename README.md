@@ -1,6 +1,6 @@
 # Electricidad Aplicada
 
-Nueve simuladores. Diecisiete pasos de proyecto. Siete aparatos en 3D.
+Diez simuladores. Diecisiete pasos de proyecto. Siete aparatos en 3D.
 
 [electricidadaplicada.app](https://electricidadaplicada.app)
 
