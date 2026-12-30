@@ -40,7 +40,7 @@ const CalculoLaboratorios = (() => {
       if (!esCaja(lab)) return ESCENAS[lab.escena].revisar(e, lab.caso);
       const o = hoja(lab), cables = e.cables || [], r = H.revisar(o, { ...H.nuevo(), ...e, cables, ajustes: e.ajustes || {} }), junto = o.prueba(o, cables, e.ajustes || {}), anda = !junto.some((q) => mudas.includes(q.clave)), sueltos = o.sueltos || []; let obs = r.obs, pend = r.pend;
       // Si la caja ya da tensión, se la juzga por cómo funciona y no cable por cable. Lo que no cambia el funcionamiento, como las tierras, se pide aparte
-      if (anda && junto.length) { const suelta = (q) => q.tipo === "falta" && q.clave === "cable" && !pend.some((s) => sueltos.includes(s.tramo) && q.t === `Falta unir ${H.delBorne(o, s.a)} con ${H.delBorne(o, s.b)}.`); obs = [...junto.map((q) => ({ tipo: "mal", ...q, refs: r.culpables })), ...obs.filter((q) => (q.tipo !== "mal" || q.clave === "secuencia") && !suelta(q))]; }
+      if (anda && junto.length) { const suelta = (q) => q.tipo === "falta" && q.clave === "cable" && !pend.some((s) => sueltos.includes(s.tramo) && q.t === `Falta unir ${H.delBorne(o, s.a)} con ${H.delBorne(o, s.b)}.`); obs = [...junto.map((q) => ({ tipo: "mal", ...q, refs: r.culpables })), ...obs.filter((q) => (q.tipo !== "mal" || q.clave === "secuencia" || (o.propias || []).includes(q.clave)) && !suelta(q))]; }
       return Object.assign([...obs], { pend, culpables: r.culpables, anda });
     }
     const campos = (lab) => (esCaja(lab) ? hoja(lab).ajustes.flatMap((a) => a.campos.map((c) => ({ k: `${a.id}.${c.k}`, t: `${a.nombre}: ${H.minus(c.t)}`, op: c.opciones, pieza: a.id }))) : ESCENAS[lab.escena].campos(lab.caso));

@@ -1,23 +1,8 @@
 // Prueba los 27 laboratorios del RIC N°01. Uso: node test_calculo_empalmes.js
-const assert = require("assert"), E = require("./calculo-empalmes.js"), L = require("./laboratorios-empalmes.js"), H = E.H, igual = assert.strictEqual, lab = (id) => L.porId(id), copia = (v) => JSON.parse(JSON.stringify(v));
-const claves = (l, e) => [...new Set(E.revisar(l, e).filter((q) => q.tipo !== "falta" || q.clave === "sin-tierra").map((q) => q.clave))], con = (l, x) => ({ ...E.solucion(l), ...x }), tiene = (l, x, clave) => assert(claves(l, con(l, x)).includes(clave), `${l.id}: ${JSON.stringify(x)} debía dar ${clave} y dio ${claves(l, con(l, x))}`);
+const assert = require("assert"), E = require("./calculo-empalmes.js"), L = require("./laboratorios-empalmes.js"), revisa = require("./prueba-laboratorios.js"), { copia } = revisa, igual = assert.strictEqual, lab = (id) => L.porId(id);
+const claves = (l, e) => revisa.claves(E, l, e), con = (l, x) => ({ ...E.solucion(l), ...x }), tiene = (l, x, clave) => assert(claves(l, con(l, x)).includes(clave), `${l.id}: ${JSON.stringify(x)} debía dar ${clave} y dio ${claves(l, con(l, x))}`);
 
-// Nueve temas con tres laboratorios: decidir, montar y encontrar la falla
-igual(L.LISTA.length, 27); igual(new Set(L.LISTA.map((l) => l.id)).size, 27); L.TEMAS.forEach((t, i) => { assert.deepStrictEqual(L.deTema(i).map((l) => l.modo), ["decide", "monta", "falla"]); assert(t.norma.length >= 4 && t.materiales.length >= 3 && t.terreno.length >= 3); t.norma.forEach(([p, x]) => assert(/^(RIC N°\d\d|SAESA), /.test(p) && /\.$/.test(x), p)); });
-let campos = 0, malas = 0, cables = 0;
-L.LISTA.forEach((l) => {
-  [l.t, l.historia, l.objetivo, l.cierre, l.lugar].forEach((t) => assert(t && t.length > 3, l.id)); const s = E.solucion(l);
-  // La respuesta no deja observaciones; el punto de partida, sí
-  assert.deepStrictEqual(E.revisar(l, s).map((q) => q.t), [], l.id); assert(!E.listo(l, E.inicio(l)), l.id);
-  // En los de falla aparecen justo las que se anuncian, y ninguna otra
-  if (l.modo === "falla") assert.deepStrictEqual(claves(l, E.inicio(l)).sort(), [...l.fallas].sort(), l.id);
-  // Siguiendo las pistas se llega al final
-  { const e = E.inicio(l); let n = 0, p; while ((p = E.siguiente(l, e)) && n++ < 120) { if (p.tipo === "quita") e.cables.splice(p.i, 1); else if (p.tipo === "cable") e.cables.push({ a: p.s.a, b: p.s.b, ...p.m }); else if (p.tipo === "campo" && E.esCaja(l)) { const [a, k] = p.k.split("."); e.ajustes[a] = { ...(e.ajustes[a] || {}), [k]: p.v }; } else { igual(p.tipo, "campo", l.id); e[p.k] = p.v; } } assert(!p, `${l.id} no termina`); }
-  // Cada opción de cada campo se puede poner sin que nada se rompa, y toda observación dice qué, por qué y dónde está escrito
-  E.campos(l).forEach((c) => { const ops = c.op ? c.op.map(([v]) => v) : c.si ? [true, false] : [c.min, (c.min + c.max) / 2, c.max]; igual(new Set(ops.map(String)).size, ops.length); assert(ops.length >= 2 && c.t); campos += 1; let hay = 0; ops.forEach((v) => { const e = copia(s); if (E.esCaja(l)) { const [a, k] = c.k.split("."); e.ajustes[a][k] = v; } else e[c.k] = v; const r = E.revisar(l, e); r.forEach((q) => { assert(q.t && q.pasa && q.punto && !/undefined|NaN|null|Infinity/.test(q.t + q.pasa + q.punto), `${l.id} ${c.k}=${v}: ${q.t}`); if (!E.esCaja(l)) assert(E.campos(l).some((z) => z.k === q.de), q.de); }); hay += r.length ? 1 : 0; }); malas += hay; if (c.op && (l.modo === "decide" || !E.esCaja(l))) assert(hay >= 1, `${l.id}: ninguna opción de ${c.t} está mal`); });
-  // En una caja, quitar cualquier cable se nota
-  if (E.esCaja(l)) s.cables.forEach((_, i) => { cables += 1; const e = copia(s); e.cables.splice(i, 1); assert(!E.listo(l, e), `${l.id} sin el cable ${i}`); });
-});
+const n = revisa(E, L);
 
 // 1. El semicírculo de 15 m se mide desde la puerta: a 14 m por el frente y 5 de fondo son 14,9
 { const l = lab("casa-paillaco"), k = { ...l.caso, frente: 40, porton: 14, casa: { ...l.caso.casa, w: 20, x: 0 } }, r = (x) => E.ESCENAS.terreno.revisar({ donde: "fachada", x, alto: 1.3, mira: "calle" }, k).map((q) => q.clave); assert.deepStrictEqual(r(0), []); assert.deepStrictEqual(r(-1), ["lejos"]); }
@@ -40,6 +25,4 @@ L.LISTA.forEach((l) => {
 { const l = lab("dieciocho-cajas"); tiene(l, { filas: 3, cols: 6, abajo: 0.8 }, "muy-arriba"); tiene(l, { lado: 0.6 }, "reserva"); tiene(l, { lado: 0.1 }, "costado"); tiene(l, { abajo: 0.75 }, "muy-abajo"); const m = E.ESCENAS.recinto.medidas(l.bien, l.caso); assert(Math.abs(m.X - 2.65) < 1e-9 && Math.abs(m.pide - 0.15 * m.X * m.Y) < 1e-9 && m.sobra >= m.pide); tiene(lab("recinto-valdivia"), { lugar: "b" }, "lugar"); }
 // 9. Un recinto por cada 6 pisos o fracción
 [[4, 1], [6, 1], [7, 2], [12, 2], [13, 3], [14, 3], [19, 4]].forEach(([p, n]) => igual(E.ESCENAS.vertical.pide({ pisos: p }), n)); tiene(lab("dia-de-conectar"), { d1: "si" }, "decision"); tiene(lab("dia-de-conectar"), { m2: "te1" }, "motivo");
-// Una observación por cada enredo: cruzar dos cables cualesquiera de una caja nunca pasa por bueno
-let cruces = 0; ["cabana-mafil", "lecheria-rio-bueno", "secadora-paillaco", "seis-departamentos"].forEach((id) => { const l = lab(id), s = E.solucion(l), o = E.hoja(l); s.cables.forEach((w, i) => s.cables.slice(i + 1).forEach((z, j) => { if (o.red(w.b) === o.red(z.b)) return; const e = copia(s); [e.cables[i].b, e.cables[i + 1 + j].b] = [z.b, w.b]; if (new Set([e.cables[i].a, e.cables[i].b]).size < 2 || new Set([z.a, w.b]).size < 2) return; cruces += 1; assert(!E.listo(l, e), `${id}: ${w.a}→${z.b} y ${z.a}→${w.b}`); })); });
-console.log(`Empalmes: 27 laboratorios, ${campos} datos por elegir, ${malas} opciones que se rechazan, ${cables} cables que hacen falta y ${cruces} cruces detectados.`);
+console.log(`Empalmes: 27 laboratorios, ${n.campos} datos por elegir, ${n.malas} opciones que se rechazan, ${n.cables} cables que hacen falta y ${n.cruces} cruces detectados.`);
