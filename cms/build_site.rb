@@ -98,6 +98,13 @@ module SubestacionesCMS
       laboratorios-empalmes.js
       aparatos-empalmes.js
       laminas-empalmes.js
+      tableros.html
+      tableros.js
+      calculo-ric02.js
+      laboratorios-ric02.js
+      escenas-ric02.js
+      aparatos-ric02.js
+      laminas-ric02.js
       ascensores.html
       ascensores.css
       ascensores.js

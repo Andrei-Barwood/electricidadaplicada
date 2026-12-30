@@ -1,6 +1,6 @@
 # Electricidad Aplicada
 
-Diez simuladores. Diecisiete pasos de proyecto. Siete aparatos en 3D.
+Once simuladores. Diecisiete pasos de proyecto. Siete aparatos en 3D.
 
 [electricidadaplicada.app](https://electricidadaplicada.app)
 
@@ -19,6 +19,7 @@ Material de apoyo académico. No sustituye los pliegos vigentes, los catálogos,
 | [Hogar](simulador.html) | 72 conexiones domiciliarias en cuatro dificultades: 16 básicas, 22 medias, 20 avanzadas y 14 de taller. 9/12, 9/15, 9/32, 9/24, cruzamientos, timbres, enchufes y diagnóstico. |
 | [Ejecución](ejecucion.html) | El montaje completo de las 49 plantillas, de la tierra a la energización. |
 | [Empalmes](empalmes.html) | 27 laboratorios en 3D con todo el RIC N°01 y las normas de SAESA: terreno, acometida, cajas monofásicas y trifásicas, tierra, recinto de un edificio y el día de conectar. En cada tema decides, montas y encuentras una falla. |
+| [Tableros](tableros.html) | 27 laboratorios en 3D con el RIC N°02: qué tableros hacen falta, dónde van, gabinete, barras, el tablero de la casa, distribución por servicios, medida por fase, transferencia y el día de la entrega. |
 | [Industrial](industrial.html) | 38 prácticas de fuerza y mando: 24 de control y 14 de PLC, con inversión de giro, estrella-triángulo, relé térmico y variador. |
 | [Solar](simulador-solar.html) | 24 instalaciones: strings, microinversores, inyección cero, baterías, aisladas y trifásicas. |
 | [Eólico](simulador-eolico.html) | 24 instalaciones: turbina, freno, rectificador, bombeo, viento con sol y trifásicas. |
@@ -53,16 +54,22 @@ Cada obra sale de su plantilla: si cambia la plantilla, cambia la práctica. Va 
 
 Las pruebas siguen el orden del RIC N°19. En [Mi avance](avance.html) están la ruta de las 49 obras, los errores que más se repiten, los exámenes, una constancia en PDF y el respaldo de la práctica.
 
-### Laboratorios de empalmes
+### Laboratorios de empalmes y de tableros
 
-Son nueve temas con tres laboratorios cada uno. En los de terreno se ubican cosas en una escena a escala: arrastras el medidor, tensas el cable o separas las barras, y las medidas cambian mientras lo haces. En los de caja se cablea de borne a borne, y el medidor marca lo que registraría de verdad: 100 % si está bien, −100 % si quedó al revés y un tercio si un transformador de corriente resta.
+Cada pliego tiene nueve temas con tres laboratorios: 27 de empalmes (RIC N°01) y 27 de tableros (RIC N°02). En los de terreno se ubican cosas en una escena a escala: arrastras el medidor, tensas el cable, subes el tablero o separas las barras, y las medidas cambian mientras lo haces. En los de caja se cablea de borne a borne, y los aparatos responden como lo harían de verdad:
+
+- El medidor registra 100 % si está bien, −100 % si quedó al revés y un tercio si un transformador de corriente resta.
+- Los diferenciales abren si les cruzas los neutros.
+- La central de medida muestra la corriente que le llega, aunque sea la de otra fase.
+
+En todos:
 
 - **Revisar** dice qué no cumple, qué provoca y en qué punto está escrito. En los de falla solo dice qué provoca.
 - **Pista** muestra el paso que sigue. Con un segundo toque, lo hace.
-- **Láminas A1** de cada laboratorio resuelto: planos a escala, unilineal, conexiones y conexionado.
-- **Manual en PDF** con los 27, para llevarlo a terreno. Las respuestas van al final.
+- **Láminas A1** de cada laboratorio resuelto: planos, unilineal, conexiones y conexionado.
+- **Manual en PDF** por pliego, para llevarlo a terreno. Las respuestas van al final.
 
-Usan las normas constructivas de SAESA de noviembre y diciembre de 2026. En otra zona corresponden las de su distribuidora.
+Los de empalmes usan las normas constructivas de SAESA de noviembre y diciembre de 2026. En otra zona corresponden las de su distribuidora.
 
 ### Láminas A1 en DXF, PDF y Excel
 
@@ -341,6 +348,16 @@ node test_calculo_empalmes.js
 node test_laminas_empalmes.js
 ```
 
+Los de tableros:
+
+```sh
+node test_calculo_ric02.js
+```
+
+```sh
+node test_laminas_ric02.js
+```
+
 La página para bajar o actualizar la app:
 
 ```sh
@@ -474,6 +491,7 @@ Ejecución se reparte en varios motores:
 - [Simulador de ejecución](hoja_de_ruta_simulador_de_ejecucion.md): los doce prompts, todos listos, y las reglas de construcción.
 - [Simulador de hogar](hoja_de_ruta_de_prompts_simulador_el_ctrico.md)
 - [Laboratorios de empalmes](hoja_de_ruta_empalmes.md): los veintisiete prompts, sus reglas, las fuentes y lo que queda abierto.
+- [Laboratorios de tableros](hoja_de_ruta_tableros.md): los veintisiete prompts del RIC N°02, con el mismo orden.
 - [Laboratorio de electrónica](hoja_de_ruta_electronica.md): los noventa prompts, su arquitectura y el avance.
 - [Planos isométricos](planos/hoja_de_ruta_prompts_isometricos_dxf.md)
 - [Subestaciones](bitacora_substat_1.md)

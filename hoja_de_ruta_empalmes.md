@@ -86,21 +86,34 @@ Valen para todos los prompts.
 - [Pliego RIC N°01, Empalmes](https://www.sec.cl/sitio-web/wp-content/uploads/2021/01/RIC-N01-Empalmes.pdf), Resolución Exenta 33.877 de 2020. También los RIC N°02, 03, 04, 05, 06, 10 y 19, y el RPTD N°07.
 - [Normas constructivas de SAESA](https://web.gruposaesa.cl/web/saesa/normas-y-documentos), actualizadas en noviembre y diciembre de 2026: EA 1F, EAD 3F, EASD 3F y ECD-001.
 
-Dos cosas que conviene saber:
+Tres cosas que conviene saber:
 
 - El RIC N°01 cita el punto 13.2.1 del RIC N°15. En la versión 2024 de ese pliego, el contenido está en el 14.2.1.
+- El RIC N°01, 6.5, remite al 6.1.20 del RIC N°02 para la caja. Ese punto trata de distancias entre barras: lo que se pide de una caja está en el 6.1.19 y el 6.1.21.
 - Para la acometida, el RPTD N°07 pide 5 m sobre calles y SAESA dibuja 5,5 m. Los laboratorios usan la más exigente.
 
 ## Arquitectura
 
+Lo común a todos los pliegos con laboratorios:
+
 | Archivo | Qué resuelve |
 |---|---|
-| `calculo-empalmes.js` | El motor: seis escenas de terreno y cuatro cajas. Revisa, da pistas y calcula lo que registra el medidor |
+| `calculo-laboratorios.js` | El motor de un pliego: revisa, da pistas, sabe la solución y cuándo está listo |
+| `laboratorios.js` · `laboratorios.css` | La página: panel, revisión, avance y cableado. Cada pliego le pasa su `TALLER` |
+| `escenas3d.js` | El taller de terreno en 3D: cámara, arrastre, etiquetas y piezas para armar escenas |
+| `laminas-laboratorios.js` | Las láminas A1, el conexionado y el manual en PDF |
+| `prueba-laboratorios.js` | Lo que se le exige a cualquier pliego. No se publica |
+
+Lo propio de este:
+
+| Archivo | Qué resuelve |
+|---|---|
+| `calculo-empalmes.js` | Seis escenas de terreno y cuatro cajas, con sus reglas y lo que registra el medidor |
 | `laboratorios-empalmes.js` | Los 27 casos, y la norma, los materiales y la lista de terreno de cada tema |
-| `empalmes3d.js` | Las escenas de terreno en 3D: calle, acometida, corte del suelo, recinto, edificio y ronda de conexiones |
+| `empalmes3d.js` | Las escenas: calle, acometida, corte del suelo, recinto, edificio y ronda de conexiones |
 | `aparatos-empalmes.js` | Los aparatos 3D de las cajas: medidores, transformadores, regleta, barras y concéntrico |
-| `laminas-empalmes.js` | Los pasos de la guía, las láminas A1 y el manual en PDF |
-| `empalmes.html` · `.css` · `.js` | La página, el panel, la revisión y el avance |
+| `laminas-empalmes.js` | Los pasos de la guía, los planos y el unilineal de cada caja |
+| `empalmes.html` · `empalmes.js` | La página y su `TALLER` |
 | `test_calculo_empalmes.js` · `test_laminas_empalmes.js` | Las pruebas |
 
 - **Terreno:** el estado es una lista de datos. La escena los dibuja y la revisión los juzga; arrastrar una pieza y mover un control escriben lo mismo.

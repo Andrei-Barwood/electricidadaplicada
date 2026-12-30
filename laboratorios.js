@@ -22,10 +22,11 @@ class EquipoObra {
   constructor(q) { Object.assign(this, { q, id: q.id, tipo: q.tipo, o: {}, label: q.nombre, x: q.x, y: q.y, w: q.w, h: q.h, initialW: q.w, initialH: q.h, est: {}, dice: q.dice || "", potencia: q.potencia, rotulo: q.rotulo, interactive: false }); this.nodes = q.bornes.map((n) => new Borne(n, this)); this.n = Object.fromEntries(this.nodes.map((n) => [n.q.clave, n])); this.dinamico = Boolean(q.marca);
     this.nodes.forEach((n) => { if (!(n.q.clave in this)) this[n.q.clave] = n; Object.defineProperty(n, "potentials", { value: { get size() { return circuitAnalysis.tiene && circuitAnalysis.tiene(n.id) ? 1 : 0; } } }); }); } // el contactor busca sus bornes por nombre
   get active() { return Boolean(this.t1 && this.a1 && circuitAnalysis.tiene && circuitAnalysis.tiene(this.t1.id)); }
-  get closed() { return !this.q.corta || tension; }
+  get closed() { return !this.q.corta || (tension && !this.abrio); }
+  get abrio() { const m = circuitAnalysis.medidor; return (m && m.avisos && m.avisos[this.id]) || ""; } // un diferencial que siente la fuga corta de verdad
   get on() { return tension && Boolean(this.q.luz) && this.nodes.some((n) => circuitAnalysis.tiene && circuitAnalysis.tiene(n.id)); }
   get lectura() { return tension ? circuitAnalysis.medidor : null; }
-  get aviso() { const m = this.lectura && this.lectura.avisos; if (m && m[this.id]) return m[this.id]; if (ob.avisa) { const d = ob.avisa(this.q, est.ajustes); if (d !== undefined) return d; } const v = est.ajustes[this.id]; return this.q.corta && v && v.cal ? `${v.cal} A${v.curva ? `, curva ${v.curva}` : ""}` : ""; }
+  get aviso() { if (tension && this.abrio) return this.abrio; if (ob.avisa) { const d = ob.avisa(this.q, est.ajustes); if (d !== undefined) return d; } const v = est.ajustes[this.id]; return this.q.corta && v && v.cal ? `${v.cal} A${v.curva ? `, curva ${v.curva}` : ""}` : ""; }
   onPress() {}
   move(x, y) { this.x = x; this.y = y; this.nodes.forEach((n) => { n.x = x + n.dx; n.y = y + n.dy; }); }
   contains(mx, my) { return Math.abs(mx - this.x) <= this.w / 2 && Math.abs(my - this.y) <= this.h / 2; }
@@ -40,7 +41,7 @@ function analizarCircuito() {
   if (!ob) return; const antes = JSON.stringify(est.cables), ahora = cablesDe(), cambio = JSON.stringify(ahora) !== antes; est.cables = ahora; if (cambio) { const viva = tension; tension = false; alCambiar(); if (viva && lab.modo === "falla") decir("Corté la tensión antes de que metieras la mano. Cuando termines, revisa y la vuelvo a dar."); } pintarTablero();
 }
 function pintarTablero() {
-  const o = ob, m = EM.medidor(lab, est), r = H.redes(o, est.cables, [...(o.cerrados ? o.cerrados(o, est.cables) : CalculoLaboratorios.cierra(o)), ...(o.puentes || [])]), fases = new Set((o.fuentes || []).map((k) => r(k))), tiene = (id) => tension && fases.has(r(id)), malos = new Set(((fallo && fallo.ve) ? fallo.obs.culpables || [] : ayuda && ayuda.p.tipo === "quita" ? [ayuda.p.i] : []).map((i) => wires[i]).filter(Boolean));
+  const o = ob, m = EM.medidor(lab, est), r = H.redes(o, est.cables, [...(o.cerrados ? o.cerrados(o, est.cables) : CalculoLaboratorios.cierra(o, Object.keys((m && m.avisos) || {}))), ...(o.puentes || [])]), fases = new Set((o.fuentes || []).map((k) => r(k))), tiene = (id) => tension && fases.has(r(id)), malos = new Set(((fallo && fallo.ve) ? fallo.obs.culpables || [] : ayuda && ayuda.p.tipo === "quita" ? [ayuda.p.i] : []).map((i) => wires[i]).filter(Boolean));
   circuitAnalysis = { tiene, medidor: m, culpables: malos, culpable: [...malos][0] || null, vivos: new Set(tension ? wires.filter((w) => fases.has(r(w.from.id))) : []), cargas: new Map() };
 }
 function loadLevel(id) {
