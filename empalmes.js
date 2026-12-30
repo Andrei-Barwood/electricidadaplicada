@@ -17,7 +17,7 @@ class Borne {
 }
 class Wire { constructor(from, to, type = selectedWireType, m = null) { this.from = from; this.to = to; this.type = type; const x = m || materialDe(from.id, to.id); this.c = x.c; this.s = x.s; } }
 class EquipoObra {
-  constructor(q) { Object.assign(this, { q, id: q.id, tipo: q.tipo, o: {}, label: q.nombre, x: q.x, y: q.y, w: q.w, h: q.h, initialW: q.w, initialH: q.h, est: {}, dice: q.dice || "", potencia: q.potencia, interactive: false }); this.nodes = q.bornes.map((n) => new Borne(n, this)); this.n = Object.fromEntries(this.nodes.map((n) => [n.q.clave, n])); this.dinamico = /^med/.test(q.tipo); }
+  constructor(q) { Object.assign(this, { q, id: q.id, tipo: q.tipo, o: {}, label: q.nombre, x: q.x, y: q.y, w: q.w, h: q.h, initialW: q.w, initialH: q.h, est: {}, dice: q.dice || "", potencia: q.potencia, rotulo: q.rotulo, interactive: false }); this.nodes = q.bornes.map((n) => new Borne(n, this)); this.n = Object.fromEntries(this.nodes.map((n) => [n.q.clave, n])); this.dinamico = /^med/.test(q.tipo); }
   get closed() { return !this.q.corta || tension; }
   get on() { return tension && /^(sal|emp)/.test(this.tipo) && this.nodes.some((n) => circuitAnalysis.tiene && circuitAnalysis.tiene(n.id)); }
   get lectura() { return tension ? circuitAnalysis.medidor : null; }
@@ -55,7 +55,7 @@ function elegir(v) { // { campo: valor, … }, desde el panel o desde la escena
 }
 function alCambiar() { fallo = ayuda = null; memoria.est[lab.id] = est; guardar(); $("resultado").replaceChildren(); $("resultado").className = "resultado"; $("pista").textContent = "Pista"; if (!ob && terreno3d) terreno3d.actualizar(est); marcar(); }
 const refrescar = () => { if (typeof Tablero3D !== "undefined" && Tablero3D.vista) Tablero3D.vista.actualizar(); };
-function enfocar(k) { const f = document.querySelector(`[data-campo="${k}"]`); if (!f) return; document.querySelectorAll(".campo.foco").forEach((o) => o.classList.remove("foco")); f.classList.add("foco"); f.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); const i = f.querySelector("input:checked") || f.querySelector("input"); if (i) i.focus({ preventScroll: true }); if (terreno3d && !ob) terreno3d.enfocar(k); }
+function enfocar(k) { const f = document.querySelector(`[data-campo="${k}"]`); if (!f) return; if (f.closest("details")) f.closest("details").open = true; document.querySelectorAll(".campo.foco").forEach((o) => o.classList.remove("foco")); f.classList.add("foco"); f.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); const i = f.querySelector("input:checked") || f.querySelector("input"); if (i) i.focus({ preventScroll: true }); if (terreno3d && !ob) terreno3d.enfocar(k); }
 
 /* ---------- Panel ---------- */
 
@@ -65,7 +65,10 @@ function escribirCampos() {
     if (c.op || c.si) { const ops = c.op || [[true, "Sí"], [false, "No"]], f = crea("fieldset", { className: "campo" }, crea("legend", {}, casos && c.k[0] === "d" ? `${c.caso + 1}. ${c.t}` : c.t), casos && c.k[0] === "d" ? crea("ul", { className: "ve" }, casos[c.caso].ve.map((t) => crea("li", {}, t))) : null, crea("div", { className: "opciones" }, ops.map(([v, t]) => { const i = crea("input", { type: "radio", name: c.k, value: String(v) }); i.addEventListener("change", () => { elegir({ [c.k]: v }); if (terreno3d && !ob) terreno3d.enfocar(c.k); }); return crea("label", {}, i, t); }))); f.dataset.campo = c.k; return f; }
     const r = crea("input", { type: "range", id: `c-${c.k}`, min: c.min, max: c.max, step: c.paso }), salida = crea("output"), mueve = (s) => () => { const v = leer(c.k); elegir({ [c.k]: EM.puesto(v) ? +v + s * c.paso : +r.value }); }, menos = crea("button", { type: "button", ariaLabel: `Menos: ${c.t}` }, "−"), mas = crea("button", { type: "button", ariaLabel: `Más: ${c.t}` }, "+"); menos.addEventListener("click", mueve(-1)); mas.addEventListener("click", mueve(1)); r.addEventListener("input", () => elegir({ [c.k]: +r.value }));
     const d = crea("div", { className: "campo" }, crea("label", { htmlFor: r.id }, c.t, salida), crea("div", { className: "regla" }, menos, r, mas)); d.dataset.campo = c.k; return d;
-  })); mostrarCampos();
+  }));
+  // En los de montar una caja todo viene elegido: queda plegado, y a la vista solo el resumen
+  if (ob && lab.modo === "monta") { const l = [...$("campos").children], d = crea("details", { className: "elegido" }, crea("summary", {}, "Lo que ya está elegido"), l); $("campos").replaceChildren(d); }
+  mostrarCampos();
 }
 function mostrarCampos() { EM.campos(lab).forEach((c) => { const f = document.querySelector(`[data-campo="${c.k}"]`), v = leer(c.k); if (c.op || c.si) f.querySelectorAll("input").forEach((i) => { i.checked = EM.puesto(v) && i.value === String(v); }); else { const r = f.querySelector("input"), hay = EM.puesto(v); r.value = hay ? v : (c.min + c.max) / 2; f.querySelector("output").textContent = hay ? valorDe(c, v) : "Por definir"; f.querySelector(".regla").classList.toggle("vacia", !hay); } }); }
 function marcar() { const m = new Set(fallo && fallo.ve ? fallo.obs.map((q) => q.de).filter(Boolean) : ayuda && ayuda.p.k ? [ayuda.p.k] : []); document.querySelectorAll("[data-campo]").forEach((f) => f.classList.toggle("mal", m.has(f.dataset.campo))); if (!ob && terreno3d) terreno3d.actualizar(est, m); if (ob) { pintarTablero(); refrescar(); } }

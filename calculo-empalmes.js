@@ -29,7 +29,7 @@ const CalculoEmpalmes = (() => {
   const DONDE = [["fachada", "En la fachada principal"], ["lado", "En el muro del costado"], ["patio", "En la fachada de atrás"], ["cierre", "Junto al cierre, en su propio postecillo"], ["reja", "Amarrado a la reja del cierre"], ["dentro", "Dentro de la casa"]];
   const terreno = {
     campos: (k) => [
-      { k: "donde", t: "Lugar del medidor", op: DONDE, punto: `${RIC}7.2` }, { k: "x", t: "Posición a lo largo del frente", min: -k.frente / 2 + 0.5, max: k.frente / 2 - 0.5, paso: 0.5, u: "m", falta: "ubicarlo a lo largo del frente" },
+      { k: "donde", t: "Lugar del medidor", op: DONDE, punto: `${RIC}7.2` }, { k: "x", t: "Posición, desde el centro del frente", min: -k.frente / 2 + 0.5, max: k.frente / 2 - 0.5, paso: 0.5, u: "m", falta: "ubicarlo a lo largo del frente" },
       { k: "alto", t: "Altura de la base de la caja", min: 0.4, max: 2.2, paso: 0.05, u: "m", falta: "fijar su altura" }, { k: "mira", t: "Hacia dónde mira", op: [["calle", "Hacia la calle"], ["patio", "Hacia el patio"]] },
       ...(k.taller ? [{ k: "servicios", t: "La casa y el taller", op: [["uno", "Un solo empalme para los dos"], ["dos", "Un empalme cada uno, todo separado"], ["mezcla", "Dos empalmes que comparten un tablero"]] }] : []),
     ],
@@ -58,7 +58,7 @@ const CalculoEmpalmes = (() => {
   const CONCENTRICO = [["4", "Concéntrico de 2 x 4 mm²"], ["6", "Concéntrico de 2 x 6 mm²"], ["10", "Concéntrico de 2 x 10 mm²"]], VANO = { 4: 10, 6: 30, 10: 45 }, LLEVA = { 4: 25, 6: 40, 10: 63 };
   const acometida = {
     campos: (k) => [
-      ...(k.postes.length > 1 ? [{ k: "poste", t: "Poste donde se conecta", op: k.postes.map((p) => [p.id, p.t]) }] : []), { k: "x", t: "Punto de llegada en la fachada", min: k.casa.x - k.casa.w / 2 + 0.5, max: k.casa.x + k.casa.w / 2 - 0.5, paso: 0.5, u: "m", falta: "elegir por dónde llega" },
+      ...(k.postes.length > 1 ? [{ k: "poste", t: "Poste donde se conecta", op: k.postes.map((p) => [p.id, p.t]) }] : []), { k: "x", t: "Punto de llegada, desde el centro del frente", min: k.casa.x - k.casa.w / 2 + 0.5, max: k.casa.x + k.casa.w / 2 - 0.5, paso: 0.5, u: "m", falta: "elegir por dónde llega" },
       { k: "alto", t: "Altura del anclaje en la casa", min: 2.4, max: 7, paso: 0.1, u: "m", falta: "fijar la altura del anclaje" }, { k: "mastil", t: "Tubo galvanizado que sube sobre el techo", si: true, libre: true },
       { k: "flecha", t: "Flecha del cable", min: 1, max: 6, paso: 0.5, u: "%", falta: "tensar el cable" }, { k: "cable", t: "Conductor", op: CONCENTRICO },
     ],
@@ -154,9 +154,9 @@ const CalculoEmpalmes = (() => {
 
   const filaB = (l, s, paso) => l.map(([k, p, n], i) => b(k, (i - (l.length - 1) / 2) * paso, s, p, n)), TRES = FA.map((k) => [k, k, k]);
   const TIPOS = {
-    acom1: () => ({ w: 190, h: 110, b: filaB([["L", "L1", "Fase"], ["N", "N", "Malla"]], -1, 80) }), acom3: () => ({ w: 250, h: 110, b: filaB([...TRES, ["N", "N", "N"]], -1, 54) }), med1: () => ({ w: 260, h: 230, b: filaB([["t1", "L1", "1"], ["t2", "N", "2"], ["t3", "N", "3"], ["t4", "L1", "4"]], -1, 56) }),
+    acom1: () => ({ w: 190, h: 110, rotulo: [52, -38, 86], b: filaB([["L", "L1", "Fase"], ["N", "N", "Malla"]], -1, 80) }), acom3: () => ({ w: 250, h: 110, rotulo: [68, -38, 108], b: filaB([...TRES, ["N", "N", "N"]], -1, 54) }), med1: () => ({ w: 260, h: 230, b: filaB([["t1", "L1", "1"], ["t2", "N", "2"], ["t3", "N", "3"], ["t4", "L1", "4"]], -1, 56) }),
     med3: () => ({ w: 420, h: 230, b: filaB([["t1", "L1", "1"], ["t3", "L1", "3"], ["t4", "L2", "4"], ["t6", "L2", "6"], ["t7", "L3", "7"], ["t9", "L3", "9"], ["t10", "N", "10"], ["t12", "N", "12"]], -1, 48) }), medI: () => ({ w: 540, h: 230, b: filaB([...FA.flatMap((k, i) => [[`p${i + 1}`, "M", `${3 * i + 1}`], [`v${i + 1}`, k, `${3 * i + 2}`], [`s${i + 1}`, "M", `${3 * i + 3}`]]), ["n", "N", "11"]], -1, 50) }),
-    tc: () => ({ w: 130, h: 170, b: [b("P1", 0, 1, "L1", "P1"), b("P2", -34, -1, "L1", "P2"), b("S1", 10, -1, "M", "S1"), b("S2", 44, -1, "M", "S2")] }), regleta: () => { const l = [...FA.map((k, i) => [`v${i + 1}`, k, `V${i + 1}`]), ["n", "N", "N"], ...[1, 2, 3].flatMap((i) => [[`p${i}`, "M", `${i}S1`], [`s${i}`, "M", `${i}S2`]])]; return { w: 540, h: 110, b: [...filaB(l.map(([k, p, n]) => [`a${k}`, p, n]), 1, 50), ...filaB(l.map(([k, p, n]) => [`b${k}`, p, n]), -1, 50)] }; },
+    tc: () => ({ w: 130, h: 170, rotulo: [-36, -44, 54], b: [b("P1", 0, 1, "L1", "P1"), b("P2", -34, -1, "L1", "P2"), b("S1", 10, -1, "M", "S1"), b("S2", 44, -1, "M", "S2")] }), regleta: () => { const l = [...FA.map((k, i) => [`v${i + 1}`, k, `V${i + 1}`]), ["n", "N", "N"], ...[1, 2, 3].flatMap((i) => [[`p${i}`, "M", `${i}S1`], [`s${i}`, "M", `${i}S2`]])]; return { w: 640, h: 110, rotulo: [-255, 0, 110], b: [...filaB(l.map(([k, p, n]) => [`a${k}`, p, n]), 1, 50), ...filaB(l.map(([k, p, n]) => [`b${k}`, p, n]), -1, 50)].map(([k, dx, ...z]) => [k, dx + 45, ...z]) }; },
     sal1: () => ({ w: 200, h: 110, b: filaB([["L", "L1", "L"], ["N", "N", "N"], ["PE", "PE", "PE"]], 1, 56) }), sal3: () => ({ w: 280, h: 110, b: filaB([...TRES, ["N", "N", "N"], ["PE", "PE", "PE"]], 1, 50) }), tornillo: () => ({ w: 130, h: 100, b: [b("PE", 0, 1, "PE", "PE")] }), camarilla: () => ({ w: 170, h: 110, b: filaB([["ts", "N", "TS"], ["tp", "PE", "TP"]], 1, 70) }),
     pletina: (q) => { const l = Array.from({ length: q.n }, (_, i) => [`${q.p}${i + 1}`, q.p === "PE" ? "PE" : q.p, `${i + 1}`]); return { w: Math.max(170, 40 * q.n + 50), h: 120, b: [b(`${q.p}0`, 0, 1, q.p, q.p === "PE" ? "TP" : q.p), ...filaB(l, -1, 40)] }; }, emp: () => ({ w: 170, h: 110, b: filaB([["L", "L1", "L"], ["N", "N", "N"], ["PE", "PE", "PE"]], 1, 46) }),
   }, x = (q = {}) => ({ tipos: { ...H.TIPOS, ...TIPOS }, ...q });

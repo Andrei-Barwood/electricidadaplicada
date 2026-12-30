@@ -60,6 +60,16 @@ const Simbolos = (() => {
     // Industrial: barras de varios polos, con cada borne unido a la suya, y PLC con sus salidas por relé
     if (tipo === "polos") { const n = c.barras.length, py = (i) => y + (i - (n - 1) / 2) * 15; c.barras.forEach((l, i) => { L.linea(x - w / 2 + 14, py(i), x + w / 2 - 14 - (c.libre || 0), py(i), 3); l.forEach((q) => { L.linea(q.x, q.dy < 0 ? y - h / 2 + 30 : y + h / 2 - 30, q.x, py(i), 1); L.elipse(q.x, py(i), 5, 5); }); }); return; }
     if (tipo === "plc") { L.caja(x, y - 8, 120, 34); L.texto("PLC", x, y - 8, 15); c.reles.forEach(([a, b]) => { L.linea(a.x, y + h / 2 - 30, a.x, y + h / 2 - 44); L.linea(b.x, y + h / 2 - 30, b.x, y + h / 2 - 44); L.linea(a.x, y + h / 2 - 44, b.x - 3, y + h / 2 - 54); }); return; }
+    // Cajas de empalme
+    if (["acom1", "acom3"].includes(tipo)) { L.linea(x, y - h / 2 + 6, x, y - 12, 4); c.nodes.forEach((n) => L.linea(x, y - 12, n.x, y + h / 2 - 32)); return; }
+    if (/^med[13I]$/.test(tipo)) { L.elipse(x, y - 26, 70, 70); L.texto("kWh", x, y - 26, 17); return; }
+    if (tipo === "tc") { L.linea(c.n.P1.x, y - h / 2 + 32, x, y + 8, 3); L.linea(x, y + 8, c.n.P2.x, y + h / 2 - 32, 3); L.elipse(x, y - 14, 34, 34); L.linea(x + 17, y - 14, c.n.S2.x, y - 14); L.linea(c.n.S2.x, y - 14, c.n.S2.x, y + h / 2 - 32); L.linea(x + 14, y - 4, c.n.S1.x, y - 4); L.linea(c.n.S1.x, y - 4, c.n.S1.x, y + h / 2 - 32); return; }
+    if (tipo === "regleta") { c.nodes.filter((n) => n.dy < 0).forEach((n) => { L.linea(n.x, y - 24, n.x, y + 24); L.caja(n.x, y, 10, 18); }); return; }
+    if (tipo === "tornillo") { L.linea(x, y - 18, x, y - 4); [[18, -4], [12, 2], [6, 8]].forEach(([m, d]) => L.linea(x - m, y + d, x + m, y + d, 2)); return; }
+    if (tipo === "camarilla") { L.elipse(x, y + 4, 34, 34); L.elipse(x, y + 4, 9, 9); c.nodes.forEach((n) => L.linea(n.x, y - h / 2 + 32, x, y + 4)); return; }
+    if (tipo === "pletina") { L.linea(x - w / 2 + 14, y, x + w / 2 - 14, y, 5); c.nodes.forEach((n) => L.linea(n.x, n.dy < 0 ? y - h / 2 + 30 : y + h / 2 - 30, n.x, y, 1)); return; }
+    if (["sal1", "sal3"].includes(tipo)) { L.linea(x, y - 6, x, y + 14, 4); L.linea(x - 8, y + 6, x, y + 15, 2); L.linea(x + 8, y + 6, x, y + 15, 2); return; }
+    if (tipo === "emp") { L.elipse(x, y + 6, 30, 30); L.texto("kWh", x, y + 6, 9); return; }
     if (tipo.startsWith("red")) { L.elipse(x, y - 14, 32, 32); onda(x, y - 14); if (!c.closed) L.linea(x - 18, y + 4, x + 18, y - 32, 3); }
   }
 
@@ -83,6 +93,12 @@ const Simbolos = (() => {
     return mapa;
   }
 
-  return { simbolo, equipo, trazar };
+  // Lámina de conexiones de una hoja de calculo-hojas.js, con todos sus cables puestos. H es ese motor
+  function lamina(o, H, nombre = `Conexiones. ${o.nombre}`) {
+    const lista = o.comps.map((c) => { const z = { ...c, label: c.nombre, on: false, closed: c.tipo.startsWith("red"), o: {} }; z.nodes = c.bornes.map((n) => ({ ...n, label: n.letrero, x: c.x + n.dx, y: c.y + n.dy, dueno: z })); z.n = Object.fromEntries(z.nodes.map((n) => [n.clave, n])); return z; }), porId = new Map(lista.flatMap((z) => z.nodes.map((n) => [n.id, n]))), cables = o.sol.map((w) => ({ from: porId.get(w.a), to: porId.get(w.b), type: H.material(o, w).k }));
+    return { nombre, sub: "De borne a borne", todo: true, capa: (w) => `COND_${w.type.toUpperCase()}`, dibujar: (L) => { lista.forEach((z) => equipo(z, L)); const t = trazar(lista, cables, o.ancho, o.alto); cables.forEach((w) => L.cable(w, t.get(w))); lista.forEach((z) => z.nodes.forEach((n) => { L.borne(n); if (n.label) L.texto(n.label, n.x, n.y + (n.dy < 0 ? 20 : -20), 10); })); } };
+  }
+
+  return { simbolo, equipo, trazar, lamina };
 })();
 if (typeof module !== "undefined") module.exports = Simbolos;

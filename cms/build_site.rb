@@ -86,6 +86,14 @@ module SubestacionesCMS
       recarga.js
       calculo-recarga.js
       laminas-recarga.js
+      empalmes.html
+      empalmes.css
+      empalmes.js
+      empalmes3d.js
+      calculo-empalmes.js
+      laboratorios-empalmes.js
+      aparatos-empalmes.js
+      laminas-empalmes.js
       ascensores.html
       ascensores.css
       ascensores.js

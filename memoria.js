@@ -95,11 +95,11 @@ const Memoria = (() => {
         helv(10, "bold"); doc.text(a, X + 7, y); helv(9, "normal", 110); doc.text(punto, X + ANCHO, y, { align: "right" }); y += a.length * 4.6; if (d.length) { helv(9, "normal", 90); doc.text(d, X + 7, y - 0.4); y += d.length * 4.1; } y += 2.4;
       },
       firma() { espacio(19); y += 14; doc.setDrawColor(90); doc.setLineWidth(0.25); doc.line(X, y, X + 78, y); doc.line(X + 92, y, X + ANCHO, y); helv(9, "normal", 90); doc.text("Nombre y RUN del instalador autorizado", X, y + 4.5); doc.text("Firma, clase y número de licencia SEC", X + 92, y + 4.5); y += 9; },
-      // Marca en la portada el lugar del índice, que se escribe cuando ya se conocen las páginas
+      // Marca en la portada el lugar del índice, que se escribe cuando ya se conocen las páginas. va(nivel, título) dice qué entra
       reservarIndice() { sitio = y + 8; },
-      indice() {
-        doc.setPage(1); let v = sitio; helv(13, "bold", 30); doc.text("Índice", X, v); v += 8; const paso = Math.min(5.6, (TOPE - v) / indice.length);
-        indice.forEach(([nivel, t, p]) => { helv(nivel ? 9.5 : 10.5, nivel ? "normal" : "bold", nivel ? 70 : 30); doc.text(t, X + nivel * 6, v); doc.text(String(p), X + ANCHO, v, { align: "right" }); v += paso; });
+      indice(va = () => true) {
+        doc.setPage(1); let v = sitio; helv(13, "bold", 30); doc.text("Índice", X, v); v += 8; const lista = indice.filter(([n, t]) => va(n, t)), paso = Math.min(5.6, (TOPE - v) / lista.length);
+        lista.forEach(([nivel, t, p]) => { helv(nivel ? 9.5 : 10.5, nivel ? "normal" : "bold", nivel ? 70 : 30); doc.text(t, X + nivel * 6, v); doc.text(String(p), X + ANCHO, v, { align: "right" }); v += paso; });
       },
       bajar(archivo) {
         const n = doc.getNumberOfPages();
