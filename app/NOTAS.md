@@ -9,7 +9,7 @@ Todo el sitio en un solo ejecutable de Swift, sin conexión y sin instalar nada 
 - Cada error dice qué provoca y en qué punto de la norma está.
 - Trae un manual en PDF para llevar a terreno, y las láminas A1 de cada laboratorio en DXF, PDF y Excel.
 
-**Circuitos en contexto.** Veintisiete circuitos de sensores, energía solar y lazo de 4 a 20 mA, cada uno en su lugar: un auto, una mina, una sala de música. Arriba está la maqueta en 3D y abajo, el tablero que se cablea, se mide y se repara.
+**Circuitos en contexto.** Veintisiete circuitos de sensores, energía solar y lazo de 4 a 20 mA, cada uno en su lugar: un auto, una faena minera, un estudio de grabación. Arriba está la maqueta en 3D y abajo, el tablero que se cablea, se mide y se repara.
 
 **Corrección.** Las láminas de Ejecución y de Vehículos rotulaban el interruptor del empalme con curva C. El RIC N°01, 8.1, pide la más lenta: ahora dicen curva D.
 
