@@ -4,7 +4,7 @@
 const LaboratoriosEmpalmes = (() => {
   "use strict";
 
-  const MODOS = { decide: "Decidir", monta: "Montar", falla: "Encontrar la falla" };
+  const { coleccion, sacar, cambio } = typeof module !== "undefined" ? require("./calculo-laboratorios.js") : CalculoLaboratorios;
 
   /* ---------- Temas: norma, materiales y qué mirar en terreno ---------- */
 
@@ -31,7 +31,7 @@ const LaboratoriosEmpalmes = (() => {
 
   /* ---------- Laboratorios ---------- */
 
-  const L = (tema, modo, escena, lugar, id, t, historia, objetivo, x) => ({ tema, modo, escena, lugar, id, t, historia, objetivo, ...x }), sacar = (s, a, b) => { const i = s.cables.findIndex((w) => (w.a === a && w.b === b) || (w.a === b && w.b === a)); return s.cables.splice(i, 1)[0]; }, cambio = (s, a, b, c, d) => { const w = sacar(s, a, b); s.cables.push({ ...w, a: c, b: d }); };
+  const L = (tema, modo, escena, lugar, id, t, historia, objetivo, x) => ({ tema, modo, escena, lugar, id, t, historia, objetivo, ...x });
 
   const LISTA = [
     // 1. El terreno
@@ -76,8 +76,7 @@ const LaboratoriosEmpalmes = (() => {
       { t: "La bodega de papas", ve: ["Declaración inscrita en la SEC.", "El medidor está a 22 m de la puerta, detrás de un portón con candado.", "Al dar tensión, todo se mantiene arriba."], motivo: "lugar", pasa: "Funciona, pero nadie podrá leerlo ni cortarlo.", pista: "Mide desde la puerta de acceso.", punto: "RIC N°01, 5.4.2 y 7.2" },
       { t: "La ampliación de Iván", ve: ["Declaración inscrita en la SEC.", "Medidor bien ubicado, en el cierre.", "Adentro hay un tablero vacío y cables colgando del cielo."], motivo: "obra", pasa: "Se deja registro y se avisa a la SEC dentro de 24 horas.", pista: "Entra y mira qué hay después del tablero.", punto: "RIC N°01, 5.4.3" },
     ] }, bien: { d0: "si", m0: "bien", d1: "no", m1: "te1", d2: "no", m2: "abre", d3: "no", m3: "lugar", d4: "no", m4: "obra" }, fallas: [], cierre: "Negarse a conectar a tiempo es parte del oficio. Terminaste los 27 laboratorios." }),
-  ].map((l, i) => ({ ...l, n: i + 1, tema: TEMAS.findIndex((t) => t.id === l.tema) }));
-
-  return { MODOS, TEMAS, LISTA, porId: (id) => LISTA.find((l) => l.id === id), deTema: (i) => LISTA.filter((l) => l.tema === i) };
+  ];
+  return coleccion(TEMAS, LISTA);
 })();
 if (typeof module !== "undefined") module.exports = LaboratoriosEmpalmes;

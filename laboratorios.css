@@ -1,4 +1,4 @@
-/* Laboratorios de empalmes: solo lo que agrega a simulador.css y tablero3d.css */
+/* Laboratorios de los pliegos RIC: lo que agrega a simulador.css y tablero3d.css */
 .avance { margin: 8px 0 0; color: var(--muted); font-variant-numeric: tabular-nums; }
 h2 { margin: 0; font-size: 1.5rem; letter-spacing: -.01em; text-wrap: balance; }
 h2:focus { outline: none; }
