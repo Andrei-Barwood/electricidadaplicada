@@ -3,7 +3,7 @@
    lo que se puede leer (lec) y ejercicios de la guía con los números del caso (calc). Sin nada de la página. */
 const CasosGuia = (() => {
   "use strict";
-  const E = typeof EquiposGuia !== "undefined" ? EquiposGuia : require("./equipos-guia.js"), C = typeof Circuito !== "undefined" ? Circuito : require("./calculo-circuito.js");
+  const E = typeof EquiposGuia !== "undefined" ? EquiposGuia : require("./equipos-guia.js"), C = typeof Circuito !== "undefined" ? Circuito : require("./circuito-guia.js");
   const { num, clamp } = E;
   const va = (a, b, k) => a + (b - a) * Math.min(1, k); // acercarse de a poco
   const cerca = (a, b, t) => Math.abs(a - b) <= t;

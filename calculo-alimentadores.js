@@ -4,6 +4,7 @@ const CalculoAlimentadores = (() => {
   "use strict";
 
   const VF = 220, VL = 380, RAIZ3 = Math.sqrt(3), MAX_TRAMO = 3, MAX_TOTAL = 5; // RIC N°03, 5.1.3
+  const PLETINAS = { 24: ["12x2", 125], 30: ["15x2", 155], 45: ["15x3", 185], 40: ["20x2", 205], 60: ["20x3", 245], 75: ["25x3", 300], 100: ["20x5", 325], 125: ["25x5", 395], 150: ["30x5", 450], 200: ["40x5", 600], 300: ["30x10", 676], 400: ["40x10", 850], 500: ["50x10", 1030] }; // barras de cobre: mm² -> [medidas, A], RIC N°02
   const S = [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240, 300];
 
   // RIC N°04, tabla 4.1: ohm/km a 20 °C, conductor cableado y conductor flexible
@@ -170,6 +171,6 @@ const CalculoAlimentadores = (() => {
     return [general, ...subs.flatMap((s) => [s, ...circuitos.filter((t) => padre(t) === s.t.id).map((t) => ({ ...dim({ ...t, desde: s.t.nombre }, s.r.total || g), padre: s.t.id }))]), ...circuitos.filter((t) => padre(t) === "general").map((t) => ({ ...dim(t, g), padre: "general" }))];
   }
 
-  return { serie, nombreSeccion, nombreJuego, MAX_PAR, resistencia, CALIBRES, PROTECCIONES, X, cargaDe, NUEVO, ajuste, arbol, S, CABLES, METODOS, CAPACIDAD, DUCTOS, R20, MAX_TRAMO, MAX_TOTAL, factorAgrupacion, factorTemperatura, proteccionPE, caida, dimensionar, desdeCargas };
+  return { PLETINAS, serie, nombreSeccion, nombreJuego, MAX_PAR, resistencia, CALIBRES, PROTECCIONES, X, cargaDe, NUEVO, ajuste, arbol, S, CABLES, METODOS, CAPACIDAD, DUCTOS, R20, MAX_TRAMO, MAX_TOTAL, factorAgrupacion, factorTemperatura, proteccionPE, caida, dimensionar, desdeCargas };
 })();
 if (typeof module !== "undefined") module.exports = CalculoAlimentadores;

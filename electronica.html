@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Laboratorio de electrónica | Electricidad Aplicada</title>
+  <meta name="description" content="Proyectos de electrónica con protoboard y Arduino, del primer LED a un analizador de red trifásico. Se arman y se miden en 2D y en 3D.">
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://electricidadaplicada.app/electronica.html" />
+  <meta property="og:title" content="Laboratorio de electrónica | Electricidad Aplicada" />
+  <meta property="og:description" content="Proyectos de electrónica con protoboard y Arduino, del primer LED a un analizador de red trifásico. Se arman y se miden en 2D y en 3D." />
+  <meta property="og:image" content="https://electricidadaplicada.app/vista-previa.jpg" />
+  <link rel="icon" href="favicon.jpeg?v=1" type="image/jpeg" />
+  <script>
+    (function () { var t; try { t = localStorage.getItem("ea-theme"); } catch (e) { t = null; } if (t !== "day" && t !== "night") t = window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night"; document.documentElement.setAttribute("data-theme", t); })();
+  </script>
+  <link rel="stylesheet" href="simulador.css">
+  <link rel="stylesheet" href="electronica.css">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <p class="eyebrow"><a href="index.html">← Electricidad Aplicada</a></p>
+      <h1>Laboratorio de electrónica</h1>
+      <p class="intro">Arma cada circuito en la protoboard, dale tensión y mídelo.</p>
+    </header>
+
+    <section class="catalog" aria-label="Bloque y proyecto">
+      <div class="tier-tabs" role="group" aria-label="Bloque"></div>
+      <label class="level-picker">Proyecto <select id="proyecto"></select></label>
+      <p id="avance" class="avance"></p>
+    </section>
+
+    <section class="board-card" aria-label="Banco de trabajo">
+      <div id="banco">
+        <svg id="plano" tabindex="0" role="application" aria-label="Protoboard. Flechas para moverte por los agujeros, Enter para elegir."></svg>
+        <div id="tres" hidden></div>
+        <p id="ritmo" hidden></p>
+      </div>
+      <div class="guia">
+        <p id="indicacion" role="status"></p>
+        <div class="vista" role="group" aria-label="Vista">
+          <button type="button" id="alejar" aria-label="Alejar">−</button><button type="button" id="centrar">Centrar</button><button type="button" id="acercar" aria-label="Acercar">+</button>
+        </div>
+      </div>
+      <p id="dato" hidden></p>
+      <div id="pantallas" hidden></div>
+      <div id="bandeja" role="group" aria-label="Partes por poner"></div>
+      <div id="ficha" hidden></div>
+      <div id="mandos" role="group" aria-label="Mandos"></div>
+      <div class="toolbar">
+        <div class="wire-tools" role="group" aria-label="Herramienta">
+          <button class="wire-tool" data-modo="montar" type="button">Montar</button>
+          <button class="wire-tool" data-modo="medir" type="button">Medir</button>
+          <button class="wire-tool" data-modo="borrar" type="button">Borrar</button>
+          <button id="deshacer" class="button secondary" type="button">Deshacer</button>
+          <button id="limpiar" class="button secondary" type="button">Limpiar</button>
+        </div>
+        <div class="toolbar-actions">
+          <button id="ver-3d" class="button secondary" type="button" aria-pressed="false">Ver en 3D</button>
+          <button id="por-dentro" class="button secondary" type="button" aria-pressed="false">Ver uniones</button>
+          <button id="tema" class="button secondary" type="button">Tema</button>
+          <button id="paso" class="button secondary" type="button">Siguiente paso</button>
+          <button id="solucion" class="button ready" type="button">Solución</button>
+          <button id="proximo" class="button" type="button">Siguiente proyecto</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="programa" class="status-card" aria-label="Programa de la placa" hidden></section>
+    <div id="instrumentos" hidden></div>
+
+    <section class="status-grid">
+      <article class="status-card" id="tarjeta">
+        <span class="status-label">Revisión</span>
+        <strong id="estado"></strong>
+        <div id="fallas" aria-live="polite"></div>
+        <ul id="revision"></ul>
+      </article>
+      <article class="status-card instructions">
+        <span class="status-label">Objetivo</span>
+        <strong id="titulo"></strong>
+        <p id="objetivo"></p>
+        <span class="status-label">Para probar</span>
+        <ul id="prueba"></ul>
+      </article>
+    </section>
+
+    <section class="status-card ancha">
+      <span class="status-label">Cómo funciona</span>
+      <div id="ideas"></div>
+    </section>
+    <p class="disclaimer">Los modelos usan valores típicos de hoja de datos. Es práctica académica y no reemplaza las mediciones en el banco real.</p>
+  </main>
+
+<script src="calculo-circuito.js"></script>
+<script src="calculo-alimentadores.js"></script>
+<script src="calculo-solar.js"></script>
+<script src="calculo-cargas.js"></script>
+<script src="plantillas.js"></script>
+<script src="partes-electronica.js"></script>
+<script src="calculo-arduino.js"></script>
+<script src="traductor-arduino.js"></script>
+<script src="librerias-arduino.js"></script>
+<script src="cripto-electronica.js"></script>
+<script src="red-electronica.js"></script>
+<script src="librerias-esp32.js"></script>
+<script src="placa-arduino.js"></script>
+<script src="banco-electronica.js"></script>
+<script src="proyectos-electronica-1.js"></script>
+<script src="proyectos-electronica-2.js"></script>
+<script src="proyectos-electronica-3.js"></script>
+<script src="ayudas-electronica.js"></script>
+<script src="proyectos-electronica-4.js"></script>
+<script src="proyectos-electronica-5.js"></script>
+<script src="construcciones-electronica.js"></script>
+<script src="proyectos-electronica-6.js"></script>
+<script src="proyectos-electronica-7.js"></script>
+<script src="proyectos-electronica-8.js"></script>
+<script src="proyectos-electronica-9.js"></script>
+<script src="dibujos-electronica.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="visor3d.js"></script>
+<script src="instrumentos-electronica.js"></script>
+<script src="editor-electronica.js"></script>
+<script src="caja-riel.js"></script>
+<script src="aparatos3d.js"></script>
+<script src="electronica3d.js"></script>
+<script src="electronica.js"></script>
+</body>
+</html>

@@ -3,7 +3,7 @@
    Papeles de un borne: pos, neg, L (fase), N (neutro), PE (tierra), sen (señal). 1 unidad del tablero = 10 mm, más o menos. */
 const EquiposGuia = (() => {
   "use strict";
-  const Circuito_ = typeof Circuito !== "undefined" ? Circuito : require("./calculo-circuito.js");
+  const Circuito_ = typeof Circuito !== "undefined" ? Circuito : require("./circuito-guia.js");
 
   const RHO = 0.0178, NADA = 1e9, PASO = 1.75;
   const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));

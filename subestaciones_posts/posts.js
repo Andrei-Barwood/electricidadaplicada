@@ -1,5 +1,5 @@
 window.EA_SUBESTACIONES_POSTS = {
-  "generatedAt": "2026-11-19T15:09:37Z",
+  "generatedAt": "2026-12-30T16:51:46Z",
   "section": "subestaciones",
   "count": 1,
   "posts": [

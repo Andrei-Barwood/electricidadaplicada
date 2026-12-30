@@ -1,6 +1,6 @@
 # Electricidad Aplicada
 
-Ocho simuladores. Diecisiete pasos de proyecto. Siete aparatos en 3D.
+Nueve simuladores. Diecisiete pasos de proyecto. Siete aparatos en 3D.
 
 [electricidadaplicada.app](https://electricidadaplicada.app)
 
@@ -17,13 +17,14 @@ Material de apoyo académico. No sustituye los pliegos vigentes, los catálogos,
 | Simulador | Qué se practica |
 |---|---|
 | [Hogar](simulador.html) | 72 conexiones domiciliarias en cuatro dificultades: 16 básicas, 22 medias, 20 avanzadas y 14 de taller. 9/12, 9/15, 9/32, 9/24, cruzamientos, timbres, enchufes y diagnóstico. |
-| [Ejecución](ejecucion.html) | El montaje completo de las 48 plantillas, de la tierra a la energización. |
+| [Ejecución](ejecucion.html) | El montaje completo de las 49 plantillas, de la tierra a la energización. |
 | [Industrial](industrial.html) | 38 prácticas de fuerza y mando: 24 de control y 14 de PLC, con inversión de giro, estrella-triángulo, relé térmico y variador. |
 | [Solar](simulador-solar.html) | 24 instalaciones: strings, microinversores, inyección cero, baterías, aisladas y trifásicas. |
 | [Eólico](simulador-eolico.html) | 24 instalaciones: turbina, freno, rectificador, bombeo, viento con sol y trifásicas. |
 | [En contexto](simulador-guia.html) | 27 circuitos de la guía de 288 ejercicios (sensores, fotovoltaico y lazo de 4 a 20 mA), cada uno en un lugar distinto: automotriz, ciberseguridad, sonido, minería, medicina y otros. |
 | [Hospital](hospital.html) | 89 casos en dos aventuras, Cyberia (48) y Hob Mills × Celeste Mirage (41), con una [biblioteca](biblioteca-hospital.html) de 26 referencias. |
 | [Subestaciones](SubstationTopologySim/README.md) | 18 topologías en un patio 3D, con enclavamientos, contingencia N-1, costos de ciclo de vida y el proyecto completo en DXF. |
+| [Electrónica](electronica.html) | 90 proyectos en protoboard, del primer LED a un analizador de red trifásico, en 2D y 3D. Los programas de Arduino y ESP32 se editan y corren de verdad sobre el circuito simulado. |
 
 Hogar, Industrial, Solar, Eólico y Ejecución se cablean en plano 2D o en tablero 3D. En Hogar, Industrial y Ejecución, el plano 2D está adaptado para usarlo con el dedo, en el teléfono.
 
@@ -38,22 +39,22 @@ Un simulador por cada uno de los 24 bloques de la guía y un integrador por tall
 - **Buscar una falla:** un cable queda cortado o flojo sin que se note, y se encuentra midiendo.
 - **Calcula:** tres ejercicios de la guía por caso, con su desarrollo.
 
-La alterna se trabaja con valores eficaces y las cargas, por su impedancia. Las pruebas están en `test_calculo_circuito.js` y `test_casos_guia.js`, que admite `sensores`, `solar` o `lazo` para correr un taller a la vez.
+La alterna se trabaja con valores eficaces y las cargas, por su impedancia. Las pruebas están en `test_circuito_guia.js` y `test_casos_guia.js`, que admite `sensores`, `solar` o `lazo` para correr un taller a la vez.
 
 ### Ejecución de obras
 
-Cada obra sale de su plantilla: si cambia la plantilla, cambia la práctica. Va de la cabaña de 2,9 kW a la planta de quesos de 491,1 kW, e incluye tableros trifásicos, motores, subtableros, conductores en paralelo, transferencia, sistema IT, ascensores y piscinas. Tiene cuatro modos:
+Cada obra sale de su plantilla: si cambia la plantilla, cambia la práctica. Va de la cabaña de 2,9 kW a la planta de quesos de 491,1 kW, e incluye tableros trifásicos, motores, subtableros, conductores en paralelo, transferencia, sistema IT, ascensores, piscinas y cargadores de auto. Tiene cuatro modos:
 
 - **Guiado:** indica el paso que sigue.
 - **Libre:** se monta sin guía y se revisa cuando se quiera.
 - **Diagnóstico:** la obra trae una o dos fallas ocultas, de 17 tipos, que se encuentran midiendo. Cada falla tiene un código para repetirla o compartirla.
 - **Examen:** se monta una parte desde cero y las observaciones llegan al entregar. Una falta grave de seguridad impide aprobar.
 
-Las pruebas siguen el orden del RIC N°19. En [Mi avance](avance.html) están la ruta de las 48 obras, los errores que más se repiten, los exámenes, una constancia en PDF y el respaldo de la práctica.
+Las pruebas siguen el orden del RIC N°19. En [Mi avance](avance.html) están la ruta de las 49 obras, los errores que más se repiten, los exámenes, una constancia en PDF y el respaldo de la práctica.
 
 ### Láminas A1 en DXF, PDF y Excel
 
-Al completar un ejercicio aparece «Exportar láminas A1». En Subestaciones el botón está siempre arriba. Baja un ZIP con el mismo proyecto en tres archivos:
+Al completar un ejercicio aparece «Exportar láminas A1». En Subestaciones el botón está siempre arriba, y en [Vehículos](recarga.html), desde el primer cargador. Baja un ZIP con el mismo proyecto en tres archivos:
 
 - **PDF**, con una hoja de 841 × 594 mm por lámina.
 - **DXF** en formato 2010, que abren AutoCAD y la mayoría de los CAD. Cada lámina es una presentación A1, lista para trazar en 1:1 con `DWG To PDF.pc3`.
@@ -74,6 +75,7 @@ La tabla también se baja sola, a medio cablear, para ver cuánto falta. En el e
 | Solar y Eólico | Equipos, conductores y protecciones con su norma |
 | Ejecución | Unilineal de cada tablero, partidor, sala IT y transferencia, y los cuadros de cargas y alimentadores |
 | Hospital | La solución de cada caso como instalación, con la tabla para marcar en terreno |
+| Vehículos | El unilineal y los cuadros que pide la Instrucción Técnica TE6 de 2026, según las tres formas de conectarse del RIC N°15 |
 | Subestaciones | Planta, cortes, vista de barras, fundaciones y malla de tierra a escala, y el trifilar |
 
 Son ejercicios: no reemplazan el proyecto ni la declaración ante la SEC. Lo que un ejercicio no define, como el largo de un alimentador en Hogar, queda dicho en la lámina. Las subestaciones de alta tensión no se rigen por los RIC (RIC N°18, 5.9), así que ahí se usa solo su formato.
@@ -91,10 +93,10 @@ Cada paso retoma lo que se ingresó en el anterior.
 | **Proyecto** | [Documentos](documentos.html) que exige el RIC N°18 según la potencia · [Cargas](cargas.html), demanda y empalme · [Alimentadores](alimentadores.html), ducto y caída de tensión · [Iluminación](iluminacion.html) (RIC N°10) |
 | **Seguridad** | [Cortocircuito](cortocircuito.html) y poder de corte · Puesta a [tierra](tierra.html): sondeo, electrodo y contactos indirectos · [Protecciones](protecciones.html), coordinación y selectividad · [Emergencia](emergencia.html) (RIC N°08) |
 | **Energía** | [Solar](solar.html) (RGR N°02/2024) · [Eólica](eolica.html) (RGR N°03/2020) · [Eficiencia](eficiencia.html) en edificios (RIC N°14) |
-| **Especial** | Recintos [médicos](recintos.html), [ascensores](ascensores.html) y [piscinas](piscinas.html) (RIC N°11) |
+| **Especial** | Recintos [médicos](recintos.html), [ascensores](ascensores.html) y [piscinas](piscinas.html) (RIC N°11) · Recarga de [vehículos](recarga.html) (RIC N°15 de 2024 y trámite TE6) |
 | **Entrega** | [Verificación](verificacion.html) inicial con fotos (RIC N°19) · [Memoria](explicativa.html) explicativa y cubicación (RIC N°18) · [Mantenimiento](mantenimiento.html), con calendario para el teléfono (RIC N°17) |
 
-Para no partir de cero hay [48 plantillas](plantillas.html) de la Región de Los Ríos, de 3 a 500 kW en baja tensión: 24 obras comunes y 24 establecimientos de salud. Sus valores son típicos y se cambian por los de cada obra.
+Para no partir de cero hay [49 plantillas](plantillas.html) de la Región de Los Ríos, de 3 a 500 kW en baja tensión: 25 obras comunes y 24 establecimientos de salud. Sus valores son típicos y se cambian por los de cada obra.
 
 Las memorias salen en PDF, con criterio normativo, fórmula, sustitución numérica y verificación. Solar y Eólica traen datos de 16 ciudades, de Arica a Paillaco.
 
@@ -307,6 +309,16 @@ La de las láminas A1 escribe un DXF con el mismo Python que se publica:
 node test_laminas.js
 ```
 
+La recarga de vehículos y sus láminas:
+
+```sh
+node test_calculo_recarga.js
+```
+
+```sh
+node test_laminas_recarga.js
+```
+
 La página para bajar o actualizar la app:
 
 ```sh
@@ -325,7 +337,7 @@ La de Hogar e Industrial cablea y exporta sus plantillas; también usa `jsdom`:
 node test_laminas_tableros.js
 ```
 
-Los unilineales y la tabla de conexionado de las 48 obras:
+Los unilineales y la tabla de conexionado de las 49 obras:
 
 ```sh
 node test_unilineal.js
@@ -388,7 +400,7 @@ index.html · portada.*       portada: una escena 3D que se rearma al bajar
 calculo-*.js                 motores de cálculo, sin página; cada uno se prueba en Node
 proyecto.js · .css           menú, datos guardados y estilos comunes
 archivo-proyecto.js          guardar y abrir proyectos como JSON
-plantillas.js · plantillas-salud.js · selector-plantillas.js   las 48 plantillas
+plantillas.js · plantillas-salud.js · selector-plantillas.js   las 49 plantillas
 memoria.js · memoria-capitulos.js · formulas.js                memorias en PDF
 
 sketch.js                    simulador de hogar
@@ -423,12 +435,13 @@ Ejecución se reparte en varios motores:
 | `calculo-hojas.js` | base común de las partes que se montan aparte |
 | `calculo-partidores.js` · `calculo-paralelo.js` | motores y conductores en paralelo |
 | `calculo-transferencia.js` · `calculo-seguridad.js` | transferencia y luz de seguridad |
-| `calculo-salas.js` · `calculo-especiales.js` | salas médicas, ascensores y piscinas |
+| `calculo-salas.js` · `calculo-especiales.js` | salas médicas, ascensores, piscinas y cargadores de auto |
 | `calculo-pruebas.js` · `calculo-diagnostico.js` | pruebas, energización y fallas ocultas |
 | `calculo-avance.js` | ruta, examen, constancia y respaldo |
 
 ### Fuera de la portada
 
+- `electronica.html`: laboratorio de electrónica con protoboard, Arduino y ESP32. Trae los 90 proyectos de su [hoja de ruta](hoja_de_ruta_electronica.md). Se prueba con `node test_electronica_circuito.js`, `node test_electronica_proyectos.js` y `node test_electronica_pagina.js`; las dos últimas aceptan un rango, por ejemplo `1-10`, para repartirlas en varias terminales. La de la página necesita `playwright`.
 - `magia/`: el taller del mago Vaelithor, con 14 pisos y 56 tutoriales en p5.js para jugar con un adulto. Se copia al publicar, pero hoy ninguna página lo carga.
 - `subestaciones_posts/`: los artículos se compilan, pero la portada actual no los muestra.
 - `planos/`: 13 planos isométricos en DXF, 8 domiciliarios y 5 industriales, con sus generadores en Python (`ezdxf`). No se publica.
@@ -438,6 +451,7 @@ Ejecución se reparte en varios motores:
 
 - [Simulador de ejecución](hoja_de_ruta_simulador_de_ejecucion.md): los doce prompts, todos listos, y las reglas de construcción.
 - [Simulador de hogar](hoja_de_ruta_de_prompts_simulador_el_ctrico.md)
+- [Laboratorio de electrónica](hoja_de_ruta_electronica.md): los noventa prompts, su arquitectura y el avance.
 - [Planos isométricos](planos/hoja_de_ruta_prompts_isometricos_dxf.md)
 - [Subestaciones](bitacora_substat_1.md)
 - [Magia](bitacora%20magia.md)

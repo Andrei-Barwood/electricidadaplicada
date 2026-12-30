@@ -1,5 +1,5 @@
-// Prueba el solucionador de circuitos contra resultados de la guía de ejercicios. Uso: node test_calculo_circuito.js
-const assert = require("assert"), { resolver, ohm, corrientePanel } = require("./calculo-circuito.js");
+// Prueba el solucionador de circuitos contra resultados de la guía de ejercicios. Uso: node test_circuito_guia.js
+const assert = require("assert"), { resolver, ohm, corrientePanel } = require("./circuito-guia.js");
 const cerca = (a, b, tol, t) => assert(Math.abs(a - b) <= Math.abs(b) * tol + 1e-9, `${t}: ${a}, se esperaba ${b}`);
 const F = (a, b, v, r = 0.001, lim) => ({ k: "v", a, b, v, r, lim }), R = (a, b, r) => ({ k: "r", a, b, r });
 

@@ -1,5 +1,26 @@
 Todo el sitio en un solo ejecutable de Swift, sin conexión y sin instalar nada más: simuladores, pasos de proyecto, plantillas y componentes en 3D. Para macOS 12 o superior, Apple Silicon e Intel.
 
+### Cambios en 1.5.0
+
+**Laboratorio de electrónica.** Noventa proyectos para armar en una protoboard, en 2D y en 3D, del primer LED a un analizador de red trifásico. Está en la portada, en Simuladores.
+
+- El circuito se calcula de verdad: si falta una resistencia el LED se quema, y si un cable sobra o falta, se nota. Vale cualquier montaje que funcione, no solo el de la solución.
+- Los programas de Arduino y ESP32 se editan y corren ahí mismo, con su monitor serie, osciloscopio, multímetro y curvas.
+- Va en nueve bloques: componentes, Arduino, sensores, motores, buses, música, instrumentos, redes y control de potencia.
+- En el PLC casero se programa con contactos, igual que en Industrial. El analizador trifásico mide las cargas de tres plantillas.
+- Es un modelo para aprender, y cada proyecto dice qué simplifica. El micrófono y la salida MIDI funcionan en el sitio, según el navegador, y no en la app.
+
+### Cambios en 1.4.0
+
+**Recarga de vehículos eléctricos.** La página nueva «Vehículos», en Especial, sigue el RIC N°15 en su versión de 2024 y la Instrucción Técnica TE6 de 2026.
+
+- Calcula el circuito, la protección, el diferencial según el modo de carga, el alimentador y el empalme, con o sin gestión de carga. Cada regla cita su punto.
+- Dibuja el unilineal mientras escribes, para las tres formas de conectarse que da el pliego.
+- Exporta láminas A1 en DXF, PDF y Excel con los cuadros que pide la TE6, y la memoria en PDF.
+- Avisa si el corte del cargador y el del empalme quedan tan cerca que pueden abrir los dos.
+
+**Una obra nueva para practicar.** «Casa con cargador de auto», la número 49: se cablea, se conecta el auto y se provoca una fuga en continua, que es lo que un diferencial común no ve.
+
 ### Cambios en 1.3.0
 
 **Buscar actualizaciones.** Está en el menú Electricidad Aplicada y en la portada. La app baja la versión nueva, comprueba que sea igual a la publicada, se reemplaza y se vuelve a abrir, sin tocar tus datos ni pasar otra vez por Privacidad y seguridad. Se conecta solo cuando lo pides.

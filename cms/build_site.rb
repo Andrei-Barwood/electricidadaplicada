@@ -81,6 +81,11 @@ module SubestacionesCMS
       piscinas.css
       piscinas.js
       calculo-piscinas.js
+      recarga.html
+      recarga.css
+      recarga.js
+      calculo-recarga.js
+      laminas-recarga.js
       ascensores.html
       ascensores.css
       ascensores.js
@@ -117,7 +122,7 @@ module SubestacionesCMS
       simulador-guia.html
       simulador-guia.css
       simulador-guia.js
-      calculo-circuito.js
+      circuito-guia.js
       equipos-guia.js
       casos-guia.js
       piezas-guia.js
@@ -179,6 +184,34 @@ module SubestacionesCMS
       interruptor-912.js
       conmutador-924.html
       conmutador-924.js
+      electronica.html
+      electronica.css
+      electronica.js
+      electronica3d.js
+      calculo-circuito.js
+      calculo-arduino.js
+      traductor-arduino.js
+      placa-arduino.js
+      librerias-arduino.js
+      editor-electronica.js
+      partes-electronica.js
+      banco-electronica.js
+      dibujos-electronica.js
+      instrumentos-electronica.js
+      proyectos-electronica-1.js
+      proyectos-electronica-2.js
+      proyectos-electronica-3.js
+      ayudas-electronica.js
+      proyectos-electronica-4.js
+      proyectos-electronica-5.js
+      proyectos-electronica-6.js
+      construcciones-electronica.js
+      proyectos-electronica-7.js
+      cripto-electronica.js
+      red-electronica.js
+      librerias-esp32.js
+      proyectos-electronica-8.js
+      proyectos-electronica-9.js
       _headers
       favicon.jpeg
       vista-previa.jpg

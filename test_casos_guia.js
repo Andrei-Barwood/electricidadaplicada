@@ -1,5 +1,5 @@
 // Prueba los 27 simuladores de la guía. Uso: node test_casos_guia.js
-const assert = require("assert"), G = require("./casos-guia.js"), E = require("./equipos-guia.js"), C = require("./calculo-circuito.js");
+const assert = require("assert"), G = require("./casos-guia.js"), E = require("./equipos-guia.js"), C = require("./circuito-guia.js");
 assert.strictEqual(G.CASOS.length, 27); G.TALLERES.forEach(([k]) => assert.strictEqual(G.CASOS.filter((c) => c.taller === k).length, 9, k));
 const malos = [], W = 20.6, H = 12; let cables = 0;
 // Con un taller como argumento prueba solo esos casos, para correr los tres a la vez
