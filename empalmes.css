@@ -1,0 +1,101 @@
+/* Laboratorios de empalmes: solo lo que agrega a simulador.css y tablero3d.css */
+.avance { margin: 8px 0 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+h2 { margin: 0; font-size: 1.5rem; letter-spacing: -.01em; text-wrap: balance; }
+h2:focus { outline: none; }
+
+/* Temas: una tira con su número y cuántos laboratorios van hechos */
+.temas { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; margin-bottom: 14px; }
+.temas button { display: flex; flex-direction: column; gap: 6px; min-height: 92px; padding: 10px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); color: var(--text); text-align: left; font-size: .9rem; font-weight: 600; line-height: 1.25; cursor: pointer; }
+.temas button:hover { border-color: var(--cyan); }
+.temas button[aria-pressed="true"] { background: var(--cyan); border-color: var(--cyan); color: #1c1c28; }
+html[data-theme="day"] .temas button[aria-pressed="true"] { color: #fff; }
+.temas button:focus-visible, .pasos-lab button:focus-visible, .campo input:focus-visible, .opciones label:focus-within { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.temas i { display: flex; gap: 4px; margin-top: auto; }
+.temas i b { width: 14px; height: 5px; border-radius: 3px; background: currentColor; opacity: .28; }
+.temas i b.si { opacity: 1; background: var(--green); }
+.temas button[aria-pressed="true"] i b.si { background: currentColor; }
+
+.banco { padding: 14px; }
+.pasos-lab { display: flex; flex-wrap: wrap; gap: 8px; }
+.pasos-lab button { flex: 1 1 200px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--text); text-align: left; cursor: pointer; }
+.pasos-lab button:hover { border-color: var(--cyan); }
+.pasos-lab button[aria-pressed="true"] { border-color: var(--cyan); box-shadow: inset 0 -3px 0 var(--cyan); }
+.pasos-lab span { display: block; color: var(--muted); font-size: .85rem; }
+.pasos-lab b { font-weight: 600; }
+.pasos-lab .hecho span::after { content: "  ✓ Resuelto"; color: var(--green); font-weight: 600; }
+.lab-cab { max-width: 78ch; padding: 18px 4px 16px; }
+.lab-cab p { margin: 6px 0 0; }
+.lab-lugar { color: var(--muted); }
+.objetivo { font-weight: 600; }
+
+.mesa { display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 16px; align-items: start; }
+#terreno { border-radius: 12px; overflow: hidden; }
+#terreno .t3-lienzo canvas { display: block; width: 100% !important; height: 100% !important; }
+#terreno[hidden], #simulator-canvas[hidden], .toolbar[hidden] { display: none; }
+#terreno .t3-rotulos span { padding: 1px 8px; background: rgba(28, 28, 40, .82); color: #EAEEF4; font-weight: 500; font-variant-numeric: tabular-nums; }
+#terreno .t3-rotulos span.dato { background: #EAEEF4; color: #1c1c28; font-weight: 600; }
+#terreno .t3-rotulos span.mal { background: #ED4329; color: #fff; font-weight: 600; }
+.t3-rotulos span.falla { background: var(--red); color: #fff; }
+.wire-tool i { display: inline-block; width: 18px; height: 6px; margin-right: 7px; border-radius: 3px; border: 1px solid var(--muted); vertical-align: 2px; }
+
+.campo { margin: 0; padding: 12px 0; border: 0; border-top: 1px solid var(--line); min-width: 0; }
+.campo:first-child { border-top: 0; padding-top: 0; }
+.campo legend, .campo > label { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 0 0 7px; font-weight: 600; }
+.campo output { color: var(--cyan); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.campo.mal { box-shadow: inset 3px 0 0 var(--red); padding-left: 12px; }
+.campo.foco legend, .campo.foco > label { color: var(--cyan); }
+.campo .ve { margin: 0 0 8px; padding: 0 0 0 18px; color: var(--muted); }
+.opciones { display: flex; flex-wrap: wrap; gap: 6px; }
+.opciones label { position: relative; padding: 7px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel-2); cursor: pointer; line-height: 1.3; }
+.opciones label:hover { border-color: var(--cyan); }
+.opciones input { position: absolute; opacity: 0; pointer-events: none; }
+.opciones label:has(input:checked) { background: var(--cyan); border-color: var(--cyan); color: #1c1c28; font-weight: 600; }
+html[data-theme="day"] .opciones label:has(input:checked) { color: #fff; }
+.regla { display: grid; grid-template-columns: 40px 1fr 40px; gap: 8px; align-items: center; }
+.regla button { min-height: 40px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel-2); color: var(--text); font-size: 1.1rem; cursor: pointer; }
+.regla button:hover { border-color: var(--cyan); }
+.regla input { width: 100%; accent-color: var(--cyan); }
+.regla.vacia input { opacity: .45; }
+
+.acciones { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 0; border-top: 1px solid var(--line); }
+.button.principal { flex: 1 1 130px; background: var(--cyan); border-color: var(--cyan); color: #1c1c28; font-weight: 600; }
+html[data-theme="day"] .button.principal { color: #fff; }
+.resultado h3 { margin: 0 0 4px; font-size: 1.1rem; }
+.resultado p { margin: 0 0 10px; }
+.resultado ol { margin: 0; padding: 0; list-style: none; }
+.resultado li { padding: 10px 0; border-top: 1px solid var(--line); }
+.resultado li b { display: block; font-weight: 600; }
+.resultado li span { display: block; color: var(--muted); }
+.resultado li small { color: var(--muted); font-size: .85rem; }
+.resultado.bien { padding: 14px 16px; border-radius: 12px; background: var(--ok-bg); border: 1px solid var(--green); }
+.resultado .button { margin-top: 4px; }
+
+.guia { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px 40px; padding: 30px 6px; }
+.guia h2 { grid-column: 1 / -1; }
+.guia h3 { margin: 0 0 8px; font-size: 1.1rem; }
+.guia ol, .guia ul { margin: 0; padding-left: 20px; }
+.guia li { margin-bottom: 7px; }
+.guia dl { margin: 0; }
+.guia dt { margin-top: 10px; color: var(--cyan); font-weight: 600; }
+.guia dt:first-child { margin-top: 0; }
+.guia dd { margin: 2px 0 0; }
+.guia .terreno-lista { list-style: none; padding: 0; }
+.guia .terreno-lista label { display: flex; gap: 10px; cursor: pointer; }
+.guia .terreno-lista input { flex: none; width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--green); }
+.manual p { max-width: 78ch; }
+.manual .exporta { margin-bottom: 0; }
+
+@media (max-width: 1080px) {
+  .temas { grid-template-columns: repeat(9, 128px); overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; }
+  .mesa { grid-template-columns: minmax(0, 1fr); }
+  #terreno .tablero3d, .banco .tablero3d { height: clamp(340px, 58vh, 620px); }
+}
+@media (max-width: 680px) {
+  .temas { margin: 0 -8px 12px; padding: 0 8px 6px; }
+  .banco { padding: 8px 8px 12px; }
+  .pasos-lab button { flex-basis: 100%; }
+  .guia { grid-template-columns: minmax(0, 1fr); padding: 24px 6px; }
+  .opciones label { min-height: 44px; display: inline-flex; align-items: center; }
+  .regla { grid-template-columns: 48px 1fr 48px; }
+  .regla button { min-height: 48px; }
+}

@@ -726,5 +726,8 @@ const Aparatos3D = (() => {
 
   const construir = (c, taller) => (FABRICA[c.constructor.name] || otro)(c, taller);
 
-  return { PX, crearTaller, construir, suelto };
+  // Otras páginas agregan aquí sus aparatos, con las mismas herramientas
+  const sumar = (mas) => { Object.assign(OBRA, mas({ PX, bornes, ARRIBA, ABAJO, TINTA, CLARA })); };
+
+  return { PX, crearTaller, construir, suelto, sumar };
 })();
