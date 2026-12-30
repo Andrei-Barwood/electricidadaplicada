@@ -1146,7 +1146,6 @@ const PartesElectronica = (() => {
       porPata: (p) => ({ VIN: p.iv.i, A: -p.m.i }), lecturas: (p) => [["Alimentación", volts(p.m.v)], ["Sale por A", amps(p.m.i)], ["Mandan", p.o.directas ? "las compuertas directas" : "los IR2104"]],
     },
     toroide: { nombre: (o) => `bobina de ${cifra(o.h, "H", 0)}`, patas: ["1", "2"], flexible: [4, 8], simetrica: true, marco: [1.8, 1.6], alto: 3.4, armar(p, n, C) { p.e = C.L(n[1], n[2], p.o.h, { r: 0.09, i0: p.s.il || 0, escala: 0.3, fino: true }); }, tras(p) { p.m = { i: p.e.i, v: p.e.v }; p.s.il = p.e.i; }, lecturas: (p) => [["Corriente", amps(p.m.i)]] },
-    pelicula: { nombre: (o) => `condensador de película de ${cifra(o.f, "F")}`, patas: ["1", "2"], flexible: [3, 7], simetrica: true, marco: [1.7, 1], alto: 2.4, armar(p, n, C) { p.e = C.C(n[1], n[2], p.o.f, { v0: p.s.vc || 0, esr: 0.02, fino: true }); }, tras(p) { p.m = { i: p.e.i, v: p.e.v }; p.s.vc = p.e.vc; }, lecturas: (p) => [["Tensión", volts(p.m.v)], ["Corriente", amps(p.m.i)]] },
     // Tres medios puentes en un integrado. Como el PWM es rápido, cada rama va en promedio
     drv8313: {
       nombre: () => "controlador DRV8313", patas: ["VM", "GND", "IN1", "IN2", "IN3", "EN", "OUT1", "OUT2", "OUT3"], textos: { VM: "alimentación del motor", GND: "tierra", EN: "habilita, en alto" }, mesa: { w: 20, h: 12, altura: 1.2, bornes: [[1.2, 1.6], [1.2, 3.4], [1.2, 5.2], [1.2, 7], [1.2, 8.8], [1.2, 10.6], [18.8, 3], [18.8, 6], [18.8, 9]] },
