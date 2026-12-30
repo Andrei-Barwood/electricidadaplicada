@@ -53,7 +53,7 @@ const Empalmes3D = (() => {
   /* ---------- 1. El terreno ---------- */
 
   const T1 = E.ESCENAS.terreno, terreno = {
-    encuadre: (k) => ({ c: [k.casa.x * 0.4, 1, Math.min(14, (k.casa.z + k.casa.d) / 2.2)], r: Math.max(8.5, (k.casa.z + k.casa.d) * 0.56, k.frente * 0.5), yaw: -24, pitch: 27 }),
+    encuadre: (k) => ({ c: [k.casa.x * 0.4, 1, Math.min(14, (k.casa.z + k.casa.d) / 2.2)], r: Math.max(8.5, (k.casa.z + k.casa.d) * 0.56, k.frente * 0.5), yaw: k.porton < 0 ? 24 : -24, pitch: 27 }),
     fijo(k, D) {
       const { M } = D, m = k.frente / 2, fondo = k.casa.z + k.casa.d + 5, l = [D.suelo(-m - 5, m + 5, 7, fondo, [-m, m]), D.reja(-m, m, k.porton), D.casa(k.casa), D.arbol(m + 2.6, 5, 1.2), D.arbol(-m - 3, 9, 1.4), D.persona(k.porton + 1.9, -0.9, M.azul)];
       if (k.taller) l.push(D.casa({ ...k.taller, techo: M.teja, color: M.muro2 }), D.letrero("TALLER", 2.6, 0.55, k.taller.x + 1.4, 2.6, k.taller.z - 0.01, "#485199")); return D.grupo(l);
@@ -80,7 +80,8 @@ const Empalmes3D = (() => {
   /* ---------- 2. La acometida ---------- */
 
   const T2 = E.ESCENAS.acometida, acometida = {
-    encuadre: (k) => ({ c: [0, 2.6, -k.calle * 0.22], r: Math.max(8.5, k.calle * 0.72 + k.casa.z * 0.6 + 2.5), yaw: -38, pitch: 15 }),
+    // Que se vean la casa y todos los postes
+    encuadre(k) { const l = [k.casa.x - k.casa.w / 2, k.casa.x + k.casa.w / 2, ...k.postes.map((p) => p.x)], a = Math.min(...l), b = Math.max(...l); return { c: [(a + b) / 2, 2.6, -k.calle * 0.22], r: Math.max(8.5, k.calle * 0.72 + k.casa.z * 0.6 + 2.5, (b - a) * 0.46), yaw: a + b < 0 ? 34 : -34, pitch: 16 }; },
     fijo(k, D) {
       const { M } = D, x0 = Math.min(k.predio[0] - 9, ...k.postes.map((p) => p.x - 5)), x1 = Math.max(k.predio[1] + 9, ...k.postes.map((p) => p.x + 5)), z = -k.calle, l = [D.suelo(x0, x1, k.calle, k.casa.z + k.casa.d + 3, k.predio), D.casa(k.casa), D.arbol(k.predio[1] + 4.5, k.casa.z + 5, 1.5)];
       k.predio.forEach((x) => l.push(D.bloque(M.madera, [x - 0.04, x + 0.04], [0, 1.7], [0, k.casa.z + k.casa.d + 3]))); k.postes.forEach((p) => l.push(D.poste(p.x, z, p.h))); const h = Math.max(...k.postes.map((p) => p.h)), orden = [[x0, h], ...k.postes.map((p) => [p.x, p.h]).sort((a, b) => a[0] - b[0]), [x1, h]];
