@@ -7,9 +7,9 @@ const Simbolos = (() => {
     const { x, y, w, h, tipo } = c, igual = (px, py) => { L.linea(px - 9, py - 3, px + 9, py - 3); L.linea(px - 9, py + 3, px + 9, py + 3); }, onda = (px, py) => L.curva([px - 10, py], [px - 4, py - 13], [px + 4, py + 13], [px + 10, py]);
     if (tipo.startsWith("panel")) { L.caja(x, y + 6, w - 44, h - 62); for (let i = 1; i < 6; i++) L.linea(x - (w - 44) / 2 + (i * (w - 44)) / 6, y + 6 - (h - 62) / 2, x - (w - 44) / 2 + (i * (w - 44)) / 6, y + 6 + (h - 62) / 2); L.linea(x - (w - 44) / 2, y + 6, x + (w - 44) / 2, y + 6); return; }
     if (tipo === "electrodo") { L.linea(x, y - 14, x, y + 2); [[26, 2], [17, 9], [8, 16]].forEach(([m, d]) => L.linea(x - m, y + d, x + m, y + d, 2)); return; }
-    if (["seccionador", "llave1", "puerta1", "fusibles", "tm2", "tm3", "tm4", "id2", "id4", "freno", "tm1", "sec4", "corteIT"].includes(tipo)) {
+    if (["seccionador", "llave1", "puerta1", "fusibles", "tm2", "tm3", "tm4", "id2", "id4", "freno", "tm1", "sec4", "sec3", "fusibles3", "corteIT"].includes(tipo)) {
       const xs = c.nodes.filter((n) => n.dy < 0).map((n) => n.x);
-      xs.forEach((px) => { L.linea(px, y - h / 2 + 34, px, y - 22); L.linea(px, y + 22, px, y + h / 2 - 52); L.linea(c.closed ? px : px - 13, y - 20, px, y + 22); if (tipo.startsWith("tm") || tipo === "corteIT") { L.linea(px - 4, y - 26, px + 4, y - 18); L.linea(px + 4, y - 26, px - 4, y - 18); } if (tipo === "fusibles") L.caja(px, y, 11, 26); });
+      xs.forEach((px) => { L.linea(px, y - h / 2 + 34, px, y - 22); L.linea(px, y + 22, px, y + h / 2 - 52); L.linea(c.closed ? px : px - 13, y - 20, px, y + 22); if (tipo.startsWith("tm") || tipo === "corteIT") { L.linea(px - 4, y - 26, px + 4, y - 18); L.linea(px + 4, y - 26, px - 4, y - 18); } if (tipo.startsWith("fusibles")) L.caja(px, y, 11, 26); });
       if (tipo === "freno") L.linea(xs[0], y - 30, xs[2], y - 30);
       if (tipo.startsWith("id")) L.elipse((xs[0] + xs[xs.length - 1]) / 2, y + 25, xs[xs.length - 1] - xs[0] + 18, 9); return;
     }
@@ -60,6 +60,15 @@ const Simbolos = (() => {
     // Industrial: barras de varios polos, con cada borne unido a la suya, y PLC con sus salidas por relé
     if (tipo === "polos") { const n = c.barras.length, py = (i) => y + (i - (n - 1) / 2) * 15; c.barras.forEach((l, i) => { L.linea(x - w / 2 + 14, py(i), x + w / 2 - 14 - (c.libre || 0), py(i), 3); l.forEach((q) => { L.linea(q.x, q.dy < 0 ? y - h / 2 + 30 : y + h / 2 - 30, q.x, py(i), 1); L.elipse(q.x, py(i), 5, 5); }); }); return; }
     if (tipo === "plc") { L.caja(x, y - 8, 120, 34); L.texto("PLC", x, y - 8, 15); c.reles.forEach(([a, b]) => { L.linea(a.x, y + h / 2 - 30, a.x, y + h / 2 - 44); L.linea(b.x, y + h / 2 - 30, b.x, y + h / 2 - 44); L.linea(a.x, y + h / 2 - 44, b.x - 3, y + h / 2 - 54); }); return; }
+    // Laboratorios de tableros
+    if (tipo === "peine") { L.linea(x - w / 2 + 16, y, x + w / 2 - 16, y, 4); c.nodes.forEach((n) => L.linea(n.x, n.dy < 0 ? y - h / 2 + 30 : y + h / 2 - 30, n.x, y, 2)); return; }
+    if (tipo === "punto") { L.elipse(x, y + 12, 30, 30, c.on); L.linea(x - 10, y + 2, x + 10, y + 22); L.linea(x + 10, y + 2, x - 10, y + 22); return; }
+    if (tipo === "grupo") { [-60, -36, -12, 12, 36, 60].forEach((d) => L.caja(x + d, y + 8, 16, 26)); return; }
+    if (tipo === "pilotos") { c.nodes.filter((n) => n.papel !== "N").forEach((n) => { L.elipse(n.x + 12, y + 10, 24, 24, c.on); L.linea(n.x + 4, y + 2, n.x + 20, y + 18); L.linea(n.x + 20, y + 2, n.x + 4, y + 18); }); return; }
+    if (tipo === "central") { [["V", -50], ["A", 50]].forEach(([t, d]) => { L.elipse(x + d, y - 26, 62, 62); L.texto(t, x + d, y - 26, 20); }); return; }
+    if (tipo === "conmuta4") { L.elipse(x, y - 6, 8, 8); L.linea(x, y - 6, x - 34, y - 34, 3); [-40, 40].forEach((d) => L.elipse(x + d, y - 40, 7, 7)); L.linea(x, y - 6, x, y + 24, 2); L.texto("1", x - 58, y - 38, 13); L.texto("0", x, y - 40, 13); L.texto("2", x + 58, y - 38, 13); return; }
+    if (tipo === "seta") { const [a, b] = c.nodes; [a, b].forEach((n) => L.linea(n.x, y + 26, n.x, y)); L.linea(a.x - 4, y, b.x + 4, y, 3); L.linea(x, y, x, y - 20); L.curva([x - 16, y - 20], [x - 16, y - 34], [x + 16, y - 34], [x + 16, y - 20]); L.linea(x - 16, y - 20, x + 16, y - 20); return; }
+    if (tipo === "cordon") { L.linea(x, y - h / 2 + 6, x, y - 10, 4); c.nodes.forEach((n) => L.linea(x, y - 10, n.x, y + h / 2 - 32)); return; }
     // Cajas de empalme
     if (["acom1", "acom3"].includes(tipo)) { L.linea(x, y - h / 2 + 6, x, y - 12, 4); c.nodes.forEach((n) => L.linea(x, y - 12, n.x, y + h / 2 - 32)); return; }
     if (/^med[13I]$/.test(tipo)) { L.elipse(x, y - 26, 70, 70); L.texto("kWh", x, y - 26, 17); return; }
@@ -95,7 +104,7 @@ const Simbolos = (() => {
 
   // Lámina de conexiones de una hoja de calculo-hojas.js, con todos sus cables puestos. H es ese motor
   function lamina(o, H, nombre = `Conexiones. ${o.nombre}`) {
-    const lista = o.comps.map((c) => { const z = { ...c, label: c.nombre, on: false, closed: c.tipo.startsWith("red"), o: {} }; z.nodes = c.bornes.map((n) => ({ ...n, label: n.letrero, x: c.x + n.dx, y: c.y + n.dy, dueno: z })); z.n = Object.fromEntries(z.nodes.map((n) => [n.clave, n])); return z; }), porId = new Map(lista.flatMap((z) => z.nodes.map((n) => [n.id, n]))), cables = o.sol.map((w) => ({ from: porId.get(w.a), to: porId.get(w.b), type: H.material(o, w).k }));
+    const lista = o.comps.map((c) => { const z = { ...c, label: c.nombre, on: false, closed: c.tipo.startsWith("red"), o: {} }; z.nodes = c.bornes.map((n) => ({ ...n, label: n.letrero, x: c.x + n.dx, y: c.y + n.dy, dueno: z })); z.n = Object.fromEntries(z.nodes.map((n) => [n.clave, n])); z.nodes.forEach((n) => { if (!(n.clave in z)) z[n.clave] = n; }); return z; }), porId = new Map(lista.flatMap((z) => z.nodes.map((n) => [n.id, n]))), cables = o.sol.map((w) => ({ from: porId.get(w.a), to: porId.get(w.b), type: H.material(o, w).k }));
     return { nombre, sub: "De borne a borne", todo: true, capa: (w) => `COND_${w.type.toUpperCase()}`, dibujar: (L) => { lista.forEach((z) => equipo(z, L)); const t = trazar(lista, cables, o.ancho, o.alto); cables.forEach((w) => L.cable(w, t.get(w))); lista.forEach((z) => z.nodes.forEach((n) => { L.borne(n); if (n.label) L.texto(n.label, n.x, n.y + (n.dy < 0 ? 20 : -20), 10); })); } };
   }
 

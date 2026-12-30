@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Laboratorios de tableros RIC N°02 | Electricidad Aplicada</title>
+  <meta name="description" content="27 laboratorios prácticos en 3D del RIC N°02: decide qué tableros hacen falta, ubícalos, arma el gabinete y las barras, cablea la casa, los servicios y la medida, y encuentra las fallas.">
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://electricidadaplicada.app/tableros.html" />
+  <meta property="og:title" content="Laboratorios de tableros RIC N°02 | Electricidad Aplicada" />
+  <meta property="og:description" content="27 laboratorios prácticos en 3D del RIC N°02: decide qué tableros hacen falta, ubícalos, arma el gabinete y las barras, cablea la casa, los servicios y la medida, y encuentra las fallas." />
+  <meta property="og:image" content="https://electricidadaplicada.app/vista-previa.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:alt" content="Contactor abierto en 3D, con la bobina de cobre y los contactos a la vista, junto al nombre Electricidad Aplicada" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Laboratorios de tableros RIC N°02 | Electricidad Aplicada" />
+  <meta name="twitter:description" content="27 laboratorios prácticos en 3D del RIC N°02: decide qué tableros hacen falta, ubícalos, arma el gabinete y las barras, cablea la casa, los servicios y la medida, y encuentra las fallas." />
+  <meta name="twitter:image" content="https://electricidadaplicada.app/vista-previa.jpg" />
+  <meta name="twitter:image:alt" content="Contactor abierto en 3D, con la bobina de cobre y los contactos a la vista, junto al nombre Electricidad Aplicada" />
+  <link rel="stylesheet" href="simulador.css">
+  <link rel="stylesheet" href="tablero3d.css">
+  <link rel="stylesheet" href="laboratorios.css">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <script src="https://cdn.jsdelivr.net/npm/p5@1.11.1/lib/p5.min.js"></script>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <p class="eyebrow"><a href="index.html" style="color:inherit; display:inline-block; padding:10px 0;">← Electricidad Aplicada</a></p>
+      <h1>Laboratorios de tableros</h1>
+      <p class="intro">Todo el RIC N°02 con las manos: 27 laboratorios en 3D, desde elegir qué tableros hacen falta hasta el día de la entrega.</p>
+      <p id="avance" class="avance"></p>
+    </header>
+
+    <nav class="temas" id="temas" aria-label="Temas"></nav>
+
+    <section class="board-card banco" aria-labelledby="lab-titulo">
+      <div class="pasos-lab" id="pasos-lab" role="group" aria-label="Laboratorios del tema"></div>
+      <div class="lab-cab">
+        <p class="lab-lugar" id="lab-lugar"></p>
+        <h2 id="lab-titulo" tabindex="-1"></h2>
+        <p id="lab-historia"></p>
+        <p id="lab-objetivo" class="objetivo"></p>
+      </div>
+      <div class="mesa">
+        <div class="escenario">
+          <div id="terreno"></div>
+          <div id="simulator-canvas"></div>
+          <div class="toolbar" id="barra-cables" hidden>
+            <div class="wire-tools" role="group" aria-label="Color del conductor">
+              <button class="wire-tool active" data-wire-type="azul" type="button" aria-pressed="true"><i style="background:#6D78DB"></i>Azul</button>
+              <button class="wire-tool" data-wire-type="negro" type="button" aria-pressed="false"><i style="background:#15151d"></i>Negro</button>
+              <button class="wire-tool" data-wire-type="rojo" type="button" aria-pressed="false"><i style="background:#ED4329"></i>Rojo</button>
+              <button class="wire-tool" data-wire-type="blanco" type="button" aria-pressed="false"><i style="background:#F4F6FA"></i>Blanco</button>
+              <button class="wire-tool" data-wire-type="verde" type="button" aria-pressed="false"><i style="background:#3E9B4F"></i>Verde</button>
+              <button class="wire-tool" data-wire-type="eraser" type="button" aria-pressed="false">Borrar</button>
+            </div>
+            <div class="toolbar-actions">
+              <button id="undo-wire" class="button secondary" type="button">Deshacer</button>
+              <button id="ver-3d" class="button secondary" type="button">Ver en 3D</button>
+            </div>
+          </div>
+        </div>
+        <div class="panel-lab">
+          <form id="campos" autocomplete="off"></form>
+          <div class="acciones">
+            <button id="revisar" class="button principal" type="button">Revisar</button>
+            <button id="pista" class="button" type="button">Pista</button>
+            <button id="reiniciar" class="button secondary" type="button">Empezar de nuevo</button>
+          </div>
+          <div id="resultado" class="resultado" role="status" aria-live="polite"></div>
+          <div class="exporta" id="exporta" hidden><button type="button" class="button ready">Láminas A1 (DXF, PDF y Excel)</button><p role="status"></p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="guia" id="guia" aria-label="Guía del laboratorio"></section>
+
+    <section class="status-card manual">
+      <h2>Manual para llevar</h2>
+      <p>Los 27 laboratorios en un PDF: la historia, los datos, los pasos, la norma con su punto y una lista para marcar en terreno. Las respuestas van al final.</p>
+      <div class="exporta"><button type="button" class="button" id="bajar-manual">Bajar el manual en PDF</button><p id="manual-dice" role="status"></p></div>
+    </section>
+    <p class="disclaimer">Práctica para estudiar y preparar la visita. Sigue el RIC N°02 vigente en la SEC, y los RIC N°04, 08, 10 y 19 en lo que remiten. No reemplaza la memoria ni las pruebas del fabricante.</p>
+  </main>
+
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="vendor/fuente-formulas.js"></script>
+<script src="formulas.js"></script>
+<script src="memoria.js"></script>
+<script src="calculo-cargas.js"></script>
+<script src="calculo-alimentadores.js"></script>
+<script src="calculo-hojas.js"></script>
+<script src="calculo-laboratorios.js"></script>
+<script src="calculo-ric02.js"></script>
+<script src="laboratorios-ric02.js"></script>
+<script src="ruteador.js"></script>
+<script src="simbolos.js"></script>
+<script src="plano-equipos.js"></script>
+<script src="laminas.js"></script>
+<script src="conexionado.js"></script>
+<script src="planilla.js"></script>
+<script src="unilineal.js"></script>
+<script src="laminas-laboratorios.js"></script>
+<script src="laminas-ric02.js"></script>
+<script src="tableros.js"></script>
+<script src="laboratorios.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="visor3d.js"></script>
+<script src="caja-riel.js"></script>
+<script src="modulo-tecla.js"></script>
+<script src="modelo-contactor.js"></script>
+<script src="modelo-rele-termico.js"></script>
+<script src="modelo-automatico.js"></script>
+<script src="modelo-diferencial.js"></script>
+<script src="modelo-motor.js"></script>
+<script src="aparatos3d.js"></script>
+<script src="aparatos-empalmes.js"></script>
+<script src="aparatos-ric02.js"></script>
+<script src="tablero3d.js"></script>
+<script src="escenas3d.js"></script>
+<script src="escenas-ric02.js"></script>
+</body>
+</html>

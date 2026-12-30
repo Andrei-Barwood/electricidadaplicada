@@ -19,7 +19,9 @@ class Borne {
 }
 class Wire { constructor(from, to, type = selectedWireType, m = null) { this.from = from; this.to = to; this.type = type; const x = m || materialDe(from.id, to.id); this.c = x.c; this.s = x.s; } }
 class EquipoObra {
-  constructor(q) { Object.assign(this, { q, id: q.id, tipo: q.tipo, o: {}, label: q.nombre, x: q.x, y: q.y, w: q.w, h: q.h, initialW: q.w, initialH: q.h, est: {}, dice: q.dice || "", potencia: q.potencia, rotulo: q.rotulo, interactive: false }); this.nodes = q.bornes.map((n) => new Borne(n, this)); this.n = Object.fromEntries(this.nodes.map((n) => [n.q.clave, n])); this.dinamico = Boolean(q.marca); }
+  constructor(q) { Object.assign(this, { q, id: q.id, tipo: q.tipo, o: {}, label: q.nombre, x: q.x, y: q.y, w: q.w, h: q.h, initialW: q.w, initialH: q.h, est: {}, dice: q.dice || "", potencia: q.potencia, rotulo: q.rotulo, interactive: false }); this.nodes = q.bornes.map((n) => new Borne(n, this)); this.n = Object.fromEntries(this.nodes.map((n) => [n.q.clave, n])); this.dinamico = Boolean(q.marca);
+    this.nodes.forEach((n) => { if (!(n.q.clave in this)) this[n.q.clave] = n; Object.defineProperty(n, "potentials", { value: { get size() { return circuitAnalysis.tiene && circuitAnalysis.tiene(n.id) ? 1 : 0; } } }); }); } // el contactor busca sus bornes por nombre
+  get active() { return Boolean(this.t1 && this.a1 && circuitAnalysis.tiene && circuitAnalysis.tiene(this.t1.id)); }
   get closed() { return !this.q.corta || tension; }
   get on() { return tension && Boolean(this.q.luz) && this.nodes.some((n) => circuitAnalysis.tiene && circuitAnalysis.tiene(n.id)); }
   get lectura() { return tension ? circuitAnalysis.medidor : null; }

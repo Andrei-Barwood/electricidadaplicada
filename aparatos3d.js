@@ -577,7 +577,7 @@ const Aparatos3D = (() => {
     fijo.add(bloque(M.hueco, [0.4 - ancho / 2, ancho / 2 - 0.4], [-0.8, 1.6], [4.5, 4.55]));
     const zonas = []; if (dif) { const bx = ancho / 2 - 0.55; fijo.add(bloque(M.carrete, [bx - 0.32, bx + 0.32], [0.08, 0.72], [5.9, 6.25]), letrero("T", 0.5, 0.5, bx, 0.4, 6.26)); zonas.push({ p: [bx, 0.4, 6.25], r: 0.5, texto: "Botón de prueba", al: () => { c.closed = false; } }); }
     // El portafusibles bascula el cajón completo; los demás, una palanca
-    const eje0 = dif ? [cuatro ? 0 : -0.5] : xs, mano = tipo === "fusibles" ? grupo(...xs.flatMap((x) => [bloque(X.negro, [x - 0.6, x + 0.6], [-0.7, 1.1], [0.2, 1.25]), bloque(mat("#CEB143", 0, 0.5), [x - 0.35, x + 0.35], [0.55, 0.85], [1.25, 1.35])])) : palanca(T, eje0);
+    const eje0 = dif ? [cuatro ? 0 : -0.5] : xs, mano = tipo.startsWith("fusibles") ? grupo(...xs.flatMap((x) => [bloque(X.negro, [x - 0.6, x + 0.6], [-0.7, 1.1], [0.2, 1.25]), bloque(mat("#CEB143", 0, 0.5), [x - 0.35, x + 0.35], [0.55, 0.85], [1.25, 1.35])])) : palanca(T, eje0);
     const gira = grupo(fundir(mano)); gira.position.set(0, 0.4, 5.2);
     return { grupo: grupo(fundir(fijo), gira), medidas: [ancho + 0.1, 8.6], alza: ALZA, zonas, bornes: bornes(...sube.map((n, i) => [n, [xs[i], 3.35, 4.6], ARRIBA]), ...baja.map((n, i) => [n, [xs[i], -3.35, 4.6], ABAJO])), animar: animarMano(c, gira), estado: () => (c.closed ? "" : tipo === "freno" ? "Frenada" : "Abierto") };
   }
@@ -727,7 +727,7 @@ const Aparatos3D = (() => {
   const construir = (c, taller) => (FABRICA[c.constructor.name] || otro)(c, taller);
 
   // Otras páginas agregan aquí sus aparatos, con las mismas herramientas
-  const sumar = (mas) => { Object.assign(OBRA, mas({ PX, bornes, ARRIBA, ABAJO, TINTA, CLARA })); };
+  const sumar = (mas) => { Object.assign(OBRA, mas({ PX, bornes, ARRIBA, ABAJO, TINTA, CLARA, modular })); };
 
   return { PX, crearTaller, construir, suelto, sumar };
 })();
