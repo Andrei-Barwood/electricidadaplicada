@@ -2466,6 +2466,5 @@ Lo que se decidió y lo que quedó pendiente, por proyecto.
 
 Los 90 proyectos están hechos y probados. Falta decidir o comprobar esto:
 
-- Publicar la rama y enlazar el laboratorio desde la portada.
 - Leer la hoja de datos del ATM90E32 (proyecto 90). Sus registros y escalas salieron del controlador de ESPHome, que no muestra distorsión ni armónicos por orden. Falta confirmarlo en el documento.
 - Probar con un micrófono y una salida MIDI de verdad: aquí solo se revisaron simulados.

@@ -1,6 +1,6 @@
 # Electricidad Aplicada
 
-Siete simuladores. Diecisiete pasos de proyecto. Siete aparatos en 3D.
+Ocho simuladores. Diecisiete pasos de proyecto. Siete aparatos en 3D.
 
 [electricidadaplicada.app](https://electricidadaplicada.app)
 
@@ -23,6 +23,7 @@ Material de apoyo académico. No sustituye los pliegos vigentes, los catálogos,
 | [Eólico](simulador-eolico.html) | 24 instalaciones: turbina, freno, rectificador, bombeo, viento con sol y trifásicas. |
 | [Hospital](hospital.html) | 89 casos en dos aventuras, Cyberia (48) y Hob Mills × Celeste Mirage (41), con una [biblioteca](biblioteca-hospital.html) de 26 referencias. |
 | [Subestaciones](SubstationTopologySim/README.md) | 18 topologías en un patio 3D, con enclavamientos, contingencia N-1, costos de ciclo de vida y el proyecto completo en DXF. |
+| [Electrónica](electronica.html) | 90 proyectos en protoboard, del primer LED a un analizador de red trifásico, en 2D y 3D. Los programas de Arduino y ESP32 se editan y corren de verdad sobre el circuito simulado. |
 
 Hogar, Industrial, Solar, Eólico y Ejecución se cablean en plano 2D o en tablero 3D. En Hogar, Industrial y Ejecución, el plano 2D está adaptado para usarlo con el dedo, en el teléfono.
 
@@ -428,7 +429,7 @@ Ejecución se reparte en varios motores:
 
 ### Fuera de la portada
 
-- `electronica.html`: laboratorio de electrónica con protoboard, Arduino y ESP32. Trae los 90 proyectos de su [hoja de ruta](hoja_de_ruta_electronica.md). Todavía no se enlaza desde la portada. Se prueba con `node test_electronica_circuito.js`, `node test_electronica_proyectos.js` y `node test_electronica_pagina.js`; las dos últimas aceptan un rango, por ejemplo `1-10`, para repartirlas en varias terminales. La de la página necesita `playwright`.
+- `electronica.html`: laboratorio de electrónica con protoboard, Arduino y ESP32. Trae los 90 proyectos de su [hoja de ruta](hoja_de_ruta_electronica.md). Se prueba con `node test_electronica_circuito.js`, `node test_electronica_proyectos.js` y `node test_electronica_pagina.js`; las dos últimas aceptan un rango, por ejemplo `1-10`, para repartirlas en varias terminales. La de la página necesita `playwright`.
 - `magia/`: el taller del mago Vaelithor, con 14 pisos y 56 tutoriales en p5.js para jugar con un adulto. Se copia al publicar, pero hoy ninguna página lo carga.
 - `subestaciones_posts/`: los artículos se compilan, pero la portada actual no los muestra.
 - `planos/`: 13 planos isométricos en DXF, 8 domiciliarios y 5 industriales, con sus generadores en Python (`ezdxf`). No se publica.

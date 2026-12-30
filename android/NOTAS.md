@@ -1,5 +1,15 @@
 Todo el sitio en una app para Android 8 o superior: simuladores, pasos de proyecto, plantillas y componentes en 3D. Funciona sin conexión y no pide ningún permiso.
 
+### Cambios en 1.5.0
+
+**Laboratorio de electrónica.** Noventa proyectos para armar en una protoboard, en 2D y en 3D, del primer LED a un analizador de red trifásico. Está en la portada, en Simuladores.
+
+- El circuito se calcula de verdad: si falta una resistencia el LED se quema, y si un cable sobra o falta, se nota. Vale cualquier montaje que funcione, no solo el de la solución.
+- Los programas de Arduino y ESP32 se editan y corren ahí mismo, con su monitor serie, osciloscopio, multímetro y curvas.
+- Va en nueve bloques: componentes, Arduino, sensores, motores, buses, música, instrumentos, redes y control de potencia.
+- En el PLC casero se programa con contactos, igual que en Industrial. El analizador trifásico mide las cargas de tres plantillas.
+- Es un modelo para aprender, y cada proyecto dice qué simplifica. El micrófono y la salida MIDI funcionan en el sitio, según el navegador, y no en la app.
+
 ### Cambios en 1.4.0
 
 **Recarga de vehículos eléctricos.** La página nueva «Vehículos», en Especial, sigue el RIC N°15 en su versión de 2024 y la Instrucción Técnica TE6 de 2026.
