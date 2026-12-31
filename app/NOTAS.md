@@ -1,5 +1,17 @@
 Todo el sitio en un solo ejecutable de Swift, sin conexión y sin instalar nada más: simuladores, pasos de proyecto, plantillas y componentes en 3D. Para macOS 12 o superior, Apple Silicon e Intel.
 
+### Cambios en 1.7.0
+
+**Laboratorios de tableros.** Veintisiete prácticas en 3D del RIC N°02, desde elegir qué tableros hacen falta hasta el día de la entrega. Están en la portada, en Simuladores, junto a los de empalmes.
+
+- Son nueve temas: qué tableros hacen falta, el lugar, la envolvente, las barras, el tablero de la casa, la distribución por servicios, el tablero con medida, los tableros especiales y la recepción. En cada uno decides, montas y encuentras la falla que dejó otro.
+- En el lugar subes el tablero, mides el espacio de trabajo o separas las barras, y las medidas cambian mientras lo haces. En las cajas cableas de borne a borne.
+- Los aparatos responden como en la realidad: si cruzas los neutros abren los dos diferenciales, y la central muestra la corriente que le llega, aunque sea la de otra fase.
+- Cada error dice qué provoca y en qué punto del pliego está.
+- Trae un manual en PDF para llevar a terreno, y las láminas A1 de cada laboratorio en DXF, PDF y Excel. El del ensayo de aislación incluye el protocolo del anexo 2.3 listo para llenar.
+
+**Mejoras.** El manual de empalmes tiene las figuras más grandes, y en los unilineales los textos de los recuadros ya no se salen del borde.
+
 ### Cambios en 1.6.0
 
 **Laboratorios de empalmes.** Veintisiete prácticas en 3D con todo el RIC N°01 y las normas constructivas de SAESA de 2026, desde el poste hasta el día de conectar. Están en la portada, en Simuladores.
