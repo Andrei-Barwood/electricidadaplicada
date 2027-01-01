@@ -6,6 +6,7 @@
 
 import { ComponentType, OperationalState } from './components.js';
 import { EventSeverity } from './sequence-of-events.js';
+import { TopologyValidator } from './topology-validator.js';
 
 export const InterlockRuleCodes = Object.freeze({
   DISCONNECTOR_UNDER_LOAD: 'R1_DISCONNECTOR_UNDER_LOAD',
@@ -93,9 +94,24 @@ export class InterlockingEngine {
       }
     }
 
-    // Regla de Seccionadores: No operar (abrir ni cerrar) bajo carga o con interruptor cerrado
-    if (comp.type === ComponentType.DISCONNECTOR) {
+    // Regla de Seccionadores: No operar (abrir ni cerrar) bajo carga o con interruptor cerrado.
+    // Consignar uno que ya está abierto no mueve sus contactos. El seccionador bajo carga (IEC 62271-103) sí tiene cámara de corte.
+    const closing = targetState === OperationalState.CLOSED;
+    const movesContacts = closing !== (comp.operationalState === OperationalState.CLOSED);
+    if (comp.type === ComponentType.DISCONNECTOR && movesContacts && !comp.properties?.loadBreak) {
       const seriesBreakers = this.findSeriesBreakers(comp, networkModel);
+
+      // Transferencia de barra: con el acoplador cerrado, los dos lados del selector ya están unidos y se opera sin cortar el servicio
+      if (this.hasParallelPath(comp, seriesBreakers, networkModel)) {
+        return {
+          allowed: true,
+          ruleCode: null,
+          reason: 'Transferencia de barra: los dos lados del seccionador ya están unidos por otro camino cerrado.',
+          isOverride: false,
+          warning: null
+        };
+      }
+
       const closedBreaker = seriesBreakers.find(cb => cb.operationalState === OperationalState.CLOSED);
 
       if (closedBreaker) {
@@ -103,7 +119,7 @@ export class InterlockingEngine {
         const isLiveOrConnected = comp.isEnergized || closedBreaker.isEnergized;
 
         if (isLiveOrConnected) {
-          const actionText = targetState === OperationalState.OPEN ? 'la apertura' : 'el cierre';
+          const actionText = closing ? 'el cierre' : 'la apertura';
           const ruleMsg = `Enclavamiento Eléctrico (IEC 62271-102): Se bloquea ${actionText} del seccionador '${comp.name}' porque el interruptor de potencia asociado '${closedBreaker.name}' está CERRADO [I] bajo carga. Abra primero el interruptor.`;
 
           if (this.enabled) {
@@ -124,6 +140,30 @@ export class InterlockingEngine {
             };
           }
         }
+      }
+
+      // Aunque no haya un interruptor en su bahía, no puede tomar ni cortar la corriente de una carga (bypass, selector de barra)
+      const loads = this.findLoadsSwitchedBy(comp, targetState, networkModel);
+      if (loads.length > 0) {
+        const names = loads.map(l => `'${l.name}'`).join(', ');
+        if (this.enabled) {
+          return {
+            allowed: false,
+            ruleCode: InterlockRuleCodes.DISCONNECTOR_UNDER_LOAD,
+            reason: closing
+              ? `Enclavamiento Eléctrico (IEC 62271-102): Se bloquea el cierre del seccionador '${comp.name}' porque tomaría la carga de ${names}. Ciérrelo con el camino sin tensión y energice después con un interruptor.`
+              : `Enclavamiento Eléctrico (IEC 62271-102): Se bloquea la apertura del seccionador '${comp.name}' porque por él se alimenta ${names}. Corte antes esa corriente con un interruptor, o dele otro camino.`,
+            isOverride: false,
+            warning: null
+          };
+        }
+        return {
+          allowed: true,
+          ruleCode: InterlockRuleCodes.OVERRIDE_ACTIVE,
+          reason: 'Maniobra forzada con bypass de enclavamiento.',
+          isOverride: true,
+          warning: `¡PELIGRO DE ARCO ELÉCTRICO! Seccionador '${comp.name}' ${closing ? 'tomó' : 'cortó'} la corriente de ${names}.`
+        };
       }
     }
 
@@ -247,6 +287,83 @@ export class InterlockingEngine {
       : OperationalState.CLOSED;
 
     return this.executeSwitching(componentId, target, networkModel);
+  }
+
+  /**
+   * Indica si los dos lados del seccionador quedan unidos por otro camino cerrado, sin pasar por los interruptores de su propia bahía.
+   * @param {Object} disconnector
+   * @param {Array<Object>} ownBreakers
+   * @param {import('./network-model.js').NetworkModel} networkModel
+   * @returns {boolean}
+   */
+  hasParallelPath(disconnector, ownBreakers, networkModel) {
+    if (disconnector.terminals.length < 2) return false;
+    const blocked = new Set([disconnector.id, ...ownBreakers.map(b => b.id)]);
+    const owner = new Map();
+    for (const c of networkModel.getAllComponents()) for (const t of c.terminals) owner.set(t.id, c);
+    const links = new Map();
+    for (const conn of networkModel.getAllConnections()) {
+      for (const [a, b] of [[conn.fromTerminalId, conn.toTerminalId], [conn.toTerminalId, conn.fromTerminalId]]) {
+        if (!links.has(a)) links.set(a, []);
+        links.get(a).push(b);
+      }
+    }
+    const [start, goal] = disconnector.terminals.map(t => t.id);
+    const visited = new Set([start]);
+    const queue = [start];
+    while (queue.length > 0) {
+      const id = queue.shift();
+      const comp = owner.get(id);
+      const inner = comp && !blocked.has(comp.id) && comp.type !== ComponentType.TRANSFORMER
+        ? TopologyValidator.getInternalConnectedTerminals(comp, id).map(t => t.id)
+        : [];
+      for (const next of [...inner, ...(links.get(id) || [])]) {
+        if (next === goal) return true;
+        if (!visited.has(next)) {
+          visited.add(next);
+          queue.push(next);
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
+   * El otro selector de barra de la misma bahía: el que llega al mismo borne del interruptor desde una barra distinta.
+   * @param {Object} disconnector
+   * @param {import('./network-model.js').NetworkModel} networkModel
+   * @returns {Object|null}
+   */
+  findTwinSelector(disconnector, networkModel) {
+    const ends = (id) => networkModel.getConnectionsForComponent(id).map(c => (c.fromComponentId === id
+      ? { id: c.toComponentId, terminal: c.toTerminalId }
+      : { id: c.fromComponentId, terminal: c.fromTerminalId }));
+    const busOf = (id) => ends(id).find(e => networkModel.getComponent(e.id)?.type === ComponentType.BUSBAR)?.id;
+    const bus = busOf(disconnector.id);
+    if (!bus) return null;
+    const shared = new Set(ends(disconnector.id).filter(e => networkModel.getComponent(e.id)?.type === ComponentType.CIRCUIT_BREAKER).map(e => e.terminal));
+    return networkModel.getAllComponents().find(c => c.type === ComponentType.DISCONNECTOR && c.id !== disconnector.id
+      && ends(c.id).some(e => shared.has(e.terminal)) && busOf(c.id) && busOf(c.id) !== bus) || null;
+  }
+
+  /**
+   * Cargas que ganarían o perderían alimentación si el seccionador cambiara de estado: la corriente que él tomaría o cortaría.
+   * @param {Object} disconnector
+   * @param {string} targetState
+   * @param {import('./network-model.js').NetworkModel} networkModel
+   * @returns {Array<Object>}
+   */
+  findLoadsSwitchedBy(disconnector, targetState, networkModel) {
+    const current = disconnector.operationalState;
+    const before = TopologyValidator.analyze(networkModel).suppliedLoads;
+    let after;
+    try {
+      disconnector.operationalState = targetState;
+      after = TopologyValidator.analyze(networkModel).suppliedLoads;
+    } finally {
+      disconnector.operationalState = current;
+    }
+    return [...before.filter(l => !after.includes(l)), ...after.filter(l => !before.includes(l))];
   }
 
   /**

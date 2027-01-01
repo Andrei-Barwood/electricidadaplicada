@@ -373,7 +373,7 @@ export const TOPOLOGY_PRESETS_METADATA = Object.freeze({
     category: TOPOLOGY_CATEGORIES.GENERATION_INDUSTRY.id,
     name: 'Colectora Solar Fotovoltaica',
     englishName: 'Solar PV Plant Collector Substation',
-    standard: 'IEEE 1547 / IEC 62727',
+    standard: 'IEEE 2800 / IEC TS 62738',
     voltageLevel: 110,
     description: 'Diseño para plantas solares a gran escala. Múltiples circuitos colectores de inversores fotovoltaicos en 23 kV confluyen a una barra colectora de media tensión que alimenta un transformador elevador principal hacia la red troncal de 110 kV.',
     advantages: [
@@ -395,7 +395,7 @@ export const TOPOLOGY_PRESETS_METADATA = Object.freeze({
     category: TOPOLOGY_CATEGORIES.GENERATION_INDUSTRY.id,
     name: 'Evacuación de Parque Eólico',
     englishName: 'Wind Farm Evacuation Substation',
-    standard: 'IEC 61400-30 / IEEE C37.010',
+    standard: 'IEEE 2800 / IEC 61400-21-1',
     voltageLevel: 220,
     description: 'Subestación elevadora de 33 kV a 220 kV para parques eólicos. Incluye barra colectora para circuitos de aerogeneradores, bahía de compensación reactiva rápida (STATCOM/condensadores) y salida en alta tensión.',
     advantages: [
@@ -1116,13 +1116,16 @@ export function buildDoubleBusTransferPreset() {
   const bbT = createComponent(ComponentType.BUSBAR, { id: 'BB-T', name: 'Barra Auxiliar Transferencia', x: 80, y: 240, width: 620, terminalCount: 4, properties: { voltageLevel: 220 } });
   components.push(bb1, bb2, bbT);
 
-  // Acople / Transferencia
+  // Acople / Transferencia. El mismo interruptor une la Barra 1 con la 2 o con la de transferencia, según qué seccionador esté cerrado
   const dsTie1 = createComponent(ComponentType.DISCONNECTOR, { id: 'DS-TIE-B1', name: 'Secc. Acople B1', x: 120, y: 95, operationalState: OperationalState.CLOSED });
   const cbTie = createComponent(ComponentType.CIRCUIT_BREAKER, { id: 'CB-TIE', name: 'Int. Acople/Transf.', x: 120, y: 175, operationalState: OperationalState.CLOSED });
   const dsTieT = createComponent(ComponentType.DISCONNECTOR, { id: 'DS-TIE-T', name: 'Secc. Acople BT', x: 120, y: 215, operationalState: OperationalState.CLOSED });
-  components.push(dsTie1, cbTie, dsTieT);
+  const dsTie2 = createComponent(ComponentType.DISCONNECTOR, { id: 'DS-TIE-B2', name: 'Secc. Acople B2', x: 185, y: 175, operationalState: OperationalState.OPEN });
+  components.push(dsTie1, cbTie, dsTieT, dsTie2);
 
   connections.push(
+    { id: 'CONN-TRP-T5', fromComponentId: 'BB-2', fromTerminalId: 'BB-2-t1', toComponentId: 'DS-TIE-B2', toTerminalId: 'DS-TIE-B2-t1' },
+    { id: 'CONN-TRP-T6', fromComponentId: 'DS-TIE-B2', fromTerminalId: 'DS-TIE-B2-t2', toComponentId: 'CB-TIE', toTerminalId: 'CB-TIE-t2' },
     { id: 'CONN-TRP-T1', fromComponentId: 'BB-1', fromTerminalId: 'BB-1-t1', toComponentId: 'DS-TIE-B1', toTerminalId: 'DS-TIE-B1-t1' },
     { id: 'CONN-TRP-T2', fromComponentId: 'DS-TIE-B1', fromTerminalId: 'DS-TIE-B1-t2', toComponentId: 'CB-TIE', toTerminalId: 'CB-TIE-t1' },
     { id: 'CONN-TRP-T3', fromComponentId: 'CB-TIE', fromTerminalId: 'CB-TIE-t2', toComponentId: 'DS-TIE-T', toTerminalId: 'DS-TIE-T-t1' },
@@ -1715,8 +1718,8 @@ export function buildOpenRingDistributionPreset() {
     { id: 'CONN-OR-LD1', fromComponentId: 'TR-1', fromTerminalId: 'TR-1-t2', toComponentId: 'LD-1', toTerminalId: 'LD-1-t1' }
   );
 
-  // Seccionador de Frontera Abierto (Punto Abierto Normal)
-  const dsOpenPoint = createComponent(ComponentType.DISCONNECTOR, { id: 'DS-OPEN', name: 'Punto Frontera (Abierto)', x: 360, y: 200, operationalState: OperationalState.OPEN, properties: { voltageLevel: 23 } });
+  // Punto frontera, normalmente abierto: un seccionador bajo carga (IEC 62271-103), porque toma y corta la corriente del anillo
+  const dsOpenPoint = createComponent(ComponentType.DISCONNECTOR, { id: 'DS-OPEN', name: 'Punto Frontera (N.A.)', x: 360, y: 200, operationalState: OperationalState.OPEN, properties: { voltageLevel: 23, loadBreak: true } });
   components.push(dsOpenPoint);
   connections.push({ id: 'CONN-OR-3', fromComponentId: 'TR-1', fromTerminalId: 'TR-1-t1', toComponentId: 'DS-OPEN', toTerminalId: 'DS-OPEN-t1' });
 
