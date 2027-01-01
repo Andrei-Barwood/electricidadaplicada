@@ -1,5 +1,20 @@
 Todo el sitio en un solo ejecutable de Swift, sin conexión y sin instalar nada más: simuladores, pasos de proyecto, plantillas y componentes en 3D. Para macOS 12 o superior, Apple Silicon e Intel.
 
+### Cambios en 1.8.0
+
+**Los simuladores notan cuando un cable queda mal puesto, aunque la carga funcione.** Antes, cambiar el neutro por otra fase en el 9/12 se daba por correcto.
+
+- En Hogar, Industrial, Solar, Eólico y En contexto, el mensaje dice qué está mal: dos fases en la carga, la tierra usada como neutro, el interruptor que corta el neutro o una protección que no corta lo que debe. Un cableado equivalente, por otro camino, se sigue aceptando.
+- En Electrónica, un proyecto con una parte sin conectar ya no queda completo. Si el circuito funciona pero no es el de la solución, la tarjeta nombra los dos bornes que quedaron unidos.
+- En Subestaciones, un seccionador ya no toma ni corta carga, y las transferencias de barra se hacen sin cortar el servicio.
+
+**Correcciones**
+
+- Solar: los fusibles de string siguen la RGR N°02/2024 vigente. El módulo de 550 W lleva 25 A, no 20, y con dos strings por entrada se revisa si se pueden omitir.
+- Eólico: la luz del kit de 12 V tiene su propio fusible.
+- La cubicación ordena bien los materiales de la recarga de vehículos.
+- Varias citas de los pliegos apuntaban a otro punto.
+
 ### Cambios en 1.7.0
 
 **Laboratorios de tableros.** Veintisiete prácticas en 3D del RIC N°02, desde elegir qué tableros hacen falta hasta el día de la entrega. Están en la portada, en Simuladores, junto a los de empalmes.
