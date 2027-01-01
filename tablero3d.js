@@ -30,7 +30,7 @@ const Tablero3D = (() => {
   } : INDUSTRIAL ? {
     sueltos: () => [],
     energizado: (w) => w.from.potentials.size > 0,
-    enFalla: () => (circuitAnalysis.shortWire ? new Set([circuitAnalysis.shortWire]) : new Set()),
+    enFalla: () => (circuitAnalysis.shortWire ? new Set([circuitAnalysis.shortWire]) : circuitAnalysis.marcados),
     guardar() {},
     repetido: () => false,
     apretar(c) { c.onPress(c.x, c.y); analizarCircuito(); },

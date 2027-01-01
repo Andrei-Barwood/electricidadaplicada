@@ -1,6 +1,6 @@
 
 const COLORS = { bg: "#11131d", panel: "#1c2030", switch: "#252a3d", red: "#ff4d5e", N: "#f7f8ff", cyan: "#5de1ff", green: "#9de35d", amber: "#ffc857", muted: "#a6aec5", wireOff: "#3a4058", text: "#f2f4fa" };
-let nodes = [], wires = [], components = [], circuitAnalysis = { short: false, shortDetails: "", shortWire: null, complete: false };
+let nodes = [], wires = [], components = [], circuitAnalysis = { short: false, shortDetails: "", shortWire: null, complete: false, marcados: new Set() };
 let pointer = { x: 0, y: 0 }, draggingFrom = null, draggingComponent = null, resizingComponent = null, dragOffset = {x: 0, y: 0}, resizeStart = {w: 0, h: 0, mx: 0, my: 0}, selectedWireType = "L1";
 let activeLevel = null;
 
@@ -8,7 +8,9 @@ let activeLevel = null;
 // ahí L1 es el positivo, L2 el puente entre baterías y L3 la barra de 5 V.
 const FASES = { L1: "#6D78DB", L2: "#15151d", L3: "#ED4329" }, CONTINUA = { L1: "#ED4329", L2: "#15151d", L3: "#8E9BB5" };
 function esContinua() { return Boolean(activeLevel) && activeLevel.id === "plc-escuela"; }
-function colorFase(tipo) { return tipo === "N" ? COLORS.N : (esContinua() ? CONTINUA : FASES)[tipo]; }
+// Además de las fases y el neutro hay tensiones propias de un equipo: los 24 V del variador y la alterna del inversor
+const PROPIAS = { V24: () => COLORS.cyan, F: () => FASES.L1, NF: () => COLORS.N };
+function colorFase(tipo) { return tipo === "N" ? COLORS.N : PROPIAS[tipo] ? PROPIAS[tipo]() : (esContinua() ? CONTINUA : FASES)[tipo]; }
 
 class Node {
   constructor(id, x, y, type, label = "") {
@@ -19,7 +21,7 @@ class Node {
   draw(interactive = true) {
     const isHover = interactive && this.isHovered(mouseX, mouseY);
     let fillCol = COLORS.switch;
-    const potencial = ["L1", "L2", "L3", "N"].find((p) => this.potentials.has(p));
+    const potencial = ["L1", "L2", "L3", "N", "V24", "F", "NF"].find((p) => this.potentials.has(p));
     if (potencial) fillCol = colorFase(potencial);
     
     stroke(isHover ? COLORS.cyan : COLORS.muted);
@@ -37,12 +39,9 @@ class Node {
 
 class Wire {
   constructor(from, to, type) { this.from = from; this.to = to; this.type = type; }
-  draw() {
-    let active = false;
-    if (this.type === "L1" && this.from.potentials.has("L1")) active = true;
-    if (this.type === "L2" && this.from.potentials.has("L2")) active = true;
-    if (this.type === "L3" && this.from.potentials.has("L3")) active = true;
-    if (this.type === "N" && this.from.potentials.has("N")) active = true;
+  // Con tensión se ve del color con que se tendió, sea o no el que corresponde. El marcado en ámbar es el que hay que corregir.
+  draw(marcado = false) {
+    const active = marcado || this.from.potentials.size > 0;
     
     let c = COLORS.wireOff;
     if (active) {
@@ -51,7 +50,7 @@ class Wire {
     
     noFill();
     // Borde: sin él, el negro se pierde de noche y el blanco de día
-    if (active) { stroke(COLORS.muted); strokeWeight(6.5); this.trace(); }
+    if (active) { stroke(marcado ? COLORS.amber : COLORS.muted); strokeWeight(marcado ? 12 : 6.5); this.trace(); }
     stroke(c); strokeWeight(active ? 4 : 2);
     this.trace();
   }
@@ -263,12 +262,18 @@ class Motor3Phase extends Component {
     this.v2 = this.addNode(id+"-V2", 0, 70, "load", "V2");
     this.w2 = this.addNode(id+"-W2", 40, 70, "load", "W2");
     this.running = false;
+    this.puentes = true; // trae los puentes de la estrella puestos de fábrica, mientras nadie cablee U2, V2 y W2
     this.direction = 0; // 1 = horario mirando el eje (L1-L2-L3), -1 = antihorario
   }
-  // Gira si U1, V1 y W1 reciben tres fases distintas; el orden de las fases fija el sentido.
+  // Gira si U1, V1 y W1 reciben tres fases distintas y los otros extremos cierran el circuito; el orden de las fases fija el sentido.
   evaluateRotation() {
-    const orden = [this.u1, this.v1, this.w1].map(n => ["L1", "L2", "L3"].findIndex(p => n.potentials.has(p)));
-    this.running = orden.every(f => f >= 0) && new Set(orden).size === 3;
+    const fase = n => ["L1", "L2", "L3"].findIndex(p => n.potentials.has(p)), abajo = [this.u2, this.v2, this.w2];
+    const orden = [this.u1, this.v1, this.w1].map(fase), otros = abajo.map(fase);
+    // En estrella los otros extremos van unidos entre sí; en triángulo, cada bobinado queda entre dos fases distintas
+    const estrella = this.puentes && !wires.some(w => abajo.includes(w.from) || abajo.includes(w.to)) || otros.every(f => f < 0) && unidos(this.u2, this.v2) && unidos(this.v2, this.w2);
+    const triangulo = otros.every((f, i) => f >= 0 && f !== orden[i]) && new Set(otros).size === 3;
+    this.conexion = estrella ? "estrella" : triangulo ? "triángulo" : "";
+    this.running = orden.every(f => f >= 0) && new Set(orden).size === 3 && this.conexion !== "";
     this.direction = this.running ? ((orden[1] - orden[0] + 3) % 3 === 1 ? 1 : -1) : 0;
   }
   get forward() { return this.running && this.direction === 1; }
@@ -316,14 +321,15 @@ class VFD extends Component {
   
   evaluateElectromagnetics() {
     let changed = false;
-    const hasPhase = this.l1.potentials.has("L1") && this.l2.potentials.has("L2") && this.l3.potentials.has("L3");
+    // Rectifica las tres fases: le da lo mismo en qué orden lleguen
     const wasPowered = this.powered;
-    this.powered = hasPhase;
+    this.powered = this.entradas().length === 3;
+    this.v24.type = this.powered ? "source-V24" : "aux";
     if (wasPowered !== this.powered) changed = true;
     
     if (this.powered) {
-      const fwd = this.di1.potentials.size > 0;
-      const rev = this.di2.potentials.size > 0;
+      const fwd = this.di1.potentials.has("V24");
+      const rev = this.di2.potentials.has("V24");
       const wasRunning = this.running;
       const wasDir = this.direction;
       
@@ -341,17 +347,13 @@ class VFD extends Component {
     return changed;
   }
   
+  // Bornes de entrada por fase, en el orden L1, L2 y L3
+  entradas() { return ["L1", "L2", "L3"].map(p => [this.l1, this.l2, this.l3].find(n => n.potentials.has(p))).filter(Boolean); }
+  // La salida la arma el variador: U, V y W salen siempre en orden, o al revés si se le pide
   internalEdges() {
-    let edges = [];
-    if (this.powered) {
-      edges.push([this.l1, this.v24]); // 24V source derived from L1
-    }
-    if (this.running) {
-      edges.push([this.l1, this.outU]);
-      edges.push([this.direction === 1 ? this.l2 : this.l3, this.outV]);
-      edges.push([this.direction === 1 ? this.l3 : this.l2, this.outW]);
-    }
-    return edges;
+    const [r, s, t] = this.entradas();
+    if (!this.running || !t) return [];
+    return [[r, this.outU], [this.direction === 1 ? s : t, this.outV], [this.direction === 1 ? t : s, this.outW]];
   }
   
   draw() {
@@ -411,19 +413,14 @@ class PLCLogo extends Component {
   onPress() { openPLCEditor(this); }
   evaluateElectromagnetics() {
     let changed = false;
-    const hasPhase = this.l1.potentials.has("L1") || this.l1.potentials.has("L2") || this.l1.potentials.has("L3");
-    const hasNeutral = this.n.potentials.has("N");
+    // El 230RC trabaja con cualquier fase; el de la escuela, solo con los 24 V
+    const sirve = n => (esContinua() ? ["L1"] : ["L1", "L2", "L3"]).some(p => n.potentials.has(p));
     const wasPowered = this.powered;
-    this.powered = hasPhase && hasNeutral;
+    this.powered = sirve(this.l1) && this.n.potentials.has("N");
     if (wasPowered !== this.powered) changed = true;
     
     if (this.powered) {
-      const inputs = [
-        this.i1.potentials.size > 0,
-        this.i2.potentials.size > 0,
-        this.i3.potentials.size > 0,
-        this.i4.potentials.size > 0
-      ];
+      const inputs = [this.i1, this.i2, this.i3, this.i4].map(sirve); // el neutro o el negativo en una entrada se lee apagado
       let newOuts = this.program(inputs, [...this.activeOutputs], [...this.tContacts]);
       if (Array.isArray(newOuts)) { newOuts = { q: newOuts, t: [false, false] }; }
       
@@ -436,7 +433,7 @@ class PLCLogo extends Component {
       for (let i=0; i<2; i++) {
         if (newOuts.t[i] && !this.tCoils[i]) {
           this.tCoils[i] = true;
-          this.timerIds[i] = setTimeout(() => {
+          if (!enEnsayo) this.timerIds[i] = setTimeout(() => {
             this.tContacts[i] = true;
             this.timerIds[i] = null;
             analizarCircuito();
@@ -444,7 +441,7 @@ class PLCLogo extends Component {
         } else if (!newOuts.t[i] && this.tCoils[i]) {
           this.tCoils[i] = false;
           if (this.tContacts[i]) { this.tContacts[i] = false; changed = true; }
-          if (this.timerIds[i] !== null) { clearTimeout(this.timerIds[i]); this.timerIds[i] = null; }
+          if (this.timerIds[i] !== null && !enEnsayo) { clearTimeout(this.timerIds[i]); this.timerIds[i] = null; }
         }
       }
     } else {
@@ -457,7 +454,7 @@ class PLCLogo extends Component {
       for (let i=0; i<2; i++) {
         this.tCoils[i] = false;
         if (this.tContacts[i]) { this.tContacts[i] = false; changed = true; }
-        if (this.timerIds[i] !== null) { clearTimeout(this.timerIds[i]); this.timerIds[i] = null; }
+        if (this.timerIds[i] !== null && !enEnsayo) { clearTimeout(this.timerIds[i]); this.timerIds[i] = null; }
       }
     }
     return changed;
@@ -517,7 +514,7 @@ class Timer extends Component {
     let changed = false;
     if (shouldBeEnergized && !this.coilEnergized) {
       this.coilEnergized = true;
-      if (this.timerId === null) {
+      if (this.timerId === null && !enEnsayo) {
         this.timerId = setTimeout(() => {
           this.contactsActive = true;
           this.timerId = null;
@@ -530,7 +527,7 @@ class Timer extends Component {
           this.contactsActive = false;
           changed = true;
       }
-      if (this.timerId !== null) {
+      if (this.timerId !== null && !enEnsayo) {
         clearTimeout(this.timerId);
         this.timerId = null;
       }
@@ -625,8 +622,15 @@ class Inversor extends Component {
     super(id, x, y, "Inversor 24V->220V", 160, 100);
     this.dcPos = this.addNode(id+"-dcpos", -40, -50, "load", "DC+");
     this.dcNeg = this.addNode(id+"-dcneg", -10, -50, "load", "DC-");
-    this.acFase = this.addNode(id+"-acfase", 40, -50, "source-L3", "AC F");
-    this.acNeutro = this.addNode(id+"-acneutro", 70, -50, "source-N", "AC N");
+    this.acFase = this.addNode(id+"-acfase", 40, -50, "load", "AC F");
+    this.acNeutro = this.addNode(id+"-acneutro", 70, -50, "load", "AC N");
+  }
+  // Entrega 220 V solo mientras recibe sus 24 V. Esa fase y ese neutro no tienen nada que ver con el positivo y el negativo.
+  evaluateElectromagnetics() {
+    const active = this.dcPos.potentials.has("L1") && this.dcNeg.potentials.has("N"), antes = this.acFase.type;
+    this.acFase.type = active ? "source-F" : "load";
+    this.acNeutro.type = active ? "source-NF" : "load";
+    return this.acFase.type !== antes;
   }
   draw() {
     const { sx, s } = this.getScale();
@@ -1049,7 +1053,7 @@ const LEVELS = [
       const k1 = new Contactor("k1", 580, 360, "Contactor K1");
       const m1 = new Motor3Phase("m1", 920, 360, "Motor Trifásico M1");
       
-      return { check: () => k1.active && m1.forward };
+      return { check: () => k1.active && m1.forward, mando: () => ensayarMarcha({ paros: [pStop], marchas: [pStart], anda: () => k1.active && m1.running }) };
     }
   },
   {
@@ -1069,7 +1073,7 @@ const LEVELS = [
       const k1 = new Contactor("k1", 580, 360, "Contactor K1");
       const m1 = new Motor3Phase("m1", 920, 360, "Motor M1");
 
-      return { check: () => k1.active && m1.forward };
+      return { check: () => k1.active && m1.forward, mando: () => ensayarMarcha({ paros: [s0a, s0b], marchas: [s1a, s1b], anda: () => k1.active && m1.running }) };
     }
   },
   {
@@ -1090,7 +1094,18 @@ const LEVELS = [
       const m1 = new Motor3Phase("m1", 960, 360, "Motor 3~");
 
       return {
-        check: () => (k1.active || k2.active) && m1.running && k1.isInterlocked(pFwd, k2) && k2.isInterlocked(pRev, k1),
+        check: () => (k1.active || k2.active) && m1.running && k1.active === (m1.direction === 1) && k1.isInterlocked(pFwd, k2) && k2.isInterlocked(pRev, k1),
+        // Cada sentido, con su marcha: K1 horario y K2 antihorario
+        mando: () => ensayarMarcha({ paros: [pStop], marchas: [pFwd], anda: () => k1.active && !k2.active && m1.direction === 1 })
+          || ensayarMarcha({ paros: [pStop], marchas: [pRev], anda: () => k2.active && !k1.active && m1.direction === -1 })
+          || ensayar(() => {
+            for (const [b, otra] of [[pFwd, pRev], [pRev, pFwd]]) {
+              reposo();
+              b.pressed = true; estabilizar(); b.pressed = false; estabilizar(); otra.pressed = true;
+              if (estabilizar()) return `Con «${b.label}» andando, apretar «${otra.label}» hace un cortocircuito entre fases.`;
+            }
+            return "";
+          }),
         help: () => {
           if (!m1.running) {
             return k1.active || k2.active ? "Hay un contactor cerrado, pero el motor no recibe las tres fases en U1, V1 y W1."
@@ -1128,7 +1143,10 @@ const LEVELS = [
       const m1 = new Motor3Phase("m1", 480, 560, "Motor M1");
       const m2 = new Motor3Phase("m2", 840, 560, "Motor M2");
 
-      return { check: () => k1.active && k2.active };
+      return {
+        check: () => k1.active && k2.active && m1.forward && m2.forward,
+        mando: () => ensayarMarcha({ paros: [pStop], marchas: [pStart], anda: () => k1.active && k2.active && m1.running && m2.running, antes: () => !k2.active, alSegundo: "K2 parte junto con K1: su bobina no pasa por el contacto NO del temporizador." })
+      };
     }
   },
   {
@@ -1148,8 +1166,20 @@ const LEVELS = [
       const k2 = new Contactor("k2", 620, 360, "K2 Triángulo");
       const k3 = new Contactor("k3", 810, 360, "K3 Estrella");
       const m1 = new Motor3Phase("m1", 1030, 360, "Motor 3~");
+      m1.puentes = false; // se le sacan los puentes: la estrella y el triángulo los hacen K3 y K2
 
-      return { check: () => k1.active && (k2.active || k3.active) && m1.forward };
+      // El mando de K2 pasa por el 21-22 de K3 y el de K3, por el de K2: juntos unirían las tres fases
+      const cruzados = () => ensayar(() => {
+        reposo();
+        const k3Cede = k3.isInterlocked(pStart, k2);
+        kt.contactsActive = true;
+        return k3Cede && k2.isInterlocked(pStart, k3);
+      });
+      return {
+        check: () => k1.active && (k2.active || k3.active) && m1.forward,
+        mando: () => ensayarMarcha({ paros: [pStop], marchas: [pStart], anda: () => k1.active && k2.active && !k3.active && m1.conexion === "triángulo" && m1.running, antes: () => k1.active && k3.active && !k2.active && m1.conexion === "estrella" && m1.running, alSegundo: "Al dar marcha debe partir en estrella, con K1 y K3 cerrados y K2 abierto." })
+          || (cruzados() ? "" : "Falta enclavar K2 con K3: el mando de cada uno pasa por el contacto 21-22 del otro. Cerrados a la vez unirían las tres fases.")
+      };
     }
   },
   {
@@ -1167,7 +1197,11 @@ const LEVELS = [
       const m1 = new Motor3Phase("m1", 400, 560, "Bomba 1");
       const m2 = new Motor3Phase("m2", 700, 560, "Bomba 2");
 
-      return { check: () => m1.forward && m2.forward };
+      return {
+        check: () => m1.forward && m2.forward,
+        mando: () => (!pasaPor(m1, k1) ? "La Bomba 1 recibe tensión sin pasar por K1." : !pasaPor(m2, k2) ? "La Bomba 2 recibe tensión sin pasar por K2."
+          : [k1, k2].filter(k => !puedePartir(k)).map(k => `${k.label} ${PROPIA}`).join(" "))
+      };
     }
   },
   {
@@ -1197,6 +1231,15 @@ const LEVELS = [
 
       return {
         check: () => k1.active && m1.forward && !f2.tripped && enFuerza() && enMando() && enSenal(),
+        mando: () => ensayarMarcha({ paros: [pStop], marchas: [pStart], anda: () => k1.active && m1.running })
+          || ensayar(() => { // el disparo del relé detiene el motor y avisa; reponerlo no lo hace partir
+            reposo();
+            pStart.pressed = true; estabilizar(); pStart.pressed = false; f2.tripped = true; estabilizar();
+            if (k1.active || m1.running) return "Al disparar F2 el motor sigue girando: el contacto 95-96 no está en serie con la bobina de K1.";
+            if (!h1.lit) return "Al disparar F2, H1 no enciende: su fase se corta con el mismo disparo. El 97 la toma antes del contacto 95-96.";
+            f2.tripped = false; estabilizar();
+            return k1.active ? "Al reponer F2 el motor parte solo. Debe esperar una nueva marcha." : "";
+          }),
         help: () => {
           if (f2.tripped) {
             if (m1.running) return "F2 disparó, pero el motor sigue girando: el contacto 95-96 no está en serie con la bobina de K1.";
@@ -1230,7 +1273,7 @@ const LEVELS = [
       const k1 = new Contactor("k1", 820, 300, "Contactor K1");
       const m1 = new Motor3Phase("m1", 1080, 300, "Motor M1");
 
-      return { check: () => plc.powered && (k1.active || m1.running) };
+      return { check: () => plc.powered && k1.active && m1.forward, mando: () => revisarPLC(plc, k1, m1) };
     }
   },
   {
@@ -1242,11 +1285,11 @@ const LEVELS = [
       const bus = new BarraTetrapolar("bus", 450, 80);
       const s1 = new Pushbutton("s1", 180, 260, "Sensor I1", "NO");
       const s2 = new Pushbutton("s2", 180, 420, "Sensor I2", "NO");
-      const plc = new PLCLogo("plc", 520, 320, "LOGO! 24V");
+      const plc = new PLCLogo("plc", 520, 320, "LOGO! 230RC");
       const k1 = new Contactor("k1", 850, 320, "Contactor K1");
       const m1 = new Motor3Phase("m1", 1080, 320, "Motor M1");
 
-      return { check: () => plc.powered && k1.active };
+      return { check: () => plc.powered && k1.active && m1.forward, mando: () => revisarPLC(plc, k1, m1) };
     }
   },
   {
@@ -1258,11 +1301,11 @@ const LEVELS = [
       const bus = new BarraTetrapolar("bus", 450, 80);
       const pStop = new Pushbutton("pStop", 180, 260, "Paro (I2)", "NC");
       const pStart = new Pushbutton("pStart", 180, 420, "Marcha (I1)", "NO");
-      const plc = new PLCLogo("plc", 520, 320, "LOGO! 24V");
+      const plc = new PLCLogo("plc", 520, 320, "LOGO! 230RC");
       const k1 = new Contactor("k1", 850, 320, "Contactor K1");
       const m1 = new Motor3Phase("m1", 1080, 320, "Motor M1");
 
-      return { check: () => plc.powered && k1.active };
+      return { check: () => plc.powered && k1.active && m1.forward, mando: () => revisarPLC(plc, k1, m1) };
     }
   },
   {
@@ -1275,7 +1318,7 @@ const LEVELS = [
       const m1 = new Motor3Phase("m1", 800, 400);
       const pFwd = new Pushbutton("pFwd", 200, 400, "Start FWD", "NO");
       
-      return { check: () => vfd.running && m1.running };
+      return { check: () => vfd.running && m1.forward };
     }
   },
   {
@@ -1322,16 +1365,16 @@ function generateLevelFallback(id) {
         // El paro va en NC: el PLC lo recibe cerrado, y un cable cortado también detiene
         if (conParo) { new Pushbutton("pStop", 200, 260, "Paro (I2)", "NC"); new Pushbutton("pStart", 200, 420, "Marcha (I1)", "NO"); }
         else new Pushbutton("s1", 200, 320, "Start", "NO");
-        const plc = new PLCLogo("plc", 520, 340, "LOGO! Industrial");
+        const plc = new PLCLogo("plc", 520, 340, "LOGO! 230RC");
         const k1 = new Contactor("k1", 820, 340, "Contactor K1");
         const m1 = new Motor3Phase("m1", 1080, 340, "Motor 3~");
-        return { check: () => plc.powered && (k1.active || m1.running) };
+        return { check: () => plc.powered && k1.active && m1.forward, mando: () => revisarPLC(plc, k1, m1) };
       } else {
         const pStop = new Pushbutton("pStop", 200, 320, "Stop", "NC");
         const pStart = new Pushbutton("pStart", 350, 320, "Start", "NO");
         const k1 = new Contactor("k1", 600, 360, "Contactor K1");
         const m1 = new Motor3Phase("m1", 940, 360, "Motor 3~");
-        return { check: () => k1.active && m1.forward };
+        return { check: () => k1.active && m1.forward, mando: () => ensayarMarcha({ paros: [pStop], marchas: [pStart], anda: () => k1.active && m1.running }) };
       }
     }
   };
@@ -1356,46 +1399,34 @@ function llegaTension(borne, omitir) {
   return Array.from(bornesUnidos(borne, omitir)).some(n => n.type.startsWith("source-"));
 }
 
-// Propaga las fases y el neutro por los cables y contactos cerrados. Devuelve los bornes en cortocircuito.
-// Con "omitir" se ignoran los contactos internos de ese componente.
-function propagarTension(cables, omitir) {
-  nodes.forEach(n => n.potentials.clear());
-  const sources = nodes.filter(n => n.type.startsWith("source-"));
-  sources.forEach(s => s.potentials.add(s.type.replace("source-", "")));
-
-  const adj = new Map();
-  nodes.forEach(n => adj.set(n, []));
-  cables.forEach(w => { adj.get(w.from).push(w.to); adj.get(w.to).push(w.from); });
-  components.filter(c => c !== omitir).forEach(c => {
-    c.internalEdges().forEach(([a, b]) => { adj.get(a).push(b); adj.get(b).push(a); });
-  });
-
-  const queue = [...sources];
-  while (queue.length > 0) {
-    const current = queue.shift();
-    const currentPots = Array.from(current.potentials);
-    adj.get(current).forEach(neighbor => {
-      let added = false;
-      currentPots.forEach(p => {
-        if (!neighbor.potentials.has(p)) {
-          neighbor.potentials.add(p);
-          added = true;
-        }
-      });
-      if (added) queue.push(neighbor);
+// Qué tensiones llegan a cada borne por los cables y los contactos que entrega "tramosDe". No cambia nada.
+function repartir(cables, tramosDe = (c) => c.internalEdges()) {
+  const reparto = new Map(nodes.map(n => [n, new Set()])), adj = new Map(nodes.map(n => [n, []]));
+  const une = (a, b) => { adj.get(a).push(b); adj.get(b).push(a); };
+  cables.forEach(w => une(w.from, w.to));
+  components.forEach(c => tramosDe(c).forEach(([a, b]) => une(a, b)));
+  nodes.filter(n => n.type.startsWith("source-")).forEach(fuente => {
+    const p = fuente.type.replace("source-", ""), cola = [fuente];
+    reparto.get(fuente).add(p);
+    while (cola.length > 0) adj.get(cola.shift()).forEach(otro => {
+      if (reparto.get(otro).has(p)) return;
+      reparto.get(otro).add(p); cola.push(otro);
     });
-  }
-
-  return nodes.filter(n => {
-    const p = Array.from(n.potentials);
-    const phases = p.filter(x => x.startsWith("L"));
-    return phases.length > 1 || (phases.length > 0 && p.includes("N"));
   });
+  return reparto;
+}
+
+// Propaga las fases y el neutro por los cables y contactos cerrados. Devuelve los bornes en cortocircuito: los que reciben
+// dos tensiones distintas. Con "omitir" se ignoran los contactos internos de ese componente.
+function propagarTension(cables, omitir) {
+  const reparto = repartir(cables, c => (c === omitir ? [] : c.internalEdges()));
+  nodes.forEach(n => { n.potentials.clear(); reparto.get(n).forEach(p => n.potentials.add(p)); });
+  return nodes.filter(n => n.potentials.size > 1);
 }
 
 // Registra el corto, busca el cable que lo cierra y deja el tablero sin tensión.
 function registrarCorto(enCorto) {
-  const unidas = ["L1", "L2", "L3", "N"].filter(p => enCorto.some(n => n.potentials.has(p)));
+  const unidas = ["L1", "L2", "L3", "N", "V24", "F", "NF"].filter(p => enCorto.some(n => n.potentials.has(p))).map(nombreTension);
   // Contactores que, abiertos por sí solos, eliminan el corto: si son dos o más, chocan entre ellos.
   const choque = components.filter(c => c instanceof Contactor && c.active && propagarTension(wires, c).length === 0);
   // Si no, el último cable tendido cuyo retiro, por sí solo, elimina el corto.
@@ -1419,6 +1450,253 @@ function registrarCorto(enCorto) {
   });
 }
 
+/* ---------- Revisión del cableado ----------
+   Que el motor gire no basta. Cada conductor lleva su color, todo pasa por las protecciones, cada aparato recibe la tensión
+   que pide y el mando arranca, retiene y detiene. Lo primero que no calza se explica y se marca en el plano. */
+
+const esFase = p => p === "L1" || p === "L2" || p === "L3";
+function nombreTension(p) {
+  const continua = { L1: "el positivo de 24 V", L2: "el puente de 12 V", L3: "el positivo de 5 V", N: "el negativo" };
+  return (esContinua() && continua[p]) || { N: "el neutro", V24: "los 24 V del variador", F: "la fase de 220 V", NF: "el neutro de 220 V" }[p] || p;
+}
+const cablesEn = (...bornes) => wires.filter(w => bornes.includes(w.from) || bornes.includes(w.to));
+const duenoDe = n => components.find(c => c.nodes.includes(n));
+const esProteccion = c => c instanceof TermomagneticoIndustrial || c instanceof DisyuntorDiferencialIndustrial;
+
+// Contactos de un aparato con el mando cerrado. Los polos de fuerza de un contactor cuentan solo si está entre los activos.
+function tramosCerrados(c, activos) {
+  if (c instanceof Contactor) return [[c.no13, c.no14], [c.nc21, c.nc22], ...(activos.includes(c) ? [[c.l1, c.t1], [c.l2, c.t2], [c.l3, c.t3]] : [])];
+  if (c instanceof Pushbutton) return [[c.n1, c.n2]];
+  if (c instanceof Timer) return [[c.nc1, c.nc2], [c.no1, c.no2]];
+  if (c instanceof PLCLogo) return [[c.q1a, c.q1b], [c.q2a, c.q2b], [c.q3a, c.q3b]];
+  if (c instanceof ReleTermico) return [[c.l1, c.t1], [c.l2, c.t2], [c.l3, c.t3], [c.nc95, c.nc96], [c.no97, c.no98]];
+  if (esProteccion(c)) return [[c.inL1, c.outL1], [c.inL2, c.outL2], [c.inL3, c.outL3], [c.inN, c.outN]];
+  return c.internalEdges();
+}
+
+// El tablero con el mando cerrado y cada contactor, o cada par de ellos, en marcha. Se descartan los que harían un corto.
+function escenarios() {
+  const k = components.filter(c => c instanceof Contactor);
+  const grupos = [[], ...k.map(c => [c]), ...k.flatMap((a, i) => k.slice(i + 1).map(b => [a, b]))];
+  return grupos.map(activos => ({ activos, llega: repartir(wires, c => tramosCerrados(c, activos)) })).filter(e => [...e.llega.values()].every(x => x.size < 2));
+}
+
+// Bobinas y lámparas van entre una fase y el neutro
+function revisarBobinas(casos) {
+  const pares = components.flatMap(c => (c instanceof Contactor || c instanceof Timer ? [[c, c.a1, c.a2, "La bobina"]] : c instanceof LamparaPiloto ? [[c, c.x1, c.x2, "La lámpara"]] : []));
+  for (const { llega } of casos) for (const [c, a, b, que] of pares) {
+    const [p] = llega.get(a), [q] = llega.get(b);
+    if (!p || !q || (p === "N") !== (q === "N")) continue;
+    const t = p !== q ? `${que} de ${c.label} quedó entre ${p} y ${q}: recibe 380 V y es de 220 V, así que se quema. Va entre una fase y el neutro.`
+      : p === "N" ? `${c.label} tiene el neutro en ${a.label} y en ${b.label}. Le falta la fase del mando.`
+      : `${c.label} recibe ${p} en ${a.label} y en ${b.label}. Entre dos puntos de la misma fase no hay tensión: un extremo va al neutro.`;
+    return { t, cables: cablesEn(p === "N" ? a : b) };
+  }
+  return null;
+}
+
+// El motor recibe tres fases distintas, siempre por los polos de un contactor, y en triángulo cada bobinado queda entre dos de ellas
+function revisarMotores(casos) {
+  const hayContactor = components.some(c => c instanceof Contactor);
+  for (const { llega, activos } of casos) for (const m of components.filter(c => c instanceof Motor3Phase)) {
+    const arriba = [m.u1, m.v1, m.w1], f = arriba.map(n => [...llega.get(n)][0]), abajo = [m.u2, m.v2, m.w2].map(n => [...llega.get(n)][0]);
+    const neutro = [...arriba, m.u2, m.v2, m.w2].find(n => llega.get(n).has("N"));
+    if (neutro) return { t: `Al borne ${neutro.label} de ${m.label} llegó el neutro. Un motor trifásico recibe solo las tres fases.`, cables: cablesEn(neutro) };
+    const suelto = hayContactor && activos.length === 0 ? [...arriba, m.u2, m.v2, m.w2].find(n => llega.get(n).size > 0) : null;
+    if (suelto) return { t: `El borne ${suelto.label} de ${m.label} recibe ${[...llega.get(suelto)][0]} sin pasar por los polos de un contactor. Los pulsadores y los contactos auxiliares no aguantan la corriente del motor, y directo a la barra nadie lo detiene.`, cables: cablesEn(suelto) };
+    const j = activos.length < 2 ? f.findIndex((p, i) => p && f.indexOf(p) < i) : -1; // de a uno: los que se enclavan nunca cierran juntos
+    if (j > 0) return { t: `${arriba[f.indexOf(f[j])].label} y ${arriba[j].label} de ${m.label} reciben la misma fase, ${f[j]}. Con dos fases el motor zumba, no parte y se recalienta.`, cables: cablesEn(arriba[j]) };
+    const i = f.findIndex((p, k) => p && abajo[k] === p);
+    if (i >= 0) return { t: `El bobinado ${arriba[i].label}-${[m.u2, m.v2, m.w2][i].label} de ${m.label} recibe ${f[i]} en sus dos extremos: queda sin tensión. En triángulo, L1 va a W2, L2 a U2 y L3 a V2.`, cables: cablesEn([m.u2, m.v2, m.w2][i]) };
+  }
+  return null;
+}
+
+// El PLC y el variador, con la tensión que pide cada borne
+function revisarElectronica({ llega }) {
+  const tiene = (n, f) => [...llega.get(n)].find(f);
+  for (const c of components) {
+    if (c instanceof PLCLogo) {
+      const a = tiene(c.l1, () => true), b = tiene(c.n, () => true), sirve = p => (esContinua() ? p === "L1" : esFase(p));
+      if (a && b && a !== "N" && b !== "N") return { t: a === b ? `${c.label} recibe ${nombreTension(a)} en L1 y en N: no enciende. A N va ${nombreTension("N")}.` : `${c.label} quedó entre ${nombreTension(a)} y ${nombreTension(b)}: se quema. Va entre ${esContinua() ? "el positivo de 24 V y el negativo" : "una fase y el neutro"}.`, cables: cablesEn(c.n) };
+      if (a === "N" && b) return { t: `${c.label} tiene su alimentación al revés: ${nombreTension(b)} llegó a N y ${nombreTension("N")} a L1.`, cables: cablesEn(c.l1, c.n) };
+      if (a && a !== "N" && !sirve(a)) return { t: `${c.label} es de 24 V y recibe ${nombreTension(a)}. No enciende.`, cables: cablesEn(c.l1) };
+      const mala = [c.i1, c.i2, c.i3, c.i4].find(n => tiene(n, p => !sirve(p)));
+      if (mala) return { t: `La entrada ${mala.label} de ${c.label} recibe ${nombreTension([...llega.get(mala)][0])}. El PLC la lee siempre apagada: ahí va ${esContinua() ? "el positivo de 24 V" : "la misma fase que lo alimenta"}, a través del pulsador.`, cables: cablesEn(mala) };
+    }
+    if (c instanceof VFD) {
+      const sinVariador = repartir(wires, q => (q === c ? [] : tramosCerrados(q, [])));
+      const salida = [c.outU, c.outV, c.outW].find(n => sinVariador.get(n).size > 0);
+      if (salida) return { t: `La red llegó a ${salida.label}, que es una salida del variador: lo destruye. La red entra por L1, L2 y L3, y el motor sale de U, V y W.`, cables: cablesEn(salida) };
+      const neutro = [c.l1, c.l2, c.l3].find(n => llega.get(n).has("N")), f = [c.l1, c.l2, c.l3].map(n => [...llega.get(n)][0]), j = f.findIndex((p, i) => p && f.indexOf(p) < i);
+      if (neutro) return { t: `A la entrada ${neutro.label} del variador llegó el neutro. Recibe las tres fases.`, cables: cablesEn(neutro) };
+      if (j > 0) return { t: `Dos entradas del variador reciben la misma fase, ${f[j]}. Marca falla por falta de fase y no parte.`, cables: cablesEn([c.l1, c.l2, c.l3][j]) };
+      const di = [c.di1, c.di2].find(n => tiene(n, p => p !== "V24"));
+      if (di) return { t: esFase([...llega.get(di)][0]) ? `${di.label} es una entrada de 24 V y recibe ${[...llega.get(di)][0]}, a 220 V: se quema. El pulsador toma la tensión del borne 24V del variador.` : `${di.label} recibe el neutro de la red y no los 24 V del variador: no parte.`, cables: cablesEn(di) };
+    }
+  }
+  return null;
+}
+
+// Corriente continua: polaridad y tensión de cada equipo, el puente entre las baterías y el panel por su controlador
+function revisarContinua({ llega }) {
+  if (!esContinua()) return null;
+  const de = C => components.filter(c => c instanceof C), hay = n => [...llega.get(n)][0];
+  const pares = [...de(ControladorCarga).flatMap(c => [[c, c.pPos, c.pNeg, "L1"], [c, c.bPos, c.bNeg, "L1"]]), ...de(Inversor).map(c => [c, c.dcPos, c.dcNeg, "L1"]), ...de(LM2596).map(c => [c, c.inPos, c.inNeg, "L1"]), ...de(Turbina).map(c => [c, c.pos, c.neg, "L3"])];
+  for (const [c, mas, menos, pide] of pares) {
+    const p = hay(mas), q = hay(menos);
+    if (p && p === q) return { t: `${c.label} recibe ${nombreTension(p)} en ${mas.label} y en ${menos.label}: entre los dos no hay tensión.`, cables: cablesEn(p === "N" ? mas : menos) };
+    if (p === "N" || (q && q !== "N")) return { t: `${c.label}: la polaridad quedó invertida entre ${mas.label} y ${menos.label}.`, cables: cablesEn(mas, menos) };
+    if (p && p !== pide) return { t: pide === "L3" && p === "L1" ? `${c.label} recibe 24 V y trabaja con 5 V: se quema. Su positivo sale de la barra de 5 V.` : `${c.label} recibe ${nombreTension(p)} en ${mas.label} y necesita ${nombreTension(pide)}.`, cables: cablesEn(mas) };
+  }
+  const [panel] = de(PanelSolar), [b1, b2] = de(Bateria);
+  if (panel && b2 && unidos(panel.pos, b2.pos)) return { t: "El panel quedó directo a la batería, sin pasar por el controlador: a pleno sol la sobrecarga.", cables: cablesEn(panel.pos) };
+  if (b1 && b2 && cablesEn(b2.pos).length > 0 && cablesEn(b1.neg).length > 0 && !unidos(b1.pos, b2.neg)) return { t: "Falta el puente en serie: del + de Batería 1 al − de Batería 2. Sin él no hay un circuito de 24 V, son dos baterías sueltas.", cables: [] };
+  return null;
+}
+
+// Con una protección abierta, lo único que puede quedar con tensión es lo que está antes de ella
+function revisarProtecciones() {
+  for (const p of components.filter(esProteccion)) {
+    const llega = repartir(wires, c => (c === p ? [] : tramosCerrados(c, [])));
+    const antes = c => c instanceof Source3Phase || esProteccion(c), vivo = components.find(c => !antes(c) && c.nodes.some(n => llega.get(n).size > 0));
+    if (!vivo) continue;
+    const entran = wires.filter(w => llega.get(w.from).size > 0 && antes(duenoDe(w.from)) !== antes(duenoDe(w.to)));
+    const soloNeutro = components.every(c => antes(c) || c.nodes.every(n => [...llega.get(n)].every(x => x === "N"))), dif = p instanceof DisyuntorDiferencialIndustrial;
+    return { t: soloNeutro ? `El neutro de ${vivo.label} no pasa por ${dif ? "el diferencial: ve la corriente de ida y no la de vuelta, y dispara" : "el magnetotérmico: al abrirlo, el neutro sigue conectado"}. Tómalo de las barras.`
+      : `${vivo.label} toma corriente sin pasar por ${dif ? "el diferencial" : "el magnetotérmico"}${dif ? ": una fuga a la carcasa no lo haría abrir" : ": un cortocircuito no lo haría abrir"}. Aliméntalo desde las barras.`, cables: entran };
+  }
+  return null;
+}
+
+// Cada piso de la barra lleva lo que dice su letrero
+function revisarBarras({ llega }) {
+  for (const c of components.filter(q => q instanceof BarraTetrapolar || q instanceof BarraBipolar)) {
+    const dice = c instanceof BarraBipolar ? ["N", "L3"] : !esContinua() ? ["N", "L1", "L2", "L3"] : / AC /.test(c.label) ? ["NF", "F", "F", "F"] : ["N", null, "L1", null];
+    const i = c.bars.findIndex((b, k) => dice[k] && llega.get(b[0]).size > 0 && !llega.get(b[0]).has(dice[k]));
+    if (i >= 0) return { t: `El piso ${i + 1} de ${c.label} es para ${nombreTension(dice[i])} y recibe ${nombreTension([...llega.get(c.bars[i][0])][0])}. Quien conecte algo ahí confiando en el letrero se equivoca.`, cables: wires.filter(w => c.bars[i].includes(w.from) !== c.bars[i].includes(w.to) && [w.from, w.to].some(n => antesDeBarra(duenoDe(n)))) };
+  }
+  return null;
+}
+const antesDeBarra = c => c instanceof Source3Phase || esProteccion(c) || c instanceof Bateria || c instanceof LM2596;
+
+// El color dice qué conductor es (RIC N°04, 5.32). Lo que llega a un cable puede cambiar según el contactor que esté cerrado.
+function revisarColores(todos) {
+  const casos = todos.filter(e => e.activos.length < 2);
+  const color = esContinua() ? { L1: "rojo, del positivo de 24 V", L2: "negro, del puente en serie", L3: "gris, del positivo de 5 V", N: "blanco, del negativo" } : { L1: "azul, de L1", L2: "negro, de L2", L3: "rojo, de L3", N: "blanco, de neutro" };
+  // A la salida de un contactor que todavía no recibe su fase no se sabe qué color le toca
+  const sinFase = components.filter(c => c instanceof Contactor).flatMap(k => [[k.l1, k.t1], [k.l2, k.t2], [k.l3, k.t3]].filter(([l]) => casos.every(({ llega, activos }) => activos.includes(k) || llega.get(l).size === 0)).map(([, salida]) => salida));
+  const malos = wires.flatMap(w => {
+    if (sinFase.includes(w.from) || sinFase.includes(w.to)) return [];
+    const l = [...new Set(casos.flatMap(({ llega }) => [...llega.get(w.from)]))];
+    return l.length === 0 || l.includes(w.type) || l.some(p => PROPIAS[p]) ? [] : [[w, l[0]]];
+  });
+  if (malos.length === 0) return null;
+  const [w, p] = malos[0], borne = n => `${duenoDe(n).label} (${n.label})`, mas = malos.length - 1;
+  const t = `El cable entre ${borne(w.from)} y ${borne(w.to)} lleva ${nombreTension(p)} y es ${color[w.type]}. ${esContinua() ? "Quien se guíe por el color invertirá la polaridad o pondrá la tensión que no es."
+    : p === "N" ? "Nadie distinguirá el neutro de una fase: va en blanco (RIC N°04, 5.32)." : w.type === "N" ? "Un blanco con tensión engaña a quien abra el tablero: ese color es solo para el neutro (RIC N°04, 5.32)."
+    : "Quien siga los colores al cambiar el motor o buscar una falla tomará otra fase (RIC N°04, 5.32)."}${mas ? ` Hay ${mas === 1 ? "otro cable igual" : `otros ${mas} cables iguales`}.` : ""}`;
+  return { t, cables: malos.map(([q]) => q), titulo: "Color de cable equivocado" };
+}
+
+function revisarCableado() {
+  const casos = escenarios(), base = casos[0];
+  if (!base) return null; // con el mando cerrado hay un corto: se avisa cuando ocurre
+  return revisarProtecciones() || revisarBobinas(casos) || revisarMotores(casos) || revisarElectronica(base) || revisarContinua(base) || revisarBarras(base) || revisarColores(casos);
+}
+
+/* ---------- Ensayo del mando, en seco ----------
+   Aprieta y suelta los pulsadores por dentro para ver cómo responde el tablero, y lo deja tal como estaba. Los temporizadores
+   no esperan: avanzan cuando el ensayo lo pide. */
+
+let enEnsayo = false;
+function ensayar(guion) {
+  const simple = v => v === null || ["boolean", "number", "string"].includes(typeof v), guarda = v => simple(v) || (Array.isArray(v) && v.every(simple));
+  const foto = components.map(c => [c, Object.entries(c).filter(([, v]) => guarda(v)).map(([k, v]) => [k, Array.isArray(v) ? v.slice() : v])]), tipos = nodes.map(n => [n, n.type]);
+  enEnsayo = true;
+  try { return guion(); }
+  finally {
+    enEnsayo = false;
+    foto.forEach(([c, l]) => l.forEach(([k, v]) => { c[k] = v; }));
+    tipos.forEach(([n, tipo]) => { n.type = tipo; });
+    propagarTension(wires);
+  }
+}
+// Repite hasta que nada cambie. Devuelve los bornes en corto, si los hay; "vibra" si no se queda quieto, o null.
+function estabilizar() {
+  for (let i = 0; i < 15; i++) {
+    const enCorto = propagarTension(wires);
+    if (enCorto.length > 0) return enCorto;
+    if (components.filter(c => c.evaluateElectromagnetics()).length === 0) { components.forEach(c => { if (c instanceof Motor3Phase) c.evaluateRotation(); }); return null; }
+  }
+  return "vibra";
+}
+function reposo() {
+  components.forEach(c => {
+    if (c instanceof Pushbutton) c.pressed = false;
+    if (c instanceof Contactor) c.active = false;
+    if (c instanceof ReleTermico) c.tripped = false;
+    if (c instanceof Timer) c.coilEnergized = c.contactsActive = false;
+    if (c instanceof PLCLogo) { c.activeOutputs = [false, false, false, false]; c.tCoils = [false, false]; c.tContacts = [false, false]; }
+    if (esProteccion(c)) c.closed = true;
+  });
+  return estabilizar();
+}
+function pasaElTiempo() {
+  components.forEach(c => { if (c instanceof Timer) c.contactsActive = c.coilEnergized; if (c instanceof PLCLogo) c.tContacts = c.tCoils.slice(); });
+  return estabilizar();
+}
+
+/* Marcha y parada: en reposo nada parte; cada marcha arranca y queda retenida; cada parada detiene, y al soltarla nada vuelve
+   a partir solo. "anda" dice si quedó como se pide, y "antes", si con temporizador quedó bien al primer momento.
+   Devuelve lo primero que falla, o "". */
+function ensayarMarcha({ paros, marchas, anda, antes, alSegundo = "" }) {
+  const k = components.filter(c => c instanceof Contactor), motores = components.filter(c => c instanceof Motor3Phase), detenido = () => k.every(c => !c.active) && motores.every(m => !m.running);
+  return ensayar(() => {
+    const da = (b, si) => { b.pressed = si; return estabilizar(); };
+    const arranca = b => { da(b, true); const mal = antes && !antes(); if (antes) pasaElTiempo(); return mal; };
+    reposo();
+    if (!detenido()) return k.some(c => c.active) ? "Parte solo, sin apretar nada: la bobina no pasa por el pulsador de marcha." : "El motor gira con el contactor abierto: recibe tensión sin pasar por sus polos.";
+    for (const marcha of marchas) {
+      reposo();
+      if (arranca(marcha)) return alSegundo;
+      if (!anda()) return `«${marcha.label}» no lo arranca como corresponde: revisa su camino hasta la bobina.`;
+      da(marcha, false);
+      if (!anda()) return `Falta la retención: al soltar «${marcha.label}» se detiene. El contacto 13-14 va en paralelo con la marcha.`;
+      for (const paro of paros) {
+        da(paro, true);
+        if (!detenido()) return `«${paro.label}» no lo detiene: su contacto NC va en serie con la bobina, antes de la marcha y de la retención.`;
+        da(paro, false);
+        if (!detenido()) return `Al soltar «${paro.label}» vuelve a partir solo: la retención se está saltando la parada.`;
+        arranca(marcha); da(marcha, false);
+      }
+    }
+    return "";
+  });
+}
+
+// ¿Hay alguna combinación de pulsadores con la que ese contactor cierre, partiendo de cero?
+const puedePartir = k => ensayar(() => {
+  const b = components.filter(c => c instanceof Pushbutton);
+  for (let m = 0; m < 1 << b.length; m++) {
+    reposo();
+    b.forEach((c, i) => { c.pressed = Boolean(m & (1 << i)); });
+    estabilizar();
+    for (let i = 0; i < 4 && !k.active; i++) pasaElTiempo();
+    if (k.active) return true;
+  }
+  return false;
+});
+const PROPIA = "no puede partir desde cero: su bobina toma la tensión de un punto que solo la tiene cuando ya cerró.";
+// ¿El motor recibe sus fases solo a través de ese aparato?
+const pasaPor = (motor, aparato) => ![motor.u1, motor.v1, motor.w1].some(n => llegaTension(n, aparato));
+// ¿La bobina depende de las salidas del PLC?
+const mandaPLC = (k, plc) => !(llegaTension(k.a1, plc) && llegaTension(k.a2, plc));
+function revisarPLC(plc, k, motor) {
+  if (!mandaPLC(k, plc)) return `${k.label} cierra sin que el PLC lo mande: su bobina no pasa por la salida Q1.`;
+  return !pasaPor(motor, k) ? `${motor.label} recibe tensión sin pasar por ${k.label}.` : puedePartir(k) ? "" : `${k.label} ${PROPIA}`;
+}
+
 function mostrarEstado(titulo, color, fondo, borde, ayuda) {
   const statEl = document.getElementById("circuit-status");
   const statCard = statEl.closest(".status-card");
@@ -1433,34 +1711,18 @@ function mostrarCorto() {
   mostrarEstado("¡CORTOCIRCUITO!", COLORS.red, "--hot-bg", "--red", circuitAnalysis.shortDetails);
 }
 
+const LISTO = "Cada conductor va donde corresponde y el tablero responde como debe.";
 function analizarCircuito() {
-  circuitAnalysis = { short: false, shortDetails: "", shortWire: null, complete: false };
-  let changed = true;
-  let iterations = 0;
-  
-  while (changed && iterations < 15) {
-    changed = false;
-    iterations++;
-    
-    const enCorto = propagarTension(wires);
-    if (enCorto.length > 0) {
-      registrarCorto(enCorto);
-      break;
-    }
-    
-    components.forEach(c => {
-      if (typeof c.evaluateElectromagnetics === 'function') {
-        if (c.evaluateElectromagnetics()) changed = true;
-      }
-    });
-  }
+  circuitAnalysis = { short: false, shortDetails: "", shortWire: null, complete: false, marcados: new Set() };
+  const estado = estabilizar();
+  if (estado && estado !== "vibra") registrarCorto(estado);
   
   if (!activeLevel) return;
   if (circuitAnalysis.short) {
     mostrarCorto();
     return;
   }
-  if (changed) { // no se estabilizó: algo abre y cierra sin parar
+  if (estado === "vibra") { // no se estabilizó: algo abre y cierra sin parar
     components.forEach(c => { if (c instanceof Contactor) c.active = false; });
     components.filter(c => c instanceof Motor3Phase).forEach(motor => { motor.running = false; motor.direction = 0; });
     mostrarEstado("Contactor vibrando", COLORS.red, "--hot-bg", "--red",
@@ -1468,14 +1730,35 @@ function analizarCircuito() {
     return;
   }
 
+  // Un cable mal puesto se avisa al tenderlo, aunque falte el resto
+  const reparo = revisarCableado();
+  if (reparo) {
+    circuitAnalysis.marcados = new Set(reparo.cables);
+    mostrarEstado(reparo.titulo || "Conexión equivocada", COLORS.amber, "--micro-bg", "--amber", reparo.t);
+    return;
+  }
+
   // Evaluate goal
-  components.filter(c => c instanceof Motor3Phase).forEach(motor => motor.evaluateRotation());
-  circuitAnalysis.complete = activeLevel.rules.check();
-  const alReves = !circuitAnalysis.complete && components.some(c => c instanceof Motor3Phase && c.direction === -1);
-  const ayuda = activeLevel.rules.help ? activeLevel.rules.help()
-    : alReves ? GIRO_INVERSO : "Cablea desde el tablero, de borne a borne.";
+  const { check, mando, help } = activeLevel.rules, cumple = check(), falta = cumple && mando ? mando() : "";
+  circuitAnalysis.complete = cumple && !falta;
+  if (falta) {
+    mostrarEstado("El mando no responde bien", COLORS.amber, "--micro-bg", "--amber", falta);
+    return;
+  }
+  const alReves = !cumple && components.some(c => c instanceof Motor3Phase && c.direction === -1);
+  const ayuda = help ? help() : alReves ? GIRO_INVERSO : cumple ? LISTO : pendiente() || "Cablea desde el tablero, de borne a borne.";
   if (circuitAnalysis.complete) mostrarEstado("¡Plantilla completa!", COLORS.green, "--ok-bg", "--green", ayuda);
   else mostrarEstado("Circuito incompleto o apagado.", COLORS.cyan, "--micro-bg", "--cyan", ayuda);
+}
+
+// Con un contactor cerrado, lo que todavía le falta al motor para girar
+function pendiente() {
+  for (const m of components.filter(c => c instanceof Motor3Phase && !c.running)) {
+    const bornes = [m.u1, m.v1, m.w1], con = bornes.filter(n => n.potentials.size > 0), sin = bornes.filter(n => n.potentials.size === 0);
+    if (con.length > 0 && sin.length > 0) return `A ${m.label} le falta la fase en ${sin.map(n => n.label).join(" y ")}. Así zumba, no parte y se recalienta.`;
+    if (con.length === 3 && !m.conexion) return `${m.label} recibe las tres fases, pero ${m.puentes ? "sus otros extremos" : "U2, V2 y W2"} no cierran ni en estrella ni en triángulo.`;
+  }
+  return "";
 }
 
 function setup() {
@@ -1602,9 +1885,9 @@ function loadLevel(id) {
   if (tut) {
     tut.innerHTML = "";
     if(activeLevel.objective) {
-      activeLevel.objective.split(".").filter(s => s.trim().length > 3).forEach(step => {
+      activeLevel.objective.split("\n").filter(s => /^\d+\./.test(s)).forEach(step => {
         const li = document.createElement("li");
-        li.textContent = step.trim() + ".";
+        li.textContent = step.replace(/^\d+\.\s*/, "");
         tut.appendChild(li);
       });
     }
@@ -1615,7 +1898,7 @@ function loadLevel(id) {
 
 function draw() {
   background(COLORS.bg);
-  wires.forEach(w => w.draw());
+  wires.forEach(w => w.draw(circuitAnalysis.marcados.has(w)));
   components.forEach(c => c.draw());
   if (circuitAnalysis.shortWire) circuitAnalysis.shortWire.drawShort();
   nodes.forEach(n => n.draw());
