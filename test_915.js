@@ -69,9 +69,9 @@ sim.loadLevel("dormitorio-915");
 
 sim.connect("phase", "dbl-c");
 sim.connect("dbl-1", "l1-in");
-sim.connect("l1-out", "neutral");
+sim.connect("l1-out", "neutral", "neutro");
 sim.connect("dbl-2", "l2-in");
-sim.connect("l2-out", "neutral");
+sim.connect("l2-out", "neutral", "neutro");
 
 // Se presiona cada tecla a la altura de su propio borne, como con el mouse
 const dbl = components.find(c => c.id === "dbl");

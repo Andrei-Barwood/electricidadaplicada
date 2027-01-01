@@ -521,6 +521,7 @@ const Aparatos3D = (() => {
   function ampolleta(c, T) {
     const { K, fundir, letrero } = T, { grupo } = K, f = foco(c, T);
     const { piezas, lista } = orejas(c, T, 2.4);
+    c.nodes.forEach((n) => piezas.push(letrero(n.label[0], 0.8, 0.5, n.initialDx / PX, -n.initialDy / PX + 0.78, 0.06, { fondo: CLARA }))); // L al centro, N a la rosca
     const base = grupo(...f.base, letrero(c.label, 4, 0.75, 0, -2.45, 0.5, { fondo: CLARA }), ...piezas);
     return {
       grupo: grupo(fundir(base), ...f.luz), medidas: [8.6, 4.8], bornes: bornes(...lista),

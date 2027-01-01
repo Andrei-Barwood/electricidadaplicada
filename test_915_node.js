@@ -69,9 +69,9 @@ try {
   // Wire it up correctly
   sim.connect("phase", "dbl-c");
   sim.connect("dbl-1", "l1-in");
-  sim.connect("l1-out", "neutral");
+  sim.connect("l1-out", "neutral", "neutro");
   sim.connect("dbl-2", "l2-in");
-  sim.connect("l2-out", "neutral");
+  sim.connect("l2-out", "neutral", "neutro");
 
   let res = sim.analizarCircuito();
   console.log("Before click, complete?", res.complete);

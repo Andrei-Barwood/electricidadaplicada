@@ -5,7 +5,7 @@ const LEVEL_UPDATES = {
   "dormitorio-912": {
     headline: "Dormitorio · Interruptor 9/12",
     parts: "Un interruptor 9/12 y una lámpara.",
-    objective: "Alimentación al Mando: Canaliza la Fase (roja) desde la barra L del TDA hacia el borne común (L) del interruptor 9/12. Retorno de Fase: Conecta el conductor de retorno desde el borne de salida (1) del 9/12 al contacto central del portalámparas. Distribución de Neutro: Lleva el Neutro (blanco o azul) desde la barra N del TDA directamente al casquillo exterior del portalámparas. Verificación de Seguridad: Cierra el automático termomagnético en el TDA y acciona el interruptor 9/12 para encender la lámpara, verificando que la fase quede cortada al abrirlo.",
+    objective: "Alimentación al Mando: Canaliza la Fase (roja) desde la barra L del TDA hacia el borne común (L) del interruptor 9/12. Retorno de Fase: Conecta el conductor de retorno desde el borne de salida (1) del 9/12 al contacto central del portalámparas. Distribución de Neutro: Lleva el Neutro (blanco) desde la barra N del TDA directamente al casquillo exterior del portalámparas. Verificación de Seguridad: Cierra el automático termomagnético en el TDA y acciona el interruptor 9/12 para encender la lámpara, verificando que la fase quede cortada al abrirlo.",
     success: "La lámpara enciende al cerrar el 9/12 y la fase queda interrumpida de forma segura al abrirlo."
   },
   "dos-luces": {
@@ -17,7 +17,7 @@ const LEVEL_UPDATES = {
   "enchufe-10": {
     headline: "Living · Enchufe 10 A con tierra de protección PE",
     parts: "Un enchufe 10 A con terminal de tierra PE.",
-    objective: "Alimentación Permanente: Canaliza la Fase (roja) desde la barra L del TDA hacia el borne L del enchufe para suministrar 220 V continuos. Retorno de Neutro: Conecta el conductor Neutro (blanco o azul) desde la barra N del TDA directamente al borne N del tomacorriente. Puesta a Tierra PE (Normativa RIC N°10): Conecta el conductor de protección verde desde la barra PE del TDA hacia el borne central PE del enchufe. Verificación de Seguridad: Comprueba que el tomacorriente cuente con 220 V entre L y N y protección a tierra PE sin fugas diferenciales.",
+    objective: "Alimentación Permanente: Canaliza la Fase (roja) desde la barra L del TDA hacia el borne L del enchufe para suministrar 220 V continuos. Retorno de Neutro: Conecta el conductor Neutro (blanco) desde la barra N del TDA directamente al borne N del tomacorriente. Puesta a Tierra PE (Normativa RIC N°10): Conecta el conductor de protección verde desde la barra PE del TDA hacia el borne central PE del enchufe. Verificación de Seguridad: Comprueba que el tomacorriente cuente con 220 V entre L y N y protección a tierra PE sin fugas diferenciales.",
     success: "El enchufe 10 A quedó energizado y protegido con puesta a tierra PE según RIC N°10."
   },
   "dos-enchufes": {

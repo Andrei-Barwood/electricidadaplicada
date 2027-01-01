@@ -19,8 +19,10 @@ const FIX = {
   parallel: "Con los pulsadores abiertos la fase se separa de la carga, y cada pulsador la enciende por sí solo.",
   board: "La carga no pasa por las protecciones del TDA: toma la fase y el neutro en las barras, después del automático y del diferencial (RIC N°02).",
   blind: "Hay posiciones ciegas: cada conmutador debe alternar la lámpara en todas las combinaciones. Revisa los dos puentes viajeros y los comunes.",
+  mixed: "Los conmutadores reciben fase y neutro a la vez. La lámpara puede quedar apagada y con fase en sus dos bornes, y basta un contacto pegado para unir la fase con el neutro. La fase entra por el común del primero, y al segundo pasan solo los dos viajeros.",
   latent: "En otra posición de los mandos la fase llega directo al neutro o a la tierra. Prueba todas las combinaciones y levanta el cable que sobra.",
   polarity: "Polaridad invertida: la fase va en el borne L del enchufe y el neutro en el borne N.",
+  shell: "Polaridad invertida: la fase quedó en el casquillo, y al cambiar la ampolleta se toca la rosca con tensión. La fase va al contacto central (L) y el neutro, al casquillo (N).",
   bipolar: "La fase cruza un polo y el neutro el otro. Los dos polos quedan en el camino.",
 };
 
@@ -102,7 +104,7 @@ function updatePeNodesPosition() {
   }
 }
 let selectedWireType = "fase";
-let circuitAnalysis = { short: false, complete: false, loads: [] };
+let circuitAnalysis = { short: false, complete: false, loads: [], marked: new Set() };
 let canvasElt = null;
 
 class Node {
@@ -154,10 +156,13 @@ class Wire {
   key() {
     return [this.from.id, this.to.id].sort().join("::");
   }
-  draw(energized = false) {
-    let color = COLORS.fase;
-    if (this.type === "neutro") color = COLORS.neutro;
-    else if (this.type === "tierra" || this.type === "green") color = COLORS.tierra;
+  // Color con que se tendió. Todo lo que no es neutro ni tierra se dibuja y se entiende como fase.
+  role() {
+    if (this.type === "neutro") return "neutro";
+    return this.type === "tierra" || this.type === "green" ? "tierra" : "fase";
+  }
+  draw(energized = false, marked = false) {
+    const color = COLORS[this.role()];
     
     const dx = this.to.x - this.from.x;
     const dy = this.to.y - this.from.y;
@@ -180,6 +185,12 @@ class Wire {
     noFill();
     stroke(color);
     strokeCap(ROUND);
+    if (marked) { // borde ámbar: este es el cable que hay que corregir
+      stroke(COLORS.amber);
+      strokeWeight(13);
+      bezier(this.from.x, this.from.y, cp1x, cp1y, cp2x, cp2y, this.to.x, this.to.y);
+      stroke(color);
+    }
     strokeWeight(energized ? 7 + sin(frameCount * 0.15 + this.pulse) * 2 : 4);
     bezier(this.from.x, this.from.y, cp1x, cp1y, cp2x, cp2y, this.to.x, this.to.y);
     pop();
@@ -602,6 +613,11 @@ class Load extends Component {
       this.input = this.addNode(id + "-in", -74, 0, tone, "L");
       this.output = this.addNode(id + "-out", 74, 0, tone, "N");
       this.earth = this.addNode(id + "-pe", 0, -46, "tierra", "PE");
+    } else if (kind === "lamp") {
+      // La fase va al centro del portalámparas y el neutro, a la rosca. Un extractor no tiene casquillo.
+      this.screw = !/extractor/i.test(label);
+      this.input = this.addNode(id + "-in", -74, 0, tone, this.screw ? "L · centro" : "L");
+      this.output = this.addNode(id + "-out", 74, 0, tone, this.screw ? "N · casquillo" : "N");
     } else {
       this.input = this.addNode(id + "-in", -74, 0, tone, "entrada");
       this.output = this.addNode(id + "-out", 74, 0, tone, "salida");
@@ -933,6 +949,15 @@ let showWelcomeModal = true;
 let dockedLoadTable = false;
 let showLoadTable = true;
 
+// Ningún enchufe puede ser de menor capacidad que su protección (RIC N°10, 5.1.2.9): uno de 10 A pide un automático de 10 A.
+function outletAmps(level) {
+  const labels = level.rules.filter((item) => item.ref.kind === "socket").map((item) => item.ref.label);
+  return [level.parts || "", ...labels].some((text) => /enchufes? 10 A/i.test(text)) ? 10 : 16;
+}
+
+// RIC N°03, tabla 3.1, casa habitación: los primeros 3 kW completos y el resto al 35 %
+const houseDemand = (watts) => Math.min(watts, 3000) + Math.max(0, watts - 3000) * 0.35;
+
 function calcCuadroCargas(level = activeLevel) {
   if (!level) return null;
   const rules = level.rules || [];
@@ -958,7 +983,7 @@ function calcCuadroCargas(level = activeLevel) {
       currentA,
       breaker: "1 × 10A Curva C",
       diff: "2 × 25A 30mA",
-      wire: "1.5 mm² EVA",
+      wire: "1.5 mm² H07Z1-K",
       conduit: "16 mm PVC",
     });
   }
@@ -975,18 +1000,19 @@ function calcCuadroCargas(level = activeLevel) {
       points: `${numSockets} toma${numSockets > 1 ? "s" : ""}`,
       powerW,
       currentA,
-      breaker: "1 × 16A Curva C",
+      breaker: `1 × ${outletAmps(level)}A Curva C`,
       diff: "2 × 25A 30mA",
-      wire: "3 × 2.5 mm² (F+N+PE) EVA",
+      wire: "3 × 2.5 mm² (F+N+PE) H07Z1-K",
       conduit: "20 mm PVC",
     });
   }
   
   const totalPowerW = circuits.reduce((sum, c) => sum + c.powerW, 0);
-  const demandFactor = totalPowerW > 1500 ? 0.8 : 1.0;
-  const demandPowerW = Math.round(totalPowerW * demandFactor);
+  const demandPowerW = Math.round(houseDemand(totalPowerW));
+  const demandFactor = totalPowerW > 0 ? +(demandPowerW / totalPowerW).toFixed(2) : 1;
   const totalCurrentA = +(demandPowerW / 220).toFixed(2);
-  const empalme = totalCurrentA <= 10 ? "Empalme Monofásico A-6 (10A - 2.2 kW)" : "Empalme Monofásico A-9 (16A / 25A - 3.5 a 5.5 kW)";
+  // El empalme de una vivienda parte en 25 A (RIC N°10, 5.2), con las potencias del RIC N°01, anexo 1.3
+  const empalme = totalCurrentA <= 25 ? "Empalme Monofásico A-6 (25A - 5 kW)" : "Empalme Monofásico A-9 (40A - 8 kW)";
   
   return {
     tdaName: "CUADRO DE CARGAS · TABLERO TDA-01",
@@ -1092,7 +1118,7 @@ function drawWelcomeModal() {
   const breakerList = data.circuits.map(c => c.breaker).join(" / ");
   const protText = `• Protecciones TDA: Alimentar las cargas desde el Tablero TDA mediante Automático Termomagnético Curva C (${breakerList}) e Interruptor Diferencial 25A 30mA.`;
 
-  const normText = "• Normativa RIC (SEC): Todo enchufe debe llevar tierra de protección PE continua conectada a la barra PE. Respetar polaridad Fase-Neutro.";
+  const normText = "• Normativa RIC (SEC): Tierra PE continua en todo enchufe, polaridad correcta y cada conductor con su color (neutro blanco, tierra verde).";
   const guideText = "• Instrucción: Al pulsar 'Aceptar', este Cuadro de Cargas quedará fijado a la derecha del lienzo como referencia permanente de trabajo.";
 
   const lines = [cargasText, protText, normText, guideText];
@@ -1121,7 +1147,7 @@ function drawWelcomeModal() {
     { key: "currentA", label: "Corr. (A)", w: 68, align: RIGHT, fmt: v => v + " A" },
     { key: "breaker", label: "Disyuntor (TM)", w: 104, align: CENTER },
     { key: "diff", label: "Diferencial", w: 94, align: CENTER },
-    { key: "wire", label: "Conductor", w: tableW - (56 + 130 + 70 + 80 + 76 + 68 + 104 + 94), align: CENTER },
+    { key: "wire", label: "Conductor", w: tableW - (56 + 130 + 70 + 80 + 76 + 68 + 104 + 94), align: CENTER, fmt: v => v.replace(" (F+N+PE)", "") },
   ];
 
   let colX = tableX;
@@ -1361,23 +1387,24 @@ function drawDockedCuadroCargas() {
 
   // Estado del circuito y botón de avance
   const isComplete = circuitAnalysis && circuitAnalysis.complete;
+  const isAlert = !isComplete && circuitAnalysis && (circuitAnalysis.alert || circuitAnalysis.short);
   const statusBoxH = isComplete ? 68 : 46;
-  fill(isComplete ? (isDay ? "#dcfce7" : "#052e16") : (isDay ? "#f8fafc" : "#161b2c"));
-  stroke(isComplete ? (isDay ? "#22c55e" : "#16a34a") : (isDay ? "#e2e8f0" : "#273147"));
+  fill(isComplete ? (isDay ? "#dcfce7" : "#052e16") : isAlert ? (isDay ? "#fef3c7" : "#451a03") : (isDay ? "#f8fafc" : "#161b2c"));
+  stroke(isComplete ? (isDay ? "#22c55e" : "#16a34a") : isAlert ? (isDay ? "#d97706" : "#f59e0b") : (isDay ? "#e2e8f0" : "#273147"));
   strokeWeight(1.5);
   rect(panelX + 10, curY, panelW - 20, statusBoxH, 6);
 
   noStroke();
-  fill(isComplete ? (isDay ? "#15803d" : "#4ade80") : (isDay ? "#64748b" : "#94a3b8"));
+  fill(isComplete ? (isDay ? "#15803d" : "#4ade80") : isAlert ? (isDay ? "#92400e" : "#fde68a") : (isDay ? "#64748b" : "#94a3b8"));
   textSize(10);
   if (typeof textStyle === "function") textStyle(BOLD);
   textAlign(CENTER, TOP);
-  text(isComplete ? "✔ INSTALACIÓN CONFORME A RIC" : "⏳ Circuito en montaje", panelX + panelW / 2, curY + 8);
+  text(isComplete ? "✔ INSTALACIÓN CONFORME A RIC" : isAlert ? `⚠ ${circuitAnalysis.title.replace(/[¡!]/g, "")}` : "⏳ Circuito en montaje", panelX + panelW / 2, curY + 8);
 
-  fill(isComplete ? (isDay ? "#166534" : "#86efac") : (isDay ? "#94a3b8" : "#64748b"));
+  fill(isComplete ? (isDay ? "#166534" : "#86efac") : isAlert ? (isDay ? "#92400e" : "#fcd34d") : (isDay ? "#94a3b8" : "#64748b"));
   textSize(8.5);
   if (typeof textStyle === "function") textStyle(NORMAL);
-  text(isComplete ? "Aislamiento y protecciones OK" : "Cablea respetando protecciones y tierra PE", panelX + panelW / 2, curY + 24);
+  text(isComplete ? "Aislamiento y protecciones OK" : isAlert ? "La explicación está bajo el plano, en Estado del circuito" : "Cablea respetando protecciones y tierra PE", panelX + panelW / 2, curY + 24);
 
   if (isComplete) {
     const nxtW = panelW - 36;
@@ -1411,7 +1438,7 @@ const LEVELS = [
     {
     id: "dormitorio-912",
     headline: "Dormitorio · Interruptor 9/12",
-    objective: "Alimentación al Mando: Canaliza la Fase (roja) desde la barra L del TDA hacia el borne común (L) del interruptor 9/12. Retorno de Fase: Conecta el conductor de retorno desde el borne de salida (1) del 9/12 al contacto central del portalámparas. Distribución de Neutro: Lleva el Neutro (blanco o azul) desde la barra N del TDA directamente al casquillo exterior del portalámparas. Verificación de Seguridad: Cierra el automático termomagnético en el TDA y acciona el interruptor 9/12 para encender la lámpara, verificando que la fase quede cortada al abrirlo.",
+    objective: "Alimentación al Mando: Canaliza la Fase (roja) desde la barra L del TDA hacia el borne común (L) del interruptor 9/12. Retorno de Fase: Conecta el conductor de retorno desde el borne de salida (1) del 9/12 al contacto central del portalámparas. Distribución de Neutro: Lleva el Neutro (blanco) desde la barra N del TDA directamente al casquillo exterior del portalámparas. Verificación de Seguridad: Cierra el automático termomagnético en el TDA y acciona el interruptor 9/12 para encender la lámpara, verificando que la fase quede cortada al abrirlo.",
     success: "La lámpara enciende al cerrar el 9/12 y la fase queda interrumpida de forma segura al abrirlo.",
     parts: "Un interruptor 9/12 y una lámpara.",
     build() {
@@ -1441,7 +1468,7 @@ const LEVELS = [
     {
     id: "enchufe-10",
     headline: "Living · Enchufe 10 A con tierra de protección PE",
-    objective: "Alimentación Permanente: Canaliza la Fase (roja) desde la barra L del TDA hacia el borne L del enchufe para suministrar 220 V continuos. Retorno de Neutro: Conecta el conductor Neutro (blanco o azul) desde la barra N del TDA directamente al borne N del tomacorriente. Puesta a Tierra PE (Normativa RIC N°10): Conecta el conductor de protección verde desde la barra PE del TDA hacia el borne central PE del enchufe. Verificación de Seguridad: Comprueba que el tomacorriente cuente con 220 V entre L y N y protección a tierra PE sin fugas diferenciales.",
+    objective: "Alimentación Permanente: Canaliza la Fase (roja) desde la barra L del TDA hacia el borne L del enchufe para suministrar 220 V continuos. Retorno de Neutro: Conecta el conductor Neutro (blanco) desde la barra N del TDA directamente al borne N del tomacorriente. Puesta a Tierra PE (Normativa RIC N°10): Conecta el conductor de protección verde desde la barra PE del TDA hacia el borne central PE del enchufe. Verificación de Seguridad: Comprueba que el tomacorriente cuente con 220 V entre L y N y protección a tierra PE sin fugas diferenciales.",
     success: "El enchufe 10 A quedó energizado y protegido con puesta a tierra PE según RIC N°10.",
     parts: "Un enchufe 10 A con terminal de tierra PE.",
     build() {
@@ -2794,10 +2821,9 @@ function graph() {
   return adjacency;
 }
 
-function reachableFrom(start) {
+function reachableFrom(start, edges = graph()) {
   const seen = new Set();
   if (!start) return seen;
-  const edges = graph();
   const queue = [start];
   seen.add(start);
   while (queue.length) {
@@ -2863,14 +2889,18 @@ function alternates(load, controls) {
   return everyPosition(movers, (parity) => energized(load) === (parity ? !lit : lit));
 }
 
+function closeAll() {
+  components.forEach((component) => {
+    if ("closed" in component) component.closed = true;
+    (component.keyList || []).forEach((key) => { key.closed = true; });
+  });
+}
+
 // Corto que hoy no se ve pero aparece en otra posición de los mandos.
 function latentShort() {
   return withState(() => {
     // Con todos los contactos cerrados se cubre el peor caso; solo falta recorrer los inversores.
-    components.forEach((component) => {
-      if ("closed" in component) component.closed = true;
-      (component.keyList || []).forEach((key) => { key.closed = true; });
-    });
+    closeAll();
     const forbidden = [activeLevel.neutral, nodes.find((n) => n.id === "tda-bar-pe1")]
       .concat(activeLevel.rules.map((item) => item.ref.earth)).filter(Boolean);
     const earth = nodes.find((n) => n.id === "tda-bar-pe1");
@@ -2878,6 +2908,137 @@ function latentShort() {
       const hot = reachableFrom(activeLevel.phase);
       return !forbidden.some((node) => hot.has(node)) && !reachable(activeLevel.neutral, earth);
     });
+  });
+}
+
+/* Adónde puede llegar la fase, el neutro y la tierra con los mandos cerrados y los inversores en sus dos posiciones.
+   Así se sabe qué lleva un cable aunque el interruptor esté abierto. "edges" es el mismo grafo, para seguirlo por partes. */
+function possibleReach() {
+  return withState(() => {
+    closeAll();
+    const edges = graph();
+    components.filter(isMover).forEach((component) => {
+      component.toggle();
+      component.internalEdges().forEach(([a, b]) => { edges.get(a).push(b); edges.get(b).push(a); });
+    });
+    const earth = nodes.find((n) => n.id === "tda-bar-pe1");
+    return { edges, fase: reachableFrom(activeLevel.phase, edges), neutro: reachableFrom(activeLevel.neutral, edges), tierra: reachableFrom(earth, edges) };
+  });
+}
+
+// "la barra de neutro", "9/12 (salida)", "Lámpara (N · casquillo)"
+function terminalName(node) {
+  if (!node.owner) return node.type === "tierra" ? "la barra de tierra" : `«${node.label}»`;
+  if (node.owner instanceof DistributionBus) return `la barra de ${node.owner.type}`;
+  return `${node.owner.label} (${node.label || (/-out/.test(node.id) ? "salida" : "entrada")})`;
+}
+
+// Cables cuyo color no corresponde a lo que llevan. Donde se juntan dos conductores hay un corto, y eso se informa aparte.
+function wrongColors(reach) {
+  return wires.flatMap((wire) => {
+    const roles = ["fase", "neutro", "tierra"].filter((role) => reach[role].has(wire.from));
+    return roles.length === 1 && roles[0] !== wire.role() ? [{ wire, role: roles[0] }] : [];
+  });
+}
+
+function colorHint(list) {
+  const { wire, role } = list[0];
+  const painted = wire.role();
+  const where = `entre ${terminalName(wire.from)} y ${terminalName(wire.to)}`;
+  const green = "El verde es solo para la tierra de protección (RIC N°04, 5.33)";
+  const text = role === "tierra"
+    ? `La tierra de protección ${where} va por un cable de ${painted}. Va en verde, para que nadie la confunda ni la corte (RIC N°04, 5.32).`
+    : role === "neutro"
+      ? painted === "tierra"
+        ? `El neutro ${where} va por un cable verde. ${green}, y el neutro va en blanco.`
+        : `El neutro ${where} va por un cable de fase. Quedan dos rojos, y quien abra la caja no sabrá cuál tiene tensión. El neutro va en blanco (RIC N°04, 5.32).`
+      : painted === "tierra"
+        ? `La fase ${where} va por un cable verde. ${green}, y ahí nadie espera encontrar tensión.`
+        : `La fase ${where} va por un cable blanco. Quien lo tome confiado recibe la descarga: el blanco es solo para el neutro (RIC N°04, 5.32).`;
+  const more = list.length > 2 ? ` Hay otros ${list.length - 1} cables con el color cambiado.` : list.length === 2 ? " Hay otro cable con el color cambiado." : "";
+  return `${text}${more} Bórralo y tiéndelo con «${role === "tierra" ? "Tierra (PE)" : role === "neutro" ? "Neutro" : "Fase"}».`;
+}
+
+function returnsByEarth(load) {
+  const earth = nodes.find((n) => n.id === "tda-bar-pe1");
+  const between = (a, b) => reachable(activeLevel.phase, a) && reachable(earth, b);
+  return Boolean(load) && (between(load.input, load.output) || between(load.output, load.input));
+}
+
+const WRONG_TITLES = { fases: "Dos Fases en la Carga", neutros: "Dos Neutros en la Carga", tierra: "Retorno por la Tierra", serie: "Cargas en Serie" };
+
+/* Por qué no trabaja una carga. Se mira con los mandos cerrados, para no culpar a un cable cuando solo falta accionar
+   un interruptor. Devuelve { hint, error, wires } si está mal conectada, { hint } si le falta un conductor, o null. */
+function miswired(item, reach) {
+  const { ref: load, name } = item;
+  const gets = (role) => [reach[role].has(load.input), reach[role].has(load.output)];
+  const [phaseIn, phaseOut] = gets("fase");
+  const [neutralIn, neutralOut] = gets("neutro");
+  const [earthIn, earthOut] = gets("tierra");
+  if ((phaseIn && neutralOut) || (phaseOut && neutralIn)) return null; // hay camino: falta accionar un mando
+  const at = (node) => wires.filter((wire) => wire.from === node || wire.to === node);
+  const Name = name[0].toUpperCase() + name.slice(1);
+
+  if (phaseIn && phaseOut) {
+    return { error: "fases", wires: at(load.output), hint: `${Name} recibe la misma fase en sus dos bornes. Entre ellos no hay diferencia de tensión y no circula corriente, pero los dos quedan con 220 V contra tierra. Lleva el borne ${load.output.label} a la barra de neutro.` };
+  }
+  if (neutralIn && neutralOut) {
+    return { error: "neutros", wires: at(load.input), hint: `${Name} tiene el neutro en sus dos bornes. Sin diferencia de tensión no circula corriente. Al borne ${load.input.label} le corresponde la fase.` };
+  }
+  if ((phaseIn && earthOut) || (phaseOut && earthIn)) {
+    return { error: "tierra", wires: at(earthOut ? load.output : load.input), hint: `${Name} devuelve la corriente por la tierra de protección y no por el neutro. El diferencial lo ve como una fuga y dispara (RIC N°05, 7.8). Lleva ese borne a la barra de neutro.` };
+  }
+
+  // ¿Llega el conductor que falta, pero a través de otra carga que tampoco trabaja?
+  const fed = (other) => (reach.fase.has(other.input) && reach.neutro.has(other.output)) || (reach.fase.has(other.output) && reach.neutro.has(other.input));
+  const others = activeLevel.rules.filter((rule) => rule !== item && !fed(rule.ref)).map((rule) => rule.ref);
+  const edges = new Map([...reach.edges].map(([node, list]) => [node, list.slice()]));
+  others.forEach((other) => { edges.get(other.input).push(other.output); edges.get(other.output).push(other.input); });
+  const phase = reachableFrom(activeLevel.phase, edges);
+  const neutral = reachableFrom(activeLevel.neutral, edges);
+  const through = (a, b) => phase.has(a) && neutral.has(b) && !(phase.has(b) && neutral.has(a));
+  if (through(load.input, load.output) || through(load.output, load.input)) {
+    return { error: "serie", wires: [], hint: `${Name} quedó en serie con otra carga: se reparten los 220 V y ninguna trabaja a su tensión. Cada una lleva su propia fase y su propio neutro, en paralelo.` };
+  }
+  if (phaseIn || phaseOut) return { hint: `Falta el neutro en ${name}.` };
+  if (neutralIn || neutralOut) return { hint: `Falta la fase en ${name}.` };
+  return null;
+}
+
+// Todos los mandos de la plantilla. Cada tecla de un 9/15 o de un 9/32 cuenta por separado.
+const allControls = () => components.flatMap((component) =>
+  component.isBoard ? [] : component.keyList || ("closed" in component || isMover(component) ? [component] : []));
+const controlName = (control) => (control.host ? `la tecla L${control.name} de «${control.host.label}»` : `«${control.label}»`);
+
+/* Una carga obedece a sus mandos y a ningún otro. Recorre los mandos propios, de a uno, con los ajenos en todas sus
+   posiciones. Devuelve la explicación si alguno ajeno la enciende o la apaga. */
+function outsideControl(item) {
+  const { ref: load, controls: own, name } = item;
+  const others = allControls().filter((control) => !own.includes(control));
+  if (others.length === 0) return "";
+  const Name = name[0].toUpperCase() + name.slice(1);
+  const move = (control) => { if (isMover(control)) control.toggle(); else control.closed = !control.closed; };
+  return withState(() => {
+    if (item.kind === "parallel") own.forEach((control, index) => { control.closed = index === 0; });
+    for (const mine of [null, ...own]) {
+      if (mine) move(mine);
+      const lit = energized(load);
+      const live = phaseReaches(load);
+      for (let mask = 1; mask < 1 << others.length; mask++) {
+        const moved = others.filter((_, index) => mask & (1 << index));
+        moved.forEach(move);
+        const now = energized(load);
+        const same = now === lit && phaseReaches(load) === live;
+        moved.forEach(move);
+        if (same) continue;
+        const guilty = controlName(moved[moved.length - 1]);
+        return lit && !now
+          ? `${Name} también depende de ${guilty}: toma la fase o el neutro después de ese mando. Su cable va directo, sin pasar por él.`
+          : `${Name} también recibe tensión por ${guilty}: un cable une los dos circuitos. Levántalo, para que cada mando gobierne solo lo suyo.`;
+      }
+      if (mine) move(mine);
+    }
+    return "";
   });
 }
 
@@ -2897,16 +3058,19 @@ function boardProtects(item) {
   });
 }
 
-function judge(item) {
+function judge(item, reach) {
   const result = judgeLoad(item);
-  if (!result.ok && !result.lit) return result;
   const load = item.ref;
+  // Un borne que según la posición recibe fase o neutro: el conmutador está alternando los dos conductores
+  if (!result.ok && [load.input, load.output].some((node) => reach.fase.has(node) && reach.neutro.has(node))) return { ...result, hint: FIX.mixed };
+  if (!result.ok && !result.lit) return { ...result, ...miswired(item, reach) };
   if (!boardProtects(item)) return { ...result, ok: false, hint: FIX.board };
   if (result.ok && !alternates(load, item.controls)) return { ...result, ok: false, hint: FIX.blind };
-  if (result.ok && load.kind === "socket" && reachable(activeLevel.phase, load.output)) {
-    return { ...result, ok: false, hint: FIX.polarity };
+  if (result.ok && load.kind !== "bell" && reach.fase.has(load.output)) {
+    return { ...result, ok: false, hint: load.screw ? FIX.shell : load.kind === "socket" ? FIX.polarity : FIX.polarity.replace(" del enchufe", "") };
   }
-  return result;
+  const outside = result.ok ? outsideControl(item) : "";
+  return outside ? { ...result, ok: false, hint: outside } : result;
 }
 
 function touched(load) {
@@ -3107,11 +3271,13 @@ function analizarCircuito() {
   const pe1 = nodes.find((n) => n.id === "tda-bar-pe1");
   const pe2 = nodes.find((n) => n.id === "tda-bar-pe2");
 
-  // Verificación de cortocircuitos y fallas a tierra (RIC N°02 y RIC N°06)
+  // Verificación de cortocircuitos y fallas a tierra (RIC N°05, 6.4 y 7.8)
   const shortLN = reachable(activeLevel.phase, activeLevel.neutral);
   const shortLPE = (pe1 && reachable(activeLevel.phase, pe1)) || (pe2 && reachable(activeLevel.phase, pe2));
   const shortNPE = (pe1 && reachable(activeLevel.neutral, pe1)) || (pe2 && reachable(activeLevel.neutral, pe2));
   const earthShock = activeLevel.rules.some((r) => r.ref && r.ref.earth && reachable(activeLevel.phase, r.ref.earth));
+  const earthReturn = activeLevel.rules.find((r) => returnsByEarth(r.ref));
+  const reach = possibleReach();
 
   let short = false;
   let loads;
@@ -3123,7 +3289,7 @@ function analizarCircuito() {
       name: item.name,
       ok: false,
       lit: false,
-      hint: "¡Disparo de Diferencial! Cortocircuito de Fase a Tierra (PE). La protección diferencial operó por corriente de fuga (RIC N°06). Levanta ese cable.",
+      hint: "¡Disparo de Diferencial! Cortocircuito de Fase a Tierra (PE). La protección diferencial operó por corriente de fuga (RIC N°05, 7.8). Levanta ese cable.",
     }));
   } else if (shortNPE) {
     short = true;
@@ -3132,7 +3298,7 @@ function analizarCircuito() {
       name: item.name,
       ok: false,
       lit: false,
-      hint: "¡Fuga neutro-tierra! El Neutro tocó la Tierra de protección PE aguas abajo del diferencial (RIC N°06). Separa el Neutro de la Tierra.",
+      hint: "¡Fuga neutro-tierra! El Neutro tocó la Tierra de protección PE aguas abajo del diferencial, y esa unión va antes de él (RIC N°05, 6.4.3). Separa el Neutro de la Tierra.",
     }));
   } else if (earthShock && !shortLPE) {
     short = true;
@@ -3152,17 +3318,24 @@ function analizarCircuito() {
       lit: false,
       hint: "La fase llega al neutro sin atravesar una carga. El automático termomagnético operó por cortocircuito. Levanta ese cable.",
     }));
+  } else if (earthReturn) {
+    short = true;
+    activeLevel.rules.forEach((item) => { item.ref.on = false; });
+    const { hint } = miswired(earthReturn, reach) || { hint: "La corriente vuelve por la tierra de protección y el diferencial dispara (RIC N°05, 7.8)." };
+    loads = activeLevel.rules.map((item) => ({ name: item.name, ok: false, lit: false, hint }));
   } else {
     loads = activeLevel.rules.map((item) => {
-      const result = judge(item);
+      const result = judge(item, reach);
       item.ref.on = result.lit;
       return result;
     });
   }
 
   const wasComplete = circuitAnalysis && circuitAnalysis.complete;
-  const latent = !short && loads.some((item) => item.lit || item.ok) && latentShort();
-  const complete = !short && !latent && loads.every((item) => item.ok);
+  const latent = !short && latentShort();
+  const wrong = loads.find((item) => item.error);
+  const painted = short || latent ? [] : wrongColors(reach);
+  const complete = !short && !latent && painted.length === 0 && loads.every((item) => item.ok);
   if (complete && !wasComplete) {
     dockedLoadTable = true;
     showLoadTable = true;
@@ -3194,6 +3367,10 @@ function analizarCircuito() {
     title = "¡Cortocircuito Franco (Fase - Neutro)!";
     help = loads[0].hint;
     color = COLORS.fase;
+  } else if (earthReturn) {
+    title = "¡Retorno por la Tierra (Diferencial)!";
+    help = loads[0].hint;
+    color = COLORS.fase;
   } else if (faultUntouched()) {
     title = "Falla por Diagnosticar";
     help = activeLevel.fault.symptom;
@@ -3216,6 +3393,14 @@ function analizarCircuito() {
     title = "Cortocircuito Latente";
     help = FIX.latent;
     color = COLORS.amber;
+  } else if (wrong) {
+    title = WRONG_TITLES[wrong.error];
+    help = wrong.hint;
+    color = COLORS.fase;
+  } else if (painted.length > 0) {
+    title = "Color de Cable Equivocado";
+    help = colorHint(painted);
+    color = COLORS.amber;
   } else if (complete) {
     title = "¡Circuito Conforme a Norma!";
     help = activeLevel.success || "¡Excelente! Todas las cargas operan correctamente y cumplen con la normativa eléctrica SEC.";
@@ -3235,7 +3420,7 @@ function analizarCircuito() {
     color = COLORS.amber;
   } else if (loads.some((item) => item.lit)) {
     title = "Control Fuera de Norma";
-    help = loads.find((item) => !item.ok)?.hint || "Revisa el conexionado del mando o interruptor.";
+    help = loads.find((item) => item.lit && !item.ok)?.hint || "Revisa el conexionado del mando o interruptor.";
     color = COLORS.amber;
   } else if (circuitWires.length > 0) {
     title = "Circuito en Montaje";
@@ -3247,7 +3432,10 @@ function analizarCircuito() {
     color = "";
   }
   const hot = reachableFrom(activeLevel.phase);
-  circuitAnalysis = { short, complete, loads, title, help, color, hot };
+  // Lo que hay que corregir se marca en el plano. Un montaje a medias no es un error, y no lleva aviso.
+  const marked = new Set(short || latent || complete ? [] : wrong ? wrong.wires : painted.map((item) => item.wire));
+  const alert = !complete && !faultUntouched() && boardPoweredL && boardPoweredN && (latent || Boolean(wrong) || painted.length > 0 || loads.some((item) => item.lit && !item.ok));
+  circuitAnalysis = { short, complete, loads, title, help, color, hot, marked, alert };
   const status = document.querySelector("#circuit-status");
   const note = document.querySelector("#circuit-help");
   if (status) {
@@ -3584,8 +3772,8 @@ function loadLevel(id) {
 
   // El calibre sale de las cargas reales, no del título del nivel
   if (activeLevel.rules.some((item) => item.ref.kind === "socket")) {
-    tm.rating = "16A";
-    tm.label = "Automático 16A";
+    tm.rating = `${outletAmps(activeLevel)}A`;
+    tm.label = `Automático ${tm.rating}`;
   }
 
   // Cablear el tablero internamente siguiendo la norma
@@ -3984,6 +4172,7 @@ function findFaultPath() {
   const shortLPE = (pe1 && reachable(activeLevel.phase, pe1)) || (pe2 && reachable(activeLevel.phase, pe2));
   const shortNPE = (pe1 && reachable(activeLevel.neutral, pe1)) || (pe2 && reachable(activeLevel.neutral, pe2));
   const earthShockRule = activeLevel.rules && activeLevel.rules.find((r) => r.ref && r.ref.earth && reachable(activeLevel.phase, r.ref.earth));
+  const earthReturnRule = activeLevel.rules && activeLevel.rules.find((r) => returnsByEarth(r.ref));
 
   let start = null;
   let goal = null;
@@ -4005,11 +4194,20 @@ function findFaultPath() {
     start = activeLevel.phase;
     goal = activeLevel.neutral;
     type = "line-neutral";
+  } else if (earthReturnRule) {
+    start = activeLevel.phase;
+    goal = pe1;
+    type = "earth-return";
   }
 
   if (!start || !goal) return null;
 
   const edges = graph();
+  if (type === "earth-return") { // la corriente atraviesa la carga
+    const { input, output } = earthReturnRule.ref;
+    edges.get(input).push(output);
+    edges.get(output).push(input);
+  }
   const queue = [[start]];
   const seen = new Set([start]);
   while (queue.length > 0) {
@@ -4171,7 +4369,7 @@ function draw() {
   drawGrid();
   drawTablero();
   const live = !isFault && (circuitAnalysis.complete || circuitAnalysis.loads.some((item) => item.lit));
-  wires.forEach((wire) => wire.draw(Boolean(live && circuitAnalysis.hot && circuitAnalysis.hot.has(wire.from))));
+  wires.forEach((wire) => wire.draw(Boolean(live && circuitAnalysis.hot && circuitAnalysis.hot.has(wire.from)), circuitAnalysis.marked.has(wire)));
 
   if (isFault) {
     drawTeaserArcsAndSparks();

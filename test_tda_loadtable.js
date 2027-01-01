@@ -105,7 +105,7 @@ if (missing.length > 0) {
 // En dormitorio-912: conectar de barra a 9/12, a lámpara, y neutro a barra
 sim.connect("phase", "sw-a");
 sim.connect("sw-b", "lamp-in");
-sim.connect("lamp-out", "neutral");
+sim.connect("lamp-out", "neutral", "neutro");
 sim.setClosed("sw", true);
 
 let res = sim.analizarCircuito();

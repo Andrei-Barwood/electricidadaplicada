@@ -66,6 +66,9 @@ function cable(a, b) {
 }
 const undo = () => handlers["#undo-wire:click"]();
 const state = () => sim.analizarCircuito();
+// Tiende cada conductor con su color, como pide el RIC N°04, 5.32, salvo que la prueba diga otro
+const colorDe = (a, b) => { const l = [a, b].join(" "); return /-pe\d?\b/.test(l) ? "tierra" : /neutral|red-n|bar-n|-ni\b|-no\b/.test(l) ? "neutro" : "fase"; };
+const une = (a, b, tipo = colorDe(a, b)) => sim.connect(a, b, tipo);
 
 // --- Interacción ---
 start("dormitorio-912");
@@ -131,13 +134,13 @@ handlers["#toggle-load-table:click"]();
 check("Cuadro de Cargas vuelve a mostrarse", sim.dockedLoadTable() && !sim.showWelcomeModal());
 
 start("dormitorio-912");
-sim.connect("phase", "neutral");
+une("phase", "neutral");
 sim.autoWireBoard(true);
 check("Cablear Tablero resuelve aunque hubiera un corto previo", state().complete && !state().short);
 
 // --- Timbres ---
 start("timbre");
-sim.connect("phase", "btn-a"); sim.connect("btn-b", "bell-in"); sim.connect("bell-out", "neutral");
+une("phase", "btn-a"); une("btn-b", "bell-in"); une("bell-out", "neutral");
 check("Timbre bien cableado: conforme", state().complete);
 check("Timbre no suena sin pulsar", t.comp("bell").on === false);
 const btn = t.comp("btn");
@@ -152,24 +155,24 @@ check("Los cruces muestran su rótulo", (start("avanzado-tres-accesos-2"), t.com
 
 // --- Norma ---
 start("dormitorio-912");
-sim.connect("tda-red-l", "sw-a"); sim.connect("sw-b", "lamp-in"); sim.connect("lamp-out", "neutral"); sim.setClosed("sw", true);
+une("tda-red-l", "sw-a"); une("sw-b", "lamp-in"); une("lamp-out", "neutral"); sim.setClosed("sw", true);
 check("Tomar fase antes del automático no es conforme", !state().complete);
 start("dormitorio-912");
-sim.connect("phase", "sw-a"); sim.connect("sw-b", "lamp-in"); sim.connect("lamp-out", "tda-red-n"); sim.setClosed("sw", true);
+une("phase", "sw-a"); une("sw-b", "lamp-in"); une("lamp-out", "tda-red-n"); sim.setClosed("sw", true);
 check("Neutro tomado antes del diferencial no es conforme", !state().complete);
 start("timbre");
-sim.connect("tda-red-l", "btn-a"); sim.connect("btn-b", "bell-in"); sim.connect("bell-out", "neutral");
+une("tda-red-l", "btn-a"); une("btn-b", "bell-in"); une("bell-out", "neutral");
 check("Timbre sin automático no es conforme", !state().complete);
 
 start("enchufe-10");
-sim.connect("neutral", "sock-in"); sim.connect("phase", "sock-out"); sim.connect("tda-bar-pe1", "sock-pe", "tierra");
+une("neutral", "sock-in"); une("phase", "sock-out"); une("tda-bar-pe1", "sock-pe", "tierra");
 check("Enchufe con polaridad invertida no es conforme", !state().complete && /polaridad/i.test(state().help));
 
 for (const id of ["lavadora", "bano-bipolar"]) {
   start(id);
   const load = t.level().rules[0].ref;
-  sim.connect("phase", load.input.id); sim.connect(load.output.id, "neutral");
-  if (load.earth) sim.connect("tda-bar-pe1", load.earth.id, "tierra");
+  une("phase", load.input.id); une(load.output.id, "neutral");
+  if (load.earth) une("tda-bar-pe1", load.earth.id, "tierra");
   check(`${id}: saltarse el bipolar no es conforme`, !state().complete);
   sim.setClosed("bip", true);
   check(`${id}: ni con el bipolar cerrado y suelto`, !state().complete);
@@ -179,15 +182,17 @@ sim.autoWireBoard(true);
 check("cocina: el enchufe directo sigue permitido", state().complete);
 
 start("pieza");
-sim.connect("phase", "sock-in"); sim.connect("sock-out", "neutral");
-sim.connect("tda-bar-pe1", "sw-a", "tierra"); sim.connect("sw-b", "sock-pe", "tierra"); sim.setClosed("sw", true);
+une("phase", "sock-in"); une("sock-out", "neutral");
+une("tda-bar-pe1", "sw-a", "tierra"); une("sw-b", "sock-pe", "tierra"); sim.setClosed("sw", true);
 check("La tierra PE no puede pasar por un interruptor", !state().loads[1].ok);
 
 const before = failed;
 for (const level of t.LEVELS) {
   sim.loadLevel(level.id);
-  const hasSocket = t.level().rules.some((r) => r.ref.kind === "socket");
-  if (hasSocket !== (t.level().tm.rating === "16A")) check(`${level.id}: automático del TDA acorde a las cargas`, false);
+  // Un enchufe de 10 A no puede ir tras un automático de 16 A (RIC N°10, 5.1.2.9)
+  const sockets = t.level().rules.filter((r) => r.ref.kind === "socket"), diez = /enchufes? 10 A/i.test(`${level.parts} ${sockets.map((r) => r.ref.label)}`);
+  if (t.level().tm.rating !== (sockets.length && !diez ? "16A" : "10A")) check(`${level.id}: automático del TDA acorde a las cargas`, false);
+  if (sockets.length && !sim.calcCuadroCargas().circuits.at(-1).breaker.includes(t.level().tm.rating)) check(`${level.id}: el cuadro dice el mismo automático que el tablero`, false);
   sim.autoWireBoard(true);
   if (!state().complete) check(`${level.id}: solución automática conforme`, false);
 }
@@ -199,7 +204,7 @@ for (const [name, id, list] of [
   ["Corto en otra posición no es conforme", "escalera-924", [["phase", "s1-c"], ["s1-a", "s2-a"], ["s1-b", "s2-b"], ["s2-c", "lamp-in"], ["lamp-out", "neutral"], ["s1-b", "neutral"]]],
 ]) {
   start(id);
-  list.forEach((pair) => sim.connect(...pair));
+  list.forEach((pair) => une(...pair));
   check(name, !state().complete);
 }
 check("El corto latente se informa como tal", state().title === "Cortocircuito Latente");
@@ -240,7 +245,7 @@ for (const [id, fix] of Object.entries(repairs)) {
     const i = t.wires().findIndex((wire) => wire.from.id === x && wire.to.id === y);
     t.wires().splice(i, 1);
   });
-  (fix.add || []).forEach((pair) => sim.connect(...pair));
+  (fix.add || []).forEach((pair) => une(...pair));
   operate();
   check(`${id}: reparado es conforme`, state().complete);
 }
@@ -252,7 +257,7 @@ check("El neutro sigue al tema (visible de día)", t.COLORS.neutro === "--white-
 
 // Solo se anima el cable que de verdad tiene fase
 start("dos-dormitorios");
-sim.connect("phase", "sw1-a"); sim.connect("sw1-b", "l1-in"); sim.connect("l1-out", "neutral"); sim.connect("sw2-b", "l2-in");
+une("phase", "sw1-a"); une("sw1-b", "l1-in"); une("l1-out", "neutral"); une("sw2-b", "l2-in");
 sim.setClosed("sw1", true);
 {
   const proto = Object.getPrototypeOf(t.wires()[0]);

@@ -66,9 +66,10 @@ const sim = window.__sim;
 
 sim.loadLevel("escalera-924");
 
-const logResult = (name) => {
+const logResult = (name, complete) => {
   const result = sim.analizarCircuito();
   console.log(`${name} -> Complete: ${result.complete}, Lit: ${result.loads.some(l => l.lit)}, Short: ${result.short}`);
+  if (result.complete !== complete) { console.error(`FAIL: ${name}: ${result.title}. ${result.help}`); process.exitCode = 1; }
 };
 
 // Case 1: Correct
@@ -76,15 +77,15 @@ sim.connect("phase", "s1-c");
 sim.connect("s1-a", "s2-a");
 sim.connect("s1-b", "s2-b");
 sim.connect("s2-c", "lamp-in");
-sim.connect("lamp-out", "neutral");
-logResult("Correct");
+sim.connect("lamp-out", "neutral", "neutro");
+logResult("Correct", true);
 sim.clearWires();
 
 // Case 2: Incomplete
 sim.connect("phase", "s1-c");
 sim.connect("s1-a", "lamp-in");
-sim.connect("lamp-out", "neutral");
-logResult("Incomplete bypass");
+sim.connect("lamp-out", "neutral", "neutro");
+logResult("Incomplete bypass", false);
 sim.clearWires();
 
 // Case 3: Bridge short?
@@ -92,16 +93,16 @@ sim.connect("phase", "s1-c");
 sim.connect("s1-a", "s2-a");
 sim.connect("s1-b", "s2-a"); // Both runners to A
 sim.connect("s2-c", "lamp-in");
-sim.connect("lamp-out", "neutral");
-logResult("Both runners to same bridge");
+sim.connect("lamp-out", "neutral", "neutro");
+logResult("Both runners to same bridge", false);
 sim.clearWires();
 
 // Case 4: Carter wiring (puentes con fase y neutro) - this is a real-life dangerous wiring
 sim.connect("phase", "s1-a");
 sim.connect("phase", "s2-a");
-sim.connect("neutral", "s1-b");
-sim.connect("neutral", "s2-b");
+sim.connect("neutral", "s1-b", "neutro");
+sim.connect("neutral", "s2-b", "neutro");
 sim.connect("s1-c", "lamp-in");
 sim.connect("s2-c", "lamp-out");
-logResult("Carter wiring (short-circuit method)");
+logResult("Carter wiring (short-circuit method)", false);
 sim.clearWires();

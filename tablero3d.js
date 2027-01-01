@@ -42,7 +42,7 @@ const Tablero3D = (() => {
       && (circuitAnalysis.complete || circuitAnalysis.loads.some((l) => l.lit)),
     enFalla() {
       const falla = circuitAnalysis.short && findFaultPath();
-      if (!falla) return new Set();
+      if (!falla) return circuitAnalysis.marked; // cables mal tendidos, aunque no haya corto
       const pares = new Set(falla.path.slice(1).map((n, i) => [falla.path[i].id, n.id].sort().join("::")));
       return new Set(wires.filter((w) => pares.has(w.key())));
     },

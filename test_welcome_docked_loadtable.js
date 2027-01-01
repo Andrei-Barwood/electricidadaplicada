@@ -149,7 +149,7 @@ sim.loadLevel("dormitorio-912");
 sim.acceptWelcomeModal();
 sim.connect("phase", "sw-a");
 sim.connect("sw-b", "lamp-in");
-sim.connect("lamp-out", "neutral");
+sim.connect("lamp-out", "neutral", "neutro");
 sim.setClosed("sw", true);
 
 const res = sim.analizarCircuito();
