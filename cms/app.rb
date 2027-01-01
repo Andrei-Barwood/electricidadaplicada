@@ -65,7 +65,7 @@ module SubestacionesCMS
 
     def run_pipeline(job, post_title)
       append_log(job, "=== [1/2] Compilando sitio estático y entradas de #subestaciones ===")
-      build_res = SiteBuilder.build!
+      build_res = SiteBuilder.build!(web: true)
       append_log(job, "✓ #{build_res[:published_posts]} artículo(s) publicados compilados en subestaciones_posts/posts.json")
       append_log(job, "✓ Carpeta dist/ preparada (excluyendo /cms).")
       append_log(job, "")
@@ -233,14 +233,14 @@ class CMSApp < Sinatra::Base
 
   post "/posts/:filename/delete" do
     SubestacionesCMS::PostStore.delete_post(params[:filename])
-    SubestacionesCMS::SiteBuilder.build!
+    SubestacionesCMS::SiteBuilder.build!(web: true)
     redirect "/?notice=#{u("Artículo #{params[:filename]} eliminado y compilación local actualizada.")}"
   rescue SubestacionesCMS::NotFoundError, SubestacionesCMS::ValidationError => e
     redirect "/?error=#{u(e.message)}"
   end
 
   post "/build" do
-    res = SubestacionesCMS::SiteBuilder.build!
+    res = SubestacionesCMS::SiteBuilder.build!(web: true)
     redirect "/?notice=#{u("Compilación local lista en dist/ (#{res[:published_posts]} artículo(s) publicados en #subestaciones).")}"
   rescue StandardError => e
     redirect "/?error=#{u("Error al compilar: #{e.message}")}"
@@ -325,7 +325,7 @@ class CMSApp < Sinatra::Base
     when "save_draft"
       redirect "/posts/#{u(saved[:filename])}/edit?notice=#{u("Borrador guardado localmente en subestaciones_posts/#{saved[:filename]} (sin publicar).")}"
     when "save_build"
-      res = SubestacionesCMS::SiteBuilder.build!
+      res = SubestacionesCMS::SiteBuilder.build!(web: true)
       redirect "/posts/#{u(saved[:filename])}/edit?notice=#{u("Artículo guardado y compilado localmente en dist/ (#{res[:published_posts]} publicados).")}"
     when "publish"
       job_id = DEPLOY_RUNNER.start_publish!(post_title: saved[:title])

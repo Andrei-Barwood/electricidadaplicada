@@ -236,9 +236,13 @@ module SubestacionesCMS
       vista-previa.jpg
     ].freeze
 
+    # Portada del sitio web: la esfera. Las apps se arman sin --web y llevan la de siempre, index.html con portada.css y portada.js
+    WEB_FILES = { "esfera.html" => "index.html", "esfera.css" => "esfera.css", "esfera.js" => "esfera.js", "circuitos-ca.js" => "circuitos-ca.js", "vista-esfera.jpg" => "vista-esfera.jpg" }.freeze
+    SOLO_APPS = %w[portada.css portada.js].freeze
+
     module_function
 
-    def build!
+    def build!(web: false)
       payload = PostStore.compile_published_posts
 
       index_src = File.join(ROOT_DIR, "index.html")
@@ -254,6 +258,12 @@ module SubestacionesCMS
       end
 
       FileUtils.cp(sync_src, File.join(DIST_DIR, "electricidad-aplicada.html")) if File.file?(sync_src)
+
+      if web
+        SOLO_APPS.each { |file| FileUtils.rm_f(File.join(DIST_DIR, file)) }
+        WEB_FILES.each { |file, name| FileUtils.cp(File.join(ROOT_DIR, file), File.join(DIST_DIR, name)) }
+        FileUtils.cp(File.join(DIST_DIR, "index.html"), File.join(DIST_DIR, "electricidad-aplicada.html"))
+      end
 
       copy_dir_clean(File.join(ROOT_DIR, "vendor"), File.join(DIST_DIR, "vendor"))
       copy_dir_clean(File.join(ROOT_DIR, "componentes"), File.join(DIST_DIR, "componentes"))
@@ -304,7 +314,7 @@ module SubestacionesCMS
 end
 
 if $PROGRAM_NAME == __FILE__
-  result = SubestacionesCMS::SiteBuilder.build!
+  result = SubestacionesCMS::SiteBuilder.build!(web: ARGV.include?("--web"))
   puts "[build] Compilados #{result[:published_posts]} artículo(s) publicados para #subestaciones."
   puts "[build] Directorio listo para Netlify: #{result[:dist_dir]} (/cms excluido)."
 end

@@ -4,7 +4,7 @@
   "compatibility_date": "2026-11-19",
   // dist/ no está en el repositorio: wrangler lo genera antes de publicar.
   "build": {
-    "command": "bundle install --gemfile cms/Gemfile && ruby cms/build_site.rb"
+    "command": "bundle install --gemfile cms/Gemfile && ruby cms/build_site.rb --web"
   },
   "assets": {
     "directory": "./dist"
