@@ -32,6 +32,16 @@ Hogar, Industrial, Solar, Eólico y Ejecución se cablean en plano 2D o en table
 
 Subestaciones se arma en plano unifilar o en un patio 3D: el mismo unifilar acostado en el suelo, con cada equipo en sus tres fases. Se opera desde el mando de cada interruptor y seccionador, y se ve qué bloquea una maniobra y qué cargas se pierden con una falla. Las medidas son ilustrativas: no es un plano de disposición.
 
+### Cuando un cable queda mal puesto
+
+Un circuito que enciende no siempre está bien conectado. En Hogar, Industrial, Solar, Eólico, En contexto y Ejecución, una conexión equivocada no se da por buena aunque la carga funcione, y el estado dice qué está mal. Algunos ejemplos:
+
+- **Dos fases en vez de fase y neutro:** la ampolleta queda sin tensión o recibe 380 V, según de qué fases vengan.
+- **El interruptor corta el neutro:** la luz se apaga igual, pero el portalámparas sigue con tensión.
+- **La tierra hace de neutro:** la carga funciona, y el diferencial abre.
+
+Un cableado equivalente, por otro camino o en otro orden, se acepta. En Electrónica, si el circuito funciona pero no es el de la solución, la tarjeta nombra los dos bornes que quedaron unidos.
+
 ### Circuitos en su contexto
 
 Un simulador por cada uno de los 24 bloques de la guía y un integrador por taller. Arriba, una maqueta 3D del lugar; abajo, el tablero que se cablea de borne a borne. Lo tendido se resuelve por análisis nodal, así que un error tiene su consecuencia: el fusible se funde, el lazo se queda sin tensión o el controlador se quema.
@@ -117,7 +127,7 @@ Cada paso retoma lo que se ingresó en el anterior.
 
 Para no partir de cero hay [49 plantillas](plantillas.html) de la Región de Los Ríos, de 3 a 500 kW en baja tensión: 25 obras comunes y 24 establecimientos de salud. Sus valores son típicos y se cambian por los de cada obra.
 
-Las memorias salen en PDF, con criterio normativo, fórmula, sustitución numérica y verificación. Solar y Eólica traen datos de 16 ciudades, de Arica a Paillaco.
+Las memorias salen en PDF, con criterio normativo, fórmula, sustitución numérica y verificación. Solar y Eólica traen datos de 22 ciudades, de Arica a Punta Arenas.
 
 ---
 
@@ -320,6 +330,24 @@ node test_calculo_diagnostico.js 1/8
 
 ```sh
 node test_montaje.js 1/4
+```
+
+Las de conexiones equivocadas cambian cada cable de cada solución, comprueban que el error se note y que ningún montaje correcto se acuse. También se reparten con `parte/partes`:
+
+```sh
+node test_errores_hogar.js 1/4
+```
+
+```sh
+node test_errores_industrial.js 1/4
+```
+
+```sh
+node test_errores_solares.js 1/4
+```
+
+```sh
+node test_errores_guia.js 1/4
 ```
 
 La de las láminas A1 escribe un DXF con el mismo Python que se publica:
