@@ -90,6 +90,11 @@ const CalculoSolar = (() => {
     return { ...mirar(k), f, imax, pide, V };
   }
   const NORMALES = [6, 10, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250];
+  /* Fusibles de string. Con uno por entrada no hay paralelo que los pida. Con dos se omiten solo si la suma de sus corrientes máximas,
+     1,25 Isc cada una (10.1), no pasa la inversa que soporta el módulo (9.8). El calibre va desde 1,25 veces la máxima del string hasta
+     la inversa del módulo (14.5). null: no requiere; 0: ningún calibre cumple */
+  const GPV = [2, 3, 4, 5, 6, 8, 10, 12, 15, 16, 20, 25, 30, 32], fusibleMin = (m) => 1.25 * 1.25 * m.isc;
+  function fusible(m, por) { if (!(por > 1) || (por === 2 && 2 * 1.25 * m.isc <= m.fusible + 1e-9)) return null; return GPV.find((q) => q >= fusibleMin(m) - 1e-9 && q <= m.fusible) || 0; }
   // CA: 1,25 veces la corriente del inversor (11.18) y caída bajo 3 % entre el empalme y la protección RI (11.19)
   function conductorCA(inv, largo, cable, metodo, temp) {
     const i = (inv.kw * 1000) / (inv.tres ? Math.sqrt(3) * 380 : 220), pide = 1.25 * i, term = NORMALES.find((q) => q >= pide - 1e-9) || null;
@@ -105,19 +110,20 @@ const CalculoSolar = (() => {
   function evaluar(e, d = {}) {
     const m = equipo(MODULOS, e.modulo, e.modPropio), inv = equipo(INVERSORES, e.inversor, e.invPropio), n = Math.round(+e.n) || 0, [lat, , , tmin, tmax] = CIUDADES[e.ciudad]; if (!(n > 0) || !(m.p > 0) || !(inv.kw > 0)) return null;
     const kwp = (n * m.p) / 1000, op = { perdidas: (+e.perdidas || 0) / 100, gama: m.gama }, meses = produccion(kwp, e.ciudad, +e.inc || 0, +e.az || 0, op), propio = +e.explorador > 0 ? (+e.explorador * kwp) / anual(meses) : 1, kwh = anual(meses) * propio, optimo = mejor(e.ciudad, op), a = arreglo(n, m, inv, tmin, tmax), avisos = [], R = "RGR N°02/2024";
-    const cc = a.strings ? conductorCC(m, a, +e.lcc || 1, +e.techo || 60) : null, ca = conductorCA(inv, +e.lca || 1, e.cable, e.metodo, 30), empalme = +e.empalme || d.empalmeKw || 0, red = e.modo === "red", fusible = a.strings && a.por > 2;
+    const cc = a.strings ? conductorCC(m, a, +e.lcc || 1, +e.techo || 60) : null, ca = conductorCA(inv, +e.lca || 1, e.cable, e.metodo, 30), empalme = +e.empalme || d.empalmeKw || 0, red = e.modo === "red", fus = a.strings ? fusible(m, a.por) : null;
     const sens = red ? (inv.kw <= 5 ? 30 : inv.kw <= 10 ? 100 : 300) : inv.kw < 10 ? 30 : 300, area = n * m.largo * m.ancho;
-    if (!a.strings) { const otro = cabe(n, m, inv, tmin, tmax); avisos.push([`${n} módulos no se reparten en strings iguales dentro de los límites del inversor${otro ? `: con ${otro} sí` : ""}. Admite de ${a.min} a ${a.max} en serie.`, `${R}, 9.5`]); }
+    if (!a.strings) { const otro = cabe(n, m, inv, tmin, tmax); avisos.push([`${n} módulos no se reparten en strings iguales dentro de los límites del inversor${otro ? `: con ${otro} sí` : ""}. Admite de ${a.min} a ${a.max} en serie.`, `${R}, 5.7 y 9.4`]); }
+    if (fus === 0) avisos.push([`Con ${a.por} strings por entrada hacen falta fusibles de ${num(fusibleMin(m))} A o más, y el módulo soporta hasta ${num(m.fusible)} A.`, `${R}, 9.8 y 14.5`]);
     if (cc && cc.error) avisos.push([cc.error, `${R}, 11.16`]); if (+e.lcc > 80) avisos.push(["El recorrido en continua supera los 80 m que admite la detección de arco.", `${R}, 12.4`]);
     if (ca.r.error || !ca.r.ok) avisos.push([ca.r.error || ca.r.avisos.map((x) => x[0]).join(" "), `${R}, 11.18 y 11.19`]);
     if (!inv.tres && inv.kw >= 10) avisos.push(["Un equipo de 10 kW o más debe ser trifásico.", "NT Netbilling, desbalance"]); if (!inv.tres && d.tri && inv.kw > 5) avisos.push([`El desbalance por fase no puede pasar de 5 kVA, y el equipo es monofásico de ${num(inv.kw)} kW.`, "NT Netbilling, desbalance"]); if (inv.tres && d.tri === false) avisos.push(["El inversor es trifásico y el empalme del proyecto es monofásico.", ""]);
     if (empalme && inv.kw > empalme + 1e-9) avisos.push([`El equipo, de ${num(inv.kw)} kW, supera los ${num(empalme)} kW del empalme.`, red ? "NT Netbilling, inyección permitida" : "RIC N°09, 5.2"]);
-    if (d.alimentadorA && ca.i > d.alimentadorA) avisos.push(["La generación supera lo que transporta el alimentador entre el empalme y el tablero general.", `${R}, 11`]);
+    if (d.alimentadorA && ca.i > d.alimentadorA) avisos.push(["La generación supera lo que transporta el alimentador entre el empalme y el tablero general.", `${R}, 11.27`]);
     if (red && inv.kw > 300) avisos.push(["La generación para autoconsumo llega hasta 300 kW.", "Ley N°21.118"]); if (+e.area && area > +e.area) avisos.push([`Los módulos ocupan ${num(area)} m² y hay ${num(+e.area)} m².`, ""]);
     if (propio !== 1) meses.forEach((x) => { x.kwh *= propio; });
     const dcac = kwp / inv.kw; if (dcac > 1.5) avisos.push([`Los módulos suman ${num(dcac, 2)} veces la potencia del inversor: revisa el máximo de su ficha.`, ""]);
     const consumo = 12 * (+e.consumo || 0), auto = Math.min(consumo, kwh * ((+e.autoconsumo || 0) / 100)), inversa = red ? null : !(empalme && ((inv.kw <= 300 && inv.kw <= 0.1 * empalme) || (empalme <= 10 && inv.kw <= 0.3 * empalme)));
-    return { m, inv, n, kwp, lat, tmin, tmax, meses, kwh, especifica: kwh / kwp, optimo, orientacion: anual(meses) / kwp / optimo.kwh, propio, a, cc, ca, empalme, red, fusible: fusible ? NORMALES.concat(12, 15).sort((x, y) => x - y).find((q) => q >= 1.25 * m.isc && q <= m.fusible) || 0 : null, sens, area, dcac, consumo, auto: red ? auto : Math.min(consumo || kwh, kwh), inyectado: red ? kwh - auto : 0, ahorro: +e.tarifa && consumo ? auto * +e.tarifa + (red ? (kwh - auto) * (+e.inyeccion || 0) : 0) : null, tableroFV: +e.lca > 30, inversa, avisos };
+    return { m, inv, n, kwp, lat, tmin, tmax, meses, kwh, especifica: kwh / kwp, optimo, orientacion: anual(meses) / kwp / optimo.kwh, propio, a, cc, ca, empalme, red, fusible: fus, sens, area, dcac, consumo, auto: red ? auto : Math.min(consumo || kwh, kwh), inyectado: red ? kwh - auto : 0, ahorro: +e.tarifa && consumo ? auto * +e.tarifa + (red ? (kwh - auto) * (+e.inyeccion || 0) : 0) : null, tableroFV: +e.lca > 30, inversa, avisos };
   }
   const num = (v, dec = 1) => Number(v).toLocaleString("es-CL", { maximumFractionDigits: dec });
   // Módulos para cubrir el consumo anual, sin pasar del empalme ni de la superficie
@@ -127,6 +133,6 @@ const CalculoSolar = (() => {
     lista.forEach(([k, i]) => { for (let n = cupo; n >= 1; n--) { const r = (n * m.p) / 1000 / i.kw; if (r > 1.3) continue; if (arreglo(n, m, i, tmin, tmax).strings) { const falta = quiere - n, nota = falta * 10 + Math.abs(r - 1.1) * 5; if (!mejorOp || nota < mejorOp.nota) mejorOp = { inversor: k, n, nota }; break; } } }); return mejorOp;
   }
 
-  return { CIUDADES, MESES, DIAS, MODULOS, INVERSORES, NUEVO, declinacion, sol, normal, plano, produccion, anual, mejor, serie, arreglo, factorTecho, conductorCC, conductorCA, evaluar, proponer };
+  return { CIUDADES, MESES, DIAS, MODULOS, INVERSORES, NUEVO, declinacion, sol, normal, plano, produccion, anual, mejor, serie, arreglo, factorTecho, fusible, fusibleMin, conductorCC, conductorCA, evaluar, proponer };
 })();
 if (typeof module !== "undefined") module.exports = CalculoSolar;

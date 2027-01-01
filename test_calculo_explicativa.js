@@ -19,5 +19,7 @@ igual(X.cubicacion(e, armar(casa, base, {})).faltan.length, 3);
   const s = X.especificaciones(e0(), k); assert(s.some((x) => /THHN/.test(x.nombre) && /AWG/.test(x.texto) && /UL 83/.test(x.texto))); }
 // Malla de 6 por 4 m, 3 por 2 cuadros: 4 · 4 + 3 · 6 = 34 m y 12 uniones
 { const z = X.cubicacion({ ...e0(), merma: 0 }, { ...d, tierra: { malla: { a: 6, b: 4, nx: 3, ny: 2, sec: 25, nb: 4, Lb: 1.5 }, texto: "4 mm²" } }).filas; igual(z.find((f) => /malla/.test(f.item)).cant, 34); igual(z.find((f) => /exotérmica/.test(f.item)).cant, 16); }
+// Cada sistema con materiales propios tiene su lugar en la lista, después de las protecciones
+{ const k = ["emergencia", "medicos", "ascensores", "piscinas", "recarga", "solar", "eolica", "eficiencia"], z = X.cubicacion(e0(), { ...d, ...Object.fromEntries(k.map((x) => [x, [[`Equipo de ${x}`, "un", 1]]])) }).filas.map((f) => f.grupo), g = [...new Set(z)]; igual(g.slice(-k.length).join(), "Emergencia,Recintos médicos,Ascensores,Piscina,Recarga de vehículos,Generación solar,Generación eólica,Eficiencia energética"); }
 igual(X.modulos(8), 10); const esp = X.especificaciones({ ...e0(), marcas: { tm: "Marca X" }, tablero: "intemperie" }, d); assert(esp.some((x) => /Referencia: Marca X/.test(x.texto)) && esp.some((x) => /IP 54/.test(x.texto)) && esp.every((x) => x.texto && !/undefined|NaN/.test(x.texto)), JSON.stringify(esp));
 console.log("Memoria explicativa: todo correcto.");

@@ -31,5 +31,9 @@ assert(ev({ n: 23 }).avisos.some(([t]) => /no se reparten/.test(t))); assert(ev(
 assert.strictEqual(ev({ modo: "sin", inversor: "I3", n: 5 }, { empalmeKw: 10, tri: false }).inversa, false); assert.strictEqual(ev({ modo: "sin", inversor: "I5" }, { empalmeKw: 10, tri: false }).inversa, true); assert.strictEqual(ev({ modo: "sin" }).inyectado, 0);
 // Balance: lo autoconsumido más lo inyectado es lo generado. El valor del Explorador manda si se escribe
 let r = ev({ consumo: 300 }); cerca(r.auto + r.inyectado, r.kwh, 1e-6); r = ev({ explorador: 1200 }); cerca(r.kwh, 6600, 1e-6); cerca(S.anual(r.meses), 6600, 1e-6);
+// Fusibles de string: 1,25 veces la corriente máxima del string, que ya es 1,25 Isc (10.1 y 14.5). Con dos por entrada se omiten solo si su suma no pasa lo que soporta el módulo (9.8)
+const { M550, M440 } = S.MODULOS, chico = { isc: 9.5, fusible: 25 }; assert.deepStrictEqual([S.fusible(M550, 1), S.fusible(M550, 2), S.fusible(M440, 3)], [null, 25, 25]); assert.deepStrictEqual([S.fusible(chico, 2), S.fusible(chico, 3), S.fusible({ isc: 13, fusible: 20 }, 3)], [null, 15, 0]);
+Object.values(S.MODULOS).forEach((m) => { const f = S.fusible(m, 2); assert(f >= 1.25 * 1.25 * m.isc && f <= m.fusible, `fusible de ${m.nombre}: ${f}`); });
+r = ev({ inversor: "I20", n: 44 }, { empalmeKw: 30, tri: true }); assert.deepStrictEqual([r.a.por, r.fusible], [2, 25]); assert.strictEqual(ev({}).fusible, null);
 const p = S.proponer({ ...n, consumo: 300 }, casa); assert(p.n >= 5 && p.n <= 6); assert(S.proponer({ ...n, consumo: 2000 }, casa).n > p.n);
 console.log("Cálculo solar: todo correcto.");
