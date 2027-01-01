@@ -517,7 +517,7 @@ Ejecución se reparte en varios motores:
 - `electronica.html`: laboratorio de electrónica con protoboard, Arduino y ESP32. Trae los 90 proyectos de su [hoja de ruta](hoja_de_ruta_electronica.md). Se prueba con `node test_electronica_circuito.js`, `node test_electronica_proyectos.js` y `node test_electronica_pagina.js`; las dos últimas aceptan un rango, por ejemplo `1-10`, para repartirlas en varias terminales. La de la página necesita `playwright`.
 - `magia/`: el taller del mago Vaelithor, con 14 pisos y 56 tutoriales en p5.js para jugar con un adulto. Se copia al publicar, pero hoy ninguna página lo carga.
 - `subestaciones_posts/`: los artículos se compilan, pero la portada actual no los muestra.
-- `planos/`: 13 planos isométricos en DXF, 8 domiciliarios y 5 industriales, con sus generadores en Python (`ezdxf`). No se publica.
+- `planos/`: 13 planos isométricos en DXF, 8 domiciliarios y 5 industriales, con sus generadores en Python (`ezdxf`). No se publica. `python3 planos/tests/test_conexiones.py` sigue sus conductores y los hace funcionar.
 - `scada_ruby/`: prototipo de SCADA en Sinatra. Hoy simula los datos; la lectura Modbus del PLC está pendiente. No se publica.
 
 ### Bitácoras y hojas de ruta

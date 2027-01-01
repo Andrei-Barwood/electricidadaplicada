@@ -51,12 +51,15 @@ def generar_dxf(output_path="domiciliaria/d01_dormitorio_912.dxf"):
 
     # 4. CONEXIÓN FÍSICA PUNTO A PUNTO A BORNES CON FLECHAS DE FLUJO
     # --------------------------------------------------------------------------
+    # Cada conductor corre a su propia altura por el cielo: si dos van por la misma línea, uno tapa al otro y parecen unidos
+    h_fase, h_ret = hz - 0.04, hz + 0.04
+
     # A) FASE (#CA0F0E): Desde Acometida -> Techo -> Baja directo al Borne 'L' del Interruptor
     wire_fase = [
-        (p_lamp_pos[0] - 0.05, 0.0, hz),
-        (p_lamp_pos[0] - 0.05, p_lamp_pos[1] - 0.05, hz),
-        (0.0, p_lamp_pos[1] - 0.05, hz),
-        (0.0, bornes_sw['L'][1] - 0.03, hz),
+        (p_lamp_pos[0] - 0.05, 0.0, h_fase),
+        (p_lamp_pos[0] - 0.05, p_lamp_pos[1] - 0.05, h_fase),
+        (0.0, p_lamp_pos[1] - 0.05, h_fase),
+        (0.0, bornes_sw['L'][1] - 0.03, h_fase),
         (0.0, bornes_sw['L'][1] - 0.03, bornes_sw['L'][2]),
         bornes_sw['L']
     ]
@@ -66,9 +69,9 @@ def generar_dxf(output_path="domiciliaria/d01_dormitorio_912.dxf"):
     wire_retorno = [
         bornes_sw['1'],
         (0.0, bornes_sw['1'][1] + 0.03, bornes_sw['1'][2]),
-        (0.0, bornes_sw['1'][1] + 0.03, hz),
-        (0.0, p_lamp_pos[1] + 0.05, hz),
-        (bornes_lamp['L'][0], p_lamp_pos[1] + 0.05, hz),
+        (0.0, bornes_sw['1'][1] + 0.03, h_ret),
+        (0.0, p_lamp_pos[1] + 0.05, h_ret),
+        (bornes_lamp['L'][0], p_lamp_pos[1] + 0.05, h_ret),
         bornes_lamp['L']
     ]
     draw_wire_path(msp, wire_retorno, "COND_RETORNO", arrow=True)
@@ -83,8 +86,8 @@ def generar_dxf(output_path="domiciliaria/d01_dormitorio_912.dxf"):
 
     # D) TIERRA PE (#92C21D): Desde acometida directo al Borne 'PE' del chasis de la lámpara
     wire_tierra = [
-        (bornes_lamp['PE'][0] + 0.08, 0.0, hz),
-        (bornes_lamp['PE'][0] + 0.08, bornes_lamp['PE'][1], hz),
+        (bornes_lamp['PE'][0] + 0.16, 0.0, hz),
+        (bornes_lamp['PE'][0] + 0.16, bornes_lamp['PE'][1], hz),
         bornes_lamp['PE']
     ]
     draw_wire_path(msp, wire_tierra, "COND_TIERRA", arrow=True)

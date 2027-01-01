@@ -46,6 +46,7 @@ def generar_dxf(output_path="industrial/i04_vfd.dxf"):
     draw_wire_path(msp, wire_in_l1, "COND_FASE", arrow=True)
     draw_wire_path(msp, wire_in_l2, "COND_L2", arrow=True)
     draw_wire_path(msp, wire_in_l3, "COND_L3", arrow=True)
+    draw_wire_path(msp, [(x_vfd + 0.08, y_vfd, 1.70), bornes_vfd['PE_IN']], "COND_TIERRA", arrow=True)  # Tierra de la red al variador
 
     # 3. Motor Trifásico accionado por VFD
     p_motor = (3.5, 1.5, 0.0)

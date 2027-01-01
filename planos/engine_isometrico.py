@@ -659,6 +659,10 @@ def draw_contactor_device(msp, pos_3d, tag: str = "KM1", dx: float = 0.22, dz: f
     draw_terminal_borne(msp, p_5, "5/L3", 'XZ', radius=0.022, text_offset_2d=(0.04, 0.03))
     draw_terminal_borne(msp, p_a1, "A1", 'XZ', radius=0.020, text_offset_2d=(-0.11, 0.01))
     draw_terminal_borne(msp, p_13, "13", 'XZ', radius=0.020, text_offset_2d=(0.03, 0.01))
+    p_21 = (x + 0.09, y, z + 0.035)
+    p_22 = (x + 0.09, y, z - 0.035)
+    draw_terminal_borne(msp, p_21, "21", 'XZ', radius=0.014, text_offset_2d=(0.13, 0.03))
+    draw_terminal_borne(msp, p_22, "22", 'XZ', radius=0.014, text_offset_2d=(0.13, 0.0))
 
     # Bornes inferiores (Salida Fuerza + A2 + 14 NO + 22 NC)
     p_2 = (x - 0.07, y, z1)
@@ -678,6 +682,7 @@ def draw_contactor_device(msp, pos_3d, tag: str = "KM1", dx: float = 0.22, dz: f
         '2': p_2, '4': p_4, '6': p_6,
         'A1': p_a1, 'A2': p_a2,
         '13': p_13, '14': p_14,
+        '21': p_21, '22': p_22,
         'center': pos_3d
     }
 

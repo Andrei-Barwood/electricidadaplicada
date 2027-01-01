@@ -42,17 +42,21 @@ def generar_dxf(output_path="industrial/i02_inversion_giro.dxf"):
 
     # KM1 (FWD), KM2 (REV) y F1
     x_km1 = 0.6 + 0.35
-    x_km2 = 0.6 + 0.75
+    x_km2 = 0.6 + 0.85
     y_p = 2.6
 
     bornes_km1 = draw_contactor_device(msp, (x_km1, y_p, 1.20), tag="KM1-FWD")
     bornes_km2 = draw_contactor_device(msp, (x_km2, y_p, 1.20), tag="KM2-REV")
     bornes_f1 = draw_thermal_relay_device(msp, (x_km1, y_p, 0.75), tag="F1")
 
+    # Alimentación de red
+    for borne, capa in (('1', "COND_FASE"), ('3', "COND_L2"), ('5', "COND_L3")):
+        draw_wire_path(msp, [(bornes_km1[borne][0], y_p, 1.90), bornes_km1[borne]], capa, arrow=True, lineweight=35)
+
     # Puentes de entrada paralelos a 1-3-5 de KM1 y KM2
-    draw_wire_path(msp, [bornes_km1['1'], (x_km1, y_p, 1.40), (x_km2, y_p, 1.40), bornes_km2['1']], "COND_FASE", arrow=False, lineweight=35)
+    draw_wire_path(msp, [bornes_km1['1'], (x_km1 - 0.07, y_p, 1.40), (x_km2 - 0.07, y_p, 1.40), bornes_km2['1']], "COND_FASE", arrow=False, lineweight=35)
     draw_wire_path(msp, [bornes_km1['3'], (x_km1, y_p, 1.43), (x_km2, y_p, 1.43), bornes_km2['3']], "COND_L2", arrow=False, lineweight=35)
-    draw_wire_path(msp, [bornes_km1['5'], (x_km1, y_p, 1.46), (x_km2, y_p, 1.46), bornes_km2['5']], "COND_L3", arrow=False, lineweight=35)
+    draw_wire_path(msp, [bornes_km1['5'], (x_km1 + 0.07, y_p, 1.46), (x_km2 + 0.07, y_p, 1.46), bornes_km2['5']], "COND_L3", arrow=False, lineweight=35)
 
     # Permutación de fases a la salida: L1 va a L3, L3 va a L1 (Inversión)
     draw_wire_path(msp, [bornes_km1['2'], bornes_f1['2']], "COND_FASE", arrow=False, lineweight=35)
@@ -76,35 +80,64 @@ def generar_dxf(output_path="industrial/i02_inversion_giro.dxf"):
     add_iso_line(msp, (0.0, 2.6 + 0.25, 1.25), (0.0, 1.3 + 0.15, 1.25), "CANALIZACION")
 
     # 6. TRAZADO CONTINUO DE CABLES CON DIRECCIÓN
-    # Cable de Control hacia Botonera
+    # La fase de control entra al contacto NC del térmico por el borne 95
+    draw_wire_path(msp, [bornes_km1['1'], (x_km1 - 0.07, y_p, 1.37), (x_km1 - 0.25, y_p, 1.37),
+                         (x_km1 - 0.25, y_p, bornes_f1['95'][2]), bornes_f1['95']], "COND_FASE", arrow=False, lineweight=25)
+
+    # Cable de Control hacia Botonera. Sube por encima del borne 13: a su altura puentearía la Parada
     wire_ctrl = [
         bornes_f1['96'],
         (0.6, 2.6 + 0.20, 0.85),
-        (0.0, 2.6 + 0.20, 1.30),
-        (0.0, bornes_btn['11'][1], 1.30),
+        (0.0, 2.6 + 0.20, 1.40),
+        (0.0, bornes_btn['11'][1], 1.40),
         bornes_btn['11']
     ]
     draw_wire_path(msp, wire_ctrl, "COND_RETORNO", arrow=True)
 
-    # Retorno FWD hacia bobina A1 de KM1
+    # Después de la Parada, el común alimenta las dos Marchas (13 y 23) y las dos retenciones
+    draw_wire_path(msp, [bornes_btn['12'], (0.0, bornes_btn['12'][1] + 0.055, bornes_btn['12'][2]), (0.0, bornes_btn['12'][1] + 0.055, 1.21),
+                         (0.0, bornes_btn['13'][1], 1.21), bornes_btn['13']], "COND_RETORNO", arrow=False, lineweight=30)
+    draw_wire_path(msp, [bornes_btn['13'], bornes_btn['23']], "COND_RETORNO", arrow=False, lineweight=30)
+    draw_wire_path(msp, [bornes_btn['23'], (0.0, bornes_btn['23'][1], 1.06), (0.0, 2.6 + 0.22, 1.06), (0.6, 2.6 + 0.22, 1.06), (0.6, y_p, 1.52),
+                         (x_km1 + 0.15, y_p, 1.52), (x_km1 + 0.15, y_p, bornes_km1['13'][2]), bornes_km1['13']], "COND_RETORNO", arrow=True, lineweight=30)
+    draw_wire_path(msp, [(x_km1 + 0.15, y_p, 1.52), (x_km2 + 0.15, y_p, 1.52), (x_km2 + 0.15, y_p, bornes_km2['13'][2]), bornes_km2['13']],
+                   "COND_RETORNO", arrow=False, lineweight=30)
+
+    # Marcha FWD: pasa por el contacto NC 21-22 de KM2 antes de la bobina A1 de KM1, y KM1 se retiene por 14
     wire_fwd = [
         bornes_btn['14'],
         (0.0, bornes_btn['14'][1] + 0.04, bornes_btn['14'][2]),
         (0.0, 2.6 + 0.25, 1.25),
         (0.6, 2.6 + 0.25, 1.25),
-        bornes_km1['A1']
+        (0.6, y_p, 1.49),
+        (x_km2 + 0.19, y_p, 1.49),
+        (x_km2 + 0.19, y_p, bornes_km2['21'][2]),
+        bornes_km2['21']
     ]
-    draw_wire_path(msp, wire_fwd, "COND_RETORNO", arrow=True)
+    draw_wire_path(msp, wire_fwd, "COND_RETORNO2", arrow=True, lineweight=30)
+    draw_wire_path(msp, [(x_km1 + 0.19, y_p, 1.49), (x_km1 + 0.19, y_p, bornes_km1['14'][2]), bornes_km1['14']], "COND_RETORNO2", arrow=False, lineweight=30)
+    draw_wire_path(msp, [bornes_km2['22'], (x_km2 + 0.13, y_p, bornes_km2['22'][2]), (x_km2 + 0.13, y_p, 1.03), (x_km1 - 0.15, y_p, 1.03),
+                         (x_km1 - 0.15, y_p, bornes_km1['A1'][2]), bornes_km1['A1']], "COND_RETORNO2", arrow=True, lineweight=30)
 
-    # Retorno REV hacia bobina A1 de KM2
+    # Marcha REV: pasa por el contacto NC 21-22 de KM1 antes de la bobina A1 de KM2, y KM2 se retiene por 14
     wire_rev = [
         bornes_btn['24'],
         (0.0, bornes_btn['24'][1] + 0.04, bornes_btn['24'][2]),
         (0.0, 2.6 + 0.28, 1.22),
         (0.6, 2.6 + 0.28, 1.22),
-        bornes_km2['A1']
+        (0.6, y_p, 1.55),
+        (x_km1 + 0.23, y_p, 1.55),
+        (x_km1 + 0.23, y_p, bornes_km1['21'][2]),
+        bornes_km1['21']
     ]
-    draw_wire_path(msp, wire_rev, "COND_PUENTE", arrow=True)
+    draw_wire_path(msp, wire_rev, "COND_PUENTE", arrow=True, lineweight=30)
+    draw_wire_path(msp, [(x_km1 + 0.23, y_p, 1.55), (x_km2 + 0.23, y_p, 1.55), (x_km2 + 0.23, y_p, bornes_km2['14'][2]), bornes_km2['14']], "COND_PUENTE", arrow=False, lineweight=30)
+    draw_wire_path(msp, [bornes_km1['22'], (x_km2 - 0.14, y_p, bornes_km1['22'][2]), (x_km2 - 0.14, y_p, bornes_km2['A1'][2]), bornes_km2['A1']],
+                   "COND_PUENTE", arrow=True, lineweight=30)
+
+    # Neutro a las dos bobinas
+    draw_wire_path(msp, [(0.6, 2.6 + 0.40, 1.70), (x_km1 - 0.20, y_p, 1.70), (x_km1 - 0.20, y_p, bornes_km1['A2'][2]), bornes_km1['A2']], "COND_NEUTRO", arrow=True)
+    draw_wire_path(msp, [(x_km1 - 0.20, y_p, 1.70), (x_km2 - 0.20, y_p, 1.70), (x_km2 - 0.20, y_p, bornes_km2['A2'][2]), bornes_km2['A2']], "COND_NEUTRO", arrow=False)
 
     # Fuerza desde Relé Térmico F1 al Motor
     wire_l1 = [

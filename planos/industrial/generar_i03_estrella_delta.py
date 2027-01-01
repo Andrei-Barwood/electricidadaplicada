@@ -44,6 +44,15 @@ def generar_dxf(output_path="industrial/i03_estrella_delta.dxf"):
     bornes_km2 = draw_contactor_device(msp, (x_km2, y_p, 1.15), tag="KM2-Delta")
     bornes_km3 = draw_contactor_device(msp, (x_km3, y_p, 1.15), tag="KM3-Star")
 
+    # Alimentación de red a KM1, y de ahí a KM2: los dos toman L1, L2 y L3 en 1-3-5
+    for borne, capa, altura in (('1', "COND_FASE", 1.36), ('3', "COND_L2", 1.39), ('5', "COND_L3", 1.42)):
+        draw_wire_path(msp, [(bornes_km1[borne][0], y_p, 1.90), bornes_km1[borne]], capa, arrow=True, lineweight=35)
+        draw_wire_path(msp, [(bornes_km1[borne][0], y_p, altura), (bornes_km2[borne][0], y_p, altura), bornes_km2[borne]], capa, arrow=False, lineweight=35)
+
+    # KM3 junta W2, U2 y V2 en estrella: su salida 2-4-6 va a los mismos hilos que KM2
+    for borne, capa, altura in (('2', "COND_FASE", 0.96), ('4', "COND_L2", 0.92), ('6', "COND_L3", 0.88)):
+        draw_wire_path(msp, [(bornes_km2[borne][0], y_p, altura), (bornes_km3[borne][0], y_p, altura), bornes_km3[borne]], capa, arrow=False, lineweight=35)
+
     # Puente estrella en KM3 (Unión superior 1-3-5 de KM3)
     draw_wire_path(msp, [bornes_km3['1'], bornes_km3['3'], bornes_km3['5']], "COND_RETORNO", arrow=False, lineweight=35)
 
@@ -126,7 +135,7 @@ def generar_dxf(output_path="industrial/i03_estrella_delta.dxf"):
     # 5. Textos
     pt_c = iso_project(0.6 + 0.6, 2.5 + 0.25, 1.95)
     msp.add_text("GABINETE ARRANQUE ESTRELLA - TRIANGULO (Y - D)", dxfattribs={"layer": "TEXTO", "height": 0.14, "insert": (pt_c[0] + 0.2, pt_c[1] + 0.35)})
-    msp.add_text("3 Contactores: KM1 (Principal) + KM2 (Triangulo) + KM3 (Estrella)", dxfattribs={"layer": "TEXTO", "height": 0.09, "insert": (pt_c[0] + 0.2, pt_c[1] + 0.20)})
+    msp.add_text("3 Contactores: KM1 (Principal) + KM2 (Triangulo) + KM3 (Estrella). KM2 y KM3 nunca cierran a la vez: enclavar por 21-22", dxfattribs={"layer": "TEXTO", "height": 0.09, "insert": (pt_c[0] + 0.2, pt_c[1] + 0.20)})
 
     pt_m = iso_project(3.5 + 0.35, 1.5, 0.85)
     msp.add_text("MOTOR TRIFASICO 6 BORNES (U1, V1, W1 - W2, U2, V2)", dxfattribs={"layer": "TEXTO", "height": 0.13, "insert": (pt_m[0] + 0.25, pt_m[1] + 0.25)})

@@ -93,7 +93,7 @@ def generar_dxf(output_path="domiciliaria/d08_tda_distribucion.dxf"):
     # Tierra desde Borne C1_TIERRA de la Barra PE
     wire_c1_t = [
         bornes_tda['C1_TIERRA'],
-        (0.0, bornes_tda['C1_TIERRA'][1] - 0.02, z_top_tda),
+        (0.0, bornes_tda['C1_TIERRA'][1], z_top_tda),  # en 2,06 tocaría la fase de C2
         (0.0, 1.85 + 0.03, hz + 0.03),
         (2.2, 1.85 + 0.03, hz + 0.03)
     ]

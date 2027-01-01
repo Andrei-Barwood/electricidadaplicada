@@ -52,6 +52,10 @@ def generar_dxf(output_path="industrial/i01_arranque_directo.dxf"):
     bornes_km1 = draw_contactor_device(msp, (x_panel, y_panel, 1.10), tag="KM1")
     bornes_f1 = draw_thermal_relay_device(msp, (x_panel, y_panel, 0.80), tag="F1")
 
+    # Alimentación de red al guardamotor
+    for borne, capa in (('1', "COND_FASE"), ('3', "COND_L2"), ('5', "COND_L3")):
+        draw_wire_path(msp, [(bornes_q1[borne][0], y_panel, 1.90), bornes_q1[borne]], capa, arrow=True, lineweight=35)
+
     # Puentes internos de fuerza dentro del CCM
     draw_wire_path(msp, [bornes_q1['2'], bornes_km1['1']], "COND_FASE", arrow=False, lineweight=35)
     draw_wire_path(msp, [bornes_q1['4'], bornes_km1['3']], "COND_L2", arrow=False, lineweight=35)
@@ -75,6 +79,10 @@ def generar_dxf(output_path="industrial/i01_arranque_directo.dxf"):
 
     # 6. CONEXIÓN FÍSICA PUNTO A PUNTO A BORNES
     # A) CIRCUITO DE CONTROL HACIA LA BOTONERA
+    # La fase de control se toma después del guardamotor y entra al contacto NC del térmico por el borne 95
+    draw_wire_path(msp, [bornes_q1['2'], (x_panel - 0.06, y_panel, 1.305), (x_panel - 0.15, y_panel, 1.305),
+                         (x_panel - 0.15, y_panel, bornes_f1['95'][2]), bornes_f1['95']], "COND_FASE", arrow=False, lineweight=25)
+
     # Fase de control sale de 96(NC de F1) hacia Borne 11 de Parada
     wire_ctrl_ida = [
         bornes_f1['96'],
@@ -99,10 +107,27 @@ def generar_dxf(output_path="industrial/i01_arranque_directo.dxf"):
     ]
     draw_wire_path(msp, wire_ctrl_ret, "COND_RETORNO", arrow=True)
 
-    # Neutro hacia la bobina A2 de KM1
+    # Retención: el contacto 13-14 de KM1 queda en paralelo con el pulsador de Marcha
+    wire_retencion = [
+        bornes_btn['13'],
+        (0.0, bornes_btn['13'][1], 1.12),
+        (0.0, 2.8 + 0.24, 1.12),
+        (0.6, 2.8 + 0.24, 1.12),
+        (0.6, y_panel, 1.280),
+        (x_panel + 0.17, y_panel, 1.280),
+        (x_panel + 0.17, y_panel, bornes_km1['13'][2]),
+        bornes_km1['13']
+    ]
+    draw_wire_path(msp, wire_retencion, "COND_PUENTE", arrow=True, lineweight=30)
+    draw_wire_path(msp, [bornes_km1['14'], (x_panel + 0.14, y_panel, bornes_km1['14'][2]), (x_panel + 0.14, y_panel, 1.260),
+                         (x_panel - 0.13, y_panel, 1.260), (x_panel - 0.13, y_panel, bornes_km1['A1'][2]), bornes_km1['A1']],
+                   "COND_PUENTE", arrow=False, lineweight=30)
+
+    # Neutro hacia la bobina A2 de KM1, por el costado para no pasar sobre el borne A1
     wire_ctrl_n = [
         (0.6, 2.8 + 0.40, 1.70),
-        (x_panel - 0.09, y_panel, 1.70),
+        (x_panel - 0.22, y_panel, 1.70),
+        (x_panel - 0.22, y_panel, bornes_km1['A2'][2]),
         bornes_km1['A2']
     ]
     draw_wire_path(msp, wire_ctrl_n, "COND_NEUTRO", arrow=True)

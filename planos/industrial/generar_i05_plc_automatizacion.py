@@ -7,6 +7,7 @@ Con visualización exhaustiva de componentes y bornes:
 - Módulo PLC CPU 24VDC con bornes de alimentación (L+, M, PE), entradas digitales (%I0.0 - %I0.2, 1M)
   y salidas a relé (%Q0.0 - %Q0.2, 1L)
 - Sensor inductivo M18 con bornera de 3 hilos: +24V (Marrón), 0V (Azul) y Señal OUT (Negro a %I0.0)
+- Contactor KM1, con su bobina en %Q0.0: el PLC manda la bobina y los polos del contactor alimentan el motor
 - Motor trifásico accionado con conexión a bornes U1, V1, W1, PE
 - Baliza luminosa de señalización industrial sobre el gabinete.
 """
@@ -17,7 +18,7 @@ import ezdxf
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from engine_isometrico import (
-    setup_dxf_layers, draw_industrial_cabinet, draw_plc_detailed,
+    setup_dxf_layers, draw_industrial_cabinet, draw_plc_detailed, draw_contactor_device,
     draw_sensor_inductive_detailed, draw_motor_detailed,
     add_iso_line, add_iso_ellipse, draw_wire_path, iso_project
 )
@@ -45,6 +46,14 @@ def generar_dxf(output_path="industrial/i05_plc_automatizacion.dxf"):
     x_plc = 0.6 + 0.55
     y_plc = 2.5
     bornes_plc = draw_plc_detailed(msp, (x_plc, y_plc, 1.20), dx=0.55, dz=0.38)
+    x_km1 = 0.6 + 0.80
+    bornes_km1 = draw_contactor_device(msp, (x_km1, y_plc, 0.58), tag="KM1")
+
+    # Fuente de 24 VDC del PLC, común de las entradas (1M con M) y tierra
+    draw_wire_path(msp, [(bornes_plc['L+'][0], y_plc, 1.90), bornes_plc['L+']], "COND_RETORNO", arrow=True, lineweight=30)
+    draw_wire_path(msp, [(bornes_plc['M'][0], y_plc, 1.90), bornes_plc['M']], "COND_NEUTRO", arrow=True, lineweight=30)
+    draw_wire_path(msp, [(bornes_plc['M'][0], y_plc, 1.45), (bornes_plc['1M'][0], y_plc, 1.45), bornes_plc['1M']], "COND_NEUTRO", arrow=False, lineweight=30)
+    draw_wire_path(msp, [(bornes_plc['PE'][0], y_plc, 1.90), bornes_plc['PE']], "COND_TIERRA", arrow=True, lineweight=30)
 
     # 3. Sensores y Actuadores en Campo con Bornes
     p_sensor = (2.2, 1.5, 0.35)
@@ -58,9 +67,10 @@ def generar_dxf(output_path="industrial/i05_plc_automatizacion.dxf"):
     # +24VDC desde Borne L+ del PLC -> Borne +24V del sensor
     wire_sen_vcc = [
         bornes_plc['L+'],
-        (bornes_plc['L+'][0], y_plc, 0.85),
-        (bornes_sen['+24V'][0], 2.5, 0.85),
-        (bornes_sen['+24V'][0], bornes_sen['+24V'][1], 0.85),
+        (bornes_plc['L+'][0] - 0.10, y_plc, bornes_plc['L+'][2]),
+        (bornes_plc['L+'][0] - 0.10, y_plc, 0.93),
+        (bornes_sen['+24V'][0], 2.5, 0.93),
+        (bornes_sen['+24V'][0], bornes_sen['+24V'][1], 0.93),
         bornes_sen['+24V']
     ]
     draw_wire_path(msp, wire_sen_vcc, "COND_RETORNO", arrow=True)
@@ -68,9 +78,11 @@ def generar_dxf(output_path="industrial/i05_plc_automatizacion.dxf"):
     # 0VDC (Masa de control) desde Borne M del PLC -> Borne 0V del sensor
     wire_sen_gnd = [
         bornes_sen['0V'],
-        (bornes_sen['0V'][0], bornes_sen['0V'][1], 0.80),
-        (bornes_sen['0V'][0], 2.5, 0.80),
-        (bornes_plc['M'][0], y_plc, 0.80),
+        (bornes_sen['0V'][0], bornes_sen['0V'][1], 0.90),
+        (bornes_sen['0V'][0], 2.5, 0.90),
+        (bornes_plc['L+'][0] - 0.07, y_plc, 0.90),
+        (bornes_plc['L+'][0] - 0.07, y_plc, 1.48),
+        (bornes_plc['M'][0], y_plc, 1.48),
         bornes_plc['M']
     ]
     draw_wire_path(msp, wire_sen_gnd, "COND_NEUTRO", arrow=True)
@@ -78,47 +90,59 @@ def generar_dxf(output_path="industrial/i05_plc_automatizacion.dxf"):
     # Señal de detección OUT (BK) -> Directo al Borne %I0.0 del PLC
     wire_sen_sig = [
         bornes_sen['OUT'],
-        (bornes_sen['OUT'][0], bornes_sen['OUT'][1], 0.75),
-        (bornes_sen['OUT'][0], 2.5, 0.75),
-        (bornes_plc['I0.0'][0], y_plc, 0.75),
+        (bornes_sen['OUT'][0], bornes_sen['OUT'][1], 0.87),
+        (bornes_sen['OUT'][0], 2.5, 0.87),
+        (x_plc + 0.32, y_plc, 0.87),
+        (x_plc + 0.32, y_plc, bornes_plc['I0.0'][2] + 0.12),
         (bornes_plc['I0.0'][0], y_plc, bornes_plc['I0.0'][2] + 0.12),
         bornes_plc['I0.0']
     ]
     draw_wire_path(msp, wire_sen_sig, "COND_PUENTE", arrow=True)
 
-    # B) FUERZA AL MOTOR DESDE SALIDA PLC / CONTACTOR %Q0.0
+    # B) MANDO: la fase entra al común 1L, el relé %Q0.0 la lleva a la bobina A1 de KM1 y el neutro cierra por A2
+    draw_wire_path(msp, [(0.70, y_plc, 1.90), (0.70, y_plc, 0.97), (bornes_plc['1L'][0], y_plc, 0.97), bornes_plc['1L']], "COND_FASE", arrow=True, lineweight=30)
+    draw_wire_path(msp, [bornes_plc['Q0.0'], (bornes_plc['Q0.0'][0], y_plc, bornes_km1['A1'][2]), bornes_km1['A1']], "COND_PUENTE", arrow=True, lineweight=30)
+    draw_wire_path(msp, [(0.66, y_plc, 1.90), (0.66, y_plc, bornes_km1['A2'][2]), bornes_km1['A2']], "COND_NEUTRO", arrow=True, lineweight=30)
+
+    # C) FUERZA: red a los polos de KM1, y de KM1 al motor. La salida del PLC nunca alimenta el motor
+    for borne, capa, x_baja, altura in (('1', "COND_FASE", 1.58, 0.79), ('3', "COND_L2", 1.62, 0.76), ('5', "COND_L3", 1.66, 0.73)):
+        draw_wire_path(msp, [(x_baja, y_plc, 1.90), (x_baja, y_plc, altura), (bornes_km1[borne][0], y_plc, altura), bornes_km1[borne]], capa, arrow=True, lineweight=35)
+
     # L1 (#CA0F0E) -> Borne U1
     wire_l1 = [
-        (x_plc + 0.15, y_plc, 0.54),
-        (bornes_mot['U1'][0], 2.5, 0.54),
-        (bornes_mot['U1'][0], bornes_mot['U1'][1], 0.54),
+        bornes_km1['2'],
+        (bornes_km1['2'][0], y_plc, 0.41),
+        (bornes_mot['U1'][0], 2.5, 0.41),
+        (bornes_mot['U1'][0], bornes_mot['U1'][1], 0.41),
         bornes_mot['U1']
     ]
     draw_wire_path(msp, wire_l1, "COND_FASE", arrow=True)
 
     # L2 (#1E1E1E) -> Borne V1
     wire_l2 = [
-        (x_plc + 0.20, y_plc, 0.50),
-        (bornes_mot['V1'][0], 2.5, 0.50),
-        (bornes_mot['V1'][0], bornes_mot['V1'][1], 0.50),
+        bornes_km1['4'],
+        (bornes_km1['4'][0], y_plc, 0.38),
+        (bornes_mot['V1'][0], 2.5, 0.38),
+        (bornes_mot['V1'][0], bornes_mot['V1'][1], 0.38),
         bornes_mot['V1']
     ]
     draw_wire_path(msp, wire_l2, "COND_L2", arrow=True)
 
     # L3 (#0066CC) -> Borne W1
     wire_l3 = [
-        (x_plc + 0.25, y_plc, 0.46),
-        (bornes_mot['W1'][0], 2.5, 0.46),
-        (bornes_mot['W1'][0], bornes_mot['W1'][1], 0.46),
+        bornes_km1['6'],
+        (bornes_km1['6'][0], y_plc, 0.35),
+        (bornes_mot['W1'][0], 2.5, 0.35),
+        (bornes_mot['W1'][0], bornes_mot['W1'][1], 0.35),
         bornes_mot['W1']
     ]
     draw_wire_path(msp, wire_l3, "COND_L3", arrow=True)
 
     # PE (#92C21D) -> Borne PE
     wire_pe = [
-        (x_plc + 0.30, y_plc, 0.42),
-        (bornes_mot['PE'][0], 2.5, 0.42),
-        (bornes_mot['PE'][0], bornes_mot['PE'][1], 0.42),
+        (1.60, y_plc, 0.32),
+        (bornes_mot['PE'][0], 2.5, 0.32),
+        (bornes_mot['PE'][0], bornes_mot['PE'][1], 0.32),
         bornes_mot['PE']
     ]
     draw_wire_path(msp, wire_pe, "COND_TIERRA", arrow=True)
@@ -129,11 +153,11 @@ def generar_dxf(output_path="industrial/i05_plc_automatizacion.dxf"):
     msp.add_text("PLC con borneras: Alimentacion (L+, M, PE), Entradas (%I0.0-%I0.2) y Salidas (%Q0.0)", dxfattribs={"layer": "TEXTO", "height": 0.09, "insert": (pt_c[0] + 0.2, pt_c[1] + 0.20)})
 
     pt_s = iso_project(2.2 + 0.14, 1.5, 0.55)
-    msp.add_text("SENSOR INDUCTIVO M18 (+24V, 0V, OUT)", dxfattribs={"layer": "TEXTO", "height": 0.11, "insert": (pt_s[0] - 2.4, pt_s[1] + 0.15)})
-    msp.add_text("Retorno de senal conectado a Entrada Digital %I0.0", dxfattribs={"layer": "TEXTO", "height": 0.08, "insert": (pt_s[0] - 2.4, pt_s[1] + 0.02)})
+    msp.add_text("SENSOR INDUCTIVO M18 (+24V, 0V, OUT)", dxfattribs={"layer": "TEXTO", "height": 0.11, "insert": (pt_s[0] - 0.30, pt_s[1] - 0.52)})
+    msp.add_text("Retorno de senal conectado a Entrada Digital %I0.0", dxfattribs={"layer": "TEXTO", "height": 0.08, "insert": (pt_s[0] - 0.30, pt_s[1] - 0.65)})
 
     pt_m = iso_project(3.6 + 0.3, 1.5, 0.85)
-    msp.add_text("ACTUADOR FINAL MOTOR M1 (DO %Q0.0)", dxfattribs={"layer": "TEXTO", "height": 0.13, "insert": (pt_m[0] + 0.25, pt_m[1] + 0.25)})
+    msp.add_text("ACTUADOR FINAL MOTOR M1 (KM1, MANDADO POR %Q0.0)", dxfattribs={"layer": "TEXTO", "height": 0.13, "insert": (pt_m[0] + 0.25, pt_m[1] + 0.25)})
 
     pt_title = iso_project(0.0, 4.2, 0.0)
     msp.add_text("PLANO I-05: TABLERO PLC CON BORNES DE ENTRADA/SALIDA Y SENSOR INDUCTIVO", dxfattribs={"layer": "TEXTO", "height": 0.18, "insert": (pt_title[0] - 1.0, pt_title[1] - 0.6)})

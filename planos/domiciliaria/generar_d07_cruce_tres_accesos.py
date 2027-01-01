@@ -59,8 +59,8 @@ def generar_dxf(output_path="domiciliaria/d07_tres_accesos_cruce.dxf"):
     # 4. CONEXIÓN FÍSICA PUNTO A PUNTO A BORNES
     # A) FASE (#CA0F0E): Acometida -> Techo -> Baja directo al Borne L del Conmutador A
     wire_fase = [
-        (0.0, 0.0, hz + 0.04),
-        (0.0, bornes_sw1['L'][1] - 0.03, hz + 0.04),
+        (0.0, 0.0, hz + 0.08),
+        (0.0, bornes_sw1['L'][1] - 0.03, hz + 0.08),
         (0.0, bornes_sw1['L'][1] - 0.03, bornes_sw1['L'][2]),
         bornes_sw1['L']
     ]
@@ -88,10 +88,12 @@ def generar_dxf(output_path="domiciliaria/d07_tres_accesos_cruce.dxf"):
     draw_wire_path(msp, wire_p2, "COND_PUENTE", arrow=True)
 
     # C) PUENTES 3 Y 4 (#3498DB): Salen de Bornes 3 y 4 del Cruce -> Suben a techo -> Cruzan a SW2 -> Entran a Bornes 1 y 2 de SW2
+    # Suben por los costados del aparato: en línea recta pasarían sobre los bornes 1 y 2, y el cruce quedaría puenteado
     wire_p3 = [
         bornes_cr['3'],
         (0.0, bornes_cr['3'][1], bornes_cr['3'][2] - 0.08),
-        (0.0, bornes_cr['3'][1], hz - 0.04),
+        (0.0, bornes_cr['3'][1] - 0.14, bornes_cr['3'][2] - 0.08),
+        (0.0, bornes_cr['3'][1] - 0.14, hz - 0.04),
         (p_lamp_pos[0] - 0.04, p_lamp_pos[1] - 0.04, hz - 0.04),
         (bornes_sw2['1'][0], 0.0, hz - 0.04),
         (bornes_sw2['1'][0], 0.0, bornes_sw2['1'][2] - 0.08),
@@ -102,7 +104,8 @@ def generar_dxf(output_path="domiciliaria/d07_tres_accesos_cruce.dxf"):
     wire_p4 = [
         bornes_cr['4'],
         (0.0, bornes_cr['4'][1], bornes_cr['4'][2] - 0.08),
-        (0.0, bornes_cr['4'][1], hz + 0.04),
+        (0.0, bornes_cr['4'][1] + 0.14, bornes_cr['4'][2] - 0.08),
+        (0.0, bornes_cr['4'][1] + 0.14, hz + 0.04),
         (p_lamp_pos[0] + 0.04, p_lamp_pos[1] + 0.04, hz + 0.04),
         (bornes_sw2['2'][0], 0.0, hz + 0.04),
         (bornes_sw2['2'][0], 0.0, bornes_sw2['2'][2] - 0.08),

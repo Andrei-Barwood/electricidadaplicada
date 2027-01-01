@@ -57,12 +57,15 @@ def generar_dxf(output_path="domiciliaria/d05_dormitorio_915.dxf"):
     add_iso_line(msp, p_lampA_pos, p_lampB_pos, "CANALIZACION")
 
     # 4. CONEXIÓN FÍSICA PUNTO A PUNTO A BORNES
+    # Cada conductor corre a su propia altura por el cielo: si dos van por la misma línea, uno tapa al otro y parecen unidos
+    h_fase, h_ret = hz - 0.04, hz + 0.04
+
     # A) FASE (#CA0F0E): Acometida -> Techo -> Baja directo al Borne L (Común) de 9/15
     wire_fase = [
-        (p_lampA_pos[0] - 0.05, 0.0, hz),
-        (p_lampA_pos[0] - 0.05, p_lampA_pos[1] - 0.05, hz),
-        (0.0, p_lampA_pos[1] - 0.05, hz),
-        (0.0, bornes_sw['L'][1] - 0.03, hz),
+        (p_lampA_pos[0] - 0.05, 0.0, h_fase),
+        (p_lampA_pos[0] - 0.05, p_lampA_pos[1] - 0.05, h_fase),
+        (0.0, p_lampA_pos[1] - 0.05, h_fase),
+        (0.0, bornes_sw['L'][1] - 0.03, h_fase),
         (0.0, bornes_sw['L'][1] - 0.03, bornes_sw['L'][2]),
         bornes_sw['L']
     ]
@@ -73,8 +76,8 @@ def generar_dxf(output_path="domiciliaria/d05_dormitorio_915.dxf"):
         bornes_sw['1'],
         (0.0, bornes_sw['1'][1] - 0.02, bornes_sw['1'][2]),
         (0.0, bornes_sw['1'][1] - 0.02, hz),
-        (0.0, p_lampA_pos[1] - 0.02, hz),
-        (bornes_la['L'][0], p_lampA_pos[1] - 0.02, hz),
+        (0.0, p_lampA_pos[1] + 0.05, hz),
+        (bornes_la['L'][0], p_lampA_pos[1] + 0.05, hz),
         bornes_la['L']
     ]
     draw_wire_path(msp, wire_ret1, "COND_RETORNO", arrow=True)
@@ -83,10 +86,10 @@ def generar_dxf(output_path="domiciliaria/d05_dormitorio_915.dxf"):
     wire_ret2 = [
         bornes_sw['2'],
         (0.0, bornes_sw['2'][1] + 0.02, bornes_sw['2'][2]),
-        (0.0, bornes_sw['2'][1] + 0.02, hz),
-        (0.0, p_lampA_pos[1] + 0.03, hz),
-        (p_lampA_pos[0], p_lampA_pos[1] + 0.03, hz),
-        (bornes_lb['L'][0], p_lampB_pos[1] + 0.03, hz),
+        (0.0, bornes_sw['2'][1] + 0.02, h_ret),
+        (0.0, p_lampA_pos[1] + 0.20, h_ret),
+        (p_lampA_pos[0], p_lampA_pos[1] + 0.20, h_ret),
+        (bornes_lb['L'][0], p_lampB_pos[1] + 0.20, h_ret),
         bornes_lb['L']
     ]
     draw_wire_path(msp, wire_ret2, "COND_RETORNO2", arrow=True)
