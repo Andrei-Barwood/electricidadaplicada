@@ -196,7 +196,32 @@ const BancoElectronica = (() => {
       return l;
     }
     revision() { return this.proyecto.revision.map((r, i) => ({ t: r.t, ok: r.ve ? this.vistos.has(i) : Boolean(!this.sucio && r.ok(this)), d: r.d && !this.sucio ? r.d(this) : "" })); }
-    get completo() { return !this.fallas().some((f) => !f.suave) && this.revision().every((r) => r.ok); }
+    get completo() { return !this.fallas().some((f) => !f.suave) && this.revision().every((r) => r.ok) && !this.sueltas().length; }
+
+    /* Lo que la revisión no ve porque igual funciona. Se compara lo que queda unido, no el lugar ni cuál de dos partes iguales se usó */
+
+    get modelo() { return this.patron || (this.patron = (() => { const b = new Banco(this.proyecto); b.resolver(); return b; })()); }
+    // Cada red, con las patas que llegan a ella: [parte, pata]
+    mallas() { const m = new Map(); this.puestas.forEach((p) => p.c.patas.forEach((k) => { const r = this.red(this.dePata(p, k)); if (!m.has(r)) m.set(r, []); m.get(r).push([p, k]); })); return [...m.values()].filter((l) => l.some(([p]) => p !== l[0][0])); }
+    // Partes chicas que aquí llegan a menos redes que en la solución: un pulsador con un lado al aire, un módulo sin su negativo
+    sueltas() {
+      if (this.sueltasDe !== this.version) {
+        const llega = (b) => { const n = new Map(); b.mallas().forEach((l) => new Set(l.map(([p]) => p.id)).forEach((id) => n.set(id, (n.get(id) || 0) + 1))); return n; }, mias = llega(this), suyas = llega(this.modelo); this.sueltasDe = this.version;
+        this.sueltasM = this.puestas.filter((p) => !p.c.micro && p.c.patas.length <= 8 && p.tipo !== "compuerta" && (mias.get(p.id) || 0) < (suyas.get(p.id) || 0)).map((p) => `${mayus(p.c.nombre(p.o))}: le falta una conexión. En la solución llega a ${suyas.get(p.id)} puntos distintos del circuito y aquí, a ${mias.get(p.id) || 0}.`);
+      } return this.sueltasM;
+    }
+    // En qué se aparta de la solución, o null si el circuito es el mismo
+    distinto() {
+      if (this.distintoDe === this.version) return this.distintoM; this.distintoDe = this.version;
+      const ids = new Map(), corto = (t) => { if (!ids.has(t)) ids.set(t, ids.size); return ids.get(t); }, pata = (p, k) => (p.tipo === "pulsador" || p.c.patas.join() === "1,2" ? "x" : k.replace(/^GND\d$/, "GND"));
+      const forma = (b) => { const l = b.mallas(), de = new Map(); l.forEach((m, i) => m.forEach(([p, k]) => de.set(`${p.id}.${k}`, i))); const local = l.map((m) => corto(m.map(([p, k]) => `${p.tipo}.${pata(p, k)}`).sort().join())); let c = local; for (let v = 0; v < 6; v++) { const parte = new Map(b.puestas.map((p) => [p.id, corto(`${p.tipo}:${p.c.patas.map((k) => { const i = de.get(`${p.id}.${k}`); return `${pata(p, k)}${i === undefined ? "-" : c[i]}`; }).sort().join()}`)])); c = l.map((m) => corto(m.map(([p, k]) => `${pata(p, k)}${parte.get(p.id)}`).sort().join())); } return { l, local, c }; };
+      const a = forma(this), z = forma(this.modelo), orden = (x) => [...x].sort((m, n) => m - n).join(); if (orden(a.c) === orden(z.c)) return (this.distintoM = null);
+      // La red que cambió se compara con la más parecida de la solución: qué le sobra y qué le falta
+      const quedan = [...z.local], raras = a.l.filter((_, i) => { const k = quedan.indexOf(a.local[i]); if (k < 0) return true; quedan.splice(k, 1); return false; }), clase = ([p, k]) => `${p.tipo}.${pata(p, k)}`, rango = ([p]) => (p.c.micro ? 0 : p.c.patas.length > 2 ? 1 : 2), dice = (b, [p, k], alzada) => { const t = nombrePunto(b, `${p.id}.${k}`); return `«${alzada ? mayus(t) : t}»`; };
+      const resta = (m, n) => { const q = n.map(clase); return m.filter((x) => { const k = q.indexOf(clase(x)); if (k < 0) return true; q.splice(k, 1); return false; }).sort((x, y) => rango(x) - rango(y)); }, casos = raras.map((m) => { const par = z.l.map((n) => [m.length - resta(m, n).length, n]).sort((x, y) => y[0] - x[0])[0]; return { m, n: par[1], comun: par[0], sobra: resta(m, par[1]), falta: resta(par[1], m) }; }).filter((q) => q.comun);
+      const uno = casos.find((q) => q.sobra.length); if (uno) { const con = resta(uno.m, uno.sobra)[0]; return (this.distintoM = `${dice(this, uno.sobra[0], true)} quedó unido con ${dice(this, con)}, y en la solución van separados.`); }
+      const otro = casos.find((q) => q.falta.length); return (this.distintoM = otro ? `${dice(this.modelo, otro.falta[0], true)} no llega a ${dice(this, otro.m[0])}, y en la solución sí.` : "");
+    }
 
     /* Solución y paso siguiente */
 
@@ -204,7 +229,7 @@ const BancoElectronica = (() => {
     // Compara con la solución por lo que queda unido, no por el lugar. Devuelve la próxima acción, o null si no falta nada
     siguiente() {
       const { montaje, cables } = this.proyecto, falta = Object.entries(montaje).find(([id]) => !this.parte(id).puesta);
-      const patron = this.patron || (this.patron = (() => { const b = new Banco(this.proyecto); b.resolver(); return b; })()), pines = (b) => { const m = new Map(); b.puestas.forEach((p) => p.c.patas.forEach((k) => m.set(`${p.id}.${k}`, b.red(b.dePata(p, k))))); return m; }, mia = pines(this), suya = pines(patron);
+      const patron = this.modelo, pines = (b) => { const m = new Map(); b.puestas.forEach((p) => p.c.patas.forEach((k) => m.set(`${p.id}.${k}`, b.red(b.dePata(p, k))))); return m; }, mia = pines(this), suya = pines(patron);
       // Primero, lo que sobra: un cable que junta lo que la solución mantiene separado
       const porRed = new Map(); mia.forEach((r, k) => { if (!porRed.has(r)) porRed.set(r, k); else if (suya.get(porRed.get(r)) !== suya.get(k)) porRed.set(`!${r}`, [porRed.get(r), k]); });
       for (const [r, par] of porRed) if (r[0] === "!") { const w = this.cables.find((q) => this.red(q.a) === r.slice(1)); if (w) return { tipo: "sobra", cable: w, une: par }; }

@@ -167,7 +167,7 @@ const Laboratorio = (() => {
   }
   function pintarTextos() {
     const { b } = app, r = b.revision(), fallas = b.fallas(), graves = fallas.filter((f) => !f.suave), listo = b.completo, n = r.filter((q) => q.ok).length, t = $("tarjeta"); t.dataset.estado = graves.length ? "falla" : listo ? "listo" : "";
-    $("estado").textContent = graves.length ? "Hay una falla" : listo ? "Proyecto completo" : `${n} de ${r.length} puntos listos`; const f = fallas.map((q) => `<p><b>${q.t}</b> ${q.c}</p>`).join(""), caja = $("fallas"); if (caja._t !== f) { caja._t = f; caja.innerHTML = f; }
+    $("estado").textContent = graves.length ? "Hay una falla" : listo ? "Proyecto completo" : n === r.length ? "Falta conectar algo" : `${n} de ${r.length} puntos listos`; const cumple = !graves.length && r.every((q) => q.ok), otro = listo ? b.distinto() : null, f = fallas.map((q) => `<p><b>${q.t}</b> ${q.c}</p>`).join("") + (cumple && !listo ? `<p><b>Cumple la revisión, pero hay algo sin conectar.</b> ${b.sueltas().join(" ")} ${b.distinto() || ""}</p>` : "") + (otro !== null ? `<p><b>Funciona, aunque no es el circuito de la solución.</b> ${otro} Prueba cada mando antes de darlo por bueno.</p>` : ""), caja = $("fallas"); if (caja._t !== f) { caja._t = f; caja.innerHTML = f; }
     const l = r.map((q) => `<li class="${q.ok ? "ok" : ""}">${q.t}<span>${q.d || (q.ok ? "Listo" : "Pendiente")}</span></li>`).join(""), u = $("revision"); if (u._t !== l) { u._t = l; u.innerHTML = l; }
     if (listo && !guardado.hechos.includes(app.p.id)) { guardado.hechos.push(app.p.id); guardar(); rotular(); if (!app.mano) decir(pista()); }
   }
