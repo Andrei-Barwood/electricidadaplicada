@@ -236,9 +236,15 @@ module SubestacionesCMS
       vista-previa.jpg
     ].freeze
 
-    # Portada del sitio web: la esfera. Las apps se arman sin --web y llevan la de siempre, index.html con portada.css y portada.js
-    WEB_FILES = { "esfera.html" => "index.html", "esfera.css" => "esfera.css", "esfera.js" => "esfera.js", "circuitos-ca.js" => "circuitos-ca.js", "vista-esfera.jpg" => "vista-esfera.jpg" }.freeze
-    SOLO_APPS = %w[portada.css portada.js].freeze
+    # El sitio web es solo la esfera, más la página de descarga: la abre el botón de actualizar de las apps, así que no se puede sacar.
+    # Todo lo demás va únicamente en las apps, que se arman sin --web.
+    WEB_FILES = {
+      "esfera.html" => "index.html", "esfera.css" => "esfera.css", "esfera.js" => "esfera.js", "circuitos-ca.js" => "circuitos-ca.js",
+      "vista-esfera.jpg" => "vista-esfera.jpg", "vendor/three.min.js" => "vendor/three.min.js", "favicon.jpeg" => "favicon.jpeg", "_headers" => "_headers",
+      "actualizar.html" => "actualizar.html", "actualizar.css" => "actualizar.css", "actualizar.js" => "actualizar.js",
+      "portada.css" => "portada.css", "proyecto.css" => "proyecto.css", "vista-previa.jpg" => "vista-previa.jpg"
+    }.freeze
+    WEB_DIRS = %w[SubstationTopologySim magia componentes subestaciones_posts].freeze
 
     module_function
 
@@ -252,18 +258,17 @@ module SubestacionesCMS
       FileUtils.rm_rf(DIST_DIR)
       FileUtils.mkdir_p(DIST_DIR)
 
+      if web
+        build_web
+        return { published_posts: payload[:count], dist_dir: DIST_DIR }
+      end
+
       ROOT_FILES.each do |file|
         src = File.join(ROOT_DIR, file)
         FileUtils.cp(src, File.join(DIST_DIR, file)) if File.file?(src)
       end
 
       FileUtils.cp(sync_src, File.join(DIST_DIR, "electricidad-aplicada.html")) if File.file?(sync_src)
-
-      if web
-        SOLO_APPS.each { |file| FileUtils.rm_f(File.join(DIST_DIR, file)) }
-        WEB_FILES.each { |file, name| FileUtils.cp(File.join(ROOT_DIR, file), File.join(DIST_DIR, name)) }
-        FileUtils.cp(File.join(DIST_DIR, "index.html"), File.join(DIST_DIR, "electricidad-aplicada.html"))
-      end
 
       copy_dir_clean(File.join(ROOT_DIR, "vendor"), File.join(DIST_DIR, "vendor"))
       copy_dir_clean(File.join(ROOT_DIR, "componentes"), File.join(DIST_DIR, "componentes"))
@@ -292,6 +297,18 @@ module SubestacionesCMS
         published_posts: payload[:count],
         dist_dir: DIST_DIR
       }
+    end
+
+    def build_web
+      WEB_FILES.each do |file, name|
+        FileUtils.mkdir_p(File.dirname(File.join(DIST_DIR, name)))
+        FileUtils.cp(File.join(ROOT_DIR, file), File.join(DIST_DIR, name))
+      end
+
+      # Las direcciones de antes llevan a la esfera. Es 302 y no 301 para que ningún navegador lo recuerde, por si una página vuelve
+      pages = ROOT_FILES.grep(/\.html\z/).push("electricidad-aplicada.html").map { |file| file.delete_suffix(".html") } - %w[index actualizar]
+      rules = pages.flat_map { |page| ["/#{page} / 302", "/#{page}.html / 302"] } + WEB_DIRS.map { |dir| "/#{dir} / 302" } + WEB_DIRS.map { |dir| "/#{dir}/* / 302" }
+      File.write(File.join(DIST_DIR, "_redirects"), "#{rules.join("\n")}\n")
     end
 
     def copy_dir_clean(src, dst, exclude_names: %w[.DS_Store])

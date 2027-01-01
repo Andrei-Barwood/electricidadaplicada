@@ -452,14 +452,14 @@ bundle install --gemfile cms/Gemfile
 ruby cms/build_site.rb --web
 ```
 
-- **Todo archivo nuevo de la raíz se agrega a `ROOT_FILES`** en `cms/build_site.rb`. Si no está ahí, no se publica.
+- **Todo archivo nuevo de la raíz se agrega a `ROOT_FILES`** en `cms/build_site.rb`. Si no está ahí, no llega a las apps.
 - `vendor/ezdxf/` se arma con `node planos/preparar_ezdxf_web.mjs`, que baja versiones fijas y deja solo los módulos que se usan. Hay que correrlo si `laminas.py` empieza a usar otra parte de ezdxf.
-- **Hay dos portadas.** El sitio web abre con la esfera (`esfera.html`, `esfera.css`, `esfera.js`), que el build publica como `index.html` solo con `--web`. Las apps de Mac y Android se arman sin esa opción y llevan la de siempre: `index.html`, `portada.css` y `portada.js`. La esfera no lleva más texto que el nombre: el índice de páginas está solo en la de las apps. La velocidad se ajusta al comienzo de `esfera.js`.
+- **El sitio web es solo la esfera.** Con `--web`, el build publica `esfera.html` como `index.html` y la página de descarga, `actualizar.html`, que abre el botón de actualizar de las apps. Son los archivos de `WEB_FILES`; las demás direcciones llevan a la esfera con `_redirects`. Los simuladores y las páginas de cálculo van únicamente en las apps, que se arman sin `--web` con `index.html`, `portada.css` y `portada.js`. La velocidad se ajusta al comienzo de `esfera.js`.
 - `circuitos-ca.js` calcula y dibuja los 3800 circuitos de la esfera: 380 redes de R, L y C por 10 conexiones. `node test_circuitos_ca.js` rehace cada uno desde sus hilos y compara la impedancia; `node test_portadas.js` revisa que las dos portadas no se mezclen.
 - El build copia la portada a `electricidad-aplicada.html`, que nunca se edita a mano.
 - `wrangler.jsonc` configura Cloudflare y `netlify.toml`, Netlify. Ambos usan el mismo build.
 
-El CMS local edita los artículos de `subestaciones_posts/` y los publica con Netlify CLI. Abre en `http://127.0.0.1:4567`:
+El CMS local edita los artículos de `subestaciones_posts/` y los publica con Netlify CLI. Hoy el sitio no muestra artículos: solo se ven en las apps. Abre en `http://127.0.0.1:4567`:
 
 ```sh
 ./cms/bin/cms

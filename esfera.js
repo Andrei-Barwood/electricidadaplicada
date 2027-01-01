@@ -25,11 +25,6 @@
   const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
   const quieto = matchMedia("(prefers-reduced-motion: reduce)");
 
-  // Los enlaces a los capítulos de la portada anterior llevan a su simulador
-  const ANTIGUAS = { simulador: "simulador.html", industrial: "industrial.html", substat: "SubstationTopologySim/index.html", subestaciones: "SubstationTopologySim/index.html" };
-  const antigua = () => ANTIGUAS[location.hash.slice(1).split("/")[0].toLowerCase()];
-  if (antigua()) { location.replace(antigua()); return; }
-
   /* ---------- Escena ---------- */
 
   const escena = $("escena");
@@ -300,7 +295,6 @@
   function irA(k) { scrollTo({ top: primero + (k - 0.5) * PASO, behavior: "instant" }); pedirCuadro(); }
 
   function seguirHash() {
-    if (antigua()) { location.replace(antigua()); return; }
     const k = Number((/^#circuito-(\d+)$/.exec(location.hash) || [])[1]); if (k >= 1 && k <= Q.TOTAL) irA(k);
   }
   addEventListener("hashchange", seguirHash);
