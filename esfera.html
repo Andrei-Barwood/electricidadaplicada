@@ -18,151 +18,19 @@
   <meta property="og:image:type" content="image/jpeg" />
   <meta property="og:image:alt" content="Esfera de hexágonos y pentágonos con la flor de la vida en sus caras" />
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="theme-color" content="#262636" />
+  <!-- El fondo va aquí para que nada se vea antes de tiempo -->
+  <style>html { background: #262636; color-scheme: dark; }</style>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,650&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
-
-  <script>
-    (function () {
-      var t;
-      try { t = localStorage.getItem("ea-theme"); } catch (e) { t = null; }
-      if (t !== "day" && t !== "night") {
-        t = window.matchMedia("(prefers-color-scheme: light)").matches ? "day" : "night";
-      }
-      document.documentElement.setAttribute("data-theme", t);
-    })();
-  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,650&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="esfera.css" />
 </head>
 <body>
   <!-- Portada del sitio web. Las apps usan index.html: cms/build_site.rb elige cuál va. -->
-  <div class="lamina" aria-hidden="true"></div>
-
-  <header class="barra">
-    <a class="marca" href="#inicio">Electricidad Aplicada</a>
-    <nav class="capitulos" aria-label="Formas de conectar">
-      <a href="#circuito-1" title="Fase y neutro" aria-label="Fase y neutro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16"/><circle cx="12" cy="20" r="1.6"/></svg></a>
-      <a href="#circuito-381" title="Fase y fase" aria-label="Fase y fase"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8.5" cy="12" r="6.5"/><circle cx="15.5" cy="12" r="6.5"/></svg></a>
-      <a href="#circuito-761" title="Dos fases y neutro" aria-label="Dos fases y neutro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v9l8 4.6"/></svg></a>
-      <a href="#circuito-1141" title="Triángulo abierto" aria-label="Triángulo abierto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 20 18H4"/></svg></a>
-      <a href="#circuito-1521" title="Estrella con neutro" aria-label="Estrella con neutro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v9l8 4.6M12 13l-8 4.6M12 13v8"/></svg></a>
-      <a href="#circuito-1901" title="Estrella sin neutro" aria-label="Estrella sin neutro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v9l8 4.6M12 13l-8 4.6"/></svg></a>
-      <a href="#circuito-2281" title="Triángulo" aria-label="Triángulo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 20.5 19h-17z"/></svg></a>
-      <a href="#circuito-2661" title="Estrella de seis fases" aria-label="Estrella de seis fases"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9"/></svg></a>
-      <a href="#circuito-3041" title="Hexágono" aria-label="Hexágono"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"/></svg></a>
-      <a href="#circuito-3421" title="Hexagrama" aria-label="Hexagrama"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.8 13.5H4.2zM12 21 4.2 7.5h15.6z"/></svg></a>
-    </nav>
-    <a class="ir" href="#indice">Simuladores</a>
-    <div class="tema" role="group" aria-label="Tema de color">
-      <button type="button" id="theme-day">Día</button>
-      <button type="button" id="theme-night">Noche</button>
-    </div>
-  </header>
-
-  <div id="escena" aria-hidden="true"><div id="marcas"></div></div>
-
-  <main>
-    <section id="inicio"><h1 class="oculto">Electricidad Aplicada</h1></section>
-
-    <div id="prologo" class="panel izq" hidden>
-      <h2>Todo circuito cabe en la esfera</h2>
-      <p>Tres elementos bastan. La <b class="r">resistencia</b> es fuego: entrega calor y no lo devuelve. La <b class="l">bobina</b> es agua: la corriente llega tarde. El <b class="c">condensador</b> es aire: la corriente se adelanta.</p>
-      <p class="suave">La esfera respira con la potencia. Se abre cuando el circuito toma energía y se recoge cuando la devuelve.</p>
-    </div>
-
-    <div id="ficha" hidden>
-      <div class="panel izq">
-        <h2 id="f-titulo"></h2>
-        <p id="f-texto"></p>
-        <a id="f-enlace" href="simulador.html"></a>
-      </div>
-      <div class="panel der">
-        <div class="cuenta"><button type="button" id="antes" aria-label="Circuito anterior">‹</button><p><b id="f-numero"></b> de 3.800</p><button type="button" id="despues" aria-label="Circuito siguiente">›</button></div>
-        <p id="f-formula"></p>
-        <dl id="f-datos"></dl>
-        <fieldset id="lineas"><legend>Abre o cierra</legend><div></div></fieldset>
-        <p id="f-estado" role="status"></p>
-      </div>
-    </div>
-
-    <section id="indice">
-      <div class="cuadro">
-        <div class="texto">
-          <h2>El circuito se cierra</h2>
-          <p>La esfera vuelve a ser una. Ahora te toca cablear a ti.</p>
-          <div class="vineta">
-            <h3>Proyecto</h3>
-            <ul>
-              <li><a href="plantillas.html"><b>Plantillas</b><span>49 obras de Los Ríos, 24 de ellas de salud, listas para ajustar.</span></a></li>
-              <li><a href="documentos.html"><b>Documentos</b><span>Qué presentar a la SEC según la potencia, con informe en PDF.</span></a></li>
-              <li><a href="cargas.html"><b>Cargas</b><span>Cuadro de cargas, demanda y empalme.</span></a></li>
-              <li><a href="alimentadores.html"><b>Alimentadores</b><span>Sección, ducto y caída de tensión.</span></a></li>
-              <li><a href="iluminacion.html"><b>Iluminación</b><span>Luminarias, uniformidad y deslumbramiento.</span></a></li>
-            </ul>
-            <h3>Seguridad</h3>
-            <ul>
-              <li><a href="cortocircuito.html"><b>Cortocircuito</b><span>Poder de corte y disparo de las protecciones.</span></a></li>
-              <li><a href="tierra.html"><b>Tierra</b><span>Sondeo, electrodo y contactos indirectos.</span></a></li>
-              <li><a href="protecciones.html"><b>Protecciones</b><span>Coordinación, selectividad y diferenciales.</span></a></li>
-              <li><a href="emergencia.html"><b>Emergencia</b><span>Respaldo, luces de seguridad y red inerte.</span></a></li>
-            </ul>
-            <h3>Energía</h3>
-            <ul>
-              <li><a href="solar.html"><b>Solar</b><span>Módulos, inversor y producción por ciudad.</span></a></li>
-              <li><a href="eolica.html"><b>Eólica</b><span>Viento, turbina y lo que rinde en tu ciudad.</span></a></li>
-              <li><a href="eficiencia.html"><b>Eficiencia</b><span>Medidores, sensores de luz y ahorro anual en edificios.</span></a></li>
-            </ul>
-            <h3>Especial</h3>
-            <ul>
-              <li><a href="recintos.html"><b>Médicos</b><span>Boxes, pabellones y UCI: sistema IT, enchufes y respaldo.</span></a></li>
-              <li><a href="ascensores.html"><b>Ascensores</b><span>Motor, alimentador, cabina y pozo, con factor por cantidad.</span></a></li>
-              <li><a href="piscinas.html"><b>Piscinas</b><span>Zonas alrededor del agua, focos, enchufes y equipotencialidad.</span></a></li>
-              <li><a href="recarga.html"><b>Vehículos</b><span>Cargadores, diferencial, empalme y láminas para el trámite TE6.</span></a></li>
-            </ul>
-            <h3>Entrega</h3>
-            <ul>
-              <li><a href="verificacion.html"><b>Verificación</b><span>Inspección, ensayos y fotos para el informe del RIC N°19.</span></a></li>
-              <li><a href="explicativa.html"><b>Memoria</b><span>La memoria explicativa completa, con especificaciones y cubicación.</span></a></li>
-              <li><a href="mantenimiento.html"><b>Mantenimiento</b><span>Tareas, fechas y registro, con calendario para el teléfono.</span></a></li>
-            </ul>
-            <h3 id="simuladores">Simuladores</h3>
-            <ul>
-              <li><a href="simulador.html"><b>Hogar</b><span>72 conexiones domiciliarias en cuatro dificultades.</span></a></li>
-              <li><a href="ejecucion.html"><b>Ejecución</b><span>Monta una obra completa, de la tierra a la energización.</span></a></li>
-              <li><a href="empalmes.html"><b>Empalmes</b><span>27 laboratorios del RIC N°01, desde el poste hasta conectar.</span></a></li>
-              <li><a href="tableros.html"><b>Tableros</b><span>27 laboratorios del RIC N°02, desde el gabinete hasta la entrega.</span></a></li>
-              <li><a href="simulador-solar.html"><b>Solar</b><span>24 instalaciones con strings, microinversores y baterías.</span></a></li>
-              <li><a href="simulador-eolico.html"><b>Eólico</b><span>24 instalaciones con turbina, freno y rectificador.</span></a></li>
-              <li><a href="simulador-guia.html"><b>En contexto</b><span>27 circuitos de sensores, solar y 4 a 20 mA: autos, ciberseguridad, sonido y más.</span></a></li>
-              <li><a href="hospital.html"><b>Hospital</b><span>89 casos en dos aventuras, con su biblioteca.</span></a></li>
-              <li><a href="industrial.html"><b>Industrial</b><span>Tableros de fuerza y mando con contactores.</span></a></li>
-              <li><a href="SubstationTopologySim/index.html"><b>Subestaciones</b><span>18 topologías y sus maniobras.</span></a></li>
-              <li><a href="electronica.html"><b>Electrónica</b><span>90 proyectos en protoboard, con Arduino y ESP32.</span></a></li>
-            </ul>
-            <h3 id="componentes">En la casa</h3>
-            <ul>
-              <li><a href="interruptor-912.html"><b>Interruptor 9/12</b><span>Cómo salta el contacto, y por qué debe cortar la fase.</span></a></li>
-              <li><a href="conmutador-924.html"><b>Conmutador 9/24</b><span>Una luz mandada desde dos lugares.</span></a></li>
-              <li><a href="automatico.html"><b>Automático 10 A</b><span>Sobrecarga y cortocircuito, con el arco en cámara lenta.</span></a></li>
-              <li><a href="diferencial.html"><b>Diferencial 30 mA</b><span>La resta entre fase y neutro, y cuándo no dispara.</span></a></li>
-            </ul>
-            <h3>En el tablero industrial</h3>
-            <ul>
-              <li><a href="contactor.html"><b>Contactor K1</b><span>Bobina, contactos y retención 13-14.</span></a></li>
-              <li><a href="rele-termico.html"><b>Relé térmico F2</b><span>Bimetales, tiempo de disparo y reposición.</span></a></li>
-              <li><a href="motor.html"><b>Motor trifásico M1</b><span>Campo giratorio, estrella y triángulo, falta de fase.</span></a></li>
-            </ul>
-            <footer>
-              <p>Andres Barbudo Rodriguez, CFT de Paillaco</p>
-              <p>Contacto personal: <a href="https://wa.me/56975622259" target="_blank" rel="noopener">WhatsApp +56 9 7562 2259</a></p>
-              <p id="descargar-app"><a href="https://electricidadaplicada.app/actualizar">Descargar la app para Android o Mac</a></p>
-              <p>Material de apoyo académico.</p>
-            </footer>
-          </div>
-        </div>
-      </div>
-    </section>
-  </main>
+  <header class="barra"><h1><a href="#inicio">Electricidad Aplicada</a></h1></header>
+  <div id="escena" role="img" aria-label="Esfera que forma circuitos eléctricos en corriente alterna a medida que se baja"></div>
+  <main id="inicio"></main>
 
   <script src="vendor/three.min.js"></script>
   <script src="circuitos-ca.js"></script>

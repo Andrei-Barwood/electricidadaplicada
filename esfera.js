@@ -1,6 +1,7 @@
 /* La esfera y los 3800 circuitos: portada del sitio web.
-   Al abrir solo está la esfera. Al bajar, sus 90 aristas, partidas en 12 tramos cada una, arman un circuito tras otro:
-   cada PASO píxeles es uno. Los tramos persiguen siempre la figura que toca, así que al detenerse queda el circuito exacto.
+   Al abrir solo está la esfera. Hay que bajar un buen trecho (PASO) para que nazca un circuito. Desde ahí se arma solo, a su ritmo:
+   las 90 aristas de la esfera, partidas en 18 tramos cada una, vuelan a su sitio en el orden en que pasaría la corriente.
+   Cuando el circuito queda cerrado, y no antes, circula la corriente y se enciende el aura. Al seguir bajando vuelve a ser esfera y nace otro.
 
    La forma de la esfera sale del cálculo de cada circuito (circuitos-ca.js):
      - se abre más cuanto mayor es la impedancia;
@@ -8,6 +9,12 @@
      - respira con la potencia instantánea de la carga que tiene más cerca: con una fase late entera, y con tres el pulso gira. */
 (() => {
   "use strict";
+
+  /* ---------- Ritmo: aquí se ajusta la velocidad ---------- */
+  const RITMO = 0.72; // velocidad de toda la animación, respecto de la primera versión
+  const PASO = 1100; // píxeles que hay que bajar para pasar de un circuito al siguiente
+  const ARMA = 3.6, DESARMA = 1.7, CONTEMPLA = 1.2; // segundos a velocidad 1: formar el circuito, volver a la esfera y pausa al completarse
+  const VUELO = 0.15; // parte de la formación que tarda un tramo en llegar a su sitio
 
   const Q = CircuitosCA;
   const $ = (id) => document.getElementById(id);
@@ -17,43 +24,23 @@
   const mix = (a, b, t) => a + (b - a) * t;
   const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
   const quieto = matchMedia("(prefers-reduced-motion: reduce)");
-  let pedirCuadro = () => {};
-  let alCambiarTema = () => {};
 
-  function ponerTema(t, guardar) {
-    raiz.setAttribute("data-theme", t);
-    if (guardar) try { localStorage.setItem("ea-theme", t); } catch (e) {}
-    $("theme-day").setAttribute("aria-pressed", String(t === "day"));
-    $("theme-night").setAttribute("aria-pressed", String(t === "night"));
-    alCambiarTema();
-  }
-  $("theme-day").addEventListener("click", () => ponerTema("day", true));
-  $("theme-night").addEventListener("click", () => ponerTema("night", true));
-  ponerTema(raiz.getAttribute("data-theme") === "day" ? "day" : "night", false);
-
-  /* ---------- Direcciones ---------- */
-
-  // Las de la portada anterior siguen sirviendo: #simulador, #industrial, #substat, #componentes
-  const ANTIGUAS = { simulador: "simuladores", industrial: "simuladores", substat: "simuladores", subestaciones: "simuladores", cierre: "indice" };
-  let irA = () => {};
-  function seguirHash() {
-    const clave = location.hash.slice(1).split("/")[0].toLowerCase(), n = Number((/^circuito-(\d+)$/.exec(clave) || [])[1]);
-    if (n >= 1 && n <= Q.TOTAL) irA(n);
-    else if (ANTIGUAS[clave] || clave === "componentes" || clave === "indice") $(ANTIGUAS[clave] || clave).scrollIntoView({ behavior: "instant" });
-  }
-  addEventListener("hashchange", seguirHash);
+  // Los enlaces a los capítulos de la portada anterior llevan a su simulador
+  const ANTIGUAS = { simulador: "simulador.html", industrial: "industrial.html", substat: "SubstationTopologySim/index.html", subestaciones: "SubstationTopologySim/index.html" };
+  const antigua = () => ANTIGUAS[location.hash.slice(1).split("/")[0].toLowerCase()];
+  if (antigua()) { location.replace(antigua()); return; }
 
   /* ---------- Escena ---------- */
 
   const escena = $("escena");
   let renderer = null;
-  try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { /* sin WebGL queda el índice */ }
-  if (!renderer) { seguirHash(); return; }
+  try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { /* sin WebGL queda la imagen de la esfera */ }
+  if (!renderer) { raiz.classList.add("sin3d"); return; }
 
-  raiz.classList.add("con3d");
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   escena.prepend(renderer.domElement);
   const scene = new THREE.Scene();
+  scene.environmentIntensity = 0.8;
   const camera = new THREE.PerspectiveCamera(22, 1, 0.5, 200);
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -78,11 +65,8 @@
   sol.position.set(-6, 9, 12);
   scene.add(sol);
 
-  const N = 1080, NODOS = 60, ORO = 0;
-  const TINTAS = {
-    night: ["#E3CA75", "#0ED1FF", "#7C86E0", "#ADBAD1"],
-    day: ["#C29E1F", "#00A9D1", "#5A64BF", "#63708C"],
-  };
+  const N = 1620, NODOS = 60;
+  const COLOR = Q.COLORES.map((c) => new THREE.Color(c)), ORO = COLOR[Q.DORADO];
 
   /* Esfera: icosaedro truncado, con un hexágono de frente como en el ícono del sitio. */
   const R_ESFERA = 3;
@@ -122,18 +106,28 @@
     return { caras: listas, aristas: [...aristas.values()], vertices: [...vertices.values()] };
   })();
 
-  const esferaF = (() => {
-    const hilos = [...cuerpo.aristas].sort(([a, b], [c, d]) => c.y + d.y - a.y - b.y)
-      .map(([p, q]) => ({ pts: [p.toArray(), q.toArray()], color: ORO, grosor: 0.035 }));
-    return preparar({ hilos, trazos: [], bornes: [], nudos: cuerpo.vertices.map((p) => ({ p: p.toArray(), r: 0.07, color: ORO })) });
-  })();
-
   function preparar(f) {
-    const t = Q.tramos(f, N), nodos = new Float32Array(NODOS * 4), tinta = new Uint8Array(NODOS).fill(3);
-    f.nudos.forEach((n, k) => { nodos.set([...n.p, n.r], k * 4); tinta[k] = n.color; });
-    for (let k = f.nudos.length; k < NODOS; k++) nodos.set([...f.nudos[k % f.nudos.length].p, 0], k * 4); // los que sobran se esconden dentro de otro
-    return { ...t, nodos, tinta, bornes: f.bornes, trazos: f.hilos.length };
+    const t = Q.tramos(f, N), nodos = new Float32Array(NODOS * 4), tinta = new Uint8Array(NODOS).fill(Q.DORADO), parte = new Float32Array(NODOS), E = esferaF;
+    if (!E) f.nudos.forEach((v, k) => nodos.set([...v.p, v.r], k * 4));
+    else { // cada vértice se va con la primera de sus aristas; los que hacen falta vuelan a una unión y los demás se apagan en su sitio
+      nodos.set(E.nodos); for (let k = 0; k < NODOS; k++) { nodos[k * 4 + 3] = 0; parte[k] = Math.min(...E.toca[k].map((s) => t.cuando[s])); }
+      const libres = new Set(parte.keys()), dist = (a, k, p) => (a[k * 3] - p[0]) ** 2 + (a[k * 3 + 1] - p[1]) ** 2 + (a[k * 3 + 2] - p[2]) ** 2;
+      f.nudos.forEach((v) => {
+        let cerca = 0, m = Infinity; for (let s = 0; s < N; s++) { const d = Math.min(dist(t.a, s, v.p), dist(t.b, s, v.p)); if (d < m - 1e-9) { m = d; cerca = s; } }
+        const cuando = t.cuando[cerca], k = [...libres].reduce((x, y) => (Math.abs(parte[y] - cuando) < Math.abs(parte[x] - cuando) ? y : x)); libres.delete(k);
+        nodos.set([...v.p, v.r], k * 4); tinta[k] = v.tono; parte[k] = cuando;
+      });
+    }
+    const electricos = f.hilos.length, fin = Math.max(...t.rangos.slice(0, electricos).map((r) => r[1]));
+    let largo = 0; for (let s = 0; s < fin; s++) largo += Math.hypot(t.b[s * 3] - t.a[s * 3], t.b[s * 3 + 1] - t.a[s * 3 + 1]);
+    return { ...t, nodos, tinta, parte, bornes: f.bornes, electricos, fin, largo };
   }
+  let esferaF = null;
+  esferaF = preparar({
+    hilos: [...cuerpo.aristas].sort(([a, b], [c, d]) => c.y + d.y - a.y - b.y).map(([p, q]) => ({ pts: [p.toArray(), q.toArray()], tonos: [Q.DORADO], grosor: 0.035 })),
+    trazos: [], bornes: [], nudos: cuerpo.vertices.map((p) => ({ p: p.toArray(), r: 0.07, tono: Q.DORADO })),
+  });
+  esferaF.toca = cuerpo.vertices.map((p) => esferaF.cuando.reduce((l, _, s) => { if ([esferaF.a, esferaF.b].some((e) => Math.hypot(e[s * 3] - p.x, e[s * 3 + 1] - p.y, e[s * 3 + 2] - p.z) < 1e-3)) l.push(s); return l; }, []));
 
   /* ---------- Mallas ---------- */
 
@@ -156,29 +150,31 @@
     m.frustumCulled = false;
     return m;
   }
-  const matTramo = materialTramo(0.4);
+  const matTramo = materialTramo(0.55);
+  matTramo.metalness = 0.25; matTramo.toneMapped = false; // así los colores llegan a la pantalla como son en la paleta
   const varas = instancias(new THREE.CylinderGeometry(1, 1, 1, 8), matTramo, N);
   const bolas = instancias(new THREE.SphereGeometry(1, 20, 14), matTramo, NODOS);
   scene.add(varas, bolas);
 
-  // Cargas que van y vienen: en alterna no dan la vuelta, oscilan en su sitio
-  const PULSOS = 150;
-  const geoPulsos = new THREE.BufferGeometry();
-  const posPulso = new THREE.BufferAttribute(new Float32Array(PULSOS * 3), 3).setUsage(THREE.DynamicDrawUsage);
-  const tamPulso = new THREE.BufferAttribute(new Float32Array(PULSOS), 1).setUsage(THREE.DynamicDrawUsage);
-  geoPulsos.setAttribute("position", posPulso);
-  geoPulsos.setAttribute("tam", tamPulso);
-  const matPulso = new THREE.ShaderMaterial({
-    uniforms: { color: { value: new THREE.Color("#A5E1FA") }, escala: { value: 1 } },
-    vertexShader: `attribute float tam; uniform float escala;
-      void main() { vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; gl_PointSize = tam * escala / -p.z; }`,
-    fragmentShader: `uniform vec3 color;
-      void main() { float d = length(gl_PointCoord - 0.5) * 2.0; float a = pow(max(0.0, 1.0 - d), 2.2) + smoothstep(0.3, 0.14, d); if (a < 0.01) discard; gl_FragColor = vec4(color, min(a, 1.0)); }`,
-    transparent: true, depthWrite: false, depthTest: false, // van por dentro del hilo y se ven igual
-  });
-  const pulsos = new THREE.Points(geoPulsos, matPulso);
-  pulsos.frustumCulled = false;
-  scene.add(pulsos);
+  // Puntos de luz con color propio: las cargas que oscilan y el aura
+  function luces(cuantas, forma, blending, prueba) {
+    const g = new THREE.BufferGeometry(), atributo = (n) => new THREE.BufferAttribute(new Float32Array(cuantas * n), n).setUsage(THREE.DynamicDrawUsage);
+    const pos = atributo(3), tinte = atributo(4), tam = atributo(1);
+    g.setAttribute("position", pos); g.setAttribute("tinte", tinte); g.setAttribute("tam", tam);
+    const m = new THREE.ShaderMaterial({
+      uniforms: { escala: { value: 1 } },
+      vertexShader: `attribute float tam; attribute vec4 tinte; uniform float escala; varying vec4 vTinte;
+        void main() { vTinte = tinte; vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; gl_PointSize = tam * escala / -p.z; }`,
+      fragmentShader: `varying vec4 vTinte;
+        void main() { float d = length(gl_PointCoord - 0.5) * 2.0; float a = (${forma}) * vTinte.a; if (a < 0.003) discard; gl_FragColor = vec4(vTinte.rgb, a); }`,
+      transparent: true, depthWrite: false, depthTest: prueba, blending,
+    });
+    const p = new THREE.Points(g, m); p.frustumCulled = false; scene.add(p);
+    return { pos, tinte, tam, m, p, listo: () => { pos.needsUpdate = tinte.needsUpdate = tam.needsUpdate = true; } };
+  }
+  const SRGB = Q.COLORES.map((c) => [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16) / 255)), TODOS = SRGB.length;
+  const AURA = TODOS * 12, aura = luces(AURA, "pow(max(0.0, 1.0 - d), 1.4)", THREE.NormalBlending, true); // con mezcla normal los colores no se queman a blanco
+  const CARGAS = 150, cargas = luces(CARGAS, "min(1.0, pow(max(0.0, 1.0 - d), 2.2) + smoothstep(0.3, 0.14, d))", THREE.AdditiveBlending, false); // van por dentro del hilo y se ven igual
 
   // Caras de la esfera: marco biselado y vidrio con trazado. Cada una lleva su transparencia.
   const petalo = (k, r = 1.5) => (k === 0 ? [0, 0] : [Math.cos(Math.PI / 2 - ((k - 1) * TAU) / 6) * r, Math.sin(Math.PI / 2 - ((k - 1) * TAU) / 6) * r]);
@@ -249,179 +245,139 @@
   });
 
   // Disco de luz detrás de la esfera, como en el ícono
-  const matDisco = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false });
-  const discos = Object.fromEntries([["night", ["#EAEEF4", "#E3CA75", "#5A64BF"]], ["day", ["#FFFFFF", "#E3CA75", "#A5E1FA"]]].map(([tema, tonos]) => {
+  const matDisco = (() => {
     const c = document.createElement("canvas"); c.width = c.height = 1024;
-    const g = c.getContext("2d");
-    const l = g.createLinearGradient(0, 40, 0, 984);
-    tonos.forEach((t, i) => l.addColorStop([0, 0.55, 1][i], t));
+    const g = c.getContext("2d"), l = g.createLinearGradient(0, 40, 0, 984);
+    ["#EAEEF4", "#E3CA75", "#5A64BF"].forEach((t, i) => l.addColorStop([0, 0.55, 1][i], t));
     g.fillStyle = l; g.beginPath(); g.arc(512, 512, 508, 0, TAU); g.fill();
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    return [tema, t];
-  }));
+    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
+  })();
   const disco = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), matDisco);
   disco.renderOrder = -2;
   scene.add(disco);
 
-  /* ---------- Capítulos: qué enseña cada forma ---------- */
+  /* ---------- Qué circuito está puesto ---------- */
 
-  const CAPITULOS = [
-    ["Un punto y una línea", "El neutro es el centro quieto. La fase gira a su alrededor cincuenta veces por segundo, a 220 V: ese es el radio de todo lo que sigue.", "simulador.html", "Cablear en Hogar"],
-    ["La almendra", "Dos círculos iguales, cada uno con su centro en el borde del otro. La almendra que comparten mide √3 veces el radio: 220 · √3 ≈ 380 V.", "simulador.html", "Cablear en Hogar"],
-    ["Dos rayos", "Dos fases separadas por 120°. Al sumarse en el centro dan un tercer rayo de igual largo, así que el neutro lleva tanta corriente como cada fase.", "tableros.html", "Practicar en Tableros"],
-    ["El triángulo que espera", "Con dos lados ya existen las tres puntas. Por la fase que comparten pasa √3 veces la corriente de una carga.", "tableros.html", "Practicar en Tableros"],
-    ["Tres que suman cero", "Tres corrientes iguales a 120° se anulan en el centro. El neutro está, y no lleva nada. Abre una fase y empieza a trabajar.", "industrial.html", "Cablear en Industrial"],
-    ["El centro se sostiene solo", "Sin neutro, el equilibrio mantiene el centro en su sitio. Abre una fase y las otras dos se reparten 380 V: quedan con 190 cada una.", "industrial.html", "Cablear en Industrial"],
-    ["El triángulo se cierra", "Cada lado mide 380 V. Con las mismas cargas toma tres veces la potencia de la estrella; por eso muchos motores parten en estrella y siguen en triángulo.", "industrial.html", "Cablear en Industrial"],
-    ["La semilla de la vida", "Un transformador con punto medio da a cada fase su opuesta. Seis rayos a 60° y siete círculos iguales.", "SubstationTopologySim/index.html", "Ver Subestaciones"],
-    ["El lado igual al radio", "Solo en el hexágono el lado mide lo mismo que el radio. Por eso entre fases vecinas hay 220 V, los mismos que al centro.", "SubstationTopologySim/index.html", "Ver Subestaciones"],
-    ["Fuego y agua", "Un triángulo sube y el otro baja. Comparten el centro y no se tocan: son dos circuitos separados, de 380 V por lado. Gíralos para verlo.", "SubstationTopologySim/index.html", "Ver Subestaciones"],
-  ];
-  const enlaces = [...document.querySelectorAll(".capitulos a")];
-  const es = (v, d = 0) => v.toLocaleString("es-CL", { minimumFractionDigits: d, maximumFractionDigits: d });
-  const cifras = (v) => es(v, v >= 100 ? 0 : v >= 10 ? 1 : 2);
-  const miles = (v) => String(v).replace(/(\d)(?=(\d{3})+$)/g, "$1.");
-
-  let n = 0, actual = null, figura = esferaF, calculo = null, abiertas = [], capitulo = -1;
-  const rotulos = Array.from({ length: 6 }, () => { const s = document.createElement("span"); $("marcas").append(s); return { s, p: V(0, 0, 0), d: [0, 0], vivo: false }; });
-
-  function escribirCalculo() {
-    const c = calculo, grados = Math.round(Math.abs(c.fi) * 360 / TAU), i = Math.max(...c.cargas.map((k) => Q.modulo(k.i)));
-    const P = c.p < 0.5 ? "0 W" : c.p < 1000 ? `${es(c.p)} W` : `${es(c.p / 1000, 2)} kW`;
-    $("f-datos").innerHTML = [["Impedancia", `${cifras(c.z)} Ω`], ["Corriente", `${cifras(i)} A`], ["cos φ", `${es(c.cos, 2)}${grados && c.cos < 0.995 ? (c.fi > 0 ? " atrasa" : " adelanta") : ""}`], ["Potencia", P]]
-      .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
-    $("f-estado").textContent = Q.estado(actual.con, abiertas);
-  }
+  let n = 0, actual = null, figura = esferaF, calculo = null, abiertas = [], nominal = 1;
+  let avance = 0, vuelve = false, completo = 0; // avance: 0 es esfera y 1 es circuito cerrado
 
   function poner(nuevo) {
-    if (nuevo === n) return;
-    n = nuevo;
-    if (!n) { figura = esferaF; actual = calculo = null; capitulo = -1; abiertas = []; enlaces.forEach((a) => a.removeAttribute("aria-current")); rotulos.forEach((r) => { r.vivo = false; }); return; }
-    actual = Q.circuito(n); figura = preparar(Q.figura(actual));
-    const cap = Q.CONEXIONES.indexOf(actual.con);
-    if (cap !== capitulo) {
-      capitulo = cap; abiertas = [];
-      const [titulo, texto, href, rotulo] = CAPITULOS[cap];
-      $("f-titulo").textContent = titulo; $("f-texto").textContent = texto; $("f-enlace").href = href; $("f-enlace").textContent = rotulo;
-      enlaces.forEach((a, k) => (k === cap ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
-      $("lineas").lastElementChild.replaceChildren(...actual.con.lineas.map((l) => {
-        const b = document.createElement("button"); b.type = "button"; b.textContent = l; b.setAttribute("aria-pressed", "false"); b.setAttribute("aria-label", `Abrir ${l}`);
-        b.addEventListener("click", () => {
-          abiertas = actual.con.lineas.filter((x) => (x === l) !== abiertas.includes(x)); b.setAttribute("aria-pressed", String(abiertas.includes(l)));
-          calculo = Q.calcular(actual, abiertas); escribirCalculo(); pedirCuadro();
-        });
-        return b;
-      }));
-      if (!agarre) giro.yaw = giro.pitch = 0;
-    }
-    calculo = Q.calcular(actual, abiertas);
-    $("f-numero").textContent = miles(n);
-    $("f-formula").innerHTML = `<i>${actual.con.nombre}</i><br>${actual.formula.replace(/[RLC]/g, (x) => `<span class="${x.toLowerCase()}">${x}</span>`)}`;
-    rotulos.forEach((r, k) => { const b = figura.bornes[k]; r.vivo = Boolean(b); if (b) { r.s.textContent = b.l; r.p.set(...b.p); r.d = b.d; } });
-    escribirCalculo();
+    n = nuevo; avance = 0; vuelve = false; completo = 0; abiertas = [];
+    if (!n) { figura = esferaF; actual = calculo = null; return; }
+    actual = Q.circuito(n); figura = preparar(Q.figura(actual)); calculo = Q.calcular(actual);
+    nominal = Math.max(...calculo.cargas.map((k) => k.volts));
+  }
+
+  // Un circuito que empezó a formarse termina de hacerlo, aunque se siga bajando. Después va al que toque, sin pasar por los del medio.
+  function avanzar(quiere, dt, calma) {
+    if (calma) { if (quiere !== n) poner(quiere); avance = n ? 1 : 0; return; }
+    if (!n) { if (quiere) poner(quiere); return; }
+    if (quiere === n) vuelve = false;
+    else if (!quiere || completo > CONTEMPLA) vuelve = true;
+    if (vuelve) { avance -= dt / DESARMA; completo = 0; if (avance <= 0) poner(quiere); return; }
+    avance = Math.min(1, avance + dt / ARMA);
+    if (avance === 1) completo += dt;
   }
 
   /* ---------- Recorrido ---------- */
 
-  const PASO = 16; // píxeles por circuito
-  let hueco = [0, 0.43]; // en el teléfono: cuánto sube la figura y cuánto alto ocupa, entre la barra y la ficha
-  function medirHueco() {
-    const techo = document.querySelector(".barra").offsetHeight, piso = alto - 12 - ($("ficha").offsetHeight || alto * 0.46);
-    hueco = [alto / 2 - (techo + piso) / 2, Math.max(0.25, ((piso - techo) / 2 / 4.05) * 4.15 / (alto / 2))];
-  }
-  let ancho = 1, alto = 1, angosto = false, primero = 1, ultimo = 1, tope = 1;
+  let pendiente = false;
+  const pedirCuadro = () => { if (!pendiente) { pendiente = true; requestAnimationFrame(cuadro); } };
+  let ancho = 1, alto = 1, primero = 0, ultimo = 1, tope = 1;
+  const objetivo = (s) => (s < primero || s >= ultimo ? 0 : Math.min(Q.TOTAL, Math.floor((s - primero) / PASO) + 1));
   function medir() {
-    ancho = escena.clientWidth; alto = escena.clientHeight; angosto = matchMedia("(max-width: 1020px) and (orientation: portrait)").matches;
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, angosto ? 1.75 : 2)); renderer.setSize(ancho, alto, false);
-    camera.aspect = ancho / alto; matPulso.uniforms.escala.value = renderer.domElement.height;
-    medirHueco();
-    const antes = n, yendo = primero > 1;
-    primero = Math.round(alto * 1.3); ultimo = primero + Q.TOTAL * PASO; tope = ultimo + Math.round(alto * 0.7);
+    const antes = primero && objetivo(scrollY);
+    ancho = escena.clientWidth; alto = escena.clientHeight;
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, ancho < 821 ? 1.75 : 2)); renderer.setSize(ancho, alto, false);
+    camera.aspect = ancho / alto;
+    aura.m.uniforms.escala.value = cargas.m.uniforms.escala.value = renderer.domElement.height;
+    primero = Math.round(alto * 1.3); ultimo = primero + Q.TOTAL * PASO; tope = ultimo + alto;
     $("inicio").style.height = `${tope + alto}px`;
-    if (yendo && antes && Math.abs(scrollY - (primero + (antes - 0.5) * PASO)) > PASO / 2) irA(antes); // al girar el teléfono, sigue en el mismo circuito
+    if (antes && objetivo(scrollY) !== antes) irA(antes); // al girar el teléfono, sigue en el mismo circuito
     pedirCuadro();
   }
-  irA = (k) => { scrollTo({ top: primero + (k - 0.5) * PASO, behavior: "instant" }); pedirCuadro(); };
-  const mover = (d) => { if (n) irA(clamp(n + d, 1, Q.TOTAL)); };
-  $("antes").addEventListener("click", () => mover(-1));
-  $("despues").addEventListener("click", () => mover(1));
+  function irA(k) { scrollTo({ top: primero + (k - 0.5) * PASO, behavior: "instant" }); pedirCuadro(); }
+
+  function seguirHash() {
+    if (antigua()) { location.replace(antigua()); return; }
+    const k = Number((/^#circuito-(\d+)$/.exec(location.hash) || [])[1]); if (k >= 1 && k <= Q.TOTAL) irA(k);
+  }
+  addEventListener("hashchange", seguirHash);
   addEventListener("keydown", (e) => {
-    if (e.altKey || e.ctrlKey || e.metaKey || !n || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
-    e.preventDefault(); mover(e.key === "ArrowRight" ? 1 : -1);
+    const k = objetivo(scrollY); if (e.altKey || e.ctrlKey || e.metaKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+    e.preventDefault(); if (e.key === "ArrowRight") irA(Math.min(Q.TOTAL, k + 1)); else if (k > 1) irA(k - 1);
   });
-  // Un enlace al capítulo en que ya estás no cambia la dirección, y hay que volver igual
-  enlaces.forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); history.pushState(null, "", a.hash); seguirHash(); }));
 
   // La dirección guarda el circuito en que te detienes, para compartirlo
   let espera = 0;
   function anotar() {
-    const h = n ? `#circuito-${n}` : ""; if (location.hash === h || (!n && scrollY > ultimo)) return;
+    const k = objetivo(scrollY), h = k ? `#circuito-${k}` : ""; if (location.hash === h) return;
     try { history.replaceState(null, "", h || location.pathname + location.search); } catch (e) { /* demasiado seguido: se anota la próxima vez */ }
   }
 
-  /* ---------- Giro con arrastre ---------- */
+  /* ---------- Girar con arrastre, y tocar una llegada para abrirla o cerrarla ---------- */
 
-  const giro = { yaw: 0, pitch: 0 };
+  const giro = { yaw: 0, pitch: 0 }, tmp = V(0, 0, 0), dir = V(0, 0, 0);
   let agarre = null;
+  function llegadaEn(e) {
+    if (!calculo || avance < 1) return null;
+    const cerca = figura.bornes.map((b) => {
+      const d = [b.corte, b.p].map((p) => { tmp.set(...p).project(camera); return Math.hypot(((tmp.x + 1) / 2) * ancho - e.clientX, ((1 - tmp.y) / 2) * alto - e.clientY); });
+      return [Math.min(...d), b.l];
+    }).sort((a, b) => a[0] - b[0])[0];
+    return cerca[0] < 26 ? cerca[1] : null;
+  }
   escena.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
     agarre = { x: e.clientX, y: e.clientY, yaw: giro.yaw, pitch: giro.pitch };
     escena.setPointerCapture(e.pointerId);
   });
   escena.addEventListener("pointermove", (e) => {
-    if (!agarre) return;
+    if (!agarre) { escena.classList.toggle("toca", Boolean(llegadaEn(e))); return; }
     giro.yaw = agarre.yaw - (e.clientX - agarre.x) * 0.35;
     if (e.pointerType === "mouse") giro.pitch = clamp(agarre.pitch + (e.clientY - agarre.y) * 0.25, -50, 50);
     pedirCuadro();
   });
-  ["pointerup", "pointercancel"].forEach((t) => escena.addEventListener(t, () => { agarre = null; }));
-
-  /* ---------- Color según tema ---------- */
-
-  let tintas = [];
-  alCambiarTema = () => {
-    const dia = raiz.getAttribute("data-theme") === "day";
-    tintas = TINTAS[dia ? "day" : "night"].map((c) => new THREE.Color(c));
-    matTramo.userData.brillo.value = dia ? 0.22 : 0.5;
-    matTramo.metalness = dia ? 0.3 : 0.5;
-    scene.environmentIntensity = dia ? 1.15 : 0.8;
-    matPulso.uniforms.color.value.set(dia ? "#0ED1FF" : "#DDF5FF");
-    matPulso.blending = dia ? THREE.NormalBlending : THREE.AdditiveBlending;
-    matDisco.map = discos[dia ? "day" : "night"];
-    matPulso.needsUpdate = matDisco.needsUpdate = true;
-    pedirCuadro();
-  };
-  alCambiarTema();
+  escena.addEventListener("pointerup", (e) => {
+    const l = agarre && Math.hypot(e.clientX - agarre.x, e.clientY - agarre.y) < 6 && llegadaEn(e); agarre = null;
+    if (!l) return;
+    abiertas = abiertas.includes(l) ? abiertas.filter((x) => x !== l) : [...abiertas, l];
+    calculo = Q.calcular(actual, abiertas); pedirCuadro();
+  });
+  escena.addEventListener("pointercancel", () => { agarre = null; });
 
   /* ---------- Cuadro ---------- */
 
-  const A = Float32Array.from(esferaF.a), B = Float32Array.from(esferaF.b), GROSOR = new Float32Array(N).fill(0.035), COL = new Float32Array(N * 3).fill(1);
-  const NODO = Float32Array.from(esferaF.nodos), COLN = new Float32Array(NODOS * 3).fill(1);
-  const vista = { yaw: 0, pitch: 0, abre: 0, tuerce: 0, hueco: 0, lado: 0 };
-  const tmp = V(0, 0, 0), dir = V(0, 0, 0);
-  const OMEGA = TAU / 3.2; // un ciclo de 20 ms, visto en 3,2 segundos
+  const A = new Float32Array(N * 3), B = new Float32Array(N * 3), LLEGO = new Float32Array(N), corte = {};
+  const vista = { yaw: 0, pitch: 0, abre: 0, tuerce: 0, hueco: 0.35, rueda: 0, energia: 0 };
+  const OMEGA = TAU / 3.2; // un ciclo de 20 ms, visto en 3,2 segundos a velocidad 1
 
-  // Corriente de un hilo en este momento: su tamaño respecto de la mayor, y su ángulo
-  function fasor(h) {
-    if (!calculo || (!h.linea && h.carga === undefined)) return [0, 0];
-    return h.linea ? calculo.linea[h.linea] : Q.por(calculo.cargas[h.carga].i, h.rel);
+  // Corriente de un hilo: su tamaño respecto de la mayor, y su ángulo
+  function corrientes() {
+    let mayor = 1e-9;
+    const l = figura.todos.map((h) => {
+      if (!calculo || (!h.linea && h.carga === undefined)) return [0, 0];
+      const f = h.linea ? calculo.linea[h.linea] : Q.por(calculo.cargas[h.carga].i, h.rel), m = Q.modulo(f); mayor = Math.max(mayor, m); return [m, Q.angulo(f)];
+    });
+    return l.map(([m, a]) => [m > mayor * 1e-6 ? Math.sqrt(m / mayor) : 0, a]);
   }
 
-  function armar(dt, calma, reloj) {
-    const F = figura, mv = varas.instanceMatrix.array, cv = varas.instanceColor.array, onda = [];
-    let mayor = 1e-9; const fas = F.todos.map((h) => { const f = fasor(h), m = Q.modulo(f); mayor = Math.max(mayor, m); return [m, Q.angulo(f)]; });
-    fas.forEach(([m, a], k) => { onda[k] = m > mayor * 1e-6 ? Math.sqrt(m / mayor) * Math.cos(OMEGA * reloj + a) : 0; });
+  function armar(reloj) {
+    const F = figura, E = esferaF, mv = varas.instanceMatrix.array, cv = varas.instanceColor.array, fas = corrientes();
+    const brillo = fas.map(([m, a]) => m * Math.abs(Math.cos(OMEGA * reloj + a)));
+    const llegada = (cuando) => (n ? smooth(0, 1, (avance - cuando * (1 - VUELO)) / VUELO) : 0);
     for (let s = 0; s < N; s++) {
-      const k = s * 3, h = F.todos[F.de[s]], q = calma ? 1 : 1 - Math.exp(-dt * (10 + 3 * Math.sin(s * 0.9)));
-      for (let j = 0; j < 3; j++) { A[k + j] += (F.a[k + j] - A[k + j]) * q; B[k + j] += (F.b[k + j] - B[k + j]) * q; }
-      const abierto = h.corte && abiertas.includes(h.linea); // la cuchilla del corte desaparece
-      GROSOR[s] += ((abierto ? 0.0001 : h.grosor) - GROSOR[s]) * q;
-      const c = tintas[h.color], viva = n && F.de[s] < F.trazos, luz = !n ? 1 : viva ? 0.62 + 0.75 * Math.abs(onda[F.de[s]]) : 0.5;
-      COL[k] += (c.r * luz - COL[k]) * q; COL[k + 1] += (c.g * luz - COL[k + 1]) * q; COL[k + 2] += (c.b * luz - COL[k + 2]) * q;
-      cv[k] = COL[k]; cv[k + 1] = COL[k + 1]; cv[k + 2] = COL[k + 2];
+      const k = s * 3, h = F.todos[F.de[s]], t = llegada(F.cuando[s]), ola = Math.sin(t * Math.PI) * 0.55;
+      LLEGO[s] = t;
+      const ox = Math.sin(s * 0.031) * ola, oy = Math.cos(s * 0.023) * ola, oz = (0.6 + 0.4 * Math.sin(s * 0.017)) * ola; // el vuelo hace una curva hacia quien mira
+      A[k] = mix(E.a[k], F.a[k], t) + ox; A[k + 1] = mix(E.a[k + 1], F.a[k + 1], t) + oy; A[k + 2] = mix(E.a[k + 2], F.a[k + 2], t) + oz;
+      B[k] = mix(E.b[k], F.b[k], t) + ox; B[k + 1] = mix(E.b[k + 1], F.b[k + 1], t) + oy; B[k + 2] = mix(E.b[k + 2], F.b[k + 2], t) + oz;
+      const r = Math.max(0.0001, mix(0.035, h.grosor, t) * (h.corte ? 1 - corte[h.linea] * t : 1));
+      const c = COLOR[F.color[s]], luz = mix(1, F.de[s] < F.electricos ? 0.82 + 0.45 * brillo[F.de[s]] * vista.energia : 0.45, t);
+      cv[k] = mix(ORO.r, c.r, t) * luz; cv[k + 1] = mix(ORO.g, c.g, t) * luz; cv[k + 2] = mix(ORO.b, c.b, t) * luz;
 
       // Matriz del cilindro: eje y a lo largo del tramo
-      const r = GROSOR[s];
       let dx = B[k] - A[k], dy = B[k + 1] - A[k + 1], dz = B[k + 2] - A[k + 2];
       const l = Math.hypot(dx, dy, dz) || 1e-6;
       dx /= l; dy /= l; dz /= l;
@@ -434,85 +390,95 @@
       mv[m + 8] = wx * r; mv[m + 9] = wy * r; mv[m + 10] = wz * r;
       mv[m + 12] = (A[k] + B[k]) / 2; mv[m + 13] = (A[k + 1] + B[k + 1]) / 2; mv[m + 14] = (A[k + 2] + B[k + 2]) / 2; mv[m + 15] = 1;
     }
-    const mb = bolas.instanceMatrix.array, cb = bolas.instanceColor.array, q = calma ? 1 : 1 - Math.exp(-dt * 8);
+    const mb = bolas.instanceMatrix.array, cb = bolas.instanceColor.array;
     for (let s = 0; s < NODOS; s++) {
-      const k = s * 4, m = s * 16, c = tintas[F.tinta[s]];
-      for (let j = 0; j < 4; j++) NODO[k + j] += (F.nodos[k + j] - NODO[k + j]) * q;
-      mb[m] = mb[m + 5] = mb[m + 10] = NODO[k + 3]; mb[m + 15] = 1;
-      for (let j = 0; j < 3; j++) mb[m + 12 + j] = NODO[k + j];
-      [c.r, c.g, c.b].forEach((v, j) => { COLN[s * 3 + j] += (v - COLN[s * 3 + j]) * q; cb[s * 3 + j] = COLN[s * 3 + j]; });
+      const k = s * 4, m = s * 16, c = COLOR[F.tinta[s]], t = llegada(F.parte[s]);
+      mb[m] = mb[m + 5] = mb[m + 10] = mix(E.nodos[k + 3], F.nodos[k + 3], t); mb[m + 15] = 1;
+      for (let j = 0; j < 3; j++) mb[m + 12 + j] = mix(E.nodos[k + j], F.nodos[k + j], t);
+      cb[s * 3] = mix(ORO.r, c.r, t); cb[s * 3 + 1] = mix(ORO.g, c.g, t); cb[s * 3 + 2] = mix(ORO.b, c.b, t);
     }
     varas.instanceMatrix.needsUpdate = varas.instanceColor.needsUpdate = bolas.instanceMatrix.needsUpdate = bolas.instanceColor.needsUpdate = true;
+    return fas;
+  }
 
-    // Cargas: cada una oscila alrededor de su sitio, tanto como corriente lleve su hilo
-    const vivos = n ? F.todos.slice(0, F.trazos).map((h, k) => k).filter((k) => !F.todos[k].placa && !F.todos[k].barra && F.rangos[k][1] - F.rangos[k][0] > 2 && fas[k][0] > mayor * 1e-6) : [];
-    for (let s = 0; s < PULSOS; s++) {
-      if (!vivos.length) { tamPulso.setX(s, 0); continue; }
-      const k = vivos[s % vivos.length], [i0, i1] = F.rangos[k], filas = Math.ceil(PULSOS / vivos.length), base = (Math.floor(s / vivos.length) + 0.5) / filas;
-      const u = base + 0.3 * Math.sqrt(fas[k][0] / mayor) * Math.sin(OMEGA * reloj + fas[k][1]), x = i0 + clamp(u, 0, 0.9999) * (i1 - i0), t = Math.floor(x), w = x - t, j = t * 3;
-      posPulso.setXYZ(s, mix(A[j], B[j], w), mix(A[j + 1], B[j + 1], w), mix(A[j + 2], B[j + 2], w));
-      tamPulso.setX(s, 0.5 * clamp(u * 8) * clamp((1 - u) * 8) * (0.5 + 0.5 * Math.sqrt(fas[k][0] / mayor)));
+  // Aura: una niebla detrás del circuito con los 34 colores a la vez, en orden, que recorren la figura. Asoma mientras se forma y se enciende al cerrarse.
+  const AZAR = Array.from({ length: AURA }, (_, s) => { const a = s * 2.399963, r = Math.sqrt(((s * 0.618034) % 1)); return [Math.cos(a) * r, Math.sin(a) * r, 0.7 + 0.6 * ((s * 0.7548777) % 1)]; });
+  function pintarAura(fas, reloj) {
+    const F = figura; aura.p.visible = n > 0 && avance > 0; if (!aura.p.visible) return;
+    const ancha = mix(0.3, 0.42, vista.energia), cubre = (AURA / TODOS) * 0.5; // puntos por color
+    const fuerza = clamp(0.1 + 0.05 * F.largo / cubre, 0.16, 0.5);
+    for (let s = 0; s < AURA; s++) {
+      const t = Math.floor(((s + 0.5) / AURA) * F.fin), k = t * 3, [m, a] = fas[F.de[t]], [x, y, g] = AZAR[s];
+      const vivo = m ? 0.5 + 0.5 * m * Math.abs(Math.cos(OMEGA * reloj + a)) : 0;
+      const u = ((s / AURA) * TODOS + reloj * 1.2) % TODOS, i = Math.floor(u), w = smooth(0.7, 1, u - i), c = SRGB[i].map((v, j) => mix(v, SRGB[(i + 1) % TODOS][j], w));
+      const onda = ancha * (1 + 0.12 * Math.sin(reloj * 1.7 + s));
+      aura.pos.setXYZ(s, (A[k] + B[k]) / 2 + x * onda - dir.x * 0.5, (A[k + 1] + B[k + 1]) / 2 + y * onda - dir.y * 0.5, (A[k + 2] + B[k + 2]) / 2 - dir.z * 0.5);
+      aura.tinte.setXYZW(s, c[0], c[1], c[2], LLEGO[t] * fuerza * (0.3 + 0.9 * vivo * vista.energia));
+      aura.tam.setX(s, g * mix(1.5, 2.3, vista.energia * vivo));
     }
-    posPulso.needsUpdate = tamPulso.needsUpdate = true;
+    aura.listo();
+  }
+
+  // Cargas: en alterna no dan la vuelta. Cada una oscila alrededor de su sitio, tanto como corriente lleve su hilo.
+  function moverCargas(fas, reloj) {
+    const F = figura, vivos = n && vista.energia > 0.01 ? F.todos.slice(0, F.electricos).map((h, k) => k).filter((k) => !F.todos[k].placa && !F.todos[k].barra && F.rangos[k][1] - F.rangos[k][0] > 2 && fas[k][0]) : [];
+    cargas.p.visible = vivos.length > 0; if (!vivos.length) return;
+    const filas = Math.ceil(CARGAS / vivos.length);
+    for (let s = 0; s < CARGAS; s++) {
+      const k = vivos[s % vivos.length], [i0, i1] = F.rangos[k], [m, a] = fas[k], base = (Math.floor(s / vivos.length) + 0.5) / filas;
+      const u = base + 0.3 * m * Math.sin(OMEGA * reloj + a), x = i0 + clamp(u, 0, 0.9999) * (i1 - i0), t = Math.floor(x), w = x - t, j = t * 3;
+      cargas.pos.setXYZ(s, mix(A[j], B[j], w), mix(A[j + 1], B[j + 1], w), mix(A[j + 2], B[j + 2], w));
+      cargas.tinte.setXYZW(s, 0.92, 0.97, 1, 0.75 * vista.energia * clamp(u * 8) * clamp((1 - u) * 8));
+      cargas.tam.setX(s, 0.4 * (0.5 + 0.5 * m));
+    }
+    cargas.listo();
   }
 
   // Potencia instantánea de una carga, entre -1 y 2: p(t) = V·I·(cos φ + cos(2ωt + 2θ − φ)), respecto de V·I nominal
-  function latido(k, reloj) {
-    const c = calculo.cargas[k], nominal = Math.max(...Q.resolver(actual.con).map((x) => x.volts));
-    return ((c.volts / nominal) ** 2) * (calculo.cos + Math.cos(2 * (OMEGA * reloj + Q.angulo(c.u)) - calculo.fi));
-  }
+  const latido = (c, reloj) => ((c.volts / nominal) ** 2) * (calculo.cos + Math.cos(2 * (OMEGA * reloj + Q.angulo(c.u)) - calculo.fi));
   // A qué carga mira cada cara: la que tiene más cerca en la lámina
   const centros = Q.CONEXIONES.map((c) => c.cargas.map(([a, b]) => { const p = Q.mas(Q.PUNTOS[a], Q.PUNTOS[b]); return Math.atan2(p[1], p[0]); }));
   const cerca = centros.map((l) => caras.map((c) => l.reduce((m, a, k) => (Math.cos(a - c.rumbo) > Math.cos(l[m] - c.rumbo) ? k : m), 0)));
 
-  let pendiente = false, previo = 0, reloj = 0;
-  pedirCuadro = () => { if (!pendiente) { pendiente = true; requestAnimationFrame(cuadro); } };
-
   const G = Math.PI / 180;
-  function mostrar(el, o) { el.hidden = o < 0.01; el.style.opacity = o; }
-
+  let previo = 0, reloj = 0;
   function cuadro(ahora) {
     pendiente = false;
-    const dt = Math.min(0.05, (ahora - previo) / 1000 || 0.016), calma = quieto.matches, s = Math.max(0, scrollY);
+    const calma = quieto.matches, dt = Math.min(0.05, (ahora - previo) / 1000 || 0.016) * RITMO, s = Math.max(0, scrollY);
     previo = ahora;
     if (!calma) reloj += dt;
     const seguir = (o, k, meta, ritmo) => { const d = meta - o[k]; o[k] = calma || Math.abs(d) < 0.0005 ? meta : o[k] + d * (1 - Math.exp(-dt * ritmo)); };
 
-    // Dónde va: esfera sola, prólogo, circuitos, cierre, índice
-    const abre = smooth(alto * 0.05, alto * 0.75, s) * (1 - smooth(ultimo, tope, s));
-    poner(s < primero || s >= ultimo ? 0 : Math.min(Q.TOTAL, Math.floor((s - primero) / PASO) + 1));
-    raiz.classList.toggle("viajando", s > alto * 0.12);
-    mostrar($("prologo"), smooth(alto * 0.35, alto * 0.6, s) * (1 - smooth(primero - alto * 0.2, primero, s)));
-    if (n && $("ficha").hidden) { mostrar($("ficha"), 1); medirHueco(); } else mostrar($("ficha"), n ? 1 : 0);
+    avanzar(objetivo(s), dt, calma);
+    raiz.classList.toggle("bajando", s > alto * 0.12);
 
     // Forma de la esfera según el circuito
-    const dentro = n ? 1 : 0;
-    seguir(vista, "abre", abre, 7);
-    seguir(vista, "hueco", dentro ? 0.18 + 0.75 * clamp(Math.log(calculo.z / 15) / Math.log(85)) : 0.35, 4);
-    seguir(vista, "tuerce", dentro ? calculo.fi * 0.55 : 0, 4);
+    seguir(vista, "abre", Math.max(n ? 1 : 0, smooth(alto * 0.05, alto * 1.1, s) * (1 - smooth(ultimo, tope, s))), 4);
+    seguir(vista, "energia", n && avance === 1 ? 1 : 0, n && avance === 1 ? 2.2 : 7);
+    seguir(vista, "hueco", n ? 0.18 + 0.75 * clamp(Math.log(calculo.z / 15) / Math.log(85)) : 0.3, 2);
+    seguir(vista, "tuerce", n ? calculo.fi * 0.55 : 0, 2);
     seguir(vista, "yaw", giro.yaw, 9); seguir(vista, "pitch", giro.pitch, 9);
-    const corrido = smooth(tope, tope + alto, s);
+    actual && actual.con.lineas.forEach((l) => { corte[l] = corte[l] || 0; seguir(corte, l, abiertas.includes(l) ? 1 : 0, 12); });
+    // Las caras giran con el recorrido, un sexto de vuelta por circuito: así el scroll se siente aunque el circuito espere
+    const rueda = (Math.max(0, s - primero) / PASO) * (TAU / 6); if (Math.abs(rueda - vista.rueda) > TAU) vista.rueda = rueda - Math.sign(rueda - vista.rueda) * TAU / 2;
+    seguir(vista, "rueda", rueda, 5);
 
-    armar(dt, calma, reloj);
+    const fas = armar(reloj);
+    pintarAura(fas, reloj); moverCargas(fas, reloj);
 
-    // Cámara: centrada; al final se corre para dejar sitio al índice
-    const vaiven = Math.sin(reloj * 0.35), yaw = (mix(-16, 0, vista.abre) + vaiven * mix(9, 4, vista.abre) + vista.yaw) * G, pitch = clamp(mix(8, 0, vista.abre) + vista.pitch, -70, 80) * G;
-    const libre = clamp(((ancho / 2 - Math.max(ancho * 0.05, 18) - Math.max(190, Math.min(300, ancho * 0.25)) - 14) / 3.55 * 4.15) / (alto / 2), 0.45, 0.84); // entre los dos paneles caben los rótulos
-    const radio = mix(3.75, 4.15, vista.abre), cabe = angosto ? Math.min(mix(0.8, corrido ? 0.46 : hueco[1], Math.max(vista.abre, corrido)), camera.aspect * 0.98) : mix(Math.min(0.84, camera.aspect * 0.9), libre, vista.abre);
-    const dist = radio / Math.tan((camera.fov / 2) * G) / cabe;
-    if (angosto) camera.setViewOffset(ancho, alto, 0, hueco[0] * Math.max(vista.abre, corrido), ancho, alto);
-    else camera.setViewOffset(ancho, alto, -ancho * 0.24 * corrido, -28 * Math.max(vista.abre, corrido), ancho, alto);
+    // Cámara
+    const vaiven = Math.sin(reloj * 0.35), yaw = (mix(-16, 0, vista.abre) + vaiven * mix(9, 5, vista.abre) + vista.yaw) * G, pitch = clamp(mix(8, 0, vista.abre) + vista.pitch, -70, 80) * G;
+    const dist = mix(3.75, 4.1, vista.abre) / Math.tan((camera.fov / 2) * G) / Math.min(0.88, camera.aspect * mix(0.96, 1.12, vista.abre));
     camera.position.set(Math.sin(yaw) * Math.cos(pitch) * dist, Math.sin(pitch) * dist, Math.cos(yaw) * Math.cos(pitch) * dist);
-    camera.lookAt(0, 0, 0); camera.updateMatrixWorld();
+    camera.lookAt(0, 0, 0); camera.updateMatrixWorld(); camera.updateProjectionMatrix();
     dir.copy(camera.position).normalize();
 
     // Caras: las de adelante se apartan para mostrar el circuito; las de atrás lo contienen
-    const cap = capitulo;
-    const pulso = n ? calculo.cargas.map((_, k) => latido(k, reloj)) : [], comun = pulso.reduce((t, x) => t + x, 0) / (pulso.length || 1);
+    const pulso = n ? calculo.cargas.map((c) => latido(c, reloj)) : [], comun = pulso.reduce((t, x) => t + x, 0) / (pulso.length || 1), cual = n ? cerca[(n - 1) % 10] : null;
     caras.forEach((c, k) => {
-      const late = n ? mix(comun, pulso[cerca[cap][k]], clamp(c.lado * 1.4)) : Math.cos(reloj * 1.1) * 0.5;
+      const late = mix(Math.cos(reloj * 1.1) * 0.5, n ? mix(comun, pulso[cual[k]], clamp(c.lado * 1.4)) : 0, vista.energia);
       seguir(c, "sale", late, 10);
-      const giroZ = vista.tuerce * vista.abre * (1 - c.n.z), cos = Math.cos(giroZ), sen = Math.sin(giroZ), x = c.n.x * cos - c.n.y * sen, y = c.n.x * sen + c.n.y * cos;
+      const giroZ = (vista.tuerce * (1 - c.n.z) + vista.rueda) * vista.abre, cos = Math.cos(giroZ), sen = Math.sin(giroZ), x = c.n.x * cos - c.n.y * sen, y = c.n.x * sen + c.n.y * cos;
       const mira = x * dir.x + y * dir.y + c.n.z * dir.z, aparta = smooth(-0.25, 0.45, mira);
       const fuera = vista.abre * (vista.hueco + c.sale * 0.2 + aparta * 2.2) + (1 - vista.abre) * c.sale * 0.04;
       c.g.rotation.z = giroZ; c.g.position.set(x, y, c.n.z).multiplyScalar(Math.max(0, fuera));
@@ -524,12 +490,6 @@
     disco.visible = luz > 0.01; matDisco.opacity = luz * 0.92;
     disco.quaternion.copy(camera.quaternion); disco.position.copy(dir).multiplyScalar(-5);
     disco.scale.setScalar(R_ESFERA * 2 * 1.24 * (1 + 5 / dist) * mix(0.8, 1, luz));
-
-    rotulos.forEach((r) => {
-      r.s.style.opacity = r.vivo ? 1 : 0; if (!r.vivo) return;
-      tmp.copy(r.p).add(V(r.d[0] * 0.3, r.d[1] * 0.3, 0)).project(camera);
-      r.s.style.transform = `translate(${((tmp.x + 1) / 2) * ancho}px, ${((1 - tmp.y) / 2) * alto}px) translate(-50%, -50%)`;
-    });
 
     renderer.render(scene, camera);
     if (!calma && !document.hidden) pedirCuadro();

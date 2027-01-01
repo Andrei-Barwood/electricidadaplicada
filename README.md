@@ -454,7 +454,7 @@ ruby cms/build_site.rb --web
 
 - **Todo archivo nuevo de la raíz se agrega a `ROOT_FILES`** en `cms/build_site.rb`. Si no está ahí, no se publica.
 - `vendor/ezdxf/` se arma con `node planos/preparar_ezdxf_web.mjs`, que baja versiones fijas y deja solo los módulos que se usan. Hay que correrlo si `laminas.py` empieza a usar otra parte de ezdxf.
-- **Hay dos portadas.** El sitio web abre con la esfera (`esfera.html`, `esfera.css`, `esfera.js`), que el build publica como `index.html` solo con `--web`. Las apps de Mac y Android se arman sin esa opción y llevan la de siempre: `index.html`, `portada.css` y `portada.js`. Un enlace nuevo se agrega en las dos.
+- **Hay dos portadas.** El sitio web abre con la esfera (`esfera.html`, `esfera.css`, `esfera.js`), que el build publica como `index.html` solo con `--web`. Las apps de Mac y Android se arman sin esa opción y llevan la de siempre: `index.html`, `portada.css` y `portada.js`. La esfera no lleva más texto que el nombre: el índice de páginas está solo en la de las apps. La velocidad se ajusta al comienzo de `esfera.js`.
 - `circuitos-ca.js` calcula y dibuja los 3800 circuitos de la esfera: 380 redes de R, L y C por 10 conexiones. `node test_circuitos_ca.js` rehace cada uno desde sus hilos y compara la impedancia; `node test_portadas.js` revisa que las dos portadas no se mezclen.
 - El build copia la portada a `electricidad-aplicada.html`, que nunca se edita a mano.
 - `wrangler.jsonc` configura Cloudflare y `netlify.toml`, Netlify. Ambos usan el mismo build.
