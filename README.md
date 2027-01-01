@@ -422,6 +422,12 @@ Las del simulador de subestaciones:
 node --test SubstationTopologySim/tests/*.test.js
 ```
 
+Los 56 tutoriales del mago Vaelithor, con `jsdom`:
+
+```sh
+node test_magia.js
+```
+
 La del patio 3D usa un navegador de verdad y necesita `playwright`. Tarda menos de un minuto:
 
 ```sh

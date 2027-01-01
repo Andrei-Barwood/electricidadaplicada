@@ -609,6 +609,7 @@
     if (isQuiz()) return;
     const k = KINDS[t.kind] || KINDS.table;
     k.setup(world, phase, t);
+    world.sliders.forEach((s) => { world[s.key] = s.v; }); // el cálculo parte de lo que marcan los controles
   }
 
   function drawWorld(p) {
@@ -2044,10 +2045,10 @@
         w.pieces.push(piece("electron", 1040, 480, { q: -1 }));
         w.labels.push({ x: 640, y: 70, text: "Iguales se empujan, distintos se buscan. Toca una canica para cambiar su signo." });
       } else {
-        w.pieces.push(piece("plus", 430, 360, { q: 1, plate: true, caption: "placa +" }));
-        w.pieces.push(piece("minus", 850, 360, { q: -1, plate: true, caption: "placa −" }));
+        w.pieces.push(piece("plus", 430, 360, { q: 1, plate: true, caption: "carga +" }));
+        w.pieces.push(piece("minus", 850, 360, { q: -1, plate: true, caption: "carga −" }));
         w.meters.push({ label: "Fuerza (1 / distancia²)", value: 1, max: 2, color: "#c46a4a" });
-        w.labels.push({ x: 640, y: 70, text: "Acerca las placas a la mitad de distancia: el tirón sube 4 veces." });
+        w.labels.push({ x: 640, y: 70, text: "Acerca las cargas a la mitad de distancia: el tirón sube 4 veces." });
       }
     },
     bg(p) {
@@ -2223,8 +2224,8 @@
       w.sliders.push({ x: 80, y: 135, w: 220, min: 8, max: 36, v: 18, label: "grosor (A)", key: "thick" });
       w.sliders.push({ x: 80, y: 190, w: 220, min: 0, max: 2, v: 0, label: "material (ρ)", key: "mat" });
       w.pieces.push(piece("churro", 680, 360, { len: 180, thick: 18, color: "#e8c9a0", static: true, caption: "cobre (R = ρ·L/A)" }));
-      w.meters.push({ label: "Facilidad de paso (1/R)", value: 0.7, max: 1, color: "#5e7a5e" });
-      w.meters.push({ label: "Cansancio (Resistencia R)", value: 0.3, max: 1, color: "#c46a4a" });
+      w.meters.push({ label: "Facilidad de paso (1/R)", value: 1, max: 4, color: "#5e7a5e" });
+      w.meters.push({ label: "Cansancio (Resistencia R)", value: 1, max: 4, color: "#c46a4a" });
       w.labels.push({ x: 680, y: 210, text: "Largo cansa. Flaco cansa. Material difícil cansa." });
     },
     update() {
@@ -2236,11 +2237,13 @@
       const matName = mat > 1.2 ? "nicrom (difícil)" : mat > 0.6 ? "aluminio (medio)" : "cobre (fácil)";
       ch.color = mat > 1.2 ? "#6e4420" : mat > 0.6 ? "#c9844a" : "#e8c9a0";
       ch.caption = `${matName} · L=${Math.round(ch.len)} · A=${Math.round(ch.thick)}`;
-      const flow = (ch.thick / 20) / ((ch.len / 180) * (1 + mat));
-      world.meters[0].value = Math.max(0.05, Math.min(1, flow));
-      world.meters[1].value = Math.max(0.05, Math.min(1, 1 - flow * 0.75));
+      const R = ((ch.len / 180) * (1 + mat)) / (ch.thick / 18); // R = ρ·L/A, en veces el churro de partida
+      world.meters[0].value = 1 / R;
+      world.meters[1].value = R;
     }
   };
+
+  const areaAWG = (n) => 0.012668 * 92 ** ((36 - n) / 19.5); // área del cobre en mm², según la definición del calibre
 
   KINDS.awg = {
     setup(w, ph) {
@@ -2256,21 +2259,22 @@
           ? "Toca cualquier arcoíris: el chico (#0) es hilo de hormiga; el grande (#7) es autopista."
           : "Regla del 3: cada 3 arcos hacia adentro, el área cae a la mitad y la resistencia se duplica."
       });
-      w.meters.push({ label: "Hueco del túnel (Área)", value: 7, max: 7, color: "#5e7a5e" });
-      w.meters.push({ label: "Número AWG (al revés)", value: 10, max: 30, color: "#7b4ea3" });
+      w.meters.push({ label: "Hueco del túnel (área, mm²)", value: areaAWG(10), max: areaAWG(10), color: "#5e7a5e" });
+      w.meters.push({ label: "Número AWG (al revés)", value: 10, max: 17, color: "#7b4ea3" });
     },
     update() {
       if (world.flags.lastClick && world.flags.lastClick.n != null) {
         const idx = world.flags.lastClick.n;
-        world.meters[0].value = idx;
-        if (world.meters[1]) world.meters[1].value = 28 - idx * 2.5;
+        // Un número AWG por arco, del 17 al 10: así cada tres arcos el área cae de verdad a la mitad
+        world.meters[0].value = areaAWG(17 - idx);
+        if (world.meters[1]) world.meters[1].value = 17 - idx;
         const nin = world.pieces.find((pc) => pc.kind === "nin");
         // Se coloca al borde derecho del arco seleccionado sin tapar el centro
         if (nin) {
           const r = 32 + idx * 24;
           nin.x = 640 + r + 36;
           nin.y = 370;
-          nin.caption = `Arco #${idx}`;
+          nin.caption = `Arco #${idx} · AWG ${17 - idx}`;
         }
         world.flags.lastClick = null;
       }
@@ -2293,7 +2297,7 @@
       }
     },
     update() {
-      const h = world.heat || 0.2;
+      const h = world.heat;
       world.meters[0].value = 0.25 + h * 0.7;
       world.meters[1].value = Math.max(0.08, 0.85 - h * 0.65);
       if (world.flags.lastClick && world.flags.lastClick.kind === "ice") {
@@ -2726,7 +2730,7 @@
       w.paths.push({ pts: [{ x: 140, y: 400 }, { x: 1140, y: 400 }], color: "#4a4a4a", w: 18 });
       w.pieces.push(piece("potato", 360, 220, { caption: "Amperímetro (en la fila)" }));
       w.pieces.push(piece("card", 640, 220, { n: "V", color: "#6a8eae", caption: "Voltímetro (al lado)" }));
-      w.pieces.push(piece("tile", 920, 220, { color: "#5e7a5e", caption: "Óhmetro (sin batería)" }));
+      w.pieces.push(piece("tile", 920, 220, { color: "#5e7a5e", caption: "Óhmetro (palacio apagado)" }));
       w.targets.push({ x: 420, y: 400, r: 65, accept: "potato", label: "en serie (en la fila)" });
       w.targets.push({ x: 760, y: 490, r: 65, accept: "card,tile", label: "en paralelo (al lado)" });
       w.meters.push({ label: "Instrumentos bien conectados", value: 0, max: 2, color: "#5e7a5e" });
@@ -2816,7 +2820,7 @@
 
   KINDS.diamond = {
     setup(w, ph) {
-      const nums = ph === 0 ? [5, 20, 5, 10] : [5, 10, 10, 5];
+      const nums = ph === 0 ? [5, 20, 5, 10] : [5, 5, 10, 10]; // en equilibrio, R1 · R4 = R2 · R3
       const pos = [[480, 200], [800, 200], [480, 500], [800, 500]];
       nums.forEach((n, i) => w.pieces.push(piece("card", pos[i][0], pos[i][1], {
         n, color: RAIN[i], static: true, caption: `R${i + 1} = ${n} Ω`
@@ -3083,7 +3087,7 @@
       w.sliders.push({ x: 80, y: 85, w: 260, min: -1, max: 1, v: 0, label: "imantación H", key: "height" });
       w.pieces.push(piece("churro", 640, 420, { len: 220, thick: 24, color: "#c9844a", caption: "plastilina / hierro (estírame)" }));
       w.labels.push({ x: 640, y: 80, text: "Histéresis: estira el churro o mueve H. Cuando vuelves H a cero, el hierro conserva memoria (remanencia)." });
-      w.meters.push({ label: "Magnetismo guardado B (remanencia)", value: 0.25, max: 1, color: "#c46a4a" });
+      w.meters.push({ label: "Magnetismo guardado B (remanencia)", value: 0, max: 1, color: "#c46a4a" });
     },
     draw(p, w) {
       // Pequeña curva de lazo de histéresis B-H ilustrativa
@@ -3105,7 +3109,7 @@
       if (ch && !ch.grabbed) {
         const targetLen = baseLen + Math.abs(h) * 110;
         ch.len += (targetLen - ch.len) * 0.08;
-        world.meters[0].value = Math.min(1, (ch.len - 190) / 180);
+        world.meters[0].value = Math.max(0, Math.min(1, (ch.len - 220) / 155)); // sin imantar, cero
       }
     }
   };
@@ -3330,8 +3334,8 @@
     setup(w) {
       w.paths.push({ pts: [{ x: 200, y: 400 }, { x: 1080, y: 400 }], color: "#c46a4a", w: 8 });
       w.paths.push({ pts: [{ x: 640, y: 120 }, { x: 640, y: 640 }], color: "#6a8eae", w: 8 });
-      w.labels.push({ x: 1030, y: 430, text: "Eje Real (R · cos θ)" });
-      w.labels.push({ x: 750, y: 145, text: "Eje Imaginario (+j · sen θ)" });
+      w.labels.push({ x: 1030, y: 430, text: "Eje Real (|Z| · cos θ)" });
+      w.labels.push({ x: 750, y: 145, text: "Eje Imaginario (+j · |Z| · sen θ)" });
       w.pieces.push(piece("arrow", 640, 400, { dx: 180, dy: 0, static: true, color: "#7b4ea3" }));
       w.sliders.push({ x: 80, y: 80, w: 230, min: -180, max: 180, v: 45, label: "ángulo θ (°)", key: "height" });
       w.sliders.push({ x: 80, y: 135, w: 230, min: 60, max: 240, v: 180, label: "módulo |Z|", key: "flow" });

@@ -252,13 +252,13 @@ window.MAGIA_FLOORS = [
           "Arma la casita: en el cuenco, canicas pesadas (más) y Nins quietos (neutrones). Alrededor, las ligeras dan vueltas.",
           "Tres casitas. Conductor: las invitadas salen con un soplo. Aislante: no salen. Semiconductor: solo si se lo pides con la linterna.",
           "El hechizo en el prado. Distintas se buscan. Iguales se empujan. Arrástralas. Un clic cambia el signo.",
-          "Aleja las placas. Si duplicas la distancia, el hechizo no queda a la mitad: queda cuatro veces más chico."
+          "Aleja las dos cargas. Si duplicas la distancia, el hechizo no queda a la mitad: queda cuatro veces más chico."
         ],
         "hint": [
           "Arrastra las canicas oscuras y los Nins al cuenco.",
           "Toca el cuenco generoso, o arrastra la linterna al de en medio.",
           "Arrastra las canicas. Clic para cambiar el signo.",
-          "Arrastra las placas. Mira el hechizo."
+          "Arrastra las cargas. Mira el hechizo."
         ],
         "q": {
           "text": "Si una canica tiene un más y la otra un menos, ¿se buscan o se empujan?",
@@ -928,7 +928,7 @@ window.MAGIA_FLOORS = [
         "toys": "Pirámide Grimm’s o escalera Kapla · Little People · canicas · Chutes and Ladders",
         "why": "Si empiezas por el primero, el cuento se enreda: no sabes cuánto extrae el último.",
         "say": [
-          "Cuatro rellanos. El tesoro está abajo (la fuente). El último peldaño está más lejos.",
+          "Cuatro rellanos. El tesoro está arriba (la fuente). El último peldaño, abajo, es el que está más lejos.",
           "Empieza por el último: ese Nin se lleva una canica y deja el resto. El de arriba ahora ve un cansancio distinto.",
           "Si empiezas por el primero, el cuento se enreda.",
           "Añade un quinto Nin. Cada grifo extra no es gratis. El abrigo se cansa de otra manera."
@@ -1218,7 +1218,7 @@ window.MAGIA_FLOORS = [
           "Fija el pasillo de la cajita en 4. Engancha carga 1: llega poco tesoro. El pasillo se come casi todo.",
           "Carga 2: más tesoro. Carga 4: máximo. Carga 8: otra vez menos.",
           "Un cuarto, la mitad, uno, el doble. La curva sube y baja.",
-          "Jenga: el bloque que sale mejor iguala lo que la torre puede dar. El tesoro máximo cae fuera de ese punto."
+          "Jenga: el bloque que sale mejor iguala lo que la torre puede dar. Fuera de ese punto, el tesoro baja."
         ],
         "hint": [
           "Prueba carga 1.",
@@ -1707,7 +1707,7 @@ window.MAGIA_FLOORS = [
         "why": "El pico es el mismo; la rueda, la misma; cambia el desfase.",
         "say": [
           "Twister: una mano en rojo antes que el pie en azul. La mano adelanta. El pie retrasa.",
-          "Dos vaivenes: empujón y desfile. Si el silk llega después, el desfile retrasa. Si el empujón adelanta al desfile, el cubo está haciendo de cubo.",
+          "Dos vaivenes: empujón y desfile. Si el desfile llega después, retrasa: el ovillo está haciendo de ovillo. Si el desfile adelanta al empujón, el cubo está haciendo de cubo.",
           "Coseno = seno que salió un cuarto de rueda antes. Juega a salir a las doce y a las tres.",
           "Un signo menos es media rueda: salir hacia el otro lado."
         ],
