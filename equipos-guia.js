@@ -144,7 +144,7 @@ const EquiposGuia = (() => {
       w: 6.4, h: 3.4, sup: () => [["+", "pos", "marrón"], ["s", "sen", "negro"], ["-", "neg", "celeste"]], ini(d) { d.act = false; },
       el(d, E) { const on = d.vivo && d.act && !d.sobre; E.r("+", "-", d.quemado ? NADA : 1600); if (d.o.npn) E.d("s", "-", on ? 0.3 : 1e6, 5); else E.d("+", "s", on ? 2 : 1e6, 1); },
       tick(d, L, dt, s) {
-        d.v = alimentacion(d, L, s, "+", "-", 36); d.vivo = d.v >= (d.o.vmin || 9); d.i = Math.abs(L.i(1)); d.on = d.vivo && d.act && !d.sobre;
+        d.v = alimentacion(d, L, s, "+", "-", d.o.vmax || 36); d.vivo = d.v >= (d.o.vmin || 9); d.i = Math.abs(L.i(1)); d.on = d.vivo && d.act && !d.sobre;
         if (d.i > 0.2) { d.sobre = true; s.falta(`${d.id}-imax`, `${d.nombre}: la salida entregó ${num(d.i * 1000, 0)} mA y admite 200 mA. Se bloqueó por sobrecarga.`); }
       },
     },
@@ -161,7 +161,7 @@ const EquiposGuia = (() => {
     ecu: {
       w: 9, h: 5.6, sup: () => [["+", "pos", "+12"], ["-", "neg", "masa"]], inf: () => [["5V", "pos", "5 V"], ["GND", "neg", "0 V"], ["IN", "sen", "IN"]],
       el(d, E) { E.r("+", "-", 60); E.r("-", "GND", 0.01); E.v("5V", "GND", d.vivo ? 5 : 0.001, 1, 0.2); E.r("IN", "GND", 100000); },
-      tick(d, L, dt, s) { const v = alimentacion(d, L, s, "+", "-", 18); d.vivo = v > 8; d.vin = L.v("IN", "GND"); d.i5 = -L.i(2); if (d.i5 > 0.19) s.falta(`${d.id}-cc`, `${d.nombre}: la salida de 5 V está en cortocircuito.`); },
+      tick(d, L, dt, s) { const v = alimentacion(d, L, s, "+", "-", 18); d.vivo = v > 8; d.vin = L.v("IN", "GND"); d.i5 = -L.i(2); if (d.vin > 6) s.falta(`${d.id}-in`, `${d.nombre}: la entrada IN recibe ${num(d.vin)} V y admite 5 V. La resistencia va a los 5 V de la computadora, no a la batería.`); if (d.i5 < -0.05) s.falta(`${d.id}-5v`, `${d.nombre}: a la salida de 5 V le llega tensión de afuera.`); if (d.i5 > 0.19) s.falta(`${d.id}-cc`, `${d.nombre}: la salida de 5 V está en cortocircuito.`); },
     },
 
     /* ---------- Medición y control ---------- */
@@ -190,7 +190,7 @@ const EquiposGuia = (() => {
     barrera: { w: 4.6, h: 6, sup: () => [["H+", "pos", "campo +"], ["H-", "sen", "campo −"]], inf: () => [["S+", "pos", "seguro +"], ["S-", "sen", "seguro −"]], el(d, E) { E.r("S+", "H+", d.o.r || 340); E.r("H-", "S-", 0.5); }, tick() {} },
     shunt: {
       w: 9, h: 3.4, izq: () => [["B", "neg", "batería"]], der: () => [["C", "neg", "cargas"]], sup: () => [["s1", "sen", "S1"], ["s2", "sen", "S2"]],
-      el(d, E) { const r = (d.o.mv || 75) / 1000 / (d.o.a || 50); E.r("C", "B", r); E.r("s1", "B", 0.01); E.r("s2", "C", 0.01); }, tick(d, L) { d.i = L.i(0); d.mv = L.v("C", "B") * 1000; },
+      el(d, E) { const r = (d.o.mv || 75) / 1000 / (d.o.a || 50); E.r("C", "B", r); E.r("s1", "B", 0.01); E.r("s2", "C", 0.01); }, tick(d, L, dt, s) { d.i = L.i(0); d.mv = L.v("C", "B") * 1000; const i = Math.max(Math.abs(L.i(1)), Math.abs(L.i(2))); if (dura(d, i > 0.5)) s.falta(`${d.id}-s`, `${d.nombre}: por un tornillo de medición pasan ${num(i)} A. Los cables gruesos van en los pernos de batería y cargas; S1 y S2 llevan solo la señal.`); },
     },
     monitor: { w: 6.4, h: 5, sup: () => [["+", "pos", "+"], ["S1", "sen", "S1"], ["S2", "sen", "S2"]], el(d, E) { E.r("+", "S1", 4000); E.r("S2", "S1", 1e5); }, tick(d, L) { d.v = L.v("+", "S1"); d.vivo = d.v > 7; d.mv = L.v("S1", "S2") * 1000; d.i = d.vivo ? (d.mv * (d.o.a || 50)) / (d.o.mv || 75) : 0; } },
 
@@ -319,22 +319,129 @@ const EquiposGuia = (() => {
     tocar(id) { const d = this.d[id], t = T[d.tipo]; if (t.toca) t.toca(d); }
   }
 
+  /* ---------- Revisión del cableado ----------
+     Lo que la simulación no acusa porque igual funciona: una protección que no protege, un contacto que no corta, dos circuitos
+     separados que se tocan, fase y neutro cambiados. No compara dibujos: pregunta qué queda unido cuando cada aparato abre. */
+
+  const numerados = (c, o, k, papel) => Array.from({ length: o[k] || 0 }, (_, i) => `${c}${i + 1}`);
+  // Uniones fijas dentro de cada aparato
+  const FIJAS = {
+    fuente: (o) => [...Array.from({ length: (o.np || 1) - 1 }, (_, i) => ["+", `+${i + 2}`]), ...Array.from({ length: (o.nn || 1) - 1 }, (_, i) => ["-", `-${i + 2}`])],
+    red: (o) => [...Array.from({ length: (o.nl || 1) - 1 }, (_, i) => ["L", `L${i + 2}`]), ...Array.from({ length: (o.nn || 1) - 1 }, (_, i) => ["N", `N${i + 2}`])],
+    barra: (o) => Array.from({ length: o.n - 1 }, (_, i) => ["1", String(i + 2)]), combinador: () => [["n1", "-"], ["n2", "-"], ["n3", "-"]], shunt: () => [["s1", "B"], ["s2", "C"]], mppt: () => [["P-", "B-"]], ecu: () => [["-", "GND"]], mezclador: () => [["S-", "-"]], amplificador: () => [["S-", "-"]],
+  };
+  // Aparatos que se intercalan: protecciones (prot), tramos que nadie se puede saltar (paso) y contactos de mando (mando)
+  const CORTES = {
+    fusible: () => [["prot", [["1", "2"]]]], disyuntor: () => [["prot", [["1", "2"]]]], diferencial: () => [["prot", [["L1", "L2"], ["N1", "N2"]]]], combinador: () => [1, 2, 3].map((k) => ["cadena", [[`p${k}`, "+"]], `el fusible ${k} de `]),
+    tramo: (o) => [["paso", [["a1", "a2"], ...(o.solo ? [] : [["b1", "b2"]]), ...(o.pe ? [["c1", "c2"]] : [])]]], barrera: () => [["paso", [["S+", "H+"], ["H-", "S-"]]]], shunt: () => [["paso", [["C", "B"]]]],
+    interruptor: () => [["mando", [["1", "2"]]]], flotador: () => [["mando", [["1", "2"]]]], rele: (o) => [["mando", [o.auto ? ["30", "87"] : ["11", "14"]]]], contactor: () => [["mando", [["1", "2"]]]], plc: (o) => numerados("Q", o, "q").map((q) => ["mando", [[`C${q.slice(1)}`, q]], `la salida ${q} de `]), indicador: () => [["mando", [["C", "NA"]], "la alarma de "]],
+    sensor: (o) => [["mando", [o.npn ? ["s", "-"] : ["+", "s"]]]], sensor2h: () => [["mando", [["1", "2"]]]],
+  };
+  // Por dónde se alimenta cada aparato: más, menos, libre (le da lo mismo cómo se conecten) y lazo (va en serie en un lazo de corriente)
+  const TOMA = {
+    carga: (o) => (o.ca ? ["L", "N"] : ["+", "-", o.libre]), rele: (o) => (o.auto ? ["86", "85", true] : ["A1", "A2", !o.diodo]), contactor: () => ["A1", "A2", true], fuente: (o) => o.ca && ["L", "N"], plc: () => ["+", "-"], sensor: () => ["+", "-"], oscilador: () => ["+", "-"], mezclador: () => ["+", "-"], radio: () => ["+", "-"], amplificador: () => ["+", "-"], router: () => ["+", "-"], poe: () => ["+", "-"], ecu: () => ["+", "-"],
+    inversor: () => ["+", "-"], mppt: () => ["B+", "B-"], cargador: () => ["+", "-"], monitor: () => ["+", "S1"], resistencia: () => ["1", "2", true], tx: () => ["+", "-", false, true], indicador: () => ["1", "2", false, true], amper: () => ["mA", "COM", false, true],
+  };
+  const POLOS = { bateria: () => ["+", "-"], fuente: () => ["+", "-"], red: () => ["L", "N"], inversor: () => ["L", "N"], mppt: () => ["B+", "B-"], cargador: () => ["+", "-"], ecu: () => ["5V", "GND"] };
+  // Partes de un aparato que no se tocan entre sí: la bobina y el contacto, la entrada y la salida de una fuente
+  const APARTE = {
+    rele: (o) => [o.auto ? ["86", "85"] : ["A1", "A2"], o.auto ? ["30", "87"] : ["11", "14"]], contactor: () => [["A1", "A2"], ["1", "2"]], fuente: (o) => [[...varios("+", o.np || 1), ...varios("-", o.nn || 1)].map(([k]) => k), ["L", "N"]], plc: (o) => [["+", "-", ...numerados("AI", o, "ai"), ...numerados("I", o, "di")], ...numerados("Q", o, "q").map((q) => [`C${q.slice(1)}`, q])], indicador: () => [["1", "2"], ["C", "NA"]], inversor: () => [["+", "-"], ["L", "N"]], barrera: () => [["S+", "S-"], ["H+", "H-"]], router: () => [["+", "-"], ["LAN"]], poe: () => [["+", "-"], ["LAN"], ["POE"]],
+  };
+  // Bornes de señal: clase de cable que llevan y lugar que ocupan en él. Con otra cosa encima, no hay señal
+  const SENAL = { oscilador: { OUT: ["del oscilador", "sale"], L1: ["de la bobina", "equipo"], L2: ["de la bobina", "equipo"], ANT: ["de la antena"] }, bobina: { 1: ["de la bobina", "bobina"], 2: ["de la bobina", "bobina"] }, antena: { 1: ["de la antena"] }, mezclador: { A: ["del oscilador", "entra"], B: ["del oscilador", "entra"], "S+": ["del parlante"], "S-": ["de vuelta del parlante"] }, altavoz: { "+": ["del parlante"], "-": ["de vuelta del parlante"] }, radio: { REM: ["de encendido remoto"], RCA: ["de audio"] }, amplificador: { REM: ["de encendido remoto"], RCA: ["de audio"], "S+": ["del parlante"], "S-": ["de vuelta del parlante"] }, router: { LAN: ["de red"] }, poe: { LAN: ["de red"], POE: ["de red con PoE"] }, enlace: { ETH: ["de red con PoE"] }, shunt: { s1: ["de medición", "shunt"], s2: ["de medición", "shunt"] }, monitor: { S1: ["de medición", "monitor"], S2: ["de medición", "monitor"] } };
+
+  const planos = new WeakMap();
+  // Lo que no cambia de un caso: sus bornes, sus aparatos de corte y cómo queda la solución
+  function planoDe(caso) {
+    if (planos.has(caso)) return planos.get(caso);
+    const eq = armar(caso), de = new Map(eq.map((q) => [q.id, q])), bornes = eq.flatMap((q) => q.bornes.map((b) => b.id)), P = { eq, de, bornes, existe: new Set(bornes) }, par = (q, l) => l.map((t) => t.map((k) => `${q.id}.${k}`));
+    P.fijas = eq.flatMap((q) => par(q, (FIJAS[q.tipo] || (() => []))(q.o))); P.cortes = eq.flatMap((q) => (CORTES[q.tipo] || (() => []))(q.o).map(([clase, l, rot = ""]) => ({ q, clase, pares: par(q, l), nombre: `${rot}«${q.nombre}»` })));
+    P.tomas = eq.flatMap((q) => { const t = (TOMA[q.tipo] || (() => null))(q.o); return t ? [{ q, mas: `${q.id}.${t[0]}`, menos: `${q.id}.${t[1]}`, libre: t[2], lazo: t[3], ca: t[0] === "L" || q.tipo === "contactor", pe: q.o.pe && q.tipo === "carga" ? `${q.id}.PE` : null }] : []; }); P.polos = eq.flatMap((q) => { const t = (POLOS[q.tipo] || (() => null))(q.o); return t ? [{ q, mas: `${q.id}.${t[0]}`, menos: `${q.id}.${t[1]}` }] : []; }); P.tierras = eq.filter((q) => q.tipo === "red" && q.o.pe).map((q) => `${q.id}.PE`);
+    P.sol = redes(P, cablesDe(caso)); P.ramas = ramas(P, cablesDe(caso)); planos.set(caso, P); return P;
+  }
+  const unir = (bornes) => { const p = new Map(bornes.map((b) => [b, b])), raiz = (k) => { while (p.get(k) !== k) { p.set(k, p.get(p.get(k))); k = p.get(k); } return k; }; return { raiz, une: (a, b) => p.set(raiz(a), raiz(b)), juntos: (a, b) => raiz(a) === raiz(b) }; };
+  // Redes con todo cerrado y con cada aparato de corte abierto
+  function redes(P, cables) {
+    const arma = (abre) => { const u = unir(P.bornes); [...cables, ...P.fijas].forEach(([a, b]) => u.une(a, b)); P.cortes.forEach((c) => { if (!abre(c)) c.pares.forEach(([a, b]) => u.une(a, b)); }); return u; };
+    return { todo: arma(() => false), nada: arma(() => true), sin: new Map(P.cortes.map((c) => [c, arma((x) => x === c)])) };
+  }
+  // Circuitos separados: lo que queda unido de cualquier forma, también a través de una carga
+  function ramas(P, cables) { const u = unir(P.bornes); cables.forEach(([a, b]) => u.une(a, b)); P.eq.forEach((q) => (APARTE[q.tipo] ? APARTE[q.tipo](q.o) : [q.bornes.map((b) => b.clave)]).forEach((g) => g.map((k) => `${q.id}.${k}`).filter((k) => P.existe.has(k)).forEach((k, i, l) => { if (i) u.une(l[0], k); }))); return u; }
+
+  function revisarCableado(caso, cables) {
+    const P = planoDe(caso), w = cables.filter((c) => c[2] !== "abierto" && P.existe.has(c[0]) && P.existe.has(c[1])).map(([a, b]) => [a, b]), R = redes(P, w), S = P.sol, mal = new Map(), pon = (k, t) => { if (!mal.has(k)) mal.set(k, t); }, clave = (b) => b.slice(b.indexOf(".") + 1), eqDe = (b) => P.de.get(b.slice(0, b.indexOf("."))), borne = (b) => `${eqDe(b).nombre} (${eqDe(b).bornes.find((x) => x.id === b).rot || clave(b)})`;
+
+    // 1. Circuitos que van separados
+    const tension = (b) => { const r = P.ramas.raiz(b), l = P.polos.filter((q) => P.ramas.raiz(q.mas) === r); if (l.some((q) => clave(q.mas) === "L")) return 220; const q = l.find((x) => ["bateria", "fuente"].includes(x.q.tipo)); return q ? (typeof q.q.o.v === "string" ? 24 : q.q.o.vn || Math.round(q.q.o.v || (q.q.tipo === "fuente" ? 24 : 12)) * (q.q.o.v ? 1 : Math.max(1, Math.round((P.eq.find((x) => x.tipo === "inversor") || { o: { vb: 12 } }).o.vb / 12)))) : 0; };
+    w.forEach(([a, b]) => {
+      if (P.ramas.juntos(a, b)) return; const cable = `El cable entre ${borne(a)} ${/^h?i/i.test(eqDe(b).nombre) ? "e" : "y"} ${borne(b)}`, barrera = P.eq.find((q) => q.tipo === "barrera"), campo = barrera && P.ramas.raiz(`${barrera.id}.H+`), ra = P.ramas.raiz(a), rb = P.ramas.raiz(b), [x, y] = [tension(a), tension(b)].sort((p, q) => p - q);
+      if (barrera && (ra === campo || rb === campo)) pon("aparte", `${cable} une el lado de campo con el lado seguro sin pasar por la barrera: una falla en la superficie puede encender el gas.`); else if (x && y && x !== y) pon("aparte", `${cable} une el circuito de ${x} V con el de ${y} V${y === 220 ? ": lo que se toca con la mano queda con tensión de red" : ""}.`);
+    });
+
+    // 2. Cables de señal
+    const g = unir(P.bornes); w.forEach(([a, b]) => g.une(a, b)); P.fijas.filter(([a]) => ["fuente", "red", "barra"].includes(eqDe(a).tipo)).forEach(([a, b]) => g.une(a, b)); const grupos = new Map(); P.bornes.forEach((b) => { const r = g.raiz(b); if (!grupos.has(r)) grupos.set(r, []); grupos.get(r).push(b); });
+    grupos.forEach((l) => {
+      const s = l.map((b) => [b, (SENAL[eqDe(b).tipo] || {})[clave(b)]]), con = s.filter(([, x]) => x); if (!con.length || l.length < 2) return; const [b0, [clase]] = con[0], otra = con.find(([, x]) => x[0] !== clase), ajeno = s.find(([, x]) => !x), dos = con.find(([b, x]) => x[1] && con.some(([c, y]) => c !== b && y[1] === x[1]));
+      const polo = ajeno && (P.polos.some((q) => R.todo.juntos(q.mas, ajeno[0])) ? "al positivo" : P.polos.some((q) => R.todo.juntos(q.menos, ajeno[0])) ? "al negativo" : `a ${eqDe(ajeno[0]).nombre}`), quien = eqDe(b0).nombre;
+      if (ajeno) pon(`s-${clase}`, clase === "de medición" ? "Los cables de medición van a los tornillos chicos S1 y S2 del shunt, no a los pernos de batería y cargas." : clase === "de encendido remoto" ? `${quien}: el encendido remoto quedó unido ${polo}. Va solo a la salida REM de la radio, que es quien apaga el amplificador.` : clase === "de vuelta del parlante" ? `${quien}: el negativo del parlante quedó unido ${polo === "al negativo" ? "a la masa" : polo}. Vuelve a su propia salida.` : `${quien}: el cable ${clase} quedó unido ${polo}. Por ahí va solo la señal.`);
+      else if (otra) pon(`s-${clase}`, `Se unieron el cable ${clase} y el cable ${otra[1][0]}.`); else if (dos) pon(`s-${clase}`, `${eqDe(dos[0]).nombre}: sus dos cables ${clase} quedaron unidos entre sí.`);
+    });
+
+    // 3. Qué polo llega a cada borne, con todo cerrado
+    const llega = (u, b) => P.polos.flatMap((q) => [[q.mas, q], [q.menos, q]]).filter(([k, q]) => q.q.id !== b.slice(0, b.indexOf(".")) && u.juntos(k, b)).map(([k]) => k), toca = (l, m) => l.some((k) => m.includes(k));
+    const iguales = new Map(), ponPolo = (id, n, t) => { if (mal.has(`p-${id}`)) return; if (!iguales.has(t)) { iguales.set(t, [id, n, 0]); pon(`p-${id}`, `${n}: ${t}`); } else { const q = iguales.get(t); q[2] += 1; mal.set(`p-${q[0]}`, `${q[1]} y ${q[2] === 1 ? "otro aparato" : `otros ${q[2]} aparatos`}: ${t}`); mal.set(`p-${id}`, ""); } };
+    P.tomas.forEach((t) => {
+      const mismos = P.polos.filter((q) => P.ramas.juntos(q.mas, t.mas)), sa = t.lazo ? mismos.map((q) => q.mas) : llega(S.todo, t.mas), sb = t.lazo ? mismos.map((q) => q.menos) : llega(S.todo, t.menos), a = llega(R.todo, t.mas), b = llega(R.todo, t.menos), n = t.q.nombre, polo = t.ca ? ["la fase", "el neutro"] : ["el positivo", "el negativo"], mayor = (x) => x[0].toUpperCase() + x.slice(1), bobina = ["rele", "contactor"].includes(t.q.tipo) ? "la bobina " : "", ca = clave(t.mas) === "L", [pa, pb] = [toca(a, sa), toca(b, sb)], [xa, xb] = [toca(a, sb), toca(b, sa)];
+      if (!sa.length || !sb.length) return;
+      if (pa && xb) ponPolo(t.q.id, n, `${bobina}recibe ${polo[0]} en sus dos bornes. Falta ${polo[1]}.`); else if (pb && xa) ponPolo(t.q.id, n, `${bobina}recibe ${polo[1]} en sus dos bornes. Falta ${polo[0]}.`);
+      else if (!t.libre && (xa || xb)) ponPolo(t.q.id, n, ca ? (xa && xb ? "fase y neutro cambiados. La fase va en L y el neutro en N." : xb ? "la fase llegó al borne N." : "el neutro llegó al borne L.") : xa && xb ? "la polaridad quedó invertida." : xb ? `${polo[0]} llegó a su borne negativo.` : `${polo[1]} llegó a su borne positivo.`);
+      if (ca && P.tierras.some((k) => R.todo.juntos(k, t.menos) || R.todo.juntos(k, t.mas))) pon(`t-${t.q.id}`, `${n}: la corriente vuelve por la tierra de protección. El neutro sale de N, no de PE.`); else if (t.pe && P.polos.some((q) => clave(q.mas) === "L" && [q.mas, q.menos].some((k) => R.todo.juntos(k, t.pe)))) pon(`t-${t.q.id}`, `${n}: su carcasa quedó en ${P.polos.some((q) => clave(q.mas) === "L" && R.todo.juntos(q.mas, t.pe)) ? "la fase" : "el neutro"}. El borne PE va a la tierra de protección.`);
+    });
+    P.eq.filter((q) => q.tipo === "panel").forEach((q) => { const m = P.polos.find((x) => x.q.tipo === "bateria" && R.todo.juntos(x.mas, `${q.id}.-`) && !S.todo.juntos(x.mas, `${q.id}.-`)); if (m) pon(`v-${q.id}`, `${q.nombre}: su negativo quedó en el positivo de la batería, en serie con ella. Va a PV− del controlador.`); });
+
+    // 4. Qué deja de recibir cada aparato cuando una protección, un tramo o un contacto abre
+    const ajenos = (t) => P.polos.filter((m) => m.q !== t.q), vive = (u, t) => { const l = ajenos(t), da = (k, b) => l.some((m) => u.juntos(m[k], b)); return t.lazo ? da("mas", t.mas) : (da("mas", t.mas) && da("menos", t.menos)) || Boolean(t.libre || t.q.tipo === "rele") && da("mas", t.menos) && da("menos", t.mas); }, fase = (u, t) => P.polos.some((m) => m.q !== t.q && clave(m.mas) === "L" && (u.juntos(m.mas, t.mas) || u.juntos(m.mas, t.menos)));
+    const deCorte = new Set(P.cortes.flatMap((c) => c.pares.flat())), libres = P.bornes.filter((b) => !deCorte.has(b));
+    P.cortes.forEach((c) => {
+      const sS = S.sin.get(c), sR = R.sin.get(c); if (!w.some((x) => x.some((b) => c.pares.some((q) => q.includes(b))))) return;
+      if (c.pares.some(([a, b]) => R.nada.juntos(a, b))) { pon(`c-${c.nombre}`, `Un cable puentea ${c.nombre}: sus dos lados quedaron unidos por fuera.`); return; } if (c.clase === "cadena" || (c.q.tipo === "barrera" && mal.has("aparte"))) return;
+      if (c.clase !== "mando") {
+        // En la solución, dos bornes unidos solo a través de este aparato no pueden seguir unidos cuando abre
+        const vistos = new Map(), dice = (t) => (c.clase === "prot" ? `${t.q.nombre}: se salta ${c.nombre}, que así no lo protege.` : `${t.q.nombre}: se conecta sin pasar por ${c.nombre}.`), polos = P.polos.flatMap((m) => [m.mas, m.menos]).filter((m) => P.bornes.some((b) => S.todo.juntos(m, b) && !sS.juntos(m, b)));
+        const t0 = P.tomas.find((t) => t.q !== c.q && t.q.tipo !== "resistencia" && polos.some((m) => m.slice(0, m.indexOf(".")) !== t.q.id && [t.mas, t.menos].some((b) => sR.juntos(m, b) && !sS.juntos(m, b)))); if (t0) { pon(`c-${c.nombre}`, dice(t0)); return; }
+        const fuentes = new Set([...P.polos.flatMap((m) => [m.mas, m.menos]), ...P.tierras]); libres.forEach((b) => { const r = `${sR.raiz(b)} ${S.todo.raiz(b)}`; if (!vistos.has(r)) vistos.set(r, []); vistos.get(r).push(b); });
+        for (const l of vistos.values()) { const ancla = l.filter((b) => fuentes.has(b)), hay = ancla.length || P.bornes.some((b) => fuentes.has(b) && S.todo.juntos(b, l[0])), a = hay ? ancla[0] : l[0], b = a && l.find((x) => !sS.juntos(x, a)); if (!b) continue; const l2 = [b, a, ...l].map(eqDe), q = l2.find((x) => !["barra", "resistencia", "plc"].includes(x.tipo) && !POLOS[x.tipo]) || l2[0]; pon(`c-${c.nombre}`, dice({ q })); return; }
+        return;
+      }
+      // Un contacto de mando en continua puede ir en cualquiera de los dos polos; en alterna corta la fase
+      P.tomas.forEach((t) => {
+        if (t.q.tipo === "resistencia" || mal.has(`p-${t.q.id}`)) return; const k = `c-${c.nombre}-${t.q.id}`;
+        if (fase(S.todo, t) && !fase(sS, t) && fase(sR, t)) pon(k, `${t.q.nombre}: sigue con fase aunque ${c.nombre} abra.`); else if (!fase(S.todo, t) && vive(S.todo, t) && !vive(sS, t) && vive(sR, t)) pon(k, `${t.q.nombre}: sigue con energía aunque ${c.nombre} abra.`);
+        else if (vive(sS, t) && vive(R.todo, t) && !vive(sR, t)) pon(k, `${t.q.nombre}: quedó después de ${c.nombre} y se apaga con él.`);
+      });
+    });
+    // Cada cadena de paneles llega al controlador por su propio fusible
+    const caja = P.cortes.filter((c) => c.clase === "cadena"); if (caja.length) { const meta = P.eq.filter((q) => q.tipo === "mppt").map((q) => `${q.id}.P+`), de = new Map(); P.eq.filter((q) => q.tipo === "panel" && meta.some((m) => R.todo.juntos(m, `${q.id}.+`))).forEach((q) => { const f = caja.find((c) => meta.every((m) => !R.sin.get(c).juntos(m, `${q.id}.+`))); if (!f) pon("cadena", `${q.nombre}: su cadena llega al controlador sin un fusible propio en «${caja[0].q.nombre}».`); else if (de.has(f)) pon("cadena", `${de.get(f).nombre} y ${q.nombre}: sus cadenas comparten ${f.nombre}. Cada una lleva el suyo.`); else de.set(f, q); }); }
+    return [...mal].filter(([, t]) => t).map(([k, t]) => ({ k: `cab-${k}`, t }));
+  }
+
   const mandosDe = (caso, resueltos) => ({ ...Object.fromEntries((caso.mandos || []).map((q) => [q.id, q.v])), ...(resueltos ? caso.solm : {}) });
   const cablesDe = (caso) => caso.sol.split(",").map((t) => t.trim().split(/\s+/)).filter((p) => p.length === 2);
   // Puesta en marcha: cada prueba parte de cero, con los mandos en la posición que pide
-  // Con rapido, se detiene en la primera que falla
+  // medio se revisa antes de cambiar los mandos por los de luego. Con rapido, se detiene en la primera que falla
   function probar(caso, cables, mandos, rapido) {
-    let previas = true;
-    const faltas = new Map(), pruebas = caso.pruebas.map((p) => {
+    let previas = true; const faltas = new Map(revisarCableado(caso, cables).map(({ k, t }) => [k, t]));
+    if (rapido && faltas.size) return { pruebas: caso.pruebas.map((p) => ({ t: p.t, ok: false, d: "" })), faltas, completo: false };
+    const pruebas = caso.pruebas.map((p) => {
       if ((p.tras || rapido) && !previas) return { t: p.t, ok: false, d: "" }; // las largas esperan a que lo básico funcione
       const s = new Sim(caso, cables, { ...mandos, ...p.m }), dt = p.dt || 0.05;
-      if (p.luego) { s.correr(p.seg || 1, dt); Object.assign(s.m, p.luego); s.correr(p.seg2 || 1, dt); } else s.correr(p.seg || 1, dt);
-      s.faltas.forEach((t, k) => faltas.set(k, t)); let ok = false; try { ok = Boolean(p.ok(s)); } catch (e) { ok = false; }
+      let medio = true; if (p.luego) { s.correr(p.seg || 1, dt); if (p.medio) medio = Boolean(p.medio(s)); Object.assign(s.m, p.luego); s.correr(p.seg2 || 1, dt); } else s.correr(p.seg || 1, dt);
+      s.faltas.forEach((t, k) => faltas.set(k, t)); let ok = false; try { ok = medio && Boolean(p.ok(s)); } catch (e) { ok = false; }
       previas = previas && ok; return { t: p.t, ok, d: p.d ? p.d(s) : "" };
     });
     return { pruebas, faltas, completo: pruebas.every((p) => p.ok) && !faltas.size };
   }
 
-  return { T, armar, Sim, probar, mandosDe, cablesDe, RHO, num, clamp };
+  return { T, armar, Sim, probar, revisarCableado, mandosDe, cablesDe, RHO, num, clamp };
 })();
 if (typeof module !== "undefined") module.exports = EquiposGuia;

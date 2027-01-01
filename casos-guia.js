@@ -157,7 +157,7 @@ const CasosGuia = (() => {
       id: "abs", taller: "sensores", b: "2.7", tema: "Conteo y velocidad", sector: "Automotriz", t: "Sensor de rueda del ABS",
       ctx: "Una corona de 48 dientes gira con la rueda. El sensor de efecto Hall entrega un pulso por diente, y con esa frecuencia la computadora sabe si la rueda se está bloqueando.",
       obj: "Alimenta la computadora por su fusible y el sensor con 5 V. La salida es NPN, de colector abierto: sin la resistencia a 5 V nunca sube.",
-      eq: [["bat", "bateria", -15, -6.2, { nombre: "Batería de 12 V", v: 12.6 }], ["fus", "fusible", -14, 5, { nombre: "Fusible de 5 A", a: 5 }], ["ecu", "ecu", -4, 5, { nombre: "Computadora del ABS" }], ["pul", "resistencia", 8, 1.6, { nombre: "Resistencia de 4,7 kΩ", r: 4700, w: 0.25 }], ["sen", "sensor", 12, -6, { nombre: "Sensor Hall NPN", npn: true, vmin: 4 }]],
+      eq: [["bat", "bateria", -15, -6.2, { nombre: "Batería de 12 V", v: 12.6 }], ["fus", "fusible", -14, 5, { nombre: "Fusible de 5 A", a: 5 }], ["ecu", "ecu", -4, 5, { nombre: "Computadora del ABS" }], ["pul", "resistencia", 8, 1.6, { nombre: "Resistencia de 4,7 kΩ", r: 4700, w: 0.25 }], ["sen", "sensor", 12, -6, { nombre: "Sensor Hall NPN, 5 V", npn: true, vmin: 4, vmax: 6 }]],
       sol: "bat.+ fus.1, fus.2 ecu.+, bat.- ecu.-, ecu.5V sen.+, ecu.GND sen.-, sen.s ecu.IN, pul.1 ecu.IN, pul.2 ecu.5V",
       mandos: [rango("v", "Velocidad del auto", 0, 120, 1, 60, "km/h"), si("freno", "Freno a fondo")],
       ini(s) { Object.assign(s.z, { w: 60, alto: 0, bajo: 9, ang: 0 }); s.z.w = s.m.v; },
@@ -289,9 +289,9 @@ const CasosGuia = (() => {
     {
       id: "soc", taller: "solar", b: "3.4", tema: "Baterías y autonomía", sector: "Ciberseguridad", t: "Respaldo del centro de operaciones de seguridad",
       ctx: "Disponibilidad también es seguridad: si se corta la luz, quien vigila la red no puede quedar a ciegas. Ocho baterías de 12 V y 100 Ah sostienen los servidores.",
-      obj: "Arma dos ramas de cuatro baterías en serie (48 V) y ponlas en paralelo (200 Ah). Una rama mal puesta es un cortocircuito.",
-      eq: [...["a1", "a2", "a3", "a4"].map((id, i) => [id, "bateria", -16 + i * 7.6, 8.4, { nombre: `Batería A${i + 1}`, cap: 100, soc: 0.95 }]), ...["b1", "b2", "b3", "b4"].map((id, i) => [id, "bateria", -16 + i * 7.6, 1, { nombre: `Batería B${i + 1}`, cap: 100, soc: 0.95 }]), ["fus", "fusible", -14, -7, { nombre: "Fusible de 63 A", a: 63 }], ["inv", "inversor", -2, -7, { nombre: "Inversor de 48 V, 3 kW", vb: 48, p: 3000, pk: 5000, eta: 0.93, vacio: 20 }], ["srv", "carga", 11, -7, { nombre: "Servidores y consolas", ca: true, p: 1000, fp: 1, icono: "red" }]],
-      sol: "a1.- a2.+, a2.- a3.+, a3.- a4.+, b1.- b2.+, b2.- b3.+, b3.- b4.+, b1.+ a1.+, b4.- a4.-, a1.+ fus.1, fus.2 inv.+, a4.- inv.-, inv.L srv.L, inv.N srv.N",
+      obj: "Arma dos ramas de cuatro baterías en serie (48 V) y ponlas en paralelo (200 Ah). Una rama mal puesta es un cortocircuito. Saca el positivo de una rama y el negativo de la otra: así las dos entregan lo mismo.",
+      eq: [...["a1", "a2", "a3", "a4"].map((id, i) => [id, "bateria", -16 + i * 7.6, 8.4, { nombre: `Batería A${i + 1}`, cap: 100, soc: 0.95 }]), ...["b1", "b2", "b3", "b4"].map((id, i) => [id, "bateria", -16 + i * 7.6, 1, { nombre: `Batería B${i + 1}`, cap: 100, soc: 0.95 }]), ["fus", "fusible", -14, -7, { nombre: "Fusible de 100 A", a: 100 }], ["inv", "inversor", -2, -7, { nombre: "Inversor de 48 V, 3 kW", vb: 48, p: 3000, pk: 5000, eta: 0.93, vacio: 20 }], ["srv", "carga", 11, -7, { nombre: "Servidores y consolas", ca: true, p: 1000, fp: 1, icono: "red" }]],
+      sol: "a1.- a2.+, a2.- a3.+, a3.- a4.+, b1.- b2.+, b2.- b3.+, b3.- b4.+, b1.+ a1.+, b4.- a4.-, a1.+ fus.1, fus.2 inv.+, b4.- inv.-, inv.L srv.L, inv.N srv.N",
       mandos: [rango("w", "Carga de la sala", 200, 2400, 50, 1000, "W"), lista("vel", "Tiempo", [[1, "Real"], [600, "1 s = 10 min"], [3600, "1 s = 1 h"]], 600)],
       mundo(s, m, dt, z) { s.acel = m.vel; s.d.srv.f = m.w / 1000; if (s.d.srv.on) z.h = (z.h || 0) + (dt * m.vel) / 3600; },
       pruebas: [
@@ -426,7 +426,7 @@ const CasosGuia = (() => {
       mandos: [rango("T", "Temperatura de la sala", 10, 50, 0.5, 25, "°C"), si("corte", "Sabotaje: cortar el cable del sensor")],
       mundo(s, m, dt, z) { s.d.tx.pct = m.T / 50; s.d.tx.cortado = m.corte; const i = s.d.plc.AI[0] || 0; z.lee = ((i - 4) / 16) * 50; z.falla = s.d.plc.vivo && i < 3.6; z.caliente = s.d.plc.vivo && i >= 3.6 && z.lee > 32; s.d.plc.Q = [z.falla || z.caliente]; s.d.plc.txt = !s.d.plc.vivo ? "" : z.falla ? "CABLE CORTADO" : `${num(z.lee)} °C`; },
       pruebas: [
-        { t: "A 25 °C circulan 12 mA y se miden 3 V", m: { T: 25 }, ok: (s) => cerca(s.d.tx.i, 12, 0.05) && cerca(s.d.r.v, 3, 0.02) && cerca(s.d.ma.i, 12, 0.05), d: (s) => `${num(s.d.tx.i || 0, 2)} mA` },
+        { t: "A 25 °C circulan 12 mA y se miden 3 V", m: { T: 25 }, ok: (s) => cerca(s.d.tx.i, 12, 0.05) && cerca(Math.abs(s.d.r.v), 3, 0.02) && cerca(s.d.ma.i, 12, 0.05), d: (s) => `${num(s.d.tx.i || 0, 2)} mA` },
         { t: "El PLC muestra la temperatura correcta y no hay alarma", m: { T: 25 }, ok: (s) => s.d.plc.vivo && cerca(s.z.lee, 25, 0.3) && !s.d.sir.on },
         { t: "Sobre 32 °C suena la sirena", m: { T: 40 }, ok: (s) => s.z.caliente && s.d.sir.on },
         { t: "Al cortar el cable, avisa la falla en vez de marcar frío", m: { T: 25 }, luego: { corte: true }, ok: (s) => s.z.falla && s.d.sir.on && s.unidos("tx.-", "ma.mA") },
@@ -566,7 +566,7 @@ const CasosGuia = (() => {
       pruebas: [
         { t: "A 92 dB el recital suena", m: { mix: 92 }, seg: 3, ok: (s) => s.d.pa.on && !s.z.corto },
         { t: "La lectura tiene menos de 0,5 % de error del span", m: { mix: 92 }, seg: 3, ok: (s) => s.d.pa.on && Math.abs(s.z.err) < 0.5, d: (s) => `${num(s.z.err || 0, 2)} %` },
-        { t: "Sobre 100 dB, corta los amplificadores", m: { mix: 108 }, seg: 4, ok: (s) => s.z.corto },
+        { t: "Sobre 100 dB, corta los amplificadores", m: { mix: 108 }, seg: 4, ok: (s) => s.z.corto && !s.d.pa.on },
       ],
       lec: [["Nivel real", "dB", (s) => s.z.db || 0, 1], ["Lectura del limitador", "dB", (s) => (s.d.plc.vivo ? s.z.lee : 0), 1], ["Error del span", "%", (s) => s.z.err || 0, 2], ["Corriente del lazo", "mA", (s) => s.d.tx.i || 0, 2]],
       son: (s) => (s.d.pa.on ? { golpe: true, v: clamp((s.m.mix - 70) / 48) * 0.3, ritmo: 0.48, f: 58 } : null),
@@ -591,7 +591,7 @@ const CasosGuia = (() => {
       pruebas: [
         { t: "El PLC lee el nivel por la presión del agua", m: { fuga: 0, rho: 1000 }, seg: 0.6, ok: (s) => s.d.plc.vivo && cerca(s.z.ln, s.z.h, 0.06), d: (s) => (s.z.kpa ? `${num(s.z.kpa)} kPa` : "") },
         { t: "Llena hasta 3,2 m y cierra la válvula", m: { fuga: 0, rho: 1000 }, seg: 8, dt: 0.1, ok: (s) => cerca(s.z.h, 3.2, 0.12) && !s.d.val.on, d: (s) => `${num(s.z.h, 2)} m` },
-        { t: "A 12 °C el aireador descansa y a 18 °C parte", m: { T: 12 }, seg: 1, luego: { T: 18 }, ok: (s) => cerca(s.z.lt, 18, 0.2) && s.d.air.on },
+        { t: "A 12 °C el aireador descansa y a 18 °C parte", m: { T: 12 }, seg: 1, medio: (s) => s.d.plc.vivo && !s.d.air.on, luego: { T: 18 }, ok: (s) => cerca(s.z.lt, 18, 0.2) && s.d.air.on },
       ],
       lec: [["Nivel real", "m", (s) => s.z.h, 2], ["Presión en el fondo", "kPa", (s) => s.z.kpa || 0, 2], ["Lazo de nivel", "mA", (s) => s.d.tn.i || 0, 2], ["Lazo de temperatura", "mA", (s) => s.d.tt.i || 0, 2], ["Nivel según el PLC", "m", (s) => (s.d.plc.vivo ? s.z.ln : 0), 2]],
       calc: [
