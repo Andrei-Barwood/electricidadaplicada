@@ -111,7 +111,7 @@ const CalculoCargas = (() => {
     return { alumbrado, fuerza, clima, kwA, kwF, kwC, viviendas, fs, fd, fa, nAsc, kwAsc, instalada, demA, demanda, factor: instalada ? demanda / instalada : 0, fases, desequilibrio: desvio - 1, iMedia, iMax, kva: s / 1000, activa: pw, reactiva: q, motorP: motorP + ascP, motorQ: motorQ + ascQ, equipos, empalme: elegirEmpalme({ tri, casa, instalada, demanda, iMax }), avisos: avisos(p, alumbrado, casa, fd < 1 && kwF - kwAsc + kwC > 0) };
   }
 
-  // RIC N°01, 5.3: normalizado, y nunca mayor que lo declarado, salvo el mínimo de 25 A de las viviendas (RIC N°10, 5.2.1)
+  // RIC N°01, 5.3: normalizado, y nunca mayor que lo declarado, salvo el mínimo de 25 A de las viviendas (RIC N°10, 5.2)
   function elegirEmpalme({ tri, casa, instalada, demanda, iMax }) {
     if (!(demanda > 0)) return null;
     const lista = EMPALMES[tri ? "tri" : "mono"], minimo = casa ? 25 : 0, cerca = 1e-6;

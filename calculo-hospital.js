@@ -70,10 +70,10 @@ const CalculoHospital = (() => {
       },
     },
     autonomia: {
-      nombre: "Autonomía de baterías", punto: "RIC N°08, 8.7 y 6.11",
+      nombre: "Autonomía de baterías", punto: "RIC N°08, 8.11.2, 8.7.1 y 6.11",
       pregunta: (d) => `Se necesitan ${num(d.min, 0)} minutos. ¿Cuántas ramas de baterías dejas?`, datos: (d) => [["Carga", `${num(d.kw)} kW`], ["Cada rama", `${num(d.V, 0)} V, ${num(d.Ah, 0)} Ah`], ["Dice la tarjeta de red", "100 %"], ["Capacidad medida con carga", `${num(d.salud * 100, 0)} %`]], opciones: () => ["1 rama", "2 ramas", "3 ramas", "4 ramas"],
       minutos: (d, n) => ((d.V * d.Ah * d.salud * 0.9 * n) / (d.kw * 1000)) * 60,
-      prueba(d, i) { const t = this.minutos(d, i + 1), ok = t >= d.min, m = [1, 2, 3, 4].find((n) => this.minutos(d, n) >= d.min); return { ok, estado: ok ? "normal" : "riesgo", valor: t, limite: d.min, unidad: "min", sentido: "min", dec: 0, texto: `Con la capacidad medida, y 90 % de rendimiento, duran ${num(t, 0)} minutos. ${ok ? (i + 1 > m ? `Cumple, aunque bastaba con ${m}.` : "Alcanza.") : "No alcanza, aunque la pantalla diga 100 %. Vale lo que marca el instrumento."}` }; },
+      prueba(d, i) { const t = this.minutos(d, i + 1), ok = t >= d.min, m = [1, 2, 3, 4].find((n) => this.minutos(d, n) >= d.min); return { ok, estado: ok ? "normal" : "riesgo", valor: t, limite: d.min, unidad: "min", sentido: "min", dec: 0, texto: `Con la capacidad medida, y 90 % de rendimiento, duran ${num(t, 0)} minutos. ${ok ? (i + 1 > m ? `Cumple, aunque bastaba con ${m}.` : "Alcanza.") + " Una UPS dura hasta que entra otra fuente a plena carga (8.11.2). Un banco que es la única emergencia, 60 minutos como mínimo (8.7.1)." : "No alcanza, aunque la pantalla diga 100 %. Vale lo que marca el instrumento."}` }; },
     },
     diferencial: {
       nombre: "Protección diferencial", punto: `${P}, 3.8.1`,
