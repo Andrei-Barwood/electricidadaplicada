@@ -11,10 +11,10 @@ import { ALTURA, FASE, FASES, PX, conCorriente, disponer, lugarLibre, tensionEn 
 import { crearTaller, firmaDe } from './piezas.js';
 
 const GRADO = Math.PI / 180;
-const MANIOBRA = [ComponentType.CIRCUIT_BREAKER, ComponentType.DISCONNECTOR];
-const NOMBRE_TIPO = { [ComponentType.BUSBAR]: 'barra', [ComponentType.CIRCUIT_BREAKER]: 'interruptor', [ComponentType.DISCONNECTOR]: 'seccionador', [ComponentType.TRANSFORMER]: 'transformador', [ComponentType.SOURCE]: 'fuente', [ComponentType.FEEDER_LOAD]: 'alimentador' };
+const MANIOBRA = [ComponentType.CIRCUIT_BREAKER, ComponentType.DISCONNECTOR, ComponentType.EARTH_SWITCH];
+const NOMBRE_TIPO = { [ComponentType.BUSBAR]: 'barra', [ComponentType.CIRCUIT_BREAKER]: 'interruptor', [ComponentType.DISCONNECTOR]: 'seccionador', [ComponentType.TRANSFORMER]: 'transformador', [ComponentType.SOURCE]: 'fuente', [ComponentType.FEEDER_LOAD]: 'alimentador', [ComponentType.CURRENT_TRANSFORMER]: 'transformador de corriente', [ComponentType.VOLTAGE_TRANSFORMER]: 'transformador de potencial', [ComponentType.SURGE_ARRESTER]: 'pararrayos', [ComponentType.EARTH_SWITCH]: 'cuchilla de tierra' };
 /** Qué letrero gana si dos se enciman. */
-const PRIORIDAD = { [ComponentType.BUSBAR]: 5, [ComponentType.TRANSFORMER]: 4, [ComponentType.FEEDER_LOAD]: 3, [ComponentType.SOURCE]: 3, [ComponentType.CIRCUIT_BREAKER]: 2, [ComponentType.DISCONNECTOR]: 1 };
+const PRIORIDAD = { [ComponentType.BUSBAR]: 5, [ComponentType.TRANSFORMER]: 4, [ComponentType.FEEDER_LOAD]: 3, [ComponentType.SOURCE]: 3, [ComponentType.CIRCUIT_BREAKER]: 2, [ComponentType.DISCONNECTOR]: 1, [ComponentType.CURRENT_TRANSFORMER]: 0.6, [ComponentType.VOLTAGE_TRANSFORMER]: 0.6, [ComponentType.SURGE_ARRESTER]: 0.6, [ComponentType.EARTH_SWITCH]: 0.8 };
 /** Los mismos cortes de tensión que usa el plano 2D. */
 const BANDAS = [[500, '500kv'], [220, '220kv'], [110, '110kv'], [66, '66kv'], [23, '23kv'], [0, '13kv']];
 const numero = (v) => Number(v).toLocaleString('es-CL', { maximumFractionDigits: 1 });
@@ -150,7 +150,7 @@ export function crearPatio({ contenedor, boton, networkModel, stateStore, eventB
       q.comp = comp; q.e = e; q.grupo.position.set(e.x, 0, e.z);
     }
     ramas.forEach((r) => { gRamas.remove(r.o); r.o.geometry.dispose(); }); ramas.clear();
-    for (const r of patio.ramas) { const o = new THREE.Mesh(tubos(r.fases, 0.15), material(r.kv, '')); o.castShadow = true; gRamas.add(o); ramas.set(r.id, { ...r, o, muestra: r.fases[1].slice(1).flatMap((q, i) => { const p = r.fases[1][i], n = Math.max(1, Math.ceil(Math.hypot(...q.map((v, k) => v - p[k])))); return Array.from({ length: n + 1 }, (_, k) => p.map((v, j) => v + ((q[j] - v) * k) / n)); }) }); }
+    for (const r of patio.ramas) { const o = new THREE.Mesh(tubos(r.fases, [r.a, r.b].every((t) => networkModel.getComponent(t.comp).properties.enclosure === 'GIS') ? 0.3 : 0.15), material(r.kv, '')); o.castShadow = true; gRamas.add(o); ramas.set(r.id, { ...r, o, muestra: r.fases[1].slice(1).flatMap((q, i) => { const p = r.fases[1][i], n = Math.max(1, Math.ceil(Math.hypot(...q.map((v, k) => v - p[k])))); return Array.from({ length: n + 1 }, (_, k) => p.map((v, j) => v + ((q[j] - v) * k) / n)); }) }); }
     if (Object.keys(antes).some((k) => Math.abs(antes[k] - patio.limites[k]) > 0.01) || !gSuelo.children.length) hacerSuelo();
     if (criticos) buscarCriticos(); pintar(); describir(); sombra();
   }
@@ -168,8 +168,9 @@ export function crearPatio({ contenedor, boton, networkModel, stateStore, eventB
   }
   function estadoDe(q) {
     const c = q.comp, fuera = c.operationalState === OperationalState.OUT_OF_SERVICE;
-    if (simulado === q.id) return ['Falla simulada', 'malo']; if (fuera) return ['En mantenimiento', 'ojo']; if (criticos && criticos.has(q.id)) return [`Sin él se pierden ${numero(criticos.get(q.id))} MW`, 'malo'];
-    if (c.type === ComponentType.FEEDER_LOAD) return q.vivo ? [`${numero(c.properties.ratedPower || 20)} MW`, ''] : ['Sin servicio', 'malo'];
+    if (simulado === q.id) return ['Falla simulada', 'malo']; if (fuera) return [c.properties.withdrawable ? 'Extraído' : 'En mantenimiento', 'ojo']; if (criticos && criticos.has(q.id)) return [`Sin él se pierden ${numero(criticos.get(q.id))} MW`, 'malo'];
+    if (c.type === ComponentType.FEEDER_LOAD) return q.vivo ? [`${numero(c.properties.ratedPower || 20)} ${c.properties.reactive ? 'MVAr' : 'MW'}`, ''] : ['Sin servicio', 'malo'];
+    if (c.type === ComponentType.EARTH_SWITCH) return c.operationalState === OperationalState.CLOSED ? ['A tierra', 'ojo'] : ['', '']; // abierta es su estado de siempre
     if (MANIOBRA.includes(c.type) && c.operationalState === OperationalState.OPEN) return ['Abierto', 'bien']; if (!q.vivo) return ['Sin tensión', 'gris']; return ['', ''];
   }
   function rotular(q) { const [t, k] = estadoDe(q); q.letrero.replaceChildren(); const n = document.createElement('b'); n.textContent = q.comp.name || q.id; q.letrero.append(n); if (t) { const s = document.createElement('em'); s.className = k; s.textContent = t; q.letrero.append(s); } q.ancho = 0; q.avisa = k === 'malo' || k === 'ojo'; }
@@ -290,8 +291,8 @@ export function crearPatio({ contenedor, boton, networkModel, stateStore, eventB
   function terminalEn(x, y, radio) { let mejor = null, d = radio; equipos.forEach((q) => q.e.terminales.forEach((t) => { const [px, py, pz] = proyectar(...puntoDe(q, t)), k = Math.hypot(px - x, py - y); if (pz < 1 && k < d) { d = k; mejor = { q, t }; } })); return mejor; }
   const puntoDe = (q, t) => (t.barra ? [q.grupo.position.x - q.e.x + t.x, ALTURA.barra, q.grupo.position.z] : [q.grupo.position.x, t.punta.y, q.grupo.position.z + t.punta.z]);
   function equipoEn(x, y) { apuntar(x, y); const l = rayo.intersectObjects([...equipos.values()].map((q) => q.cuerpo), false)[0]; if (!l) return null; const q = [...equipos.values()].find((e) => e.cuerpo === l.object); return { q, p: l.point }; }
-  function mandoEn(q, x, y) { // la caja del mando, proyectada
-    const m = q.pieza.mando; if (!m) return false; const p = q.grupo.position; let [a, b, c, d] = [1e9, 1e9, -1e9, -1e9]; for (const i of [0, 1]) for (const j of [0, 1]) for (const k of [0, 1]) { const [px, py] = proyectar(p.x + m.x[i], m.y[j], p.z + m.z[k]); a = Math.min(a, px); b = Math.min(b, py); c = Math.max(c, px); d = Math.max(d, py); }
+  function mandoEn(q, x, y) { // la caja del mando, proyectada. Lo que queda detrás de la cámara no se toca
+    const m = q.pieza.mando; if (!m) return false; const p = q.grupo.position; let [a, b, c, d] = [1e9, 1e9, -1e9, -1e9]; for (const i of [0, 1]) for (const j of [0, 1]) for (const k of [0, 1]) { const [px, py, pz] = proyectar(p.x + m.x[i], m.y[j], p.z + m.z[k]); if (pz > 1) return false; a = Math.min(a, px); b = Math.min(b, py); c = Math.max(c, px); d = Math.max(d, py); }
     // De lejos el mando es un punto: ahí un toque solo selecciona, y se opera con el botón Abrir o Cerrar
     if (d - b < 11) return false; const aire = tactil.matches ? 8 : 2; return x > a - aire && x < c + aire && y > b - aire && y < d + aire;
   }

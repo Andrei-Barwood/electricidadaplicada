@@ -81,7 +81,7 @@ final class Prueba {
         _ = await cargar("SubstationTopologySim/index.html")
         let patio = await js("""
         const a = window.__substationApp, d = a?.patio?.activa && a.patio.datos();
-        if (d) return d.equipos === 14 && d.ramas === 13 ? 'patio' : JSON.stringify(d);
+        if (d) return d.equipos > 20 && d.equipos === a.networkModel.components.size && d.ramas === a.networkModel.connections.length ? 'patio' : JSON.stringify(d);
         const plano = document.querySelector('.canvas-viewport');
         return a?.sin3d && plano && getComputedStyle(plano).visibility === 'visible' ? 'queda el plano 2D, ' + a.sin3d : 'ni patio ni plano'
         """) as? String ?? "sin respuesta"

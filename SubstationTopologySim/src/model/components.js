@@ -9,8 +9,38 @@ export const ComponentType = Object.freeze({
   DISCONNECTOR: 'DISCONNECTOR',
   TRANSFORMER: 'TRANSFORMER',
   FEEDER_LOAD: 'FEEDER_LOAD',
-  SOURCE: 'SOURCE'
+  SOURCE: 'SOURCE',
+  CURRENT_TRANSFORMER: 'CURRENT_TRANSFORMER', // TC
+  VOLTAGE_TRANSFORMER: 'VOLTAGE_TRANSFORMER', // TP
+  SURGE_ARRESTER: 'SURGE_ARRESTER',           // pararrayos
+  EARTH_SWITCH: 'EARTH_SWITCH'                // cuchilla de puesta a tierra
 });
+
+/** Nombre corriente de cada equipo. */
+export const TYPE_NAMES = Object.freeze({
+  BUSBAR: 'Barra',
+  CIRCUIT_BREAKER: 'Interruptor de potencia',
+  DISCONNECTOR: 'Seccionador',
+  TRANSFORMER: 'Transformador de poder',
+  FEEDER_LOAD: 'Alimentador',
+  SOURCE: 'Llegada o generación',
+  CURRENT_TRANSFORMER: 'Transformador de corriente',
+  VOLTAGE_TRANSFORMER: 'Transformador de potencial',
+  SURGE_ARRESTER: 'Pararrayos',
+  EARTH_SWITCH: 'Cuchilla de puesta a tierra'
+});
+
+/**
+ * Equipos por los que el conductor pasa de largo: miden, protegen o aterrizan, pero no cortan. Su estado no interrumpe el paso; la cuchilla de
+ * tierra parte abierta, y cerrada deja el conductor unido a la malla.
+ */
+export const isPassThrough = (type) => [ComponentType.CURRENT_TRANSFORMER, ComponentType.VOLTAGE_TRANSFORMER, ComponentType.SURGE_ARRESTER, ComponentType.EARTH_SWITCH].includes(type);
+
+/** MW de un consumo. Un banco de reactivos se mide en MVAr: no consume ni deja energía sin suministrar. */
+export const activePower = (load) => (load.properties?.reactive ? 0 : load.properties?.ratedPower || 0);
+
+/** Lo que se abre y se cierra con un mando. */
+export const isSwitch = (type) => [ComponentType.CIRCUIT_BREAKER, ComponentType.DISCONNECTOR, ComponentType.EARTH_SWITCH].includes(type);
 
 export const OperationalState = Object.freeze({
   CLOSED: 'CLOSED',                 // Cerrado (conduce corriente)
@@ -18,27 +48,14 @@ export const OperationalState = Object.freeze({
   OUT_OF_SERVICE: 'OUT_OF_SERVICE'  // Fuera de servicio / Bloqueo / Mantenimiento
 });
 
-let idCounters = {
-  BUSBAR: 1,
-  CIRCUIT_BREAKER: 1,
-  DISCONNECTOR: 1,
-  TRANSFORMER: 1,
-  FEEDER_LOAD: 1,
-  SOURCE: 1
-};
+const contadores = () => Object.fromEntries(Object.values(ComponentType).map((type) => [type, 1]));
+let idCounters = contadores();
 
 /**
  * Resetea los contadores de identificadores.
  */
 export function resetComponentCounters() {
-  idCounters = {
-    BUSBAR: 1,
-    CIRCUIT_BREAKER: 1,
-    DISCONNECTOR: 1,
-    TRANSFORMER: 1,
-    FEEDER_LOAD: 1,
-    SOURCE: 1
-  };
+  idCounters = contadores();
 }
 
 /**
@@ -53,7 +70,11 @@ export function generateComponentId(type) {
     [ComponentType.DISCONNECTOR]: 'DS',
     [ComponentType.TRANSFORMER]: 'TR',
     [ComponentType.FEEDER_LOAD]: 'LD',
-    [ComponentType.SOURCE]: 'SRC'
+    [ComponentType.SOURCE]: 'SRC',
+    [ComponentType.CURRENT_TRANSFORMER]: 'TC',
+    [ComponentType.VOLTAGE_TRANSFORMER]: 'TP',
+    [ComponentType.SURGE_ARRESTER]: 'PR',
+    [ComponentType.EARTH_SWITCH]: 'ES'
   };
 
   const prefix = prefixMap[type] || 'CMP';
@@ -79,7 +100,11 @@ export function createComponent(type, options = {}) {
     [ComponentType.DISCONNECTOR]: { failureRate: 0.008, mttrHours: 8 },        // 0.008 fallas/año
     [ComponentType.TRANSFORMER]: { failureRate: 0.015, mttrHours: 72 },       // 0.015 fallas/año
     [ComponentType.FEEDER_LOAD]: { failureRate: 0.040, mttrHours: 6 },         // 0.04 fallas/año
-    [ComponentType.SOURCE]: { failureRate: 0.010, mttrHours: 10 }              // 0.01 fallas/año
+    [ComponentType.SOURCE]: { failureRate: 0.010, mttrHours: 10 },             // 0.01 fallas/año
+    [ComponentType.CURRENT_TRANSFORMER]: { failureRate: 0.002, mttrHours: 24 },
+    [ComponentType.VOLTAGE_TRANSFORMER]: { failureRate: 0.003, mttrHours: 24 },
+    [ComponentType.SURGE_ARRESTER]: { failureRate: 0.001, mttrHours: 8 },
+    [ComponentType.EARTH_SWITCH]: { failureRate: 0.002, mttrHours: 8 }
   }[type] || { failureRate: 0.01, mttrHours: 12 };
 
   const failureRate = options.failureRate ?? defaultReliability.failureRate;
@@ -155,16 +180,30 @@ export function createComponent(type, options = {}) {
     case ComponentType.FEEDER_LOAD:
       dimensions = { width: 50, height: 60 };
       name = name || `Carga ${id}`;
-      terminals = [
-        { id: `${id}-t1`, name: 'Alimentación', relX: 0.5, relY: 0.0 }
-      ];
+      // dualFeed: un consumo con dos entradas separadas, como un servidor de doble fuente. Basta una con tensión, y no las une por dentro
+      terminals = options.dualFeed
+        ? [{ id: `${id}-t1`, name: 'Entrada A', relX: 0.5, relY: 0.0 }, { id: `${id}-t2`, name: 'Entrada B', relX: 0.5, relY: 1.0 }]
+        : [{ id: `${id}-t1`, name: 'Alimentación', relX: 0.5, relY: options.flip ? 1.0 : 0.0 }];
       break;
 
     case ComponentType.SOURCE:
       dimensions = { width: 50, height: 60 };
       name = name || `Red ${id}`;
       terminals = [
-        { id: `${id}-t1`, name: 'Salida', relX: 0.5, relY: 1.0 }
+        { id: `${id}-t1`, name: 'Salida', relX: 0.5, relY: options.flip ? 0.0 : 1.0 }
+      ];
+      break;
+
+    case ComponentType.CURRENT_TRANSFORMER:
+    case ComponentType.VOLTAGE_TRANSFORMER:
+    case ComponentType.SURGE_ARRESTER:
+    case ComponentType.EARTH_SWITCH:
+      dimensions = { width: 50, height: 36 };
+      name = name || `${TYPE_NAMES[type]} ${id}`;
+      operationalState = options.operationalState ?? (type === ComponentType.EARTH_SWITCH ? OperationalState.OPEN : OperationalState.CLOSED);
+      terminals = [
+        { id: `${id}-t1`, name: 'Entrada', relX: 0.5, relY: 0.0 },
+        { id: `${id}-t2`, name: 'Salida', relX: 0.5, relY: 1.0 }
       ];
       break;
 
@@ -183,6 +222,8 @@ export function createComponent(type, options = {}) {
     position: { x, y },
     dimensions,
     terminals,
+    ...(options.labelSide ? { labelSide: options.labelSide } : {}),
+    ...(options.labelDy ? { labelDy: options.labelDy } : {}),
     operationalState,
     isEnergized: options.isEnergized ?? false,
     availability,

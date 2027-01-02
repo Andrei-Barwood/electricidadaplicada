@@ -46,8 +46,11 @@ describe('Fase 6: Motor de Análisis Tecnoeconómico (Economic Engine)', () => {
 
     // Desglose de equipos
     assert.equal(econ.counts.circuitBreakers, 4);
-    assert.equal(econ.counts.disconnectors, 3);
+    assert.equal(econ.counts.disconnectors, 6, 'uno por paño hacia la barra, y otro en cada una de las dos líneas');
     assert.equal(econ.counts.transformers, 2);
+    assert.equal(econ.counts.currentTransformers, 4, 'un juego de TC por interruptor');
+    assert.deepEqual([econ.counts.voltageTransformers, econ.counts.earthSwitches, econ.counts.surgeArresters], [2, 2, 4]);
+    assert.equal(econ.equipmentBreakdown.length, model.getAllComponents().length);
   });
 
   test('debe reflejar el impacto directo del costo de falla VoLL sobre la penalización CENS', () => {
@@ -86,6 +89,15 @@ describe('Fase 6: Motor de Análisis Tecnoeconómico (Economic Engine)', () => {
     // Debe ordenar por Costo Total Anualizado TAC ascendente
     for (let i = 0; i < benchmark.length - 1; i++) {
       assert.ok(benchmark[i].totalAnnualizedCostUsd <= benchmark[i + 1].totalAnnualizedCostUsd);
+    }
+  });
+
+  test('separar la medida y los pararrayos de una línea no cambia lo que cuesta su paño', () => {
+    const costo = (tipo, kv) => EconomicEngine.costoPorTension(tipo, kv), juego = (kv) => ['CURRENT_TRANSFORMER', 'VOLTAGE_TRANSFORMER', 'SURGE_ARRESTER'].reduce((s, t) => s + costo(t, kv), 0);
+    // Lo que costaban la llegada y la salida cuando los traían incluidos
+    for (const [kv, llegada, salida] of [[500, 180000, 160000], [220, 85000, 75000], [110, 55000, 48000], [66, 35000, 30000], [23, 20000, 18000]]) {
+      assert.equal(costo('SOURCE', kv) + juego(kv), llegada, `llegada de ${kv} kV`);
+      assert.equal(costo('FEEDER_LOAD', kv) + juego(kv), salida, `salida de ${kv} kV`);
     }
   });
 

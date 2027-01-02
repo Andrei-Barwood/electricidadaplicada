@@ -203,6 +203,8 @@
   stroke-width: 3.5px;
   stroke-linejoin: round;
 }
+.component-label.label-start { text-anchor: start; }
+.component-label.label-end { text-anchor: end; }
 
 .component-sublabel {
   font-family: var(--font-family-mono);

@@ -35,9 +35,18 @@ function cuerposEnZ(e) {
   }
   switch (comp.type) {
     case ComponentType.CIRCUIT_BREAKER: {
-      const s = e.giro ? -1 : 1, z = s * med.tc; p.pedestal(0, f, base, h.largo - 0.15, r); FASES.forEach((k) => p.camara(k * f, h.largo, [-med.camara / 2, med.camara / 2], r * 0.9));
-      p.caja('EQ_INTERRUPTORES', [-0.45, 0.45], [0.5, 1.7], [0.3, 0.85]); p.pedestal(z, f, base, h.largo - 0.25, r); FASES.forEach((k) => p.caja('EQ_MEDIDA', [k * f - 0.18, k * f + 0.18], [h.largo - 0.25, h.largo + 0.2], [z - 0.18, z + 0.18]));
-      const m = med.camara / 2, b = e.d / 2; FASES.forEach((k) => [[-s * b, -s * m], [s * m, s * (med.tc - 0.18)], [s * (med.tc + 0.18), s * b]].forEach(([u, v]) => p.tubo(capaDe(e.kv), [k * f, h.largo, u], [k * f, h.largo, v], 0))); break;
+      const m = med.camara / 2, b = e.d / 2; p.pedestal(0, f, base, h.largo - 0.15, r); FASES.forEach((k) => p.camara(k * f, h.largo, [-m, m], r * 0.9)); p.caja('EQ_INTERRUPTORES', [-0.45, 0.45], [0.5, 1.7], [0.3, 0.85]);
+      FASES.forEach((k) => [-1, 1].forEach((q) => p.tubo(capaDe(e.kv), [k * f, h.largo, q * m], [k * f, h.largo, q * b], 0))); break;
+    }
+    case ComponentType.CURRENT_TRANSFORMER: case ComponentType.VOLTAGE_TRANSFORMER: case ComponentType.SURGE_ARRESTER: case ComponentType.EARTH_SWITCH: {
+      const b = e.d / 2, T = comp.type, tope = h.largo - (T === ComponentType.CURRENT_TRANSFORMER ? 0.25 : 0.1), fino = T === ComponentType.SURGE_ARRESTER ? 0.75 : 1; p.pedestal(0, f, base, tope, r * fino);
+      FASES.forEach((k) => {
+        const x = k * f; if (T === ComponentType.CURRENT_TRANSFORMER) p.caja('EQ_MEDIDA', [x - 0.18, x + 0.18], [tope, h.largo + 0.2], [-0.18, 0.18]); // la cabeza, con el primario que la atraviesa
+        if (T === ComponentType.VOLTAGE_TRANSFORMER) p.caja('EQ_MEDIDA', [x - 0.22, x + 0.22], [base, base + 0.45], [-0.22, 0.22]); // la cuba, al pie del divisor
+        if (T === ComponentType.SURGE_ARRESTER) p.poste('EQ_PARARRAYOS', x, 0, r * 1.5, [tope - 0.12, tope - 0.04]); // el anillo que reparte el campo
+        if (T === ComponentType.EARTH_SWITCH) { const cerrada = comp.operationalState === OperationalState.CLOSED, largo = h.largo - base - 0.1; p.tubo('EQ_SECCIONADORES', [x + 0.3, base, 0], cerrada ? [x, h.largo, 0] : [x + 0.3, base + 0.1, -Math.min(largo, b + 0.4)], 0.035); }
+        p.tubo(capaDe(e.kv), [x, h.largo, -b], [x, h.largo, b], 0);
+      }); break;
     }
     case ComponentType.DISCONNECTOR: {
       const a = med.columnas / 2, abierto = comp.operationalState !== OperationalState.CLOSED; [-a, a].forEach((z) => p.pedestal(z, f, base, h.largo - 0.08, r));
@@ -50,11 +59,12 @@ function cuerposEnZ(e) {
       const lados = e.giro ? [1, -1] : [-1, 1]; lados.forEach((q, i) => { const k = cs[i], hk = alturasDe(e.terminales[i].kv ?? e.kv); FASES.forEach((n) => p.aislador(n * bush[i], q * t.d * 0.32, 0.08 + 0.05 * k.ais, [t.y1, t.y1 + k.ais + 0.3])); const z = q * (e.d / 2 - 0.5), b = hk.largo - k.ais - 0.2; p.pedestal(z, k.fase, b, hk.largo - 0.05, 0.05 + 0.04 * k.ais); }); break;
     }
     default: { // fuente o alimentador: el lado del terminal mira al patio
-      const s = e.terminales[0].lado || 1, zp = -s * (e.d / 2 - 0.5), zr = zp + s * e.d * 0.32, zt = zp + s * e.d * 0.68, tipo = comp.type === ComponentType.SOURCE ? tipoDeFuente(comp) : 'linea';
+      if (e.terminales.length > 1) { const q = e.d / 2 - 0.5; p.caja(F, [-f - 0.6, f + 0.6], [-0.4, 0.15], [-q + 0.5, q - 0.5]).caja('EQ_LINEAS', [-f - 0.4, f + 0.4], [0.15, h.largo + 0.4], [-q + 0.6, q - 0.6]); [-q, q].forEach((z) => p.pedestal(z, f, base, h.largo - 0.05, r)); break; }
+      const s = e.terminales[0].lado || 1, zp = -s * (e.d / 2 - 0.5), zt = zp + s * e.d * 0.68, tipo = comp.type === ComponentType.SOURCE ? tipoDeFuente(comp) : 'linea';
       if (tipo === 'solar' || tipo === 'eolica' || tipo === 'diesel') { p.caja(F, [-1.9, 1.9], [-0.4, 0.15], [Math.min(zp, zp + s * 2.6), Math.max(zp, zp + s * 2.6)]).caja('EQ_LINEAS', [-1.7, 1.7], [0.15, 2.5], [Math.min(zp + s * 0.2, zp + s * 2.4), Math.max(zp + s * 0.2, zp + s * 2.4)]); p.pedestal(zt, f, base, h.largo - 0.05, r); break; }
       const alto = h.barra + 1; [-1, 1].forEach((q) => { const x = q * (f + 0.55); p.caja(F, [x - 0.5, x + 0.5], [-1.2, 0.15], [zp - 0.5, zp + 0.5]).caja(E, [x - 0.15, x + 0.15], [0.15, alto], [zp - 0.15, zp + 0.15]); }); p.caja(E, [-f - 0.7, f + 0.7], [alto - 0.35, alto], [zp - 0.15, zp + 0.15]);
-      FASES.forEach((k) => p.aislador(k * f, zp + s * 0.12, r * 0.8, [alto - 0.35 - c.ais * 0.8, alto - 0.35])); p.pedestal(zr, f, base, h.largo - 0.05, r * 0.8); p.pedestal(zt, f, base, h.largo - 0.3, r); FASES.forEach((k) => p.caja('EQ_MEDIDA', [k * f - 0.2, k * f + 0.2], [h.largo - 0.3, h.largo + 0.1], [zt - 0.2, zt + 0.2]));
-      FASES.forEach((k) => [[[k * f, alto - 0.35 - c.ais * 0.8, zp + s * 0.12], [k * f, h.largo, zr]], [[k * f, h.largo, zr], [k * f, h.largo, s * (e.d / 2)]]].forEach(([a, b]) => p.tubo(capaDe(e.kv), a, b, 0)));
+      FASES.forEach((k) => p.aislador(k * f, zp + s * 0.12, r * 0.8, [alto - 0.35 - c.ais * 0.8, alto - 0.35]));
+      FASES.forEach((k) => p.tubo(capaDe(e.kv), [k * f, alto - 0.35 - c.ais * 0.8, zp + s * 0.12], [k * f, h.largo, s * (e.d / 2)], 0));
     }
   }
   return p.l;

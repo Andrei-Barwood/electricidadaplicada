@@ -4,7 +4,7 @@
  * rama. Solo cálculo, sin THREE ni página. 1 unidad = 10 px del plano; x es el ancho, z el fondo (la y del plano) e y la altura.
  */
 
-import { ComponentType, OperationalState } from '../model/components.js';
+import { ComponentType, OperationalState, isPassThrough } from '../model/components.js';
 import { orientar, separar, trazarRamas } from '../model/recorrido.js';
 
 export const PX = 10;
@@ -35,9 +35,10 @@ export function punta(comp, lado) {
       const s = potenciaDe(comp.properties?.ratedPower), propia = tensionEn(comp, comp.terminals[lado < 0 ? 0 : 1]?.id), otra = tensionEn(comp, comp.terminals[lado < 0 ? 1 : 0]?.id);
       return { y: (propia >= otra ? 5.7 : 4.7) * s, z: lado * 1.05 * s, ancho: (propia >= otra ? 1.2 : 0.95) * s };
     }
-    case ComponentType.SOURCE: return { y: tipoDeFuente(comp) === 'torre' ? 5.6 : 2.5, z: tipoDeFuente(comp) === 'torre' ? -0.7 : 1.9, ancho: tipoDeFuente(comp) === 'torre' ? 1.7 : 0.6 };
-    case ComponentType.FEEDER_LOAD: return { y: 3.3 * k, z: -1.7, ancho: FASE };
-    default: return { y: ALTURA.largo * k, z: lado * 2.1, ancho: FASE };
+    // Una llegada o una salida mira hacia el patio: su terminal dice hacia dónde
+    case ComponentType.SOURCE: { const [y, z, ancho] = { torre: [5.6, -0.7, 1.7], cable: [ALTURA.largo * k, 1.5, FASE] }[tipoDeFuente(comp)] || [2.5, 1.9, 0.6]; return { y, z: lado * z, ancho }; }
+    case ComponentType.FEEDER_LOAD: return comp.terminals.length > 1 ? { y: 2.9, z: lado * 1.9, ancho: 0.6 } : { y: 3.3 * k, z: lado * 1.7, ancho: FASE };
+    default: return { y: ALTURA.largo * k, z: lado * (isPassThrough(comp.type) ? 1.2 : 2.1), ancho: FASE };
   }
 }
 
@@ -47,6 +48,7 @@ export function tipoDeFuente(comp) {
   if (/solar|fotovolt|paneles/.test(n)) return 'solar';
   if (/eolic|aerogen|viento|turbina/.test(n)) return 'eolica';
   if (/diesel|electrogeno|respaldo/.test(n)) return 'diesel';
+  if (/cable|subterran|cabecera|retorno|publica/.test(n)) return 'cable';
   return 'torre';
 }
 
@@ -92,7 +94,7 @@ export function conductores(l0, desde, hasta, fase0 = FASE, altura = ALTURA) {
  * @returns {Set<string>}
  */
 export function conCorriente(networkModel, analisis) {
-  const conduce = (c) => c && c.operationalState === OperationalState.CLOSED, extremo = (c) => [ComponentType.SOURCE, ComponentType.FEEDER_LOAD].includes(c.type);
+  const conduce = (c) => c && (c.operationalState === OperationalState.CLOSED || (isPassThrough(c.type) && c.operationalState === OperationalState.OPEN)), extremo = (c) => [ComponentType.SOURCE, ComponentType.FEEDER_LOAD].includes(c.type);
   let ramas = networkModel.getAllConnections().filter((r) => analisis.energizedConnectionIds.has(r.id) && conduce(networkModel.getComponent(r.fromComponentId)) && conduce(networkModel.getComponent(r.toComponentId)));
   for (let antes = -1; antes !== ramas.length;) {
     antes = ramas.length;

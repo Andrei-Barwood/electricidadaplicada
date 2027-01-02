@@ -14,6 +14,7 @@ import {
 } from '../src/model/topology-presets.js';
 import { OperationalState } from '../src/model/components.js';
 import { TopologyValidator } from '../src/model/topology-validator.js';
+import { aislamiento } from '../src/model/nodos.js';
 
 describe('Fase 4: Motor de Maniobras e Interbloqueos (Interlocking Engine)', () => {
   test('debe bloquear la apertura de un seccionador si su interruptor asociado está cerrado bajo carga (R1)', () => {
@@ -117,10 +118,8 @@ describe('Fase 4: Motor de Maniobras e Interbloqueos (Interlocking Engine)', () 
     const engine = new InterlockingEngine(null, soe);
     const model = new NetworkModel(null);
     loadTopologyPreset(model, TOPOLOGY_PRESET_KEYS.MAIN_TRANSFER);
-    const bypass = model.getAllComponents().find(c => /Bypass Transferencia 1/.test(c.name));
-    const tie = model.getAllComponents().filter(c => c.type === 'CIRCUIT_BREAKER').find(c => /Transf|Acopl|Enlace/i.test(c.name));
-    const main = model.getAllComponents().find(c => c.type === 'CIRCUIT_BREAKER' && c !== tie && engine.findSeriesBreakers(bypass, model).length === 0 && /1/.test(c.name));
-    assert.ok(bypass && tie && main);
+    const [bypass, tie, main] = ['DS-BYPASS1', 'CB-TIE', 'CB-OUT1'].map(id => model.getComponent(id));
+    assert.equal(engine.findSeriesBreakers(bypass, model).length, 0, 'El bypass no tiene interruptor propio');
 
     // Transferencia bien hecha: barra de transferencia energizada, bypass en paralelo y recién entonces se abre el principal
     for (const ds of model.getAllComponents().filter(c => c.type === 'DISCONNECTOR' && engine.findSeriesBreakers(c, model).includes(tie))) engine.executeSwitching(ds.id, OperationalState.CLOSED, model);
@@ -179,20 +178,94 @@ describe('Fase 4: Motor de Maniobras e Interbloqueos (Interlocking Engine)', () 
       for (const [id, state] of steps) {
         const res = engine.executeSwitching(id, state, model);
         assert.equal(res.success, true, `${id}: ${res.reason}`);
-        assert.equal(TopologyValidator.analyze(model).suppliedLoads.length, 1, `${id} cortó la carga`);
+        assert.equal(TopologyValidator.analyze(model).unsuppliedLoads.length, 0, `${id} cortó carga`);
       }
-      return TopologyValidator.analyze(model).energizedComponentIds;
+      return model;
     };
     const { OPEN, CLOSED } = OperationalState;
 
-    // Pasar todo a la Barra 2: se energiza con el acoplador, se cambian los selectores en paralelo y la Barra 1 queda muerta
-    const live = maneuver([['CB-TIE', OPEN], ['DS-TIE-T', OPEN], ['DS-TIE-B2', CLOSED], ['CB-TIE', CLOSED], ['DS-SRC-B2', CLOSED], ['DS-SRC-B1', OPEN], ['DS-OUT1-B2', CLOSED], ['DS-OUT1-B1', OPEN], ['CB-TIE', OPEN], ['DS-TIE-B1', OPEN]]);
-    assert.equal(live.has('BB-1'), false);
-    assert.equal(live.has('BB-2'), true);
+    // Pasar todo a la Barra 2: con el acoplador cerrado se cambian los selectores en paralelo, y la Barra 1 queda muerta y aislada
+    const toBus2 = ['SRC', 'OUT1'].flatMap(b => [[`DS-${b}-B2`, CLOSED], [`DS-${b}-B1`, OPEN]]);
+    const busOut = maneuver([...toBus2, ['CB-TIE', OPEN], ['DS-TIE-B1', OPEN]]);
+    assert.equal(aislamiento(busOut, 'BB-1').aislado, true);
 
-    // Mantener el interruptor de la salida: la carga pasa por la barra de transferencia
-    const bypassed = maneuver([['DS-OUT1-BYP', CLOSED], ['CB-OUT1', OPEN], ['DS-OUT1-B1', OPEN]]);
-    assert.equal(bypassed.has('BB-T'), true);
+    // Mantener el interruptor de una salida: todo a la Barra 1, el acoplador pasa a energizar la de transferencia y la salida se va por ella
+    const breakerOut = maneuver([
+      ['DS-OUT2-B1', CLOSED], ['DS-OUT2-B2', OPEN], ['CB-TIE', OPEN], ['DS-TIE-B2', OPEN], ['DS-TIE-T', CLOSED], ['CB-TIE', CLOSED],
+      ['DS-OUT1-BYP', CLOSED], ['CB-OUT1', OPEN], ['DS-OUT1-B1', OPEN], ['DS-OUT1-L', OPEN]
+    ]);
+    assert.equal(aislamiento(breakerOut, 'CB-OUT1').aislado, true, 'Sin ningún borne vivo y con corte a la vista a los dos lados');
+  });
+
+  test('en el anillo, en interruptor y medio y en la H se aísla un interruptor ya abierto, sin tocar el de al lado', () => {
+    // Antes se miraba cualquier interruptor cercano: con el propio abierto, el cerrado del paño vecino bloqueaba sus seccionadores
+    const cases = [
+      [TOPOLOGY_PRESET_KEYS.RING_BUS, 'CB-RING-1', ['DS-1A', 'DS-1B']],
+      [TOPOLOGY_PRESET_KEYS.BREAKER_AND_A_HALF, 'CB-MID', ['DS-MID-A', 'DS-MID-B']],
+      [TOPOLOGY_PRESET_KEYS.H_SCHEME_BRIDGE, 'CB-BRIDGE', ['DS-BR1', 'DS-BR2']]
+    ];
+    for (const [key, breaker, disconnectors] of cases) {
+      const engine = new InterlockingEngine(null, null);
+      const model = new NetworkModel(null);
+      loadTopologyPreset(model, key);
+      for (const id of disconnectors) assert.equal(engine.canOperate(id, OperationalState.OPEN, model).allowed, false, `${id}: su interruptor sigue cerrado`);
+      engine.executeSwitching(breaker, OperationalState.OPEN, model);
+      for (const id of disconnectors) assert.equal(engine.executeSwitching(id, OperationalState.OPEN, model).success, true, `${key}: ${id}`);
+      assert.equal(aislamiento(model, breaker).aislado, true);
+    }
+  });
+
+  test('un seccionador no une ni separa dos partes con fuente propia, ni energiza un transformador en vacío', () => {
+    const { OPEN, CLOSED } = OperationalState;
+    const engine = new InterlockingEngine(null, null);
+    const model = new NetworkModel(null);
+    loadTopologyPreset(model, TOPOLOGY_PRESET_KEYS.RING_BUS_6CB);
+    assert.match(engine.canOperate('DS-SRC2-L', OPEN, model).reason, /separaría dos partes que tienen cada una su propia fuente/);
+
+    const ring = new NetworkModel(null);
+    loadTopologyPreset(ring, TOPOLOGY_PRESET_KEYS.RING_BUS);
+    ring.removeComponent('LD-1');
+    assert.match(engine.canOperate('DS-OUT1-T', OPEN, ring).reason, /dejaría sin tensión 'Trafo 1/);
+    for (const id of ['CB-RING-2', 'CB-RING-3']) engine.executeSwitching(id, OPEN, ring);
+    assert.equal(engine.executeSwitching('DS-OUT1-T', OPEN, ring).success, true, 'Con el nodo sin tensión sí se abre');
+    assert.equal(engine.executeSwitching('CB-RING-2', CLOSED, ring).success, true);
+    assert.match(engine.canOperate('DS-OUT1-T', CLOSED, ring).reason, /energizaría 'Trafo 1/);
+  });
+
+  test('una cuchilla de tierra se cierra solo sobre un tramo muerto y aislado, y con ella cerrada nada le da tensión', () => {
+    const { OPEN, CLOSED, OUT_OF_SERVICE } = OperationalState;
+    const soe = new SequenceOfEvents(new EventBus());
+    const engine = new InterlockingEngine(null, soe);
+    const model = new NetworkModel(null);
+    loadTopologyPreset(model, TOPOLOGY_PRESET_KEYS.SINGLE_BUS);
+    const attempt = (id, state) => engine.executeSwitching(id, state, model);
+
+    const live = attempt('ES-OUT3', CLOSED);
+    assert.equal(live.ruleCode, InterlockRuleCodes.EARTH_INTERLOCK);
+    assert.match(live.reason, /tiene tensión/);
+    attempt('CB-OUT3', OPEN);
+    assert.match(attempt('ES-OUT3', CLOSED).reason, /esté cerrado.*Primero el corte a la vista/, 'Sin tensión, pero todavía sin corte a la vista');
+    attempt('DS-OUT3-L', OPEN);
+    assert.equal(attempt('ES-OUT3', CLOSED).success, true);
+    assert.match(attempt('DS-OUT3-L', CLOSED).reason, /unido a tierra/);
+    attempt('ES-OUT3', OPEN);
+    assert.equal(attempt('DS-OUT3-L', CLOSED).success, true);
+
+    // En una celda el corte lo da extraer el interruptor
+    const cells = new NetworkModel(null);
+    loadTopologyPreset(cells, TOPOLOGY_PRESET_KEYS.DUAL_RADIAL);
+    engine.executeSwitching('CB-LD1', OPEN, cells);
+    assert.match(engine.canOperate('ES-LD1', CLOSED, cells).reason, /extraído/);
+    engine.executeSwitching('CB-LD1', OUT_OF_SERVICE, cells);
+    assert.equal(engine.executeSwitching('ES-LD1', CLOSED, cells).success, true);
+
+    // En bypass se cierra igual, y queda como alarma y como error de la red
+    const forced = new NetworkModel(null);
+    loadTopologyPreset(forced, TOPOLOGY_PRESET_KEYS.SINGLE_BUS);
+    engine.setInterlockingEnabled(false);
+    assert.equal(engine.executeSwitching('ES-SRC', CLOSED, forced).isOverride, true);
+    assert.match(soe.getEvents({ severity: EventSeverity.ALARM })[0].message, /CORTOCIRCUITO A TIERRA/);
+    assert.ok(forced.lastTopologyAnalysis.errors.some(e => e.type === 'EARTHED_LIVE'));
   });
 
   test('el punto frontera de un anillo es un seccionador bajo carga y se opera con tensión', () => {

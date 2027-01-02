@@ -21,6 +21,8 @@ export class NetworkModel {
     this.connections = [];
     /** @type {Object|null} */
     this.lastTopologyAnalysis = null;
+    /** Mientras se carga una red completa no se recalcula en cada rama. */
+    this.paused = false;
   }
 
   /**
@@ -84,7 +86,7 @@ export class NetworkModel {
    * Obtiene la posición absoluta en coordenadas mundiales de un terminal.
    * @param {string} componentId
    * @param {string} terminalId
-   * @returns {{x: number, y: number}|null}
+   * @returns {{x: number, y: number, side: number}|null}
    */
   getTerminalAbsolutePosition(componentId, terminalId) {
     const comp = this.components.get(componentId);
@@ -94,7 +96,8 @@ export class NetworkModel {
 
     return {
       x: comp.position.x + comp.dimensions.width * term.relX,
-      y: comp.position.y + comp.dimensions.height * term.relY
+      y: comp.position.y + comp.dimensions.height * term.relY,
+      side: term.relY === 0 ? -1 : term.relY === 1 ? 1 : 0 // hacia dónde mira: arriba, abajo o, en una barra, a ninguna parte
     };
   }
 
@@ -283,6 +286,7 @@ export class NetworkModel {
    * Recalcula la energización galvánica y la topología global de la subestación.
    */
   recalculateTopology() {
+    if (this.paused) return this.lastTopologyAnalysis;
     const analysis = TopologyValidator.analyze(this);
     this.lastTopologyAnalysis = analysis;
 
@@ -343,6 +347,26 @@ export class NetworkModel {
     this.connections = [];
     this.lastTopologyAnalysis = null;
     this.eventBus?.emit('model:cleared');
+  }
+
+  /**
+   * Cambia toda la red de una vez, con un solo recálculo. Las ramas pasan por las mismas validaciones que una hecha a mano.
+   * @param {{ components: Array<Object>, connections: Array<Object> }} red
+   */
+  load({ components, connections }) {
+    this.clear();
+    for (const comp of components) this.components.set(comp.id, comp);
+    const bus = this.eventBus;
+    this.eventBus = null;
+    this.paused = true;
+    try {
+      for (const conn of connections) this.addConnection(conn);
+    } finally {
+      this.eventBus = bus;
+      this.paused = false;
+    }
+    this.eventBus?.emit('model:loaded', { componentsCount: this.components.size });
+    this.recalculateTopology();
   }
 
   /**

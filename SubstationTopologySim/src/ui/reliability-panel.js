@@ -42,7 +42,7 @@ export class ReliabilityPanel {
             </svg>
             Calcular N-1
           </button>
-          <button id="btn-show-benchmark" class="btn btn-subtle" title="Comparar las 6 topologías">
+          <button id="btn-show-benchmark" class="btn btn-subtle" title="Comparar las 18 topologías">
             Benchmark
           </button>
         </div>
@@ -99,7 +99,7 @@ export class ReliabilityPanel {
       <!-- Vista Modal / Panel de Benchmark Comparativo -->
       <div class="panel-section" id="benchmark-view-section" style="display: none;">
         <div class="panel-header">
-          <span class="panel-title">Comparativa de las 6 Topologías</span>
+          <span class="panel-title">Comparativa de las 18 Topologías</span>
           <button id="btn-close-benchmark" class="btn btn-sm btn-subtle">Cerrar</button>
         </div>
         <div class="panel-subtitle">Clasificación por Resiliencia N-1 y Confiabilidad Global:</div>

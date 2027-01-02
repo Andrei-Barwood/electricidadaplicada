@@ -38,24 +38,15 @@ export const UNIT_COST_DATABASE = Object.freeze({
     costPerUnitWidth: 60, // USD por pixel de ancho en escala del simulador
     baseCost: 20000
   },
-  [ComponentType.SOURCE]: {
-    // Acometida de red (pararrayos, TCs/TTs de facturación y pórtico de llegada)
-    500: 180000,
-    220: 85000,
-    110: 55000,
-    66: 35000,
-    23: 20000,
-    default: 85000
-  },
-  [ComponentType.FEEDER_LOAD]: {
-    // Bahía de salida (trampa de onda, pararrayos de línea, transformadores de medida)
-    500: 160000,
-    220: 75000,
-    110: 48000,
-    66: 30000,
-    23: 18000,
-    default: 75000
-  }
+  // Pórtico, conductores y herrajes. La medida y los pararrayos de una línea, que antes iban aquí, son equipos aparte: un paño de línea completo
+  // cuesta lo mismo que antes, más su cuchilla de tierra
+  [ComponentType.SOURCE]: { 500: 51000, 220: 25000, 110: 16000, 66: 10000, 23: 7500, default: 25000 },
+  [ComponentType.FEEDER_LOAD]: { 500: 31000, 220: 15000, 110: 9000, 66: 5000, 23: 5500, default: 15000 },
+  // Juego de tres fases
+  [ComponentType.CURRENT_TRANSFORMER]: { 500: 57000, 220: 27000, 110: 18000, 66: 12000, 23: 6000, default: 27000 },
+  [ComponentType.VOLTAGE_TRANSFORMER]: { 500: 51000, 220: 24000, 110: 15000, 66: 9000, 23: 5000, default: 24000 },
+  [ComponentType.SURGE_ARRESTER]: { 500: 21000, 220: 9000, 110: 6000, 66: 4000, 23: 1500, default: 9000 },
+  [ComponentType.EARTH_SWITCH]: { 500: 15000, 220: 8000, 110: 5000, 66: 3500, 23: 2000, default: 8000 }
 });
 
 export const DEFAULT_ECONOMIC_PARAMS = Object.freeze({
@@ -120,52 +111,20 @@ export class EconomicEngine {
     let electromechanicalCost = 0;
     const equipmentBreakdown = [];
 
-    let countCB = 0;
-    let countDS = 0;
-    let countTR = 0;
-    let countBB = 0;
-    let countSRC = 0;
-    let countLD = 0;
+    const count = (type) => components.filter(c => c.type === type).length;
 
     for (const comp of components) {
       const kv = comp.properties?.voltageLevel || 220;
-      let cost = 0;
+      let cost;
 
-      switch (comp.type) {
-        case ComponentType.CIRCUIT_BREAKER:
-          cost = this.costoPorTension(ComponentType.CIRCUIT_BREAKER, kv);
-          countCB++;
-          break;
-
-        case ComponentType.DISCONNECTOR:
-          cost = this.costoPorTension(ComponentType.DISCONNECTOR, kv);
-          countDS++;
-          break;
-
-        case ComponentType.BUSBAR:
-          const w = comp.dimensions?.width || 240;
-          cost = UNIT_COST_DATABASE[ComponentType.BUSBAR].baseCost + (w * UNIT_COST_DATABASE[ComponentType.BUSBAR].costPerUnitWidth);
-          countBB++;
-          break;
-
-        case ComponentType.TRANSFORMER:
-          const mva = comp.properties?.ratedPower || 50;
-          cost = this.estimateTransformerCost(mva, kv);
-          countTR++;
-          break;
-
-        case ComponentType.SOURCE:
-          cost = this.costoPorTension(ComponentType.SOURCE, kv);
-          countSRC++;
-          break;
-
-        case ComponentType.FEEDER_LOAD:
-          cost = this.costoPorTension(ComponentType.FEEDER_LOAD, kv);
-          countLD++;
-          break;
-
-        default:
-          cost = 25000;
+      if (comp.type === ComponentType.BUSBAR) {
+        // Un nodo es un tramo corto de conductor sobre aisladores: no lleva los marcos ni los extremos de una barra
+        const { baseCost, costPerUnitWidth } = UNIT_COST_DATABASE[ComponentType.BUSBAR];
+        cost = (comp.properties?.node ? 0 : baseCost) + (comp.dimensions?.width || 240) * costPerUnitWidth;
+      } else if (comp.type === ComponentType.TRANSFORMER) {
+        cost = this.estimateTransformerCost(comp.properties?.ratedPower || 50, Math.max(kv, comp.properties?.secondaryVoltage || 0));
+      } else {
+        cost = UNIT_COST_DATABASE[comp.type] ? this.costoPorTension(comp.type, kv) : 25000;
       }
 
       electromechanicalCost += cost;
@@ -219,12 +178,16 @@ export class EconomicEngine {
       totalAnnualizedCostUsd,
       totalLccUsd,
       counts: {
-        circuitBreakers: countCB,
-        disconnectors: countDS,
-        transformers: countTR,
-        busbars: countBB,
-        sources: countSRC,
-        feeders: countLD,
+        circuitBreakers: count(ComponentType.CIRCUIT_BREAKER),
+        disconnectors: count(ComponentType.DISCONNECTOR),
+        transformers: count(ComponentType.TRANSFORMER),
+        busbars: components.filter(c => c.type === ComponentType.BUSBAR && !c.properties?.node).length,
+        sources: count(ComponentType.SOURCE),
+        feeders: count(ComponentType.FEEDER_LOAD),
+        currentTransformers: count(ComponentType.CURRENT_TRANSFORMER),
+        voltageTransformers: count(ComponentType.VOLTAGE_TRANSFORMER),
+        surgeArresters: count(ComponentType.SURGE_ARRESTER),
+        earthSwitches: count(ComponentType.EARTH_SWITCH),
         totalAssets: components.length
       },
       equipmentBreakdown
@@ -232,7 +195,7 @@ export class EconomicEngine {
   }
 
   /**
-   * Ejecuta un Benchmark Tecnoeconómico integral comparando las 6 topologías normalizadas.
+   * Ejecuta un Benchmark Tecnoeconómico integral comparando las 18 topologías normalizadas.
    * @param {import('./network-model.js').NetworkModel} networkModel
    * @param {Object} [customParams]
    * @returns {Array<Object>}

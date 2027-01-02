@@ -73,23 +73,29 @@ export class ConnectionManager {
   }
 
   /**
+   * Altura a la que una rama cruza de una columna a otra: a media distancia o, si los dos bornes miran hacia el mismo lado, por fuera de ambos.
+   * @param {{x: number, y: number, side?: number}} p1
+   * @param {{x: number, y: number, side?: number}} p2
+   * @returns {number}
+   */
+  getCrossingY(p1, p2) {
+    if (p1.side && p1.side === p2.side) return (p1.side > 0 ? Math.max(p1.y, p2.y) : Math.min(p1.y, p2.y)) + p1.side * 20;
+    return (p1.y + p2.y) / 2;
+  }
+
+  /**
    * Genera el trazo ortogonal (Manhattan) entre dos puntos.
-   * @param {{x: number, y: number}} p1
-   * @param {{x: number, y: number}} p2
+   * @param {{x: number, y: number, side?: number}} p1
+   * @param {{x: number, y: number, side?: number}} p2
    * @returns {string}
    */
   getOrthogonalPathData(p1, p2) {
-    const dx = p2.x - p1.x;
-    const dy = p2.y - p1.y;
-
-    if (Math.abs(dx) < 2) {
-      return `M ${p1.x} ${p1.y} L ${p2.x} ${p2.y}`;
-    }
-    if (Math.abs(dy) < 2) {
+    const sameSide = p1.side && p1.side === p2.side;
+    if (Math.abs(p2.x - p1.x) < 2 || (Math.abs(p2.y - p1.y) < 2 && !sameSide)) {
       return `M ${p1.x} ${p1.y} L ${p2.x} ${p2.y}`;
     }
 
-    const midY = p1.y + dy / 2;
+    const midY = this.getCrossingY(p1, p2);
     return `M ${p1.x} ${p1.y} L ${p1.x} ${midY} L ${p2.x} ${midY} L ${p2.x} ${p2.y}`;
   }
 
@@ -123,7 +129,7 @@ export class ConnectionManager {
     path.setAttribute('fill', 'none');
 
     // Punto central de unión / nodo para inspección
-    const midPoint = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+    const midPoint = { x: (p1.x + p2.x) / 2, y: this.getCrossingY(p1, p2) };
     const nodeCircle = document.createElementNS(SVG_NS, 'circle');
     nodeCircle.setAttribute('class', 'connection-junction-dot');
     nodeCircle.setAttribute('cx', midPoint.x);
@@ -179,7 +185,7 @@ export class ConnectionManager {
       const dot = el.querySelector('.connection-junction-dot');
       if (dot) {
         dot.setAttribute('cx', (p1.x + p2.x) / 2);
-        dot.setAttribute('cy', (p1.y + p2.y) / 2);
+        dot.setAttribute('cy', this.getCrossingY(p1, p2));
       }
     }
   }

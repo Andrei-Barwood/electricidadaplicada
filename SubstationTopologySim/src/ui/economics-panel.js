@@ -51,7 +51,7 @@ export class EconomicsPanel {
           <button id="btn-calc-economics" class="btn btn-primary" style="flex: 1;">
             Recalcular TAC / LCC
           </button>
-          <button id="btn-show-econ-benchmark" class="btn btn-subtle" title="Comparar las 6 topologías">
+          <button id="btn-show-econ-benchmark" class="btn btn-subtle" title="Comparar las 18 topologías">
             Benchmark TAC
           </button>
         </div>
@@ -112,7 +112,7 @@ export class EconomicsPanel {
       <!-- Vista de Benchmark Tecnoeconómico -->
       <div class="panel-section" id="econ-benchmark-view-section" style="display: none;">
         <div class="panel-header">
-          <span class="panel-title">Comparativa Económica de las 6 Topologías</span>
+          <span class="panel-title">Comparativa Económica de las 18 Topologías</span>
           <button id="btn-close-econ-benchmark" class="btn btn-sm btn-subtle">Cerrar</button>
         </div>
         <div class="panel-subtitle">Compromiso óptimo entre Inversión (CAPEX) y Confiabilidad (CENS):</div>

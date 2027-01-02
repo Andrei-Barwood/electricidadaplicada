@@ -4,7 +4,7 @@
  * Determina el estado eléctrico real (energizado vs desenergizado) a partir de fuentes activas.
  */
 
-import { ComponentType, OperationalState } from './components.js';
+import { ComponentType, OperationalState, isPassThrough } from './components.js';
 
 export class TopologyValidator {
   /**
@@ -153,6 +153,13 @@ export class TopologyValidator {
       }
     }
 
+    // Una cuchilla de tierra cerrada sobre una parte viva es un cortocircuito
+    for (const comp of components) {
+      if (comp.type === ComponentType.EARTH_SWITCH && comp.operationalState === OperationalState.CLOSED && comp.terminals.some(t => energizedTerminalIds.has(t.id))) {
+        errors.push({ type: 'EARTHED_LIVE', componentId: comp.id, message: `Cortocircuito a tierra: '${comp.name}' está cerrada sobre una parte con tensión.` });
+      }
+    }
+
     // 4. Detección de componentes aislados (sin conexiones externas)
     const isolatedComponentIds = new Set();
     for (const comp of components) {
@@ -182,11 +189,10 @@ export class TopologyValidator {
    * @returns {Array<Object>}
    */
   static getInternalConnectedTerminals(comp, fromTerminalId) {
-    // Si el equipo está abierto o fuera de servicio, no hay conducción interna
-    if (comp.operationalState === OperationalState.OPEN || 
-        comp.operationalState === OperationalState.OUT_OF_SERVICE) {
-      return [];
-    }
+    // Un equipo fuera de servicio no conduce. Uno abierto tampoco, salvo los que el conductor solo atraviesa: una cuchilla de tierra abierta deja pasar
+    if (comp.operationalState === OperationalState.OUT_OF_SERVICE) return [];
+    if (isPassThrough(comp.type)) return comp.terminals.filter(t => t.id !== fromTerminalId);
+    if (comp.operationalState === OperationalState.OPEN) return [];
 
     switch (comp.type) {
       case ComponentType.BUSBAR:

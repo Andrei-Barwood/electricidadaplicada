@@ -4,13 +4,7 @@ import assert from 'node:assert/strict';
 import { 
   TOPOLOGY_PRESET_KEYS, 
   TOPOLOGY_PRESETS_METADATA, 
-  loadTopologyPreset,
-  buildSingleBusPreset,
-  buildMainTransferPreset,
-  buildSectionalizedBusPreset,
-  buildRingBusPreset,
-  buildBreakerAndAHalfPreset,
-  buildDoubleBusDoubleBreakerPreset
+  loadTopologyPreset
 } from '../src/model/topology-presets.js';
 import { NetworkModel } from '../src/model/network-model.js';
 import { EventBus } from '../src/app/event-bus.js';
