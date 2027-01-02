@@ -1,0 +1,127 @@
+/* ==========================================================================
+   Montaje guiado - SubstationTopologySim
+   Las etapas a la izquierda y la tarjeta del paso sobre el patio. En una pantalla angosta la tarjeta va abajo y el patio se achica.
+   ========================================================================== */
+
+/* Guiado o libre: cada modo muestra lo suyo */
+.modo-nav { display: flex; gap: 0; margin: var(--space-lg) var(--space-lg) 0; border: 1px solid var(--color-border-medium); border-radius: 9px; overflow: hidden; flex-shrink: 0; }
+.modo-nav button { flex: 1; min-height: 36px; border: 0; background: transparent; color: var(--color-text-secondary); font: 600 13px/1 var(--font-family-sans); cursor: pointer; }
+.modo-nav button + button { border-left: 1px solid var(--color-border-medium); }
+.modo-nav button:hover { color: var(--color-text-primary); }
+.modo-nav button[aria-pressed="true"] { background: var(--color-accent); color: #1c1c28; }
+html[data-theme="day"] .modo-nav button[aria-pressed="true"] { color: #fff; }
+.modo-nav button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -4px; }
+html[data-theme] .modo-nav button[aria-pressed="true"]:focus-visible { outline-color: currentColor; }
+
+[data-modo="guiado"] .solo-libre,
+[data-modo="libre"] .solo-guiado { display: none !important; }
+[data-modo="guiado"] { --sidebar-left-width: 300px; }
+[data-modo="guiado"]:not(.con-resultados) .sidebar-right { display: none; }
+[data-modo="guiado"]:not(.con-resultados) #btn-panel-der { display: none; }
+
+/* Etapas */
+.guia-panel { padding: var(--space-lg); font-size: 14px; }
+.gp-titulo { margin: 0 0 6px; font-size: 18px; line-height: 1.25; font-weight: 700; letter-spacing: -0.01em; }
+.gp-idea { margin: 0 0 14px; color: var(--color-text-secondary); font-size: 13px; line-height: 1.5; }
+.gp-cuenta { display: flex; justify-content: space-between; margin-bottom: 8px; color: var(--color-text-secondary); font-size: 13px; font-variant-numeric: tabular-nums; }
+.gp-barra { height: 6px; margin-bottom: 14px; border-radius: 3px; background: var(--color-bg-surface-hover); overflow: hidden; }
+.gp-barra i { display: block; height: 100%; width: 0; border-radius: 3px; background: var(--color-accent); transition: width 0.25s ease; }
+.gp-etapas, .gp-etapas ul { margin: 0; padding: 0; list-style: none; }
+.gp-etapas button { display: grid; grid-template-columns: 22px 1fr; gap: 10px; width: 100%; padding: 7px 4px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.gp-etapas button:hover { background: var(--color-bg-surface-hover); }
+.gp-etapas button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+.gp-etapas li { color: var(--color-text-secondary); }
+.gp-etapas li.lista, .gp-etapas li.actual { color: var(--color-text-primary); }
+.gp-etapas li.actual > button { font-weight: 600; }
+.gp-etapas small { display: block; margin-top: 1px; color: var(--color-text-secondary); font-size: 12px; font-weight: 400; line-height: 1.35; }
+.gp-etapas i { box-sizing: border-box; display: grid; place-items: center; width: 20px; height: 20px; border: 1.5px solid var(--color-border-medium); border-radius: 50%; }
+.gp-etapas li.actual > i, .gp-etapas li.actual > button > i { border-color: var(--color-accent); }
+.gp-etapas li.actual > i::after, .gp-etapas li.actual > button > i::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--color-accent); }
+.gp-etapas li.lista > i, .gp-etapas li.lista > button > i { border-color: var(--color-success); background: var(--color-success); }
+.gp-etapas li.lista > i::after, .gp-etapas li.lista > button > i::after { content: ""; width: 9px; height: 5px; margin-top: -3px; border: solid var(--color-bg-surface); border-width: 0 0 2px 2px; transform: rotate(-45deg); }
+.gp-etapas li.omitida { color: var(--color-text-muted); text-decoration: line-through; }
+.gp-etapas li.omitida > i { border-style: dashed; }
+.gp-etapas ul { padding: 2px 0 6px 32px; }
+.gp-etapas ul li { display: grid; grid-template-columns: 18px 1fr; gap: 8px; padding: 4px 0; font-size: 13px; }
+.gp-etapas ul i { width: 16px; height: 16px; margin-top: 1px; }
+.gp-etapas ul li.actual { color: var(--color-accent); font-weight: 600; }
+.gp-etapas ul li.actual > i::after { width: 6px; height: 6px; }
+.gp-etapas ul li.lista > i::after { width: 7px; height: 4px; }
+.gp-pie { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 0 0; color: var(--color-text-secondary); font-size: 12.5px; }
+.solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Tarjeta del paso */
+.guia-tarjeta { position: absolute; z-index: 4; top: calc(var(--top-nav-height) + 14px); right: 14px; display: flex; flex-direction: column; width: 344px; max-height: calc(100% - var(--top-nav-height) - 28px); padding: 12px 18px 18px; border: 1px solid var(--color-border-medium); border-radius: 12px; background: var(--color-bg-surface); box-shadow: var(--shadow-md); font-size: 14px; line-height: 1.5; user-select: text; }
+.guia-tarjeta[hidden], .guia-tarjeta [hidden] { display: none; }
+.guia-tarjeta.mala { border-color: var(--color-danger); }
+.gt-alto { display: flex; align-items: center; justify-content: space-between; margin: 0 0 4px -8px; color: var(--color-text-secondary); font-size: 13px; font-variant-numeric: tabular-nums; }
+.gt-atras { min-height: 32px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--color-text-secondary); font: 500 13px/1 var(--font-family-sans); cursor: pointer; }
+.gt-atras:hover:not(:disabled) { color: var(--color-text-primary); background: var(--color-bg-surface-hover); }
+.gt-atras:disabled { opacity: 0.4; cursor: default; }
+.gt-texto { overflow-y: auto; overscroll-behavior: contain; }
+/* Hay más texto debajo: el borde se desvanece */
+.gt-texto.sigue { -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent); mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
+.gt-texto h2 { margin: 0 0 4px; font-size: 18px; line-height: 1.3; letter-spacing: -0.01em; text-wrap: balance; }
+.gt-texto h2 + h3, .gt-texto h2 + p { margin-top: 10px; }
+.gt-texto h2 + .gt-sub { margin-top: 0; }
+.gt-texto h3 { margin: 0 0 2px; color: var(--color-text-secondary); font-size: 13px; font-weight: 600; }
+.gt-texto p { margin: 0 0 10px; }
+.gt-texto .gt-sub { color: var(--color-text-secondary); }
+.gt-texto .gt-norma { margin: 0; color: var(--color-text-secondary); font-size: 12.5px; }
+.gt-texto .gt-paso { padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--color-success) 14%, transparent); font-size: 13.5px; }
+.gt-texto .gt-paso.mal, .gt-texto .gt-aviso { padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--color-danger) 12%, transparent); font-size: 13.5px; }
+.gt-texto .gt-aviso { margin: 10px 0 0; }
+.gt-texto dl { margin: 0; border-top: 1px solid var(--color-border-subtle); font-size: 13px; }
+.gt-texto dl div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--color-border-subtle); }
+.gt-texto dt { color: var(--color-text-secondary); }
+.gt-texto dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.gt-botones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; flex-shrink: 0; }
+.gt-botones button { flex: 1 1 130px; min-height: 42px; padding: 6px 12px; border: 1px solid var(--color-accent); border-radius: 9px; background: transparent; color: var(--color-accent); font: 600 14px/1.25 var(--font-family-sans); cursor: pointer; touch-action: manipulation; }
+.gt-botones .gt-uno { background: var(--color-accent); color: #1c1c28; }
+html[data-theme="day"] .gt-botones .gt-uno { color: #fff; }
+.guia-tarjeta.final .gt-botones button { flex-basis: 100%; }
+.gt-botones button:hover { filter: brightness(1.08); }
+.guia-tarjeta button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.gt-enlace { align-self: center; min-height: 34px; margin: 6px 0 -8px; padding: 0 10px; border: 0; background: transparent; color: var(--color-text-secondary); font: 500 13px/1.3 var(--font-family-sans); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; flex-shrink: 0; }
+.gt-enlace:hover { color: var(--color-accent); }
+
+/* Lo que sobra en el patio mientras se monta */
+.patio3d.guiado [data-tapas], .patio3d.guiado [data-criticos], .patio3d.guiado .patio-maniobra { display: none; }
+.patio3d.guiado .patio-leyenda { right: auto; left: 12px; }
+.patio3d.guiado .t3-aviso { left: 150px; max-width: min(420px, calc(100% - 510px)); }
+.patio3d .t3-rotulos span.siguiente, html[data-theme="day"] .patio3d .t3-rotulos span.siguiente { border: 2px solid var(--color-accent); background: var(--color-bg-surface); font-weight: 600; }
+[data-modo="guiado"] .en-3d .canvas-floating-controls { display: none; }
+
+@media (min-width: 1201px) { .gt-alto span { display: none; } }
+@media (max-width: 1200px) { .guia-tarjeta { width: 320px; } }
+
+@media (max-width: 680px) {
+  .guia-tarjeta { top: auto; right: 0; bottom: 0; left: 0; width: auto; max-height: 56%; padding: 6px 14px 12px; border-width: 1px 0 0; border-radius: 12px 12px 0 0; box-shadow: none; }
+  .guia-tarjeta.mala { border-color: var(--color-danger); }
+  .gt-texto h2 { font-size: 17px; }
+  .gt-texto p { margin-bottom: 8px; }
+  .gt-botones { margin-top: 10px; }
+  .gt-botones button { min-height: 44px; }
+  .gt-enlace { margin: 4px 0 -6px; }
+  .canvas-container .patio3d { bottom: var(--guia-alto, 0px); }
+  .canvas-container .canvas-viewport { height: calc(100% - var(--top-nav-height) - var(--guia-alto, 0px)); }
+  [data-modo="guiado"] .canvas-nav-bar { display: none; }
+  .patio3d.guiado .patio-leyenda { display: none; }
+  .patio3d.guiado .t3-aviso { left: 8px; max-width: calc(100% - 16px); }
+  [data-modo="guiado"] .canvas-floating-controls { bottom: calc(var(--guia-alto, 0px) + 8px) !important; }
+}
+
+/* Teléfono acostado: la tarjeta ocupa todo el costado */
+@media (max-height: 480px) and (min-width: 681px) {
+  .app-statusbar { display: none; }
+  .guia-tarjeta { top: var(--top-nav-height); right: 0; bottom: 0; width: 330px; max-height: none; padding: 4px 14px 10px; border-width: 0 0 0 1px; border-radius: 0; box-shadow: none; font-size: 13.5px; line-height: 1.45; }
+  .gt-alto { margin-bottom: 0; }
+  .gt-texto { flex: 1; }
+  .gt-texto h2 { margin-bottom: 2px; font-size: 16px; }
+  .gt-texto p { margin-bottom: 6px; }
+  .gt-botones { margin-top: 6px; }
+  .gt-botones button { min-height: 40px; }
+  .gt-enlace { min-height: 28px; margin: 2px 0 -6px; }
+}
+
+@media (prefers-reduced-motion: reduce) { .gp-barra i { transition: none; } }

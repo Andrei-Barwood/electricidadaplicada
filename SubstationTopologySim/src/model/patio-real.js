@@ -5,7 +5,7 @@
  * x es el ancho, z el fondo (la y del plano) e y la altura.
  */
 
-import { ComponentType } from './components.js';
+import { ComponentType, isPassThrough } from './components.js';
 import { orientar, separar } from './recorrido.js';
 import { trazar } from './trazador.js';
 import { FASES, conductores, tensionEn, tipoDeFuente } from '../vista3d/disposicion.js';
@@ -42,13 +42,15 @@ export function medidasDe(comp, eje = 'z') {
 function medidasEnZ(comp) {
   const kv = tensionEn(comp), c = claseDe(kv), h = alturasDe(kv), ancho = 2 * c.fase + Math.max(1, 0.5 * c.fase);
   switch (comp.type) {
-    case ComponentType.CIRCUIT_BREAKER: { const camara = 1.3 * c.ais, tc = camara / 2 + 0.8 + 0.25 * c.ais; return { w: ancho, d: 2 * (tc + 0.45), camara, tc, punta: () => ({ y: h.largo, z: tc + 0.45, ancho: c.fase }) }; }
+    case ComponentType.CIRCUIT_BREAKER: { const camara = 1.3 * c.ais, z = camara / 2 + 0.45; return { w: ancho, d: 2 * z, camara, punta: () => ({ y: h.largo, z, ancho: c.fase }) }; }
     case ComponentType.DISCONNECTOR: { const columnas = Math.max(0.6, 1.15 * c.ais); return { w: ancho, d: columnas + 1.2, columnas, punta: () => ({ y: h.largo, z: columnas / 2 + 0.35, ancho: c.fase }) }; }
     case ComponentType.TRANSFORMER: {
       const kvs = comp.terminals.map((t) => tensionEn(comp, t.id)), s = Math.min(1.35, Math.max(0.45, Math.cbrt((comp.properties?.ratedPower || 60) / 60))), cs = kvs.map(claseDe), tanque = { w: 5.6 * s, d: 2.7 * s, y0: 0.6, y1: 0.6 + 3.3 * s }, bush = cs.map((q) => Math.min(q.fase * 0.75, tanque.w * 0.36)), d = tanque.d + 3 * s + 0.9 * (cs[0].ais + cs[1].ais) + 2;
       return { w: Math.max(9 * s, 2 * Math.max(cs[0].fase, cs[1].fase) + 1), d, s, tanque, bush, cs, punta: (i) => { return { y: tanque.y1 + cs[i].ais + 0.3, z: tanque.d * 0.32, ancho: bush[i], d }; } };
     }
-    case ComponentType.SOURCE: case ComponentType.FEEDER_LOAD: { const d = 3 + 1.1 * c.fase; return { w: ancho + 0.4, d, punta: () => ({ y: h.largo, z: d / 2 - 0.4, ancho: c.fase }) }; }
+    // Medida, pararrayos y cuchilla de tierra: un pedestal por fase, y el conductor pasa por encima
+    case ComponentType.CURRENT_TRANSFORMER: case ComponentType.VOLTAGE_TRANSFORMER: case ComponentType.SURGE_ARRESTER: case ComponentType.EARTH_SWITCH: { const z = 0.45 + 0.12 * c.ais; return { w: ancho, d: 2 * z, punta: () => ({ y: h.largo, z, ancho: c.fase }) }; }
+    case ComponentType.SOURCE: case ComponentType.FEEDER_LOAD: { const d = 2.2 + 0.6 * c.fase; return { w: ancho + 0.4, d, punta: () => ({ y: h.largo, z: d / 2 - 0.4, ancho: c.fase }) }; }
     default: return { w: 0, d: 2 * c.fase + 1.4 };
   }
 }
@@ -66,7 +68,7 @@ const segmentos = (l) => l.slice(1).map((q, i) => [l[i], q]);
 /** Ramas que quedan más cerca de lo que permite la distancia en aire. Dos conductores de la misma fase y el mismo nodo se pueden tocar. */
 export function acercamientos(patio) {
   const malos = [], padre = new Map(), raiz = (t) => { while (padre.has(t)) t = padre.get(t); return t; }, une = (a, b) => { const p = raiz(a), q = raiz(b); if (p !== q) padre.set(p, q); };
-  patio.equipos.forEach((e) => { if (e.barra) e.terminales.forEach((t) => une(t.id, e.terminales[0].id)); }); patio.ramas.forEach((r) => une(r.a.id, r.b.id));
+  patio.equipos.forEach((e) => { if (e.barra || isPassThrough(e.comp.type)) e.terminales.forEach((t) => une(t.id, e.terminales[0].id)); }); patio.ramas.forEach((r) => une(r.a.id, r.b.id));
   const caja = (f) => f.reduce((b, p) => [Math.min(b[0], p[0]), Math.max(b[1], p[0]), Math.min(b[2], p[2]), Math.max(b[3], p[2])], [Infinity, -Infinity, Infinity, -Infinity]), cajas = new Map(patio.ramas.map((r) => [r.id, caja(r.fases.flat())]));
   patio.ramas.forEach((r, i) => patio.ramas.slice(i + 1).forEach((q) => {
     if ([r.a.id, r.b.id].some((id) => id === q.a.id || id === q.b.id)) return;

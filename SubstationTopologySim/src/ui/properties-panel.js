@@ -4,7 +4,22 @@
  * estados operativos y confiabilidad.
  */
 
-import { ComponentType, OperationalState } from '../model/components.js';
+import { ComponentType, OperationalState, TYPE_NAMES, isSwitch } from '../model/components.js';
+
+/**
+ * Cómo se llama cada estado según el equipo: un TC no está abierto ni cerrado, una cuchilla cerrada está a tierra y un interruptor de celda se extrae.
+ * @param {Object} comp
+ * @returns {Array<{ value: string, label: string, badge: string, badgeClass: string }>}
+ */
+function statesOf(comp) {
+  const { CLOSED, OPEN, OUT_OF_SERVICE } = OperationalState;
+  const state = (value, label, badge, badgeClass) => ({ value, label, badge, badgeClass });
+  const out = comp.properties?.withdrawable ? state(OUT_OF_SERVICE, 'Extraído de la celda', 'Extraído', 'badge-oos') : state(OUT_OF_SERVICE, 'Fuera de servicio, en mantenimiento', 'MTO (Fuera serv.)', 'badge-oos');
+  if (comp.type === ComponentType.EARTH_SWITCH) return [state(OPEN, 'Abierta, el tramo puede tener tensión', 'O (Abierta)', 'badge-open'), state(CLOSED, 'Cerrada, el tramo está a tierra', 'A tierra', 'badge-closed'), out];
+  if (isSwitch(comp.type)) return [state(CLOSED, 'Cerrado / Conectado [I]', 'I (Cerrado)', 'badge-closed'), state(OPEN, 'Abierto / Aislado [O]', 'O (Abierto)', 'badge-open'), out];
+  if (comp.type === ComponentType.SOURCE) return [state(CLOSED, 'Entrega tensión', 'En servicio', 'badge-closed'), state(OPEN, 'Desconectada en el otro extremo', 'Desconectada', 'badge-open'), out];
+  return [state(CLOSED, 'En servicio', 'En servicio', 'badge-closed'), out];
+}
 
 export class PropertiesPanel {
   /**
@@ -132,11 +147,8 @@ export class PropertiesPanel {
   }
 
   renderComponentProperties(comp) {
-    const isClosed = comp.operationalState === OperationalState.CLOSED;
-    const isOOS = comp.operationalState === OperationalState.OUT_OF_SERVICE;
-
-    const stateBadgeClass = isOOS ? 'badge-oos' : (isClosed ? 'badge-closed' : 'badge-open');
-    const stateBadgeLabel = isOOS ? 'MTO (Fuera serv.)' : (isClosed ? 'I (Cerrado)' : 'O (Abierto)');
+    const states = statesOf(comp);
+    const { badge: stateBadgeLabel, badgeClass: stateBadgeClass } = states.find((s) => s.value === comp.operationalState) || states[0];
 
     const energBadgeClass = comp.isEnergized ? 'badge-energized' : 'badge-deenergized';
     const kv = (comp.type === ComponentType.TRANSFORMER ? [comp.properties.voltageLevel, comp.properties.secondaryVoltage] : [comp.properties.voltageLevel]).filter(Boolean).map((v) => Number(v).toLocaleString('es-CL')).join('/');
@@ -175,7 +187,7 @@ export class PropertiesPanel {
 
         <div class="prop-group">
           <label class="prop-label">Tipo de Equipo</label>
-          <input type="text" class="prop-input prop-readonly" value="${comp.type}" readonly />
+          <input type="text" class="prop-input prop-readonly" value="${TYPE_NAMES[comp.type] || comp.type}" readonly />
         </div>
 
         <div class="prop-group">
@@ -192,19 +204,11 @@ export class PropertiesPanel {
         <div class="prop-group">
           <label class="prop-label">Condición Física</label>
           <select id="prop-state-select" class="prop-select">
-            <option value="${OperationalState.CLOSED}" ${comp.operationalState === OperationalState.CLOSED ? 'selected' : ''}>
-              Cerrado / Conectado [I]
-            </option>
-            <option value="${OperationalState.OPEN}" ${comp.operationalState === OperationalState.OPEN ? 'selected' : ''}>
-              Abierto / Aislado [O]
-            </option>
-            <option value="${OperationalState.OUT_OF_SERVICE}" ${comp.operationalState === OperationalState.OUT_OF_SERVICE ? 'selected' : ''}>
-              Fuera de Servicio / Mantenimiento
-            </option>
+            ${states.map((s) => `<option value="${s.value}" ${comp.operationalState === s.value ? 'selected' : ''}>${s.label}</option>`).join('')}
           </select>
         </div>
 
-        ${comp.type === ComponentType.CIRCUIT_BREAKER || comp.type === ComponentType.DISCONNECTOR ? `
+        ${isSwitch(comp.type) ? `
         <div class="maneuver-quick-actions">
           <button id="btn-maneuver-toggle" class="btn btn-sm btn-action-toggle" title="Conmutar estado">
             Conmutar [I/O]
@@ -256,10 +260,11 @@ export class PropertiesPanel {
           </div>
         </div>
 
+        ${[ComponentType.TRANSFORMER, ComponentType.SOURCE, ComponentType.FEEDER_LOAD].includes(comp.type) ? `
         <div class="prop-group">
-          <label class="prop-label">Potencia Nominal (MVA / MW)</label>
-          <input type="number" id="prop-power" class="prop-input" value="${comp.properties.ratedPower || 50}" min="1" />
-        </div>
+          <label class="prop-label">Potencia Nominal (${comp.type === ComponentType.TRANSFORMER ? 'MVA' : comp.properties.reactive ? 'MVAr' : 'MW'})</label>
+          <input type="number" id="prop-power" class="prop-input" value="${comp.properties.ratedPower || 50}" min="0.1" step="any" />
+        </div>` : ''}
       </div>
 
       <div class="panel-section">

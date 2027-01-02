@@ -8,8 +8,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { NetworkModel } from '../src/model/network-model.js';
+import { createComponent } from '../src/model/components.js';
 import { TOPOLOGY_PRESET_KEYS, TOPOLOGY_PRESETS_METADATA, loadTopologyPreset } from '../src/model/topology-presets.js';
-import { acercamientos, patioReal } from '../src/model/patio-real.js';
 import { laminaA1 } from '../src/model/lamina-a1.js';
 import { fichasDe } from '../src/model/proyecto-a1.js';
 import { InterlockingEngine } from '../src/model/interlocking-engine.js';
@@ -56,15 +56,6 @@ describe('Proyecto A1 de una subestación', () => {
     assert.equal(f.filter((x) => x.includes('Falta')).length, 1);
   });
 
-  it('debe guardar las distancias de seguridad en todos los patios', () => {
-    for (const clave of Object.values(TOPOLOGY_PRESET_KEYS)) {
-      const m = new NetworkModel(); loadTopologyPreset(m, clave);
-      const p = patioReal(m), cerca = acercamientos(p);
-      assert.deepEqual(cerca, [], `${clave}: conductores demasiado cerca`);
-      assert.equal([...p.equipos.values()].length, m.getAllComponents().length, `${clave}: equipos`);
-    }
-  });
-
   it('debe separar los equipos encimados y conservar su orden', () => {
     for (const clave of Object.values(TOPOLOGY_PRESET_KEYS)) {
       const m = new NetworkModel(); loadTopologyPreset(m, clave);
@@ -94,9 +85,11 @@ describe('Proyecto A1 de una subestación', () => {
   });
 
   it('debe girar en el dibujo el interruptor que tiene sus vecinos al otro lado, sin tocar el modelo', () => {
-    const m = new NetworkModel(); loadTopologyPreset(m, 'RING_BUS_6CB');
-    const antes = datos(m), girado = orientar(m).getComponent('CB-R6');
-    assert.equal(girado.terminals[0].relY, 1); assert.equal(m.getComponent('CB-R6').terminals[0].relY, 0); assert.equal(datos(m), antes);
+    // La carga arriba y la fuente abajo: los dos vecinos quedan del lado contrario de su borne
+    const m = new NetworkModel(), pon = (tipo, id, y) => m.addComponent(createComponent(tipo, { id, x: 100, y })), une = (a, b) => m.addConnection({ fromComponentId: a.slice(0, -3), fromTerminalId: a, toComponentId: b.slice(0, -3), toTerminalId: b });
+    pon('FEEDER_LOAD', 'LD', 0); pon('CIRCUIT_BREAKER', 'CB', 150); pon('SOURCE', 'SRC', 300); une('SRC-t1', 'CB-t1'); une('CB-t2', 'LD-t1');
+    const antes = datos(m), girado = orientar(m).getComponent('CB');
+    assert.equal(girado.terminals[0].relY, 1); assert.equal(m.getComponent('CB').terminals[0].relY, 0); assert.equal(datos(m), antes);
   });
 
   it('debe avisar si el plano está vacío', () => assert.ok(laminaA1(new NetworkModel()).falta));

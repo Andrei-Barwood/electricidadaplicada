@@ -400,6 +400,36 @@ export class DxfExporter {
           break;
         }
 
+        case ComponentType.CURRENT_TRANSFORMER:
+        case ComponentType.VOLTAGE_TRANSFORMER:
+        case ComponentType.SURGE_ARRESTER:
+        case ComponentType.EARTH_SWITCH: {
+          // El conductor pasa de largo; el TC lo rodea y los demás cuelgan de él hacia la tierra
+          addLine(eqLayer, { x: cx, y: yMax }, { x: cx, y: yMin });
+          if (comp.type === ComponentType.CURRENT_TRANSFORMER) {
+            addCircle(eqLayer, { x: cx, y: cy }, 7);
+          } else {
+            const px = cx - 16;
+            addLine(eqLayer, { x: cx, y: cy + 8 }, { x: px, y: cy + 8 });
+            if (comp.type === ComponentType.VOLTAGE_TRANSFORMER) {
+              addCircle(eqLayer, { x: px, y: cy + 3 }, 5);
+              addCircle(eqLayer, { x: px, y: cy - 4 }, 5);
+            } else {
+              if (comp.type === ComponentType.SURGE_ARRESTER) {
+                addLine(eqLayer, { x: px - 4, y: cy + 5 }, { x: px + 4, y: cy + 5 });
+                addLine(eqLayer, { x: px + 4, y: cy + 5 }, { x: px + 4, y: cy - 6 });
+                addLine(eqLayer, { x: px + 4, y: cy - 6 }, { x: px - 4, y: cy - 6 });
+                addLine(eqLayer, { x: px - 4, y: cy - 6 }, { x: px - 4, y: cy + 5 });
+              } else {
+                addLine(eqLayer, { x: px, y: cy - 6 }, comp.operationalState === OperationalState.CLOSED ? { x: px, y: cy + 8 } : { x: px + 9, y: cy + 4 });
+              }
+              [6, 4, 2].forEach((r, i) => addLine(eqLayer, { x: px - r, y: cy - 8 - i * 2.5 }, { x: px + r, y: cy - 8 - i * 2.5 }));
+            }
+          }
+          addText(DXF_LAYERS.TEXTS.name, { x: cx + 12, y: cy - 2 }, 4.5, comp.name || comp.id);
+          break;
+        }
+
         default: {
           // Caja genérica de contorno
           addLine(eqLayer, { x: xMin, y: yMin }, { x: xMax, y: yMin });

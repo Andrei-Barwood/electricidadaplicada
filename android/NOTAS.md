@@ -1,5 +1,21 @@
 Todo el sitio en una app para Android 8 o superior: simuladores, pasos de proyecto, plantillas y componentes en 3D. Funciona sin conexión y no pide ningún permiso.
 
+### Cambios en 1.9.0
+
+**Las subestaciones se montan pieza por pieza.** El simulador abre en modo guiado: el patio parte vacío y cada una de las 18 topologías se arma en orden de obra, de la malla de tierra a la puesta en servicio.
+
+- Cada paso dice dónde va la pieza, para qué sirve y, si corresponde, qué pasa si falta y qué punto de los pliegos de la SEC la pide. La pones con el botón o tocándola en el patio. Un paño repetido se completa de una vez.
+- «Probar sin él» deja la pieza fuera y muestra qué provoca: una falla que tiene que despejar otro interruptor más atrás, o un borne que sigue vivo con el interruptor abierto.
+- Al final haces la maniobra que justifica esa topología, como sacar un interruptor a mantenimiento sin cortar la carga, y ves los números de lo que armaste.
+- Hay equipos nuevos: transformadores de corriente y de potencial, pararrayos, cuchillas de puesta a tierra y celdas de las que el interruptor se extrae.
+- El avance queda guardado. En modo libre cada topología llega completa, para moverla y cambiarla, y ahí se abren los proyectos que ya tenías.
+
+**Correcciones en Subestaciones**
+
+- Cualquier interruptor de las 18 topologías se puede aislar con un corte a la vista. Antes, solo 14 de 70. Por eso cambian los costos y la confiabilidad de cada una.
+- En los anillos, el interruptor y medio y el puente en H, el enclavamiento bloqueaba un seccionador por el interruptor del paño vecino. Ahora mira el suyo.
+- Ante una falla abre el interruptor que tiene una fuente detrás. En los parques solares y eólicos la red está viva aunque no generen.
+
 ### Cambios en 1.8.0
 
 **Los simuladores notan cuando un cable queda mal puesto, aunque la carga funcione.** Antes, cambiar el neutro por otra fase en el 9/12 se daba por correcto.

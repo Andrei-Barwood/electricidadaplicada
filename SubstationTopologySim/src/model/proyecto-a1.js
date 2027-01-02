@@ -4,7 +4,8 @@
  * Las plantas y cortes van en metros, a escala. Es un anteproyecto académico: las medidas salen de la clase de tensión (patio-real.js).
  */
 
-import { ComponentType, OperationalState } from './components.js';
+import { ComponentType, OperationalState, TYPE_NAMES, isPassThrough } from './components.js';
+import { enSerie, tramo } from './nodos.js';
 import { orientar, separar, trazarRamas, tramos } from './recorrido.js';
 import { CLASES, FASES, alturasDe, capaDe, claseDe, patioReal, tensionEn, tipoDeFuente } from './patio-real.js';
 import { cuerposDe, proyectar } from './cuerpos.js';
@@ -16,14 +17,14 @@ const fijo = (v, d = 2) => Number(v).toLocaleString('es-CL', { minimumFractionDi
 const COLORES = [[500, '#B3261E'], [220, '#D35400'], [110, '#9A7D0A'], [66, '#1E8449'], [23, '#117A8B'], [0, '#2E5AAC']];
 export const colorDe = (kv) => COLORES.find(([desde]) => kv >= desde)[1];
 const ESTADOS = { [CERRADO]: 'Cerrado', [OperationalState.OPEN]: 'Abierto', [OperationalState.OUT_OF_SERVICE]: 'En mantenimiento' };
-/** Números de aparato de la IEEE C37.2: 52 interruptor, 89 seccionador. */
-const SIGLAS = { [T.CIRCUIT_BREAKER]: '52-', [T.DISCONNECTOR]: '89-', [T.TRANSFORMER]: 'TR-', [T.BUSBAR]: 'B-', [T.FEEDER_LOAD]: 'S-', [T.SOURCE]: 'G-' };
-const PREFIJOS = { [T.CIRCUIT_BREAKER]: 'INTERRUPTOR', [T.DISCONNECTOR]: 'SECCIONADOR', [T.TRANSFORMER]: 'TRANSFORMADOR', [T.BUSBAR]: 'BARRA', [T.FEEDER_LOAD]: 'SALIDA', [T.SOURCE]: 'LLEGADA' };
-const NOMBRES = { [T.CIRCUIT_BREAKER]: 'Interruptor de potencia', [T.DISCONNECTOR]: 'Seccionador tripolar', [T.TRANSFORMER]: 'Transformador de potencia', [T.BUSBAR]: 'Barra', [T.FEEDER_LOAD]: 'Salida', [T.SOURCE]: 'Llegada' };
+/** Números de aparato de la IEEE C37.2: 52 interruptor, 89 seccionador, 57 puesta a tierra. */
+const SIGLAS = { [T.CIRCUIT_BREAKER]: '52-', [T.DISCONNECTOR]: '89-', [T.TRANSFORMER]: 'TR-', [T.BUSBAR]: 'B-', [T.FEEDER_LOAD]: 'S-', [T.SOURCE]: 'G-', [T.CURRENT_TRANSFORMER]: 'TC-', [T.VOLTAGE_TRANSFORMER]: 'TP-', [T.SURGE_ARRESTER]: 'PR-', [T.EARTH_SWITCH]: '57-' };
+const PREFIJOS = { [T.CIRCUIT_BREAKER]: 'INTERRUPTOR', [T.DISCONNECTOR]: 'SECCIONADOR', [T.TRANSFORMER]: 'TRANSFORMADOR', [T.BUSBAR]: 'BARRA', [T.FEEDER_LOAD]: 'SALIDA', [T.SOURCE]: 'LLEGADA', [T.CURRENT_TRANSFORMER]: 'TC', [T.VOLTAGE_TRANSFORMER]: 'TP', [T.SURGE_ARRESTER]: 'PARARRAYOS', [T.EARTH_SWITCH]: 'CUCHILLA_TIERRA' };
+const NOMBRES = { ...TYPE_NAMES, [T.DISCONNECTOR]: 'Seccionador tripolar', [T.FEEDER_LOAD]: 'Salida', [T.SOURCE]: 'Llegada' };
 const R10 = [630, 800, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300], TC = [50, 75, 100, 150, 200, 300, 400, 600, 800, 1000, 1200, 1500, 2000, 2500, 3000, 4000, 5000];
 
 export const CAPAS = {
-  FUNDACIONES: ['#7A7A7A', 0.25, 'TRAZOS'], ESTRUCTURAS: ['#5A5A5A', 0.25], AISLADORES: ['#8A5A44', 0.18], EQ_BARRAS: ['#000000', 0.5], EQ_INTERRUPTORES: ['#B3261E', 0.35], EQ_SECCIONADORES: ['#2E5AAC', 0.35], EQ_TRANSFORMADORES: ['#485199', 0.35], EQ_MEDIDA: ['#117A8B', 0.25], EQ_LINEAS: ['#5A5A5A', 0.35],
+  FUNDACIONES: ['#7A7A7A', 0.25, 'TRAZOS'], ESTRUCTURAS: ['#5A5A5A', 0.25], AISLADORES: ['#8A5A44', 0.18], EQ_BARRAS: ['#000000', 0.5], EQ_INTERRUPTORES: ['#B3261E', 0.35], EQ_SECCIONADORES: ['#2E5AAC', 0.35], EQ_TRANSFORMADORES: ['#485199', 0.35], EQ_MEDIDA: ['#117A8B', 0.25], EQ_PARARRAYOS: ['#9A7D0A', 0.25], EQ_LINEAS: ['#5A5A5A', 0.35],
   CERCO: ['#000000', 0.35], CAMINOS: ['#9AA3B5', 0.25], CONSTRUCCION: ['#000000', 0.35], EJES: ['#B3261E', 0.18, 'EJE'], TERRENO: ['#785A00', 0.5], DISTANCIAS: ['#B3261E', 0.18, 'TRAZOS'], MALLA: ['#1E8449', 0.35], ELECTRODOS: ['#1E8449', 0.5], PUESTAS: ['#1E8449', 0.25, 'TRAZOS'], FASE_R: ['#6D78DB', 0.35], FASE_S: ['#000000', 0.35], FASE_T: ['#ED4329', 0.35]
 };
 
@@ -37,7 +38,7 @@ export function fichasDe(networkModel) {
   // La potencia de un paño es la de lo que alimenta en serie; en una barra o un nodo compartido, la de toda la subestación
   const potencia = (c) => {
     const vistos = new Set([c.id]), cola = [c], halla = []; let nodo = false;
-    while (cola.length) { const q = cola.shift(); const porTerminal = {}; vecinos.get(q.id).forEach(([id, t]) => { (porTerminal[t] = porTerminal[t] || []).push(id); }); if (Object.values(porTerminal).some((l) => l.length > 1)) nodo = true; vecinos.get(q.id).forEach(([id]) => { if (vistos.has(id)) return; vistos.add(id); const v = networkModel.getComponent(id); if (v.type === T.FEEDER_LOAD) halla.push((v.properties?.ratedPower || 20) / 0.95); else if (v.type === T.TRANSFORMER) halla.push(v.properties?.ratedPower || 60); else if (v.type === T.CIRCUIT_BREAKER || v.type === T.DISCONNECTOR) cola.push(v); }); }
+    while (cola.length) { const q = cola.shift(); const porTerminal = {}; vecinos.get(q.id).forEach(([id, t]) => { (porTerminal[t] = porTerminal[t] || []).push(id); }); if (Object.values(porTerminal).some((l) => l.length > 1)) nodo = true; vecinos.get(q.id).forEach(([id]) => { if (vistos.has(id)) return; vistos.add(id); const v = networkModel.getComponent(id); if (v.type === T.FEEDER_LOAD) halla.push((v.properties?.ratedPower || 20) / 0.95); else if (v.type === T.TRANSFORMER) halla.push(v.properties?.ratedPower || 60); else if (v.type === T.CIRCUIT_BREAKER || v.type === T.DISCONNECTOR || isPassThrough(v.type)) cola.push(v); }); }
     return halla.length && !nodo ? Math.max(...halla) : total / 0.95;
   };
   orden.forEach((c) => {
@@ -46,30 +47,41 @@ export function fichasDe(networkModel) {
   });
   return fichas;
 }
+/** Un banco de reactivos se mide en MVAr: no es consumo. */
+const potenciaTexto = (c) => `${numero(c.properties?.ratedPower || 20)} ${c.properties?.reactive ? 'MVAr' : 'MW'}`;
 const caracteristica = (c, f) => {
   const k = f.clase; switch (c.type) {
-    case T.CIRCUIT_BREAKER: return `${numero(k.um)} kV, ${numero(f.In)} A, ${numero(k.ka)} kA, BIL ${k.bil} kV. TC ${f.tc}/5 A`; case T.DISCONNECTOR: return `${numero(k.um)} kV, ${numero(f.In)} A, ${numero(k.ka)} kA, apertura vertical`;
+    case T.CIRCUIT_BREAKER: return `${numero(k.um)} kV, ${numero(f.In)} A, ${numero(k.ka)} kA, BIL ${k.bil} kV${c.properties?.withdrawable ? '. Extraíble' : ''}`; case T.DISCONNECTOR: return `${numero(k.um)} kV, ${numero(f.In)} A, ${numero(k.ka)} kA, apertura vertical`;
     case T.TRANSFORMER: return `${numero(c.properties?.ratedPower || 60)} MVA, ${f.trafo.map((v) => numero(v)).join('/')} kV, ${f.trafo.map((v) => `${numero((1000 * (c.properties?.ratedPower || 60)) / (Math.sqrt(3) * v), 0)} A`).join(' y ')}`;
-    case T.BUSBAR: return `Tubo de aluminio Ø${k.tubo} mm, ${numero(f.In)} A, ${numero(k.ka)} kA`; case T.FEEDER_LOAD: return `${numero(c.properties?.ratedPower || 20)} MW, ${numero(f.I, 0)} A. Pararrayos y TP`; default: return `${numero(f.kv)} kV${tipoDeFuente(c) === 'torre' ? '. Pórtico, pararrayos y TP' : '. Centro de transformación'}`;
+    case T.BUSBAR: return `Tubo de aluminio Ø${k.tubo} mm, ${numero(f.In)} A, ${numero(k.ka)} kA`; case T.FEEDER_LOAD: return `${potenciaTexto(c)}, ${numero(f.I, 0)} A`;
+    case T.CURRENT_TRANSFORMER: return `${numero(k.um)} kV, ${f.tc}/5 A, 5P20 para protección y 0,2S para medida`; case T.VOLTAGE_TRANSFORMER: return `${numero(k.um)} kV, ${numero(f.kv)}/√3 kV a 110/√3 V, 3P para protección y 0,2 para medida`;
+    case T.SURGE_ARRESTER: return `Óxido de zinc, Uc ${numero(f.kv >= 60 ? Math.ceil(k.um / Math.sqrt(3)) : k.um)} kV, 10 kA`; case T.EARTH_SWITCH: return `${numero(k.um)} kV, ${numero(k.ka)} kA, enclavada con su seccionador`;
+    default: return `${numero(f.kv)} kV${tipoDeFuente(c) === 'torre' ? '. Pórtico' : '. Centro de transformación'}`;
   }
 };
 
 /* ---------- 1. Diagrama unilineal ---------- */
 
-/** Unilineal con sus siglas, valores nominales, transformadores de corriente y pararrayos. Usa las coordenadas del editor. */
+/** Unilineal con sus siglas, valores nominales, medida, pararrayos y tierras. Usa las coordenadas del editor y dibuja solo lo que está montado. */
 export function dibujarUnilineal(original, fichas, L) {
   const modelo = orientar(original), alturas = separar(modelo.getAllComponents()), ramas = trazarRamas(modelo, alturas), linea = (a, b, c, d) => L.linea(a, b, c, d), verticales = ramas.flatMap((r) => tramos(r.puntos)).filter((t) => t.v);
   ramas.forEach(({ conn, a, b, puntos }) => { L.capa = capaDe(tensionEn(modelo.getComponent(conn.fromComponentId), conn.fromTerminalId)); L.traza(puntos); [[a, puntos[0]], [b, puntos[puntos.length - 1]]].forEach(([t, [x, y]]) => { if (!t.lado) L.disco(x, y, 2.6); }); });
   modelo.getAllComponents().forEach((c) => {
     const f = fichas.get(c.id), { width: w, height: h } = c.dimensions, x = c.position.x, y = alturas.get(c.id), cx = x + w / 2, cy = y + h / 2, cerrado = c.operationalState === CERRADO, estado = cerrado ? '' : ESTADOS[c.operationalState]; L.capa = capaDe(f.kv);
-    const notas = (dx, l) => l.filter(Boolean).forEach((t, i, q) => L.nota(t, cx + dx, cy + (i - (q.length - 1) / 2) * 9.5, i ? 6.8 : 9)), pararrayos = (px, py, s) => { linea(cx, py, px, py); L.caja(px, py + s * 8, 5, 10); linea(px, py, px, py + s * 3); linea(px, py + s * 13, px, py + s * 16); [3.5, 2.2, 1].forEach((r, i) => linea(px - r, py + s * (16 + i * 1.6), px + r, py + s * (16 + i * 1.6))); };
+    const notas = (dx, l) => l.filter(Boolean).forEach((t, i, q) => L.nota(t, cx + dx, cy + (i - (q.length - 1) / 2) * 9.5, i ? 6.8 : 9)), tierra = (px, py) => [3.5, 2.2, 1].forEach((r, i) => linea(px - r, py + i * 1.6, px + r, py + i * 1.6));
     if (c.type === T.BUSBAR) { L.capa = 'BARRAS'; linea(x, cy, x + w, cy); const t = `${f.sigla}  ${f.nombre}${/kV/i.test(f.nombre) ? '' : `, ${numero(f.kv)} kV`}, ${numero(f.In)} A, ${numero(f.clase.ka)} kA`, largo = t.length * 4.6, libre = (x0) => !verticales.some((v) => v.en > x0 - 4 && v.en < x0 + largo && v.de < cy - 2 && v.a > cy - 14), lugares = Array.from({ length: 14 }, (_, i) => x + 2 + (i * Math.max(0, w - largo)) / 13); L.nota(t, lugares.find(libre) ?? x + 2, cy - 7, 8); }
-    else if (c.type === T.CIRCUIT_BREAKER) { // el símbolo del anexo 18.5: dos contactos y el arco del disparo; el TC, al lado de la carga
+    else if (c.type === T.CIRCUIT_BREAKER) { // el símbolo del anexo 18.5: dos contactos y el arco del disparo
       linea(cx, y, cx, cy - 13); linea(cx, cy + 13, cx, y + h); L.elipse(cx, cy - 11, 4, 4); L.elipse(cx, cy + 11, 4, 4); if (cerrado) { L.curva([cx, cy - 9], [cx + 9, cy - 5], [cx + 9, cy + 5], [cx, cy + 9]); linea(cx + 4.5, cy - 2.4, cx + 9.5, cy - 2.4); linea(cx + 4.5, cy + 2.4, cx + 9.5, cy + 2.4); } else L.curva([cx, cy + 9], [cx + 15, cy + 5], [cx + 17, cy - 3], [cx + 13, cy - 9]);
-      L.elipse(cx, y + h - 5, 7, 7); notas(16, [f.sigla, `${numero(f.In)} A, ${numero(f.clase.ka)} kA`, `TC ${f.tc}/5`, estado]);
+      if (c.properties?.withdrawable) [[y + 3, -1], [y + h - 3, 1]].forEach(([q, k]) => { linea(cx - 4, q - k * 3, cx, q); linea(cx, q, cx + 4, q - k * 3); }); // las dos mordazas de un interruptor extraíble
+      notas(16, [f.sigla, `${numero(f.In)} A, ${numero(f.clase.ka)} kA`, c.properties?.withdrawable ? 'Extraíble' : '', estado]);
+    } else if (isPassThrough(c.type)) { // en la línea el TC; los demás cuelgan de ella hacia la tierra
+      linea(cx, y, cx, y + h); const px = cx - 16, rama = () => { linea(cx, cy, px, cy); L.disco(cx, cy, 1.4); };
+      if (c.type === T.CURRENT_TRANSFORMER) L.elipse(cx, cy, 9, 9); else if (c.type === T.VOLTAGE_TRANSFORMER) { linea(cx, cy, px + 5, cy); L.disco(cx, cy, 1.4); L.elipse(px, cy, 9, 9); L.elipse(px - 6, cy, 9, 9); }
+      else if (c.type === T.SURGE_ARRESTER) { rama(); linea(px, cy, px, cy + 2); L.caja(px, cy + 6, 5, 8); linea(px, cy + 10, px, cy + 12); tierra(px, cy + 12); } else { linea(cx, cy, px, cy); L.disco(cx, cy, 1.4); linea(px, cy, px, cy + 1); if (cerrado) linea(px, cy + 1, px, cy + 9); else linea(px + 6, cy + 3, px, cy + 9); linea(px, cy + 9, px, cy + 12); tierra(px, cy + 12); }
+      notas(c.type === T.CURRENT_TRANSFORMER ? 12 : 9, [f.sigla, c.type === T.CURRENT_TRANSFORMER ? `${f.tc}/5 A` : '', c.type === T.EARTH_SWITCH && cerrado ? 'Cerrada' : '']);
     } else if (c.type === T.DISCONNECTOR) { linea(cx, y, cx, cy - 11); linea(cx, cy + 9, cx, y + h); L.elipse(cx, cy + 11, 4, 4); linea(cx - 4, cy - 11, cx + 4, cy - 11); if (cerrado) linea(cx, cy + 9, cx, cy - 11); else linea(cx, cy + 9, cx + 11, cy - 8); notas(13, [f.sigla, `${numero(f.In)} A`, estado]); }
-    else if (c.type === T.TRANSFORMER) { L.elipse(cx, cy - 9, 27, 27); linea(cx, y, cx, cy - 22.5); pararrayos(cx - 24, y + 5, 1); L.capa = capaDe(f.trafo[1]); L.elipse(cx, cy + 9, 27, 27); linea(cx, cy + 22.5, cx, y + h); notas(20, [f.sigla, `${numero(c.properties?.ratedPower || 60)} MVA`, `${f.trafo.map((v) => numero(v)).join('/')} kV`, estado]); }
-    else if (c.type === T.FEEDER_LOAD) { linea(cx, y, cx, cy + 8); linea(cx - 5, cy + 8, cx + 5, cy + 8); linea(cx - 5, cy + 8, cx, cy + 20); linea(cx + 5, cy + 8, cx, cy + 20); pararrayos(cx - 18, y + 9, 1); notas(11, [`${f.sigla}  ${f.nombre}`, `${numero(c.properties?.ratedPower || 20)} MW, ${numero(f.I, 0)} A`, estado]); }
+    else if (c.type === T.TRANSFORMER) { L.elipse(cx, cy - 9, 27, 27); linea(cx, y, cx, cy - 22.5); L.capa = capaDe(f.trafo[1]); L.elipse(cx, cy + 9, 27, 27); linea(cx, cy + 22.5, cx, y + h); notas(20, [f.sigla, `${numero(c.properties?.ratedPower || 60)} MVA`, `${f.trafo.map((v) => numero(v)).join('/')} kV`, estado]); }
+    else if (c.type === T.FEEDER_LOAD) { linea(cx, y, cx, cy + 8); linea(cx - 5, cy + 8, cx + 5, cy + 8); linea(cx - 5, cy + 8, cx, cy + 20); linea(cx + 5, cy + 8, cx, cy + 20); if (c.terminals.length > 1) linea(cx, cy + 20, cx, y + h); notas(11, [`${f.sigla}  ${f.nombre}`, `${potenciaTexto(c)}, ${numero(f.I, 0)} A`, estado]); }
     else { const s = c.terminals[0]?.relY === 0 ? -1 : 1; L.elipse(cx, cy - s * 4, 27, 27); L.curva([cx - 8, cy - s * 4], [cx - 3, cy - s * 4 - 11], [cx + 3, cy - s * 4 + 11], [cx + 8, cy - s * 4]); linea(cx, cy + s * 9.5, cx, s > 0 ? y + h : y); notas(19, [`${f.sigla}  ${f.nombre}`, `${numero(f.kv)} kV, 50 Hz`, estado]); }
   });
 }
@@ -78,6 +90,8 @@ const simbologia = (niveles) => ({
   titulo: 'Simbología', alto: 9.5, cols: [['Símbolo', 24], ['Designación', 76], ['Características', 104]], filas: [
     [simbolo((L) => { L.linea(0, -4.5, 0, -3.2); L.elipse(0, -2.7, 1, 1); L.elipse(0, 2.7, 1, 1); L.linea(0, 3.2, 0, 4.5); L.curva([0, -2.2], [2.2, -1.2], [2.2, 1.2], [0, 2.2]); L.linea(1, -0.6, 2.4, -0.6); L.linea(1, 0.6, 2.4, 0.6); }), '52, interruptor de potencia', 'Abre y cierra con carga y despeja cortocircuitos'],
     [simbolo((L) => { L.linea(0, -4.5, 0, 4.5); L.linea(-1.4, -2.7, 1.4, -2.7); L.elipse(0, 2.7, 1, 1); }), '89, seccionador', 'Corte visible, sin carga. Mando manual enclavado'], [simbolo((L) => { L.linea(0, -4.5, 0, 4.5); L.elipse(0, 0, 3, 3); }), 'TC, transformador de corriente', 'Secundario de 5 A, protección y medida'],
+    [simbolo((L) => { L.linea(5, -4.5, 5, 4.5); L.linea(5, 0, 1.5, 0); L.elipse(0, 0, 3, 3); L.elipse(-2, 0, 3, 3); }), 'TP, transformador de potencial', 'Secundario de 110/√3 V, medida, sincronismo y protección'],
+    [simbolo((L) => { L.linea(3, -4.5, 3, 4.5); L.linea(3, -2, -1, -2); L.linea(1, -0.6, -1, 1.6); L.linea(-1, 1.6, -1, 2.6); L.linea(-2.5, 2.6, 0.5, 2.6); L.linea(-1.8, 3.2, -0.2, 3.2); }), '57, cuchilla de puesta a tierra', 'Une la línea a la malla. Enclavada con el seccionador'],
     [simbolo((L) => { L.elipse(0, -1.7, 5, 5); L.elipse(0, 1.7, 5, 5); }), 'TR, transformador de potencia', 'Dos devanados'], [simbolo((L) => { L.linea(0, -4.5, 0, -2.5); L.caja(0, 0, 2.2, 5); L.linea(0, 2.5, 0, 3.4); L.linea(-1.5, 3.4, 1.5, 3.4); L.linea(-0.8, 4, 0.8, 4); }), 'Pararrayos', 'Óxido de zinc, a tierra'],
     [simbolo((L) => { L.elipse(0, 0, 6, 6); L.curva([-2, 0], [-0.8, -2.8], [0.8, 2.8], [2, 0]); }), 'G, llegada o generación', 'Red de 50 Hz'], [simbolo((L) => { L.linea(0, -4.5, 0, 0); L.contorno([[-1.4, 0], [1.4, 0], [0, 3.6]]); }), 'S, salida o alimentador', 'Con su potencia'],
     ...niveles.map((kv) => [{ dibujo: (L) => { L.capa = capaDe(kv); L.linea(-9, 0, 9, 0); } }, `Conductor de ${numero(kv)} kV`, `Um ${numero(claseDe(kv).um)} kV, BIL ${claseDe(kv).bil} kV`])
@@ -166,6 +180,11 @@ function dibujarConexiones(L, networkModel, fichas) {
     const c = networkModel.getComponent(e.id), f = fichas.get(e.id), linea = (...a) => L.linea(...a);
     if (e.barra) { [-1, 0, 1].forEach((k) => { L.capa = CAPA[k + 1]; linea(e.x - e.w / 2, e.z + k * polo, e.x + e.w / 2, e.z + k * polo); L.letra('RST'[k + 1], e.x - e.w / 2 - 0.6, e.z + k * polo + 0.3, 2.2, 'd'); }); L.letra(`${f.sigla}  ${f.nombre}`, e.x - e.w / 2, e.z - 2.2, 2.6, 'i'); d.ramas.forEach((r) => [[r.a, 0], [r.b, -1]].forEach(([t, i]) => { if (t.comp !== e.id) return; r.fases.forEach((q, k) => { const u = i ? q[q.length - 1] : q[0]; L.capa = CAPA[k]; L.disco(u[0], u[2], 0.2); }); })); return; }
     L.capa = 'EQUIPOS'; L.caja(e.x, e.z, 2 * polo + 1.9, e.d - 0.6); const lados = e.terminales, cerrado = c.operationalState === CERRADO;
+    if (isPassThrough(c.type)) {
+      [-1, 0, 1].forEach((k) => { const x = e.x + k * polo; L.capa = CAPA[k + 1]; linea(x, e.z - e.d / 2, x, e.z + e.d / 2); lados.forEach((t, i) => { L.elipse(x, e.z + t.lado * (e.d / 2 - 0.45), 0.3, 0.3); L.letra(c.type === T.CURRENT_TRANSFORMER ? `P${i + 1}` : 'RST'[k + 1], x + 0.22, e.z + t.lado * (e.d / 2 - 0.45) + 0.1, 1.8, 'i'); });
+        L.capa = 'SIMBOLOS'; if (c.type === T.CURRENT_TRANSFORMER) L.elipse(x, e.z, 0.8, 0.8); else { linea(x, e.z, x - 0.45, e.z); if (c.type === T.VOLTAGE_TRANSFORMER) { L.elipse(x - 0.45, e.z + 0.2, 0.4, 0.4); L.elipse(x - 0.45, e.z + 0.45, 0.4, 0.4); } else if (c.type === T.SURGE_ARRESTER) L.caja(x - 0.45, e.z + 0.35, 0.24, 0.6); else if (cerrado) linea(x - 0.45, e.z, x - 0.45, e.z + 0.65); else linea(x - 0.15, e.z + 0.2, x - 0.45, e.z + 0.65); } });
+      L.letra(f.sigla, e.x + polo + 1.2, e.z + 0.1, 2.6, 'i'); return;
+    }
     [-1, 0, 1].forEach((k) => {
       const x = e.x + k * polo, n = 2 * (k + 1) + 1; L.capa = CAPA[k + 1]; lados.forEach((t, i) => { const z = e.z + t.lado * (e.d / 2 - 0.65), borde = e.z + t.lado * 1.1; linea(x, e.z + (t.lado * e.d) / 2, x, borde); L.elipse(x, z, 0.3, 0.3); L.letra(c.type === T.TRANSFORMER ? `${i ? 'x' : 'H'}${k + 2}` : lados.length > 1 ? String(n + i) : 'RST'[k + 1], x + 0.22, z + 0.1, 1.8, 'i'); });
       L.capa = 'SIMBOLOS'; if (c.type === T.CIRCUIT_BREAKER) { L.caja(x, e.z, 0.9, 2.2); if (cerrado) { linea(x - 0.35, e.z - 0.35, x + 0.35, e.z + 0.35); linea(x - 0.35, e.z + 0.35, x + 0.35, e.z - 0.35); } else linea(x - 0.35, e.z, x + 0.35, e.z); } else if (c.type === T.DISCONNECTOR) { linea(x - 0.3, e.z - 1.1, x + 0.3, e.z - 1.1); if (cerrado) linea(x, e.z + 1.1, x, e.z - 1.1); else linea(x, e.z + 1.1, x + 0.6, e.z - 0.8); } else if (c.type === T.TRANSFORMER) { L.elipse(x, e.z - 0.55, 1.1, 1.1); L.elipse(x, e.z + 0.55, 1.1, 1.1); } else { const s = lados[0].lado; linea(x, e.z + s * 1.1, x, e.z); if (c.type === T.SOURCE) L.elipse(x, e.z - s * 0.45, 0.9, 0.9); else L.contorno([[x - 0.35, e.z], [x + 0.35, e.z], [x, e.z - s * 0.9]]); }
@@ -179,14 +198,16 @@ function dibujarConexiones(L, networkModel, fichas) {
 const PROTECCIONES = { transformador: '87T diferencial, 50/51 y 50N/51N sobrecorriente, 49 imagen térmica, 63 Buchholz', linea: '21 distancia, 67/67N direccional, 79 reconexión, 25 sincronismo', alimentador: '50/51 y 50N/51N sobrecorriente, 79 reconexión, 81 baja frecuencia', barra: '87B diferencial de barra, 50BF falla de interruptor', enlace: '50/51 sobrecorriente, 25 sincronismo, 50BF falla de interruptor' };
 function tablaProtecciones(networkModel, fichas, interlocking) {
   const comps = networkModel.getAllComponents(), vecinos = (c) => networkModel.getAllConnections().flatMap((r) => (r.fromComponentId === c.id ? [r.toComponentId] : r.toComponentId === c.id ? [r.fromComponentId] : [])).map((id) => networkModel.getComponent(id));
-  const sirve = (c) => { const vistos = new Set([c.id]), cola = [c], l = []; while (cola.length) vecinos(cola.shift()).forEach((v) => { if (vistos.has(v.id)) return; vistos.add(v.id); if (v.type === T.DISCONNECTOR) cola.push(v); else if (v.type !== T.CIRCUIT_BREAKER) l.push(v); }); return l; };
-  const filas = comps.filter((c) => c.type === T.CIRCUIT_BREAKER).map((c) => { const l = sirve(c), tr = l.find((v) => v.type === T.TRANSFORMER), g = l.find((v) => v.type === T.SOURCE), s = l.find((v) => v.type === T.FEEDER_LOAD), clase = tr ? 'transformador' : g ? 'linea' : s ? 'alimentador' : 'enlace', f = fichas.get(c.id); return [f.sigla, f.nombre, tr || g || s ? fichas.get((tr || g || s).id).nombre : 'Enlace entre barras o paños', `${f.tc}/5 A`, PROTECCIONES[clase]]; });
+  const sirve = (c) => { const vistos = new Set([c.id]), cola = [c], l = []; while (cola.length) vecinos(cola.shift()).forEach((v) => { if (vistos.has(v.id)) return; vistos.add(v.id); if (v.type === T.DISCONNECTOR || isPassThrough(v.type)) cola.push(v); else if (v.type !== T.CIRCUIT_BREAKER) l.push(v); }); return l; };
+  const tcDe = (c) => { const t = enSerie(networkModel, c).find((v) => v.type === T.CURRENT_TRANSFORMER); return t ? `${fichas.get(t.id).sigla}, ${fichas.get(t.id).tc}/5 A` : 'Falta su TC'; };
+  const filas = comps.filter((c) => c.type === T.CIRCUIT_BREAKER).map((c) => { const l = sirve(c), tr = l.find((v) => v.type === T.TRANSFORMER), g = l.find((v) => v.type === T.SOURCE), s = l.find((v) => v.type === T.FEEDER_LOAD), clase = tr ? 'transformador' : g ? 'linea' : s ? 'alimentador' : 'enlace', f = fichas.get(c.id); return [f.sigla, f.nombre, tr || g || s ? fichas.get((tr || g || s).id).nombre : 'Enlace entre barras o paños', tcDe(c), PROTECCIONES[clase]]; });
   comps.filter((c) => c.type === T.BUSBAR).forEach((c) => { const f = fichas.get(c.id); filas.push([f.sigla, f.nombre, 'Todos los paños de la barra', 'Los de cada paño', PROTECCIONES.barra]); }); void interlocking;
   return { titulo: 'Protecciones por paño, con los números de la IEEE C37.2', letra: 2.2, cols: [['Sigla', 20], ['Aparato', 82], ['Protege', 82], ['TC', 34], ['Funciones propuestas', 174]], filas };
 }
 function tablaEnclavamientos(networkModel, fichas, interlocking) {
-  const l = networkModel.getAllComponents().filter((c) => c.type === T.DISCONNECTOR); if (!interlocking || !l.length) return null;
-  return { titulo: 'Enclavamientos, según IEC 62271-102', letra: 2.2, cols: [['Sigla', 20], ['Seccionador', 100], ['Se opera solo con', 150], ['Secuencia para sacar de servicio', 122]], filas: l.map((c) => {
+  const l = networkModel.getAllComponents().filter((c) => c.type === T.DISCONNECTOR || c.type === T.EARTH_SWITCH); if (!interlocking || !l.length) return null;
+  return { titulo: 'Enclavamientos, según IEC 62271-102', letra: 2.2, cols: [['Sigla', 20], ['Aparato', 100], ['Se opera solo con', 150], ['Secuencia para sacar de servicio', 122]], filas: l.map((c) => {
+    if (c.type === T.EARTH_SWITCH) { const q = tramo(networkModel, c).bordes.filter((v) => [T.DISCONNECTOR, T.CIRCUIT_BREAKER].includes(v.type)).map((v) => `${fichas.get(v.id).sigla} ${v.type === T.DISCONNECTOR ? 'abierto' : 'extraído'}`), g = fichas.get(c.id); return [g.sigla, g.nombre, `Tramo sin tensión${q.length ? ` y ${q.join(', ')}` : ''}`, 'Comprobar que no hay tensión y cerrarla. Se abre antes de volver a energizar']; }
     const f = fichas.get(c.id), cb = interlocking.findSeriesBreakers(c, networkModel).map((q) => fichas.get(q.id).sigla), otro = interlocking.findTwinSelector(c, networkModel); if (c.properties?.loadBreak) return [f.sigla, f.nombre, 'Seccionador bajo carga (IEC 62271-103): con tensión y con carga', `Abrir ${f.sigla}, bloquear y poner tarjeta`];
     return [f.sigla, f.nombre, cb.length ? `${cb.join(', ')} ${cb.length > 1 ? 'abiertos' : 'abierto'}${otro ? `; o con el acoplador y ${fichas.get(otro.id).sigla} cerrados` : ''}` : 'Sin interruptor en serie: solo si no toma ni corta carga', cb.length ? `Abrir ${cb.join(', ')}, abrir ${f.sigla}, bloquear y poner tarjeta` : `Dejarlo sin corriente, abrir ${f.sigla}, bloquear y poner tarjeta`]; }) };
 }
@@ -206,7 +227,7 @@ export function hojasProyecto(networkModel, { fichas, plantilla, Conexionado = g
   const p = patioReal(networkModel), cortes = elegirCortes(p), barras = [...p.equipos.values()].filter((e) => e.barra).sort((a, b) => b.w - a.w), niveles = [...new Set(networkModel.getAllComponents().flatMap((c) => c.terminals.map((t) => tensionEn(c, t.id))))].sort((a, b) => b - a), x = Conexionado ? conexionado(Conexionado, networkModel, plantilla, fichas) : null;
   const ALTOS = cortes.map((q) => Math.max(...[...q.l, ...barras].map((e) => alturasDe(e.kv).barra)) + 16);
   const hojas = [
-    { nombre: 'Diagrama unilineal', sub: 'De la llegada a la última salida, con valores nominales, transformadores de corriente y pararrayos', dibujar: (L) => dibujarUnilineal(networkModel, fichas, L), tablas: [simbologia(niveles)] },
+    { nombre: 'Diagrama unilineal', sub: 'De la llegada a la última salida, con valores nominales, medida, pararrayos y tierras', dibujar: (L) => dibujarUnilineal(networkModel, fichas, L), tablas: [simbologia(niveles)] },
     { nombre: 'Planta general', sub: 'Disposición de equipos, ejes, cerco y conductores. Medidas en metros', todo: true, escala: 'auto', escalas: [50, 100, 200, 250, 300, 400, 500, 1000], aire: 4, dibujar: (L) => dibujarPlanta(L, p, fichas, cortes) },
     { nombre: 'Cortes de paños', sub: 'Alturas de equipos, cruces y barras. Medidas en metros', todo: true, escala: 'auto', escalas: [50, 100, 200, 250, 300, 400, 500, 1000], aire: 14, dibujar: (L) => cortes.reduce((y, q, i) => { dibujarCorte(L, p, fichas, q, y + ALTOS[i]); return y + ALTOS[i]; }, 0) },
     ...(barras.length ? [{ nombre: 'Vista frontal de barras', sub: 'Marcos, vanos y bajadas. Medidas en metros', todo: true, escala: 'auto', escalas: [50, 100, 200, 250, 300, 400, 500, 1000], aire: 14, dibujar: (L) => barras.slice(0, 4).reduce((y, e) => { const h = alturasDe(e.kv).barra + 15; dibujarFrente(L, p, fichas, e, y + h); return y + h; }, 0) }] : []),

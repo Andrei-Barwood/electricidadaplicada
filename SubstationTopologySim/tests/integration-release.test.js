@@ -212,7 +212,7 @@ describe('Fase 8: Flujo Integral Extremo a Extremo (E2E Integration Workflow)', 
     assert.ok(dxfString.includes('0_EQUIPOS'));
     assert.ok(dxfString.includes('0_CONEXIONES'));
     assert.ok(dxfString.includes('0_TEXTOS'));
-    assert.ok(dxfString.includes('Int. Superior Calle 1'));
+    assert.ok(dxfString.includes(model.getComponent('CB-1').name));
     assert.ok(dxfString.endsWith('0\nEOF'));
   });
 });

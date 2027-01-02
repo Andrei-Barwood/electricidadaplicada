@@ -5,7 +5,7 @@
  * Calcula EENS (MWh/año), LOLE (horas/año), LOLP, disponibilidad A e indisponibilidad U.
  */
 
-import { ComponentType, OperationalState } from './components.js';
+import { ComponentType, OperationalState, activePower } from './components.js';
 import { TopologyValidator } from './topology-validator.js';
 import { 
   TOPOLOGY_PRESET_KEYS, 
@@ -36,7 +36,7 @@ export class ReliabilityEngine {
     // 1. Condición base (N-0: estado actual sin falla contingente)
     const baseAnalysis = TopologyValidator.analyze(networkModel);
     const baseSuppliedLoads = baseAnalysis.suppliedLoads;
-    const baseSuppliedPowerMW = baseSuppliedLoads.reduce((sum, ld) => sum + (ld.properties?.ratedPower || 0), 0);
+    const baseSuppliedPowerMW = baseSuppliedLoads.reduce((sum, ld) => sum + activePower(ld), 0);
 
     const contingencies = [];
     let totalEensMWhYear = 0;
@@ -44,14 +44,8 @@ export class ReliabilityEngine {
     let criticalContingenciesCount = 0;
     let worstContingency = null;
 
-    // Componentes evaluables para falla N-1 (activos físicos de maniobra, transformación y barras)
-    const candidates = components.filter(c => 
-      c.type === ComponentType.CIRCUIT_BREAKER ||
-      c.type === ComponentType.DISCONNECTOR ||
-      c.type === ComponentType.BUSBAR ||
-      c.type === ComponentType.TRANSFORMER ||
-      c.type === ComponentType.SOURCE
-    );
+    // Todo lo que está en el camino de la corriente puede fallar. Un TC o un pararrayos que falla deja fuera su paño, igual que un seccionador
+    const candidates = components.filter(c => c.type !== ComponentType.FEEDER_LOAD);
 
     for (const asset of candidates) {
       // Guardar estado original
@@ -69,7 +63,7 @@ export class ReliabilityEngine {
       // Evaluar cargas perdidas en esta contingencia específica
       const unsuppliedLoads = contAnalysis.unsuppliedLoads;
       const suppliedLoads = contAnalysis.suppliedLoads;
-      const suppliedPowerMW = suppliedLoads.reduce((sum, ld) => sum + (ld.properties?.ratedPower || 0), 0);
+      const suppliedPowerMW = suppliedLoads.reduce((sum, ld) => sum + activePower(ld), 0);
       const lostPowerMW = Math.max(0, baseSuppliedPowerMW - suppliedPowerMW);
 
       // Parámetros de confiabilidad del activo
@@ -138,7 +132,7 @@ export class ReliabilityEngine {
   }
 
   /**
-   * Ejecuta una comparativa automatizada (Benchmark) de confiabilidad entre las 6 topologías normalizadas.
+   * Ejecuta una comparativa automatizada (Benchmark) de confiabilidad entre las 18 topologías normalizadas.
    * @param {import('./network-model.js').NetworkModel} networkModel
    * @returns {Array<Object>}
    */

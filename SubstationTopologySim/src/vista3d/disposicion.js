@@ -4,7 +4,7 @@
  * rama. Solo cálculo, sin THREE ni página. 1 unidad = 10 px del plano; x es el ancho, z el fondo (la y del plano) e y la altura.
  */
 
-import { ComponentType, OperationalState } from '../model/components.js';
+import { ComponentType, OperationalState, isPassThrough } from '../model/components.js';
 import { orientar, separar, trazarRamas } from '../model/recorrido.js';
 
 export const PX = 10;
@@ -35,9 +35,10 @@ export function punta(comp, lado) {
       const s = potenciaDe(comp.properties?.ratedPower), propia = tensionEn(comp, comp.terminals[lado < 0 ? 0 : 1]?.id), otra = tensionEn(comp, comp.terminals[lado < 0 ? 1 : 0]?.id);
       return { y: (propia >= otra ? 5.7 : 4.7) * s, z: lado * 1.05 * s, ancho: (propia >= otra ? 1.2 : 0.95) * s };
     }
-    case ComponentType.SOURCE: return { y: tipoDeFuente(comp) === 'torre' ? 5.6 : 2.5, z: tipoDeFuente(comp) === 'torre' ? -0.7 : 1.9, ancho: tipoDeFuente(comp) === 'torre' ? 1.7 : 0.6 };
-    case ComponentType.FEEDER_LOAD: return { y: 3.3 * k, z: -1.7, ancho: FASE };
-    default: return { y: ALTURA.largo * k, z: lado * 2.1, ancho: FASE };
+    // Una llegada o una salida mira hacia el patio: su terminal dice hacia dónde
+    case ComponentType.SOURCE: { const [y, z, ancho] = { torre: [5.6, -0.7, 1.7], cable: [ALTURA.largo * k, 1.5, FASE] }[tipoDeFuente(comp)] || [2.5, 1.9, 0.6]; return { y, z: lado * z, ancho }; }
+    case ComponentType.FEEDER_LOAD: return comp.terminals.length > 1 ? { y: 2.9, z: lado * 1.9, ancho: 0.6 } : { y: 3.3 * k, z: lado * 1.7, ancho: FASE };
+    default: return { y: ALTURA.largo * k, z: lado * (isPassThrough(comp.type) ? 1.2 : 2.1), ancho: FASE };
   }
 }
 
@@ -47,6 +48,7 @@ export function tipoDeFuente(comp) {
   if (/solar|fotovolt|paneles/.test(n)) return 'solar';
   if (/eolic|aerogen|viento|turbina/.test(n)) return 'eolica';
   if (/diesel|electrogeno|respaldo/.test(n)) return 'diesel';
+  if (/cable|subterran|cabecera|retorno|publica/.test(n)) return 'cable';
   return 'torre';
 }
 
@@ -92,7 +94,7 @@ export function conductores(l0, desde, hasta, fase0 = FASE, altura = ALTURA) {
  * @returns {Set<string>}
  */
 export function conCorriente(networkModel, analisis) {
-  const conduce = (c) => c && c.operationalState === OperationalState.CLOSED, extremo = (c) => [ComponentType.SOURCE, ComponentType.FEEDER_LOAD].includes(c.type);
+  const conduce = (c) => c && (c.operationalState === OperationalState.CLOSED || (isPassThrough(c.type) && c.operationalState === OperationalState.OPEN)), extremo = (c) => [ComponentType.SOURCE, ComponentType.FEEDER_LOAD].includes(c.type);
   let ramas = networkModel.getAllConnections().filter((r) => analisis.energizedConnectionIds.has(r.id) && conduce(networkModel.getComponent(r.fromComponentId)) && conduce(networkModel.getComponent(r.toComponentId)));
   for (let antes = -1; antes !== ramas.length;) {
     antes = ramas.length;
@@ -143,8 +145,7 @@ export function disponer(networkModel) {
     });
     equipos.set(c.id, { id: c.id, x, z, w, d, barra, terminales, baja: alturas.get(c.id) - c.position.y, y: alturas.get(c.id) });
   }
-  const terminal = (t) => equipos.get(t.comp).terminales.find((q) => q.id === t.id);
-  const ramas = trazarRamas(modelo, alturas, MEDIDAS).map((r) => ({ id: r.conn.id, a: r.a, b: r.b, puntos: r.puntos, kv: tensionEn(networkModel.getComponent(r.a.comp), r.a.id), fases: conductores(r.puntos.map(([x, y]) => [x / PX, y / PX]), terminal(r.a), terminal(r.b)) }));
+  const ramas = conFases(trazarRamas(modelo, alturas, MEDIDAS), equipos, networkModel);
   // Por dónde cruza bajo cada barra lo que va a lo largo del patio
   for (const e of equipos.values()) if (e.barra) e.soportes = soportes(e, ramas.flatMap((r) => r.puntos.slice(1).flatMap(([x, y], i) => {
     const [p, q] = r.puntos[i], z0 = Math.min(y, q) / PX, z1 = Math.max(y, q) / PX; return Math.abs(x - p) < 1 && z0 < e.z + 3.4 && z1 > e.z - 3.4 ? [x / PX] : [];
@@ -154,5 +155,21 @@ export function disponer(networkModel) {
   } : { x0: 0, x1: 60, z0: 0, z1: 40 };
   // De un punto del patio al plano: se descuenta lo que bajó el equipo que está más cerca hacia arriba
   const enPlano = (x, z) => { const previo = cajas.filter((e) => e.y <= z * PX).sort((p, q) => q.y - p.y)[0]; return { x: x * PX, y: z * PX - (previo ? previo.baja : 0) }; };
-  return { equipos, ramas, limites, enPlano };
+  return { equipos, ramas, limites, enPlano, modelo };
+}
+
+const conFases = (trazadas, equipos, networkModel) => { const terminal = (t) => equipos.get(t.comp).terminales.find((q) => q.id === t.id); return trazadas.map((r) => ({ id: r.conn.id, a: r.a, b: r.b, puntos: r.puntos, kv: tensionEn(networkModel.getComponent(r.a.comp), r.a.id), fases: conductores(r.puntos.map(([x, y]) => [x / PX, y / PX]), terminal(r.a), terminal(r.b)) })); };
+
+/**
+ * Un patio a medio montar: lo que ya está puesto, en el lugar que tendrá cuando esté completo. Así nada se corre mientras se arma. Solo se trazan
+ * las ramas que no están en la topología completa, que son las que unen lo que dejó suelto una pieza omitida.
+ * @param {ReturnType<typeof disponer>} base La disposición de la topología completa
+ */
+export function disponerParte(base, networkModel) {
+  const puestos = new Map(networkModel.getAllComponents().filter((c) => base.equipos.has(c.id)).map((c) => [c.id, base.equipos.get(c.id)])), conexiones = networkModel.getAllConnections(), ids = new Set(conexiones.map((r) => r.id)), ramas = base.ramas.filter((r) => ids.has(r.id));
+  if (ramas.length < conexiones.length) {
+    const parte = { getAllComponents: () => [...puestos.keys()].map((id) => base.modelo.getComponent(id)), getComponent: (id) => puestos.has(id) && base.modelo.getComponent(id), getAllConnections: () => conexiones };
+    ramas.push(...conFases(trazarRamas(parte, new Map([...puestos].map(([id, e]) => [id, e.y])), MEDIDAS, ramas), base.equipos, networkModel));
+  }
+  return { ...base, equipos: puestos, ramas };
 }

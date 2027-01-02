@@ -4,7 +4,7 @@
  * Incorpora doble codificación: color + iconografía/letras (I/O) y estado de energización viva.
  */
 
-import { ComponentType, OperationalState } from '../model/components.js';
+import { ComponentType, OperationalState, isPassThrough } from '../model/components.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -72,6 +72,12 @@ export class ComponentRenderer {
         break;
       case ComponentType.SOURCE:
         this.renderSource(symbolGroup, comp);
+        break;
+      case ComponentType.CURRENT_TRANSFORMER:
+      case ComponentType.VOLTAGE_TRANSFORMER:
+      case ComponentType.SURGE_ARRESTER:
+      case ComponentType.EARTH_SWITCH:
+        this.renderPassThrough(symbolGroup, comp);
         break;
     }
 
@@ -321,6 +327,13 @@ export class ComponentRenderer {
     const w = comp.dimensions.width;
     const h = comp.dimensions.height;
 
+    // El símbolo apunta hacia afuera del patio. Uno de doble entrada es una sala entre sus dos caminos
+    if (comp.terminals.length > 1) {
+      this.renderDualLoad(parent, comp);
+      return;
+    }
+    if (comp.terminals[0].relY === 1) parent.setAttribute('transform', `rotate(180 ${w / 2} ${h / 2})`);
+
     const lineIn = document.createElementNS(SVG_NS, 'line');
     lineIn.setAttribute('x1', w / 2);
     lineIn.setAttribute('y1', 0);
@@ -341,6 +354,22 @@ export class ComponentRenderer {
     parent.appendChild(arrow);
   }
 
+  /** Un consumo de doble fuente: dos entradas que no se tocan. */
+  static renderDualLoad(parent, comp) {
+    const w = comp.dimensions.width;
+    const h = comp.dimensions.height;
+    const live = comp.isEnergized;
+    const add = (tag, attrs) => {
+      const el = document.createElementNS(SVG_NS, tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      parent.appendChild(el);
+    };
+    add('line', { x1: w / 2, y1: 0, x2: w / 2, y2: 12, stroke: '#94a3b8', 'stroke-width': 2 });
+    add('line', { x1: w / 2, y1: h - 12, x2: w / 2, y2: h, stroke: '#94a3b8', 'stroke-width': 2 });
+    add('rect', { x: 6, y: 12, width: w - 12, height: h - 24, rx: 4, fill: live ? '#0284c7' : '#334155', stroke: live ? '#38bdf8' : '#64748b', 'stroke-width': 1.5 });
+    add('line', { x1: 10, y1: h / 2, x2: w - 10, y2: h / 2, stroke: '#f1f5f9', 'stroke-width': 1.5, 'stroke-dasharray': '4 3' });
+  }
+
   /**
    * Renderiza una Fuente de Red Eléctrica (Source / Grid).
    */
@@ -349,6 +378,7 @@ export class ComponentRenderer {
     const h = comp.dimensions.height;
     const r = 18;
     const cy = 24;
+    if (comp.terminals[0].relY === 0) parent.setAttribute('transform', `rotate(180 ${w / 2} ${h / 2})`);
 
     const circle = document.createElementNS(SVG_NS, 'circle');
     circle.setAttribute('cx', w / 2);
@@ -375,6 +405,53 @@ export class ComponentRenderer {
     lineOut.setAttribute('stroke', '#94a3b8');
     lineOut.setAttribute('stroke-width', '2');
     parent.appendChild(lineOut);
+  }
+
+  /**
+   * Equipos que el conductor atraviesa: el TC lo rodea; el TP, el pararrayos y la cuchilla cuelgan de él hacia la tierra.
+   */
+  static renderPassThrough(parent, comp) {
+    const w = comp.dimensions.width;
+    const h = comp.dimensions.height;
+    const cx = w / 2;
+    const cy = h / 2;
+    const color = this.getVoltageColor(comp.properties.voltageLevel);
+    const add = (tag, attrs) => {
+      const el = document.createElementNS(SVG_NS, tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      parent.appendChild(el);
+    };
+    const line = (x1, y1, x2, y2, stroke = '#94a3b8', width = 2) => add('line', { x1, y1, x2, y2, stroke, 'stroke-width': width });
+    const earth = (x, y) => [6, 4, 2].forEach((r, i) => line(x - r, y + i * 2.5, x + r, y + i * 2.5, '#94a3b8', 1.5));
+
+    line(cx, 0, cx, h);
+    if (comp.type === ComponentType.CURRENT_TRANSFORMER) {
+      add('circle', { cx, cy, r: 8, fill: 'none', stroke: color, 'stroke-width': 2.5 });
+      return;
+    }
+
+    const px = cx - 17;
+    add('circle', { cx, cy: 6, r: 2, fill: '#94a3b8' });
+    if (comp.type === ComponentType.VOLTAGE_TRANSFORMER) {
+      line(cx, 6, px + 1, 6);
+      line(px + 1, 6, px + 1, 7);
+      add('circle', { cx: px + 1, cy: 12, r: 5, fill: 'none', stroke: color, 'stroke-width': 2 });
+      add('circle', { cx: px + 1, cy: 19, r: 5, fill: 'none', stroke: color, 'stroke-width': 2 });
+      return;
+    }
+    line(cx, 6, px, 6);
+    if (comp.type === ComponentType.SURGE_ARRESTER) {
+      line(px, 6, px, 9);
+      add('rect', { x: px - 4, y: 9, width: 8, height: 11, fill: 'none', stroke: color, 'stroke-width': 2 });
+      line(px, 20, px, 23);
+    } else {
+      const closed = comp.operationalState === OperationalState.CLOSED;
+      const stroke = closed ? 'var(--color-state-grounded)' : 'var(--color-state-open)';
+      line(px, 20, closed ? px : px + 9, closed ? 6 : 9, stroke, 2.5);
+      add('circle', { cx: px, cy: 20, r: 2, fill: stroke });
+      line(px, 20, px, 23);
+    }
+    earth(px, 23);
   }
 
   /**
@@ -411,10 +488,15 @@ export class ComponentRenderer {
     const w = comp.dimensions.width;
     const h = comp.dimensions.height;
 
+    // Al costado, para no tapar el conductor. La barra se nombra en su punta, por encima
+    const isBusbar = comp.type === ComponentType.BUSBAR;
+    const left = comp.labelSide === 'left';
+    const gap = comp.type === ComponentType.TRANSFORMER || comp.type === ComponentType.CIRCUIT_BREAKER ? 24 : comp.type === ComponentType.DISCONNECTOR ? 22 : isPassThrough(comp.type) ? (left ? 30 : 12) : 20;
+
     const label = document.createElementNS(SVG_NS, 'text');
-    label.setAttribute('class', 'component-label');
-    label.setAttribute('x', w / 2);
-    label.setAttribute('y', h + 14);
+    label.setAttribute('class', `component-label ${isBusbar || !left ? 'label-start' : 'label-end'}`);
+    label.setAttribute('x', isBusbar ? 2 : w / 2 + (left ? -gap : gap));
+    label.setAttribute('y', isBusbar ? -7 : h / 2 + 4 + (comp.labelDy || 0));
     label.textContent = comp.name;
     parent.appendChild(label);
   }

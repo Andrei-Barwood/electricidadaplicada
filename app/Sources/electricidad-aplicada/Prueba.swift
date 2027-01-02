@@ -78,10 +78,10 @@ final class Prueba {
         anotar(bajo, "Descarga un PDF", bajo ? "" : "bajados: \(Ventana.bajados)")
 
         // El patio 3D de subestaciones. Sin WebGL tiene que quedar el plano 2D
-        _ = await cargar("SubstationTopologySim/index.html")
+        _ = await cargar("SubstationTopologySim/index.html#libre/SINGLE_BUS")
         let patio = await js("""
         const a = window.__substationApp, d = a?.patio?.activa && a.patio.datos();
-        if (d) return d.equipos === 14 && d.ramas === 13 ? 'patio' : JSON.stringify(d);
+        if (d) return d.equipos > 20 && d.equipos === a.networkModel.components.size && d.ramas === a.networkModel.connections.length ? 'patio' : JSON.stringify(d);
         const plano = document.querySelector('.canvas-viewport');
         return a?.sin3d && plano && getComputedStyle(plano).visibility === 'visible' ? 'queda el plano 2D, ' + a.sin3d : 'ni patio ni plano'
         """) as? String ?? "sin respuesta"
@@ -90,7 +90,7 @@ final class Prueba {
         // Las láminas A1: Python escribe el DXF adentro de la página. Si no pudiera, bajaría solo el PDF
         for (pagina, boton, estado, nombre) in [
             ("simulador-solar.html", "#exporta button", "#exporta p", "solar-1-A1.zip"),
-            ("SubstationTopologySim/index.html", "#btn-export-dxf", "#export-estado", "subestacion-single-bus-A1.zip"), // carga todo desde otra carpeta
+            ("SubstationTopologySim/index.html#libre/SINGLE_BUS", "#btn-export-dxf", "#export-estado", "subestacion-single-bus-A1.zip"), // carga todo desde otra carpeta
         ] {
             _ = await cargar(pagina)
             _ = await js("document.getElementById('btn-autocomplete')?.click(); document.querySelector('\(boton)').click()")
