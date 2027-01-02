@@ -25,12 +25,16 @@ Material de apoyo académico. No sustituye los pliegos vigentes, los catálogos,
 | [Eólico](simulador-eolico.html) | 24 instalaciones: turbina, freno, rectificador, bombeo, viento con sol y trifásicas. |
 | [En contexto](simulador-guia.html) | 27 circuitos de la guía de 288 ejercicios (sensores, fotovoltaico y lazo de 4 a 20 mA), cada uno en un lugar distinto: automotriz, ciberseguridad, sonido, minería, medicina y otros. |
 | [Hospital](hospital.html) | 89 casos en dos aventuras, Cyberia (48) y Hob Mills × Celeste Mirage (41), con una [biblioteca](biblioteca-hospital.html) de 26 referencias. |
-| [Subestaciones](SubstationTopologySim/README.md) | 18 topologías en un patio 3D, con enclavamientos, contingencia N-1, costos de ciclo de vida y el proyecto completo en DXF. |
+| [Subestaciones](SubstationTopologySim/README.md) | 18 topologías que se montan pieza por pieza en un patio 3D, con enclavamientos, contingencia N-1, costos de ciclo de vida y el proyecto completo en DXF. |
 | [Electrónica](electronica.html) | 90 proyectos en protoboard, del primer LED a un analizador de red trifásico, en 2D y 3D. Los programas de Arduino y ESP32 se editan y corren de verdad sobre el circuito simulado. |
 
 Hogar, Industrial, Solar, Eólico y Ejecución se cablean en plano 2D o en tablero 3D. En Hogar, Industrial y Ejecución, el plano 2D está adaptado para usarlo con el dedo, en el teléfono.
 
-Subestaciones se arma en plano unifilar o en un patio 3D: el mismo unifilar acostado en el suelo, con cada equipo en sus tres fases. Se opera desde el mando de cada interruptor y seccionador, y se ve qué bloquea una maniobra y qué cargas se pierden con una falla. Las medidas son ilustrativas: no es un plano de disposición.
+Subestaciones se arma en plano unifilar o en un patio 3D: el mismo unifilar acostado en el suelo, con cada equipo en sus tres fases.
+
+Abre en modo guiado. El patio parte vacío y cada topología se monta en orden de obra: malla de tierra, barras, cada paño, puesta en servicio. Cada paso dice dónde va la pieza, para qué sirve, qué pasa si falta y qué punto de la norma la pide. Una pieza se puede dejar fuera para ver qué provoca. Al final se hace la maniobra que justifica esa topología, como sacar un interruptor a mantenimiento sin cortar la carga.
+
+En modo libre la topología llega completa, para moverla y cambiarla. Se opera desde el mando de cada interruptor y seccionador, y se ve qué bloquea una maniobra y qué cargas se pierden con una falla. Las medidas son ilustrativas: no es un plano de disposición.
 
 ### Cuando un cable queda mal puesto
 
@@ -428,7 +432,7 @@ Los 56 tutoriales del mago Vaelithor, con `jsdom`:
 node test_magia.js
 ```
 
-La del patio 3D usa un navegador de verdad y necesita `playwright`. Tarda menos de un minuto:
+La del patio 3D y el montaje guiado usa un navegador de verdad y necesita `playwright`. Completa tarda unos tres minutos; con nombres corre solo esos casos, como `node test_patio3d.js guia vista`:
 
 ```sh
 npm install --no-save playwright

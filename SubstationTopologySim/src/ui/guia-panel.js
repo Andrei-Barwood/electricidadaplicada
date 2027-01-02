@@ -11,7 +11,7 @@ import { EconomicEngine } from '../model/economic-engine.js';
 import { TopologyValidator } from '../model/topology-validator.js';
 import { Montaje } from '../guia/montaje.js';
 import { RUTA } from '../guia/maniobras.js';
-import { PAPELES, TERRENO } from '../guia/papeles.js';
+import { AVISO_SEC, ENTREGA, PAPELES, TERRENO } from '../guia/papeles.js';
 import { lista } from '../guia/comun.js';
 
 const numero = (v, d = 0) => Number(v).toLocaleString('es-CL', { maximumFractionDigits: d, minimumFractionDigits: 0 });
@@ -22,7 +22,7 @@ const enSimple = (t) => { const s = t.replace(/^[^:]{0,60}:\s*/, '').replace(/^S
 const enFila = (l) => l.map((t, i) => (i && !/^[A-Z]{2}/.test(t) ? t[0].toLowerCase() + t.slice(1) : t)).join(', ');
 /** Verbos de cada maniobra: cómo se pide y qué dice el botón. */
 const VERBOS = {
-  cierra: ['Cierra', 'Cerrar'], abre: ['Abre', 'Abrir'], consigna: ['Bloquea', 'Poner candado y tarjeta'], extrae: ['Extrae', 'Extraer'], falla: ['Falla en', 'Provocar la falla'], pierde: ['Se corta', 'Cortar la red'], llega: ['Da tensión a', 'Dar tensión'], conecta: ['Conecta', 'Conectar']
+  cierra: ['Cierra', 'Cerrar'], abre: ['Abre', 'Abrir'], consigna: ['Bloquea', 'Poner candado y tarjeta'], extrae: ['Extrae', 'Extraer'], falla: ['Falla en', 'Provocar la falla'], pierde: ['Se corta', 'Cortar la red'], llega: ['Pide tensión en', 'Pedir tensión'], conecta: ['Conecta', 'Conectar']
 };
 
 export class GuiaPanel {
@@ -45,10 +45,10 @@ export class GuiaPanel {
       <div class="gt-botones"><button type="button" class="gt-uno"></button><button type="button" class="gt-dos"></button></div>
       <button type="button" class="gt-enlace"></button>`;
     this.lienzo.append(this.tarjeta);
-    this.panel.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.ir !== undefined) this.irA(Number(b.dataset.ir)); else if (b.dataset.reiniciar !== undefined) this.reiniciar(); });
+    this.panel.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.ir !== undefined) this.irA(Number(b.dataset.ir)); else if (b.dataset.reiniciar !== undefined) this.reiniciar(); if (!e.detail) this.tarjeta.querySelector('.gt-uno').focus({ preventScroll: true }); }); // con el teclado, se sigue en la tarjeta
     this.tarjeta.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) this.hace(b.dataset.hace); });
     // En una pantalla angosta la tarjeta va bajo el patio, que se achica para dejarle lugar
-    new ResizeObserver(() => this.medir()).observe(this.tarjeta); window.addEventListener('resize', () => this.medir());
+    new ResizeObserver(() => this.medir()).observe(this.tarjeta); window.addEventListener('resize', () => this.medir()); this.tarjeta.querySelector('.gt-texto').addEventListener('scroll', () => this.avisarMas(), { passive: true });
   }
 
   get activa() { return Boolean(this.g); }
@@ -77,6 +77,7 @@ export class GuiaPanel {
     else if (que === 'repetir') { this.aviso = this.pasado = null; this.reponer(); g.irA(g.pasos.findIndex((w) => w.tipo === 'maniobra')); }
     else if (que === 'siguiente') { this.alCambiar(this.siguiente()); return; }
     else if (que === 'resultados') { this.verResultados(); return; }
+    else if (que === 'ocultar') g.mostrar();
     else if (que === 'libre') { this.alSeguirLibre(g.clave); return; }
     else if (que === 'todo') { this.aviso = this.pasado = null; const r = this.contando(() => g.completar()); if (!r.ok) this.aviso = { texto: enSimple(r.razon || ''), bloqueo: true }; }
     else if (que === 'hacer') { this.aviso = this.pasado = null; const r = this.contando(() => g.hacer()); if (!r.ok) this.aviso = { texto: enSimple(r.razon || ''), bloqueo: true }; }
@@ -139,8 +140,10 @@ export class GuiaPanel {
   pasosDe(e) {
     const { g } = this, li = (estado, t) => `<li class="${estado}"><i aria-hidden="true"></i><span>${html(t)}</span></li>`;
     if (e.id === 'servicio') { const l = []; e.pasos.forEach((q) => { const u = l[l.length - 1]; if (u && u.grupo === q.grupo) u.pasos.push(q); else l.push({ grupo: q.grupo, pasos: [q] }); }); return l.map((u) => li(u.pasos.every((q) => q.i < g.n) ? 'lista' : u.pasos.some((q) => q.i === g.n) ? 'actual' : 'pendiente', g.montaje.find((m) => m.id === u.grupo).titulo)).join(''); }
-    return e.pasos.map((q) => li(q.omitida && q.i < g.n ? 'omitida' : q.i < g.n ? 'lista' : q.i === g.n ? 'actual' : 'pendiente', q.tipo === 'maniobra' ? this.verbo(q)[0] : q.tipo === 'falta' ? `Sin «${g.equipo(q.id).name}»` : PAPELES[q.rol].t)).join('');
+    return e.pasos.map((q) => li(q.omitida && q.i < g.n ? 'omitida' : q.i < g.n ? 'lista' : q.i === g.n ? 'actual' : 'pendiente', q.tipo === 'maniobra' ? this.verbo(q)[0] : q.tipo === 'falta' ? `Sin «${g.equipo(q.id).name}»` : this.corto(q))).join('');
   }
+  /** Título de una pieza en la lista y en su letrero. Si la etapa tiene varias barras o nodos, cada uno con su nombre. */
+  corto({ id, rol }) { const { g } = this, varias = g.equipo(id).type === T.BUSBAR && [...g.rol].filter(([q, r]) => r === rol && g.deEtapa.get(q) === g.deEtapa.get(id)).length > 1; return varias ? g.equipo(id).name : PAPELES[rol].t; }
 
   /* ---------- Cada clase de paso ---------- */
 
@@ -158,12 +161,12 @@ export class GuiaPanel {
       return { titulo: f.t, sub: `${f.comp.name}.${f.ubica ? ` ${f.ubica}` : ''}`, partes: [['Para qué', f.para], ...(f.falta ? [['Si falta', f.falta]] : [])], norma: f.norma, uno: [poner, 'hacer'], dos: f.falta ? [`Probar sin ${el}`, 'omitir'] : null, enlace: quedan.length > 1 ? [`Poner las ${quedan.length} que quedan de esta etapa`, 'todo'] : null };
     }
     if (q.tipo === 'falta') { const x = g.consecuencia(q.id), { poner, el } = this.genero(q.id); return { mala: true, titulo: x.titulo, partes: [['', x.texto]], norma: PAPELES[q.rol].norma, uno: [`${poner} ahora`, 'poner'], dos: x.obligatoria ? null : [`Seguir sin ${el}`, 'hacer'], marca: x.marca, nota: x.nota }; }
-    if (q.tipo === 'opera') { const [t, b] = this.verbo(q), n = quedan.length; return { titulo: t, sub: etapa.titulo, partes: [['', q.texto]], ...(this.aviso?.bloqueo ? { uno: ['Poner lo que falta', 'poner'], dos: ['Seguir sin hacerlo', 'saltar'] } : { uno: [b, 'hacer'], enlace: n > 1 ? [`Hacer las ${n} maniobras de este paño`, 'todo'] : null }) }; }
+    if (q.tipo === 'opera') { const [t, b] = this.verbo(q), n = quedan.length, primera = g.pasos[g.n - 1].tipo !== 'opera'; return { titulo: t, sub: etapa.titulo, partes: [...(primera ? [[AVISO_SEC.t, AVISO_SEC.para]] : []), ['', q.texto]], norma: primera ? AVISO_SEC.norma : null, ...(this.aviso?.bloqueo ? { uno: ['Poner lo que falta', 'poner'], dos: ['Seguir sin hacerlo', 'saltar'] } : { uno: [b, 'hacer'], enlace: n > 1 ? [`Hacer las ${n} maniobras de este paño`, 'todo'] : null }) }; }
     if (q.tipo === 'maniobra') {
       const primera = g.pasos[g.n - 1].tipo !== 'maniobra', intro = primera ? [[g.guion.titulo, g.guion.intro]] : [], [t, b] = this.verbo(q);
       if (q.omitida) return { mala: true, titulo: t, partes: [...intro, ['', `No se puede: dejaste fuera «${g.equipo(q.id).name}», y este paso es suyo.`]], uno: [`${this.genero(q.id).poner} ahora`, 'poner'], dos: ['Seguir sin hacerlo', 'hacer'] };
       const despues = q.accion === 'falla' || q.accion === 'pierde', bloqueada = this.aviso?.bloqueo;
-      return { titulo: t, partes: [...intro, ['', despues ? (q.accion === 'falla' ? 'Mira qué interruptores abren y quién se queda sin servicio.' : 'Mira quién se queda sin servicio.') : q.texto]], ...(bloqueada ? (g.omitidas.size ? { uno: ['Poner lo que falta', 'poner'], dos: ['Seguir sin hacerlo', 'saltar'] } : { uno: ['Seguir sin hacerlo', 'saltar'] }) : { uno: [b, 'hacer'] }) };
+      return { titulo: t, partes: [...intro, ['', despues ? (q.accion === 'falla' ? 'Mira qué interruptores abren y quién se queda sin servicio.' : 'Mira quién se queda sin servicio.') : q.texto]], norma: q.accion === 'consigna' ? ENTREGA.consigna : q.accion === 'cierra' && g.equipo(q.id).type === T.EARTH_SWITCH ? ENTREGA.tierra : null, ...(bloqueada ? (g.omitidas.size ? { uno: ['Poner lo que falta', 'poner'], dos: ['Seguir sin hacerlo', 'saltar'] } : { uno: ['Seguir sin hacerlo', 'saltar'] }) : { uno: [b, 'hacer'] }) };
     }
     return this.fin();
   }
@@ -186,7 +189,7 @@ export class GuiaPanel {
     // Lo que falló durante la maniobra sigue dañado hasta el final
     g.pasos.slice(0, g.n).forEach((w) => { if (w.tipo === 'maniobra' && !w.omitida && ['falla', 'pierde'].includes(w.accion)) notas[w.id] = [w.accion === 'falla' ? 'Con falla' : 'Sin tensión', 'malo']; });
     if (q.tipo === 'terreno') return { malla: false };
-    if (q.tipo === 'equipo') return { fantasmas: repite ? g.grupo.quedan.map((w) => w.id) : [q.id], titulo: repite ? g.grupo.etapa.titulo : PAPELES[q.rol].t, foco: de(q.id).some((id) => g.equipo(id).type !== T.BUSBAR) ? de(q.id) : [] };
+    if (q.tipo === 'equipo') return { fantasmas: repite ? g.grupo.quedan.map((w) => w.id) : [q.id], titulo: repite ? g.grupo.etapa.titulo : this.corto(q), foco: de(q.id).some((id) => g.equipo(id).type !== T.BUSBAR) ? de(q.id) : [] };
     if (q.tipo === 'falta') { if (v.marca) notas[v.marca] = v.nota ? [v.nota, 'malo'] : ['', '']; return { foco: [...new Set([...de(q.id), ...(v.marca ? de(v.marca) : [])])], notas, operando: true, toca: v.marca }; }
     if (q.tipo === 'opera') return { foco: de(q.id), toca: q.id, operando: true };
     const suyos = [...new Set(g.guion.pasos.flatMap((w) => de(w.id)))]; return { foco: q.tipo === 'fin' ? [] : suyos, toca: q.tipo === 'maniobra' && !q.omitida ? q.id : null, notas, operando: true };
@@ -195,10 +198,12 @@ export class GuiaPanel {
   /* ---------- Resultados, tamaño y cuenta ---------- */
 
   /** Los números se sacan de lo que se armó, en servicio normal. */
-  verResultados() { this.networkModel.load(this.g.enServicio()); this.alVerResultados(); }
+  verResultados() { this.networkModel.load(this.g.enServicio()); this.alVerResultados(); const b = this.tarjeta.querySelector('.gt-dos'); b.textContent = 'Ocultar los números'; b.dataset.hace = 'ocultar'; }
   margen() { const t = this.tarjeta.getBoundingClientRect(), c = this.lienzo.getBoundingClientRect(); return { der: this.tarjeta.hidden || this.angosta() ? 0 : Math.max(0, c.right - t.left), abajo: 0 }; }
   angosta() { return matchMedia('(max-width: 680px)').matches; }
-  medir() { this.lienzo.style.setProperty('--guia-alto', this.g && this.angosta() && !this.tarjeta.hidden ? `${Math.ceil(this.tarjeta.offsetHeight)}px` : '0px'); }
+  /** Si el texto no cabe entero, que se note. */
+  avisarMas() { const t = this.tarjeta.querySelector('.gt-texto'); t.classList.toggle('sigue', t.scrollHeight - t.scrollTop - t.clientHeight > 6); }
+  medir() { this.avisarMas(); this.lienzo.style.setProperty('--guia-alto', this.g && this.angosta() && !this.tarjeta.hidden ? `${Math.ceil(this.tarjeta.offsetHeight)}px` : '0px'); }
   /** Texto de la barra de estado. */
   cuenta() { const { g } = this, n = this.networkModel.components.size, vivo = TopologyValidator.analyze(this.networkModel).energizedComponentIds.size; return { izq: vivo ? `Con tensión: ${vivo} de ${n} equipos` : 'Patio sin tensión', der: `${g.n ? [...g.orden.keys()].filter((id) => g.puesto(id)).length : 0} de ${g.orden.size} equipos montados` }; }
   contar() { const c = this.cuenta(), pon = (id, t) => { const e = document.getElementById(id); if (e) e.textContent = t; }; pon('status-topology-summary', c.izq); pon('status-component-count', c.der); pon('status-selection-info', ''); }

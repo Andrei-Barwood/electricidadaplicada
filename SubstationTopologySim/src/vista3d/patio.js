@@ -221,7 +221,7 @@ export function crearPatio({ contenedor, boton, networkModel, stateStore, eventB
   const bDesde = bola('#E3CA75'), bHasta = bola('#0ED1FF');
   function marcar() {
     const id = selectionManager.getSelectedId(), q = id && equipos.get(id); mElegido.visible = false; if (q) rodear(mElegido, q);
-    const sigue = guia && ((obra.fantasmas.size === 1 && [...obra.fantasmas.values()][0]) || equipos.get(guia.toca)); mSigue.visible = false; if (sigue) rodear(mSigue, sigue, 0.07);
+    const sigue = guia && ((obra.fantasmas.size === 1 && [...obra.fantasmas.values()][0]) || equipos.get(guia.toca)); mSigue.visible = false; if (sigue && guia.notas[sigue.id]?.[1] !== 'malo') rodear(mSigue, sigue, 0.07); // lo que falló ya lleva su marco rojo
     const r = ramas.get(svgEditor.connectionManager.selectedConnectionId); if (r) r.o.material = mElige;
     const malos = [...equipos.values()].filter((e) => simulado === e.id || (criticos && criticos.has(e.id)) || (guia && guia.notas[e.id]?.[1] === 'malo')); while (mCriticos.length < malos.length) mCriticos.push(marco(mMalo)); mCriticos.forEach((g, i) => { g.visible = false; if (malos[i]) rodear(g, malos[i], 0.04); });
     const puede = q && !guia && MANIOBRA.includes(q.comp.type); bManiobra.hidden = !puede; if (puede) bManiobra.textContent = q.comp.operationalState === OperationalState.CLOSED ? 'Abrir' : 'Cerrar';
@@ -475,7 +475,8 @@ export function crearPatio({ contenedor, boton, networkModel, stateStore, eventB
     enPlano(clientX, clientY) { const r = lienzo.getBoundingClientRect(), p = enSuelo(clientX - r.left, clientY - r.top); return p ? patio.enPlano(p.x, p.z) : null; },
     /** Punto del plano que se está mirando. */
     centro: () => patio.enPlano(ira.x, ira.z),
-    // Para pruebas: dónde se ve cada cosa en la página, y cuánto cuesta dibujarla
+    // Para pruebas: si la cámara ya llegó, dónde se ve cada cosa en la página, y cuánto cuesta dibujarla
+    quieta: () => !sucio && Object.keys(cam).every((k) => cam[k] === ira[k]),
     donde(id, que = 'cuerpo') { const q = equipos.get(id), r = lienzo.getBoundingClientRect(), p = q.grupo.position, m = q.pieza.mando, [x, y] = que === 'mando' ? proyectar(p.x + (m.x[0] + m.x[1]) / 2, (m.y[0] + m.y[1]) / 2, p.z + m.z[1]) : que === 'cuerpo' ? proyectar(p.x, q.e.barra ? ALTURA.barra : 1.2, p.z + (q.e.barra ? 0 : 0.6)) : proyectar(...puntoDe(q, q.e.terminales.find((t) => t.id === que))); return [r.left + x, r.top + y]; },
     fantasma(id) { const f = obra.fantasmas.get(id), r = lienzo.getBoundingClientRect(), [x, y] = proyectar(f.grupo.position.x, 1.2, f.grupo.position.z); return [r.left + x, r.top + y]; },
     rama(id) { const r = ramas.get(id), b = lienzo.getBoundingClientRect(), [x, y] = proyectar(...r.muestra[Math.floor(r.muestra.length / 2)]); return [b.left + x, b.top + y]; },

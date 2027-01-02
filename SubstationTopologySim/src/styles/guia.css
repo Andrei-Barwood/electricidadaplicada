@@ -58,7 +58,9 @@ html[data-theme] .modo-nav button[aria-pressed="true"]:focus-visible { outline-c
 .gt-atras { min-height: 32px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--color-text-secondary); font: 500 13px/1 var(--font-family-sans); cursor: pointer; }
 .gt-atras:hover:not(:disabled) { color: var(--color-text-primary); background: var(--color-bg-surface-hover); }
 .gt-atras:disabled { opacity: 0.4; cursor: default; }
-.gt-texto { overflow-y: auto; }
+.gt-texto { overflow-y: auto; overscroll-behavior: contain; }
+/* Hay más texto debajo: el borde se desvanece */
+.gt-texto.sigue { -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent); mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
 .gt-texto h2 { margin: 0 0 4px; font-size: 18px; line-height: 1.3; letter-spacing: -0.01em; text-wrap: balance; }
 .gt-texto h2 + h3, .gt-texto h2 + p { margin-top: 10px; }
 .gt-texto h2 + .gt-sub { margin-top: 0; }
@@ -106,6 +108,19 @@ html[data-theme="day"] .gt-botones .gt-uno { color: #fff; }
   [data-modo="guiado"] .canvas-nav-bar { display: none; }
   .patio3d.guiado .patio-leyenda { display: none; }
   [data-modo="guiado"] .canvas-floating-controls { bottom: calc(var(--guia-alto, 0px) + 8px) !important; }
+}
+
+/* Teléfono acostado: la tarjeta ocupa todo el costado */
+@media (max-height: 480px) and (min-width: 681px) {
+  .app-statusbar { display: none; }
+  .guia-tarjeta { top: var(--top-nav-height); right: 0; bottom: 0; width: 330px; max-height: none; padding: 4px 14px 10px; border-width: 0 0 0 1px; border-radius: 0; box-shadow: none; font-size: 13.5px; line-height: 1.45; }
+  .gt-alto { margin-bottom: 0; }
+  .gt-texto { flex: 1; }
+  .gt-texto h2 { margin-bottom: 2px; font-size: 16px; }
+  .gt-texto p { margin-bottom: 6px; }
+  .gt-botones { margin-top: 6px; }
+  .gt-botones button { min-height: 40px; }
+  .gt-enlace { min-height: 28px; margin: 2px 0 -6px; }
 }
 
 @media (prefers-reduced-motion: reduce) { .gp-barra i { transition: none; } }

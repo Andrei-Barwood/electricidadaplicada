@@ -275,3 +275,20 @@ Hasta 1200 px de ancho, los paneles se abren encima del patio con los botones «
 De paso se corrigieron los textos claros de los paneles, que en el tema día no se leían, y el inspector, que decía «220/66 kV» en todos los equipos.
 
 Falta verlo en un teléfono real: hasta ahora se probó con uno emulado.
+
+### Después: montaje guiado
+
+Terminada la hoja de ruta, el simulador pasó a abrir en modo guiado: las 18 topologías se montan pieza por pieza, en orden de obra. El modo libre es el de siempre.
+
+Para poder guiarlas hubo que corregir las plantillas. Solo 14 de sus 70 interruptores tenían un seccionador a cada lado, así que casi ninguno se podía mantener como exige el RPTD N°10, 5.1.4. Seis fichas prometían algo que su plantilla no cumplía. Ahora cualquiera se aísla con corte a la vista, y una prueba compara cada ficha con lo que hay en el patio.
+
+También cambiaron tres reglas del modelo:
+
+- Un seccionador se bloquea por el interruptor que está en serie con él. Antes miraba al del paño vecino, y en un anillo no se podía aislar ninguno.
+- Ante una falla abre el interruptor que tiene una fuente detrás. La diferencial de una barra de alta o de un transformador abre todo lo que los rodea.
+- En un parque solar o eólico la red está viva siempre: da tensión a la barra antes que los inversores.
+
+Lo que se ve mientras se monta sale de lo mismo que el patio terminado: las fundaciones son el hormigón de cada pieza, y la que sigue es la pieza de verdad, translúcida. El patio se calcula una vez sobre la topología completa, así que nada se corre de lugar.
+
+- `tests/montaje.test.js` y `tests/omisiones.test.js` recorren las 18 y dejan fuera cada pieza, una a la vez y varias juntas.
+- `test_patio3d.js` hace las 18 en un navegador, con ratón, dedos y teclado. La más grande usa 272 llamadas de dibujo.

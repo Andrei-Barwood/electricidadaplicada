@@ -172,7 +172,12 @@ export class Application {
     if (panel) panel.textContent = modo === 'guiado' ? 'Etapas' : 'Equipos';
     this.memoria.recordar(modo, clave);
     this.anotarDireccion(modo, clave);
-    if (modo === 'guiado') { this.guia.abrir(clave); return; }
+    if (modo === 'guiado') {
+      // La guía se apoya en los enclavamientos: si quedaron en bypass, se reponen
+      if (!this.interlockingEngine.enabled) this.interlockingEngine.setInterlockingEnabled(true);
+      this.guia.abrir(clave);
+      return;
+    }
     this.guia.cerrar();
     if (!armada) { this.presetsPanel.selectAndLoadPreset(clave); return; }
     this.networkModel.load(armada);

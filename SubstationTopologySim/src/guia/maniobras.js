@@ -20,7 +20,7 @@ export const MANIOBRAS = Object.freeze({
   SINGLE_BUS: {
     idea: 'Todo cuelga de una sola barra. Es la más barata y la más fácil de entender, y también la que más deja sin servicio.',
     titulo: 'Mantener el interruptor del trafo 1', intro: 'Hay que revisar un polo de este interruptor. Antes de que alguien lo toque tiene que quedar muerto y aislado.',
-    pasos: [abre('CB-OUT1', 'Corta la carga. El interruptor es el único que puede hacerlo.'), abre('DS-OUT1', 'Con el interruptor abierto ya no pasa corriente. Ahora el corte queda a la vista.'), consigna('CB-OUT1', 'Bloquea su mando y ponle la tarjeta, para que nadie lo cierre mientras trabajan en él.')],
+    pasos: [abre('CB-OUT1', 'Corta la carga. El interruptor es el único que puede hacerlo.'), abre('DS-OUT1', 'Con el interruptor abierto ya no pasa corriente. Ahora el corte queda a la vista.'), consigna('CB-OUT1', 'Bloquea su mando y ponle la tarjeta, para que nadie lo cierre mientras trabajan en él. Después se verifica que no haya tensión y se ponen tierras portátiles.')],
     aislar: 'CB-OUT1', sinServicio: ['LD-1'],
     cierre: 'El interruptor quedó aislado, pero la carga industrial está sin servicio hasta que termine el trabajo. Esa es la limitación de la barra simple, y la razón de la topología que sigue.'
   },
@@ -30,7 +30,7 @@ export const MANIOBRAS = Object.freeze({
     pasos: [
       cierra('CB-TIE', 'Energiza la barra de transferencia. Si tuviera una falla, este interruptor la despeja y no pasa nada más.'), cierra('DS-BYPASS1', 'Los dos caminos tienen la misma tensión, así que este seccionador se cierra sin arco. La carga queda alimentada por los dos.'),
       abre('CB-OUT1', 'La carga sigue por la barra de transferencia. Ahora la protege el acoplador.'), abre('DS-OUT1', 'Corte a la vista hacia la barra principal.'),
-      abre('DS-OUT1-L', 'Y hacia la carga, que sigue viva. Sin este seccionador, el interruptor quedaría con un borne con tensión.'), consigna('CB-OUT1', 'Bloqueo y tarjeta. Ya se puede trabajar.')
+      abre('DS-OUT1-L', 'Y hacia la carga, que sigue viva. Sin este seccionador, el interruptor quedaría con un borne con tensión.'), consigna('CB-OUT1', 'Bloqueo y tarjeta. Se verifica que no haya tensión, se ponen tierras portátiles y recién ahí se trabaja.')
     ],
     aislar: 'CB-OUT1', cierre: 'El interruptor está aislado por los dos lados y las dos cargas siguen con servicio. Lo que esta topología no resuelve es la falla de la barra principal: si cae, cae todo.'
   },
@@ -87,12 +87,12 @@ export const MANIOBRAS = Object.freeze({
   H_SCHEME_BRIDGE: {
     idea: 'Dos líneas, dos transformadores y un puente entre ellos, con tres interruptores en total. Vista desde arriba es una H.',
     titulo: 'Se corta la línea 1, y hay que repararla', intro: 'Un árbol cae sobre la línea 1. Primero se despeja la falla y después se entrega la línea a la cuadrilla.',
-    pasos: [falla('SRC-L1', 'Abre el interruptor de la línea 1. El puente ya estaba cerrado, y la línea 2 toma los dos transformadores.'), abre('DS-L1-L', 'Corte a la vista entre el patio y la línea.'), cierra('ES-L1', 'La línea queda unida a la malla. Recién ahora alguien puede subir a repararla.')],
+    pasos: [falla('SRC-L1', 'Abre el interruptor de la línea 1. El puente ya estaba cerrado, y la línea 2 toma los dos transformadores.'), abre('DS-L1-L', 'Corte a la vista entre el patio y la línea.'), cierra('ES-L1', 'Se verifica que no haya tensión y la línea queda unida a la malla. Recién ahora alguien puede subir a repararla.')],
     cierre: 'Los dos transformadores siguen en servicio con una sola línea, y la otra quedó lista para trabajar: cortada, separada y a tierra.'
   },
   LINE_BRIDGE: {
     idea: 'El puente va del lado de las líneas, y los interruptores, en los transformadores. Conviene cuando el que más se desconecta es el transformador.',
-    titulo: 'Falla el trafo 1', intro: 'El relé Buchholz detecta gas dentro del estanque y da orden de abrir.',
+    titulo: 'Falla el trafo 1', intro: 'Una falla interna empuja el aceite del estanque. El relé Buchholz lo siente y da la orden de abrir.',
     pasos: [falla('TR-1', 'Abre solo el interruptor de ese transformador. Las dos líneas siguen unidas por el puente.'), abre('DS-T1', 'Corte a la vista. El transformador queda listo para revisarlo.')],
     sinServicio: ['LD-1'], cierre: 'Se perdió una salida y las líneas ni se enteraron. En el puente en H, con los interruptores en las líneas, esta falla abre también una de ellas.'
   },
@@ -120,7 +120,7 @@ export const MANIOBRAS = Object.freeze({
   SOLAR_PV_COLLECTOR: {
     idea: 'Varios campos solares se juntan en una barra de 23 kV, y un solo transformador los sube a 110.',
     titulo: 'Falla un campo solar', intro: 'Se daña la aislación de un cable en el campo 1, a mediodía.',
-    pasos: [falla('PV-1', 'Abre su celda y nada más. Los otros dos siguen inyectando.'), consigna('CB-PV1', 'La celda se extrae: el corte queda a la vista.'), cierra('ES-PV1', 'Y el cable, a tierra. Los paneles dan tensión mientras haya sol, así que esto no se salta.')],
+    pasos: [falla('PV-1', 'Abre su celda y nada más. Los otros dos siguen inyectando.'), consigna('CB-PV1', 'La celda se extrae: el corte queda a la vista.'), cierra('ES-PV1', 'Se verifica que no haya tensión y el cable queda a tierra. Los paneles la dan mientras haya sol, así que esto no se salta.')],
     cierre: 'El parque perdió un tercio de su potencia, no toda. Su punto débil es otro: hay un solo transformador elevador, y si falla se detiene todo.'
   },
   WIND_FARM_EVACUATION: {

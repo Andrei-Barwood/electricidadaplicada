@@ -26,7 +26,7 @@ export const PAPELES = Object.freeze({
   /* ---------- Seccionadores ---------- */
   'secc-barra': papel('Seccionador de barra', 'el seccionador de barra', 'Separa el paño de la barra con un corte que se ve desde el suelo. No corta corriente: se abre después del interruptor, nunca antes.', 'Para trabajar en el interruptor hay que dejar la barra completa sin tensión.', CORTE),
   'secc-linea': papel('Seccionador de línea', 'el seccionador de línea', 'Separa el patio de la línea, que puede tener tensión desde el otro extremo aunque aquí esté todo abierto.', 'El patio queda conectado a una línea que puede estar viva, y nadie puede trabajar en este paño.', CORTE),
-  'secc-salida': papel('Seccionador de salida', 'el seccionador de salida', 'Cuando la carga pasa por la barra de transferencia, deja el interruptor sin tensión por este lado.', 'El interruptor abierto queda con un borne vivo, y nadie lo puede intervenir.', CORTE),
+  'secc-salida': papel('Seccionador de salida', 'el seccionador de salida', 'Cuando el circuito pasa por la barra de transferencia, deja el interruptor sin tensión por este lado.', 'El interruptor abierto queda con un borne vivo, y nadie lo puede intervenir.', CORTE),
   'secc-transferencia': papel('Seccionador de transferencia', 'el seccionador de transferencia', 'Une el circuito con la barra de transferencia. Está siempre abierto, salvo cuando el interruptor de este paño sale a mantenimiento.', 'Este circuito no se puede transferir: para mantener su interruptor hay que cortarlo.'),
   'secc-acoplador': papel('Seccionador del enlace', 'el seccionador del enlace', 'El interruptor de enlace tiene tensión por sus dos lados. Este lo separa de uno de ellos.', 'Para trabajar en el interruptor de enlace hay que apagar todo lo que está a este lado.', CORTE),
   'secc-anillo': papel('Seccionador del interruptor', 'el seccionador', 'Cada interruptor del anillo lleva uno a cada lado. Así sale a mantenimiento y todo sigue alimentado por el otro camino.', 'El interruptor no se puede separar de su nodo: para trabajar en él hay que cortar el circuito que llega ahí.', CORTE),
@@ -52,7 +52,7 @@ export const PAPELES = Object.freeze({
   'int-inyeccion': papel('Interruptor de inyección', 'el interruptor', 'Conecta el parque a la red, que tiene tensión siempre, aunque el parque esté detenido.', 'Una falla en el transformador elevador la alimenta la red, y nadie la corta en esta subestación.', INTERRUPTOR),
 
   /* ---------- Celdas de media tensión ---------- */
-  'celda-llegada': papel('Celda de llegada', 'la celda', 'El interruptor va en un carro. Al extraerlo queda separado por los dos lados, y por eso en media tensión no hay seccionadores.', 'La barra queda unida a la red sin nada que la corte.', CELDA),
+  'celda-llegada': papel('Celda de llegada', 'la celda', 'El interruptor va en un carro. Al extraerlo queda separado por los dos lados, y por eso estas celdas no llevan seccionador.', 'La barra queda unida a la red sin nada que la corte.', CELDA),
   'celda-salida': papel('Celda del circuito', 'la celda', 'Despeja solo su circuito y deja el resto en servicio. Para trabajar en el interruptor, se extrae sobre su carro.', 'Una falla en este circuito apaga la barra completa.', CELDA),
   'celda-elevador': papel('Celda del elevador', 'la celda', 'Separa la barra colectora del transformador elevador.', 'Una falla en el transformador la alimentan los generadores, y hay que apagarlos a todos.', CELDA),
   'celda-trafo': papel('Celda del transformador', 'la celda', 'Separa el transformador de la barra de 23 kV. Hace falta porque la otra mitad de la planta puede devolver corriente por ahí.', 'Una falla en el transformador la alimenta también la otra línea, a través del enlace, y se apaga toda la planta.', CELDA),
@@ -64,7 +64,7 @@ export const PAPELES = Object.freeze({
   'proteccion-ct': papel('Protección del transformador', 'la protección', 'Despeja una falla del transformador sin abrir el bucle.', 'Una falla en este transformador deja sin servicio todo el alimentador.', CELDA),
 
   /* ---------- Lo que mide, protege y aterriza ---------- */
-  tc: papel('Transformador de corriente (TC)', 'el TC', 'Baja la corriente a 5 A para los relés y la medida: es lo que le avisa a la protección que hay una falla. Su secundario nunca se deja abierto.', 'La protección queda ciega. Ante un cortocircuito este interruptor no abre, y despeja otro más atrás.', MEDIDA),
+  tc: papel('Transformador de corriente (TC)', 'el TC', 'Baja la corriente a 1 o 5 A para los relés y la medida: es lo que le avisa a la protección que hay una falla. Su secundario nunca se deja abierto.', 'La protección queda ciega. Ante un cortocircuito este interruptor no abre, y despeja otro más atrás.', MEDIDA),
   tp: papel('Transformador de potencial (TP)', 'el TP', 'Baja la tensión a un valor que se puede medir. Sirve a la medida, al sincronismo y a la protección de la línea.', 'Se cierra a ciegas: no hay cómo saber si la línea tiene tensión, ni si los dos lados están en fase.', MEDIDA),
   'pararrayos-linea': papel('Pararrayos', 'el pararrayos', 'Manda a tierra la sobretensión de un rayo antes de que entre al patio.', 'La onda entra completa y salta por el aislador más débil.', RAYOS),
   'pararrayos-trafo': papel('Pararrayos del transformador', 'el pararrayos', 'Va lo más cerca posible del transformador, que es lo que protege. La sobretensión se va por él y no por los devanados.', 'La sobretensión la recibe el devanado. Es el equipo más caro del patio, y reponerlo toma meses.', RAYOS),
@@ -100,10 +100,15 @@ export function fichaDe({ rol }, comp, previo = null) {
   return p;
 }
 
+/** Lo que se hace antes de dar tensión por primera vez. */
+export const AVISO_SEC = Object.freeze({ t: 'Antes de energizar', para: 'La puesta en servicio se comunica a la SEC con al menos 15 días de anticipación, con una descripción de las obras y de sus equipos principales.', norma: 'RPTD N°16, 4.1' });
+/** Los pasos para entregarle un equipo a quien va a trabajar en él: cortar, bloquear, señalizar, verificar y poner a tierra. */
+export const ENTREGA = Object.freeze({ consigna: 'RPTD N°15, 9.1.5 b y c: bloquear y señalizar', tierra: 'RPTD N°15, 9.1.5 d y e: verificar y poner a tierra' });
+
 /** Lo primero que se hace en la obra, antes de cualquier equipo. */
 export const TERRENO = Object.freeze({
   t: 'Malla de tierra y fundaciones',
-  para: 'La malla va primero, porque después queda debajo de todo. Une a un mismo potencial las estructuras, los equipos y el cerco: así una falla no pone en peligro a quien esté parado en el patio.',
-  detalle: 'Los rectángulos marcan dónde irá cada equipo.',
-  norma: 'RPTD N°06, 6.2 y 6.3, y N°10, 5.17'
+  para: 'La malla va primero, porque después queda debajo de todo. A ella se unen las estructuras y los equipos, y limita la diferencia de tensión que una persona puede tocar o pisar durante una falla.',
+  detalle: 'Con las fundaciones hechas se ve dónde va cada equipo.',
+  norma: 'RPTD N°06, 6.1 a 6.3, y N°10, 5.17'
 });
