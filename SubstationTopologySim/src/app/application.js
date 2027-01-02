@@ -168,6 +168,8 @@ export class Application {
     this.pagina.dataset.modo = modo;
     this.pagina.classList.remove('con-resultados');
     document.querySelectorAll('[data-modo-ir]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.modoIr === modo)));
+    // Quien guardó un proyecto lo puede abrir también desde la guía: al cargarlo se pasa al modo libre
+    document.getElementById('btn-load-project')?.classList.toggle('solo-libre', !this.proyectoGuardado());
     const panel = document.getElementById('btn-panel-izq');
     if (panel) panel.textContent = modo === 'guiado' ? 'Etapas' : 'Equipos';
     this.memoria.recordar(modo, clave);
@@ -431,17 +433,23 @@ export class Application {
     alert('Proyecto guardado correctamente en almacenamiento local con toda su conectividad galvánica.');
   }
 
+  /** El proyecto guardado en este navegador, o null. */
+  proyectoGuardado() {
+    try { return localStorage.getItem('substation_sim_project'); } catch (e) { return null; }
+  }
+
   /**
    * Carga el estado del proyecto desde localStorage.
    */
   loadFromLocalStorage() {
-    const raw = localStorage.getItem('substation_sim_project');
+    const raw = this.proyectoGuardado();
     if (!raw) {
       alert('No se encontró ningún proyecto guardado previamente.');
       return;
     }
     try {
       const data = JSON.parse(raw);
+      if (this.modo === 'guiado') this.cambiarModo('libre', this.presetsPanel.activePresetKey);
       this.networkModel.fromJSON(data);
       this.svgEditor.zoomToFit();
       alert('Proyecto cargado exitosamente.');

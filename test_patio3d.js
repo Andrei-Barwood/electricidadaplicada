@@ -136,6 +136,13 @@ const CASOS = {
     await pg.evaluate(() => { location.hash = "#guiado/GIS_COMPACT"; }); await m.espera(900); ok("la dirección lleva a una topología", await pg.locator(".gp-titulo").textContent() === "Subestación Encapsulada GIS (SF6)", await pg.locator(".gp-titulo").textContent());
     await m.cerrar();
   },
+  async guardado() {
+    // Quien ya tenía un proyecto guardado abre ahora en modo guiado: tiene que encontrarlo igual
+    const m = await abrir("guardado"), { pg, ok } = m, avisos = []; pg.on("dialog", (d) => { avisos.push(d.message()); d.accept(); }); await m.en((a) => a.networkModel.removeComponent("LD-3")); await pg.locator("#btn-save-project").click(); await m.espera(200); ok("se guarda", avisos.length === 1 && /guardado/.test(avisos[0]), avisos);
+    await pg.locator('[data-modo-ir="guiado"]').click(); await m.espera(400); ok("con un proyecto guardado, Cargar se ve también en la guía", await pg.locator("#btn-load-project").isVisible() && !(await pg.locator("#btn-save-project").isVisible())); await pg.locator("#btn-load-project").click(); await m.quieta();
+    const d = await m.datos(); ok("y lo abre en modo libre, como se dejó", d.equipos === m.inicio.equipos - 1 && await pg.evaluate(() => location.hash) === "#libre/SINGLE_BUS" && await pg.locator("#panel-der").isVisible() && /cargado/.test(avisos[1]), [d, avisos]);
+    await pg.evaluate(() => localStorage.removeItem("substation_sim_project")); await pg.locator('[data-modo-ir="guiado"]').click(); await m.espera(300); ok("sin nada guardado, no se ofrece", !(await pg.locator("#btn-load-project").isVisible())); await m.cerrar();
+  },
   async guiaTeclado() {
     const m = await guiado("guía, teclado", "DUAL_RADIAL"), { pg, ok, uno } = m; await uno.focus(); await pg.keyboard.press("Enter"); await m.espera(200); ok("el botón conserva el foco entre pasos", await uno.evaluate((b) => b === document.activeElement)); for (let i = 0; i < 3; i++) await pg.keyboard.press("Enter"); await m.espera(300); ok("y con Enter se avanza", (await m.paso()).n === 4, await m.paso());
     await pg.locator(".t3-lienzo").focus(); await pg.keyboard.press("Enter"); await m.espera(300); ok("desde el patio, Enter hace el paso", (await m.paso()).n === 5); await pg.keyboard.press("ArrowRight"); ok("las flechas recorren lo que ya está puesto", Boolean(await m.elegido())); ok("el patio dice qué se puede hacer", /Enter haces el paso que sigue/.test(await pg.locator(".t3-lienzo").getAttribute("aria-label")));

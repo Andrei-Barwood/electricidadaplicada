@@ -11,7 +11,7 @@
 
 1. **Montaje guiado** (`src/guia/`)**:**
    - Es el modo con que abre el simulador. La topología se monta pieza por pieza, en orden de obra: malla y fundaciones, barras, cada paño desde la barra hacia afuera, puesta en servicio y maniobra final.
-   - Cada paso dice dónde va la pieza, para qué sirve, qué pasa si falta y qué punto del RPTD la pide. Se pone con el botón, tocándola translúcida en el patio o con Enter.
+   - Cada paso dice dónde va la pieza, para qué sirve y, si corresponde, qué pasa si falta y qué punto del RPTD la pide. Se pone con el botón, tocándola translúcida en el patio o con Enter.
    - Un paño que repite a otro se completa de una vez. Cada etapa se puede saltar o volver a hacer.
    - «Probar sin él» deja la pieza fuera. Lo que se cuenta que provoca sale de simular la falla o el trabajo que la necesitaba sobre esa red, no de un texto fijo.
    - El orden de energización se deduce de la red y pasa por los enclavamientos. La maniobra final se comprueba mirando qué quedó con tensión, qué se aisló y qué cargas se perdieron.

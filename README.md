@@ -32,7 +32,7 @@ Hogar, Industrial, Solar, Eólico y Ejecución se cablean en plano 2D o en table
 
 Subestaciones se arma en plano unifilar o en un patio 3D: el mismo unifilar acostado en el suelo, con cada equipo en sus tres fases.
 
-Abre en modo guiado. El patio parte vacío y cada topología se monta en orden de obra: malla de tierra, barras, cada paño, puesta en servicio. Cada paso dice dónde va la pieza, para qué sirve, qué pasa si falta y qué punto de la norma la pide. Una pieza se puede dejar fuera para ver qué provoca. Al final se hace la maniobra que justifica esa topología, como sacar un interruptor a mantenimiento sin cortar la carga.
+Abre en modo guiado. El patio parte vacío y cada topología se monta en orden de obra: malla de tierra, barras, cada paño, puesta en servicio. Cada paso dice dónde va la pieza, para qué sirve y, si corresponde, qué pasa si falta y qué punto de la norma la pide. Una pieza se puede dejar fuera para ver qué provoca. Al final se hace la maniobra que justifica esa topología, como sacar un interruptor a mantenimiento sin cortar la carga.
 
 En modo libre la topología llega completa, para moverla y cambiarla. Se opera desde el mando de cada interruptor y seccionador, y se ve qué bloquea una maniobra y qué cargas se pierden con una falla. Las medidas son ilustrativas: no es un plano de disposición.
 
