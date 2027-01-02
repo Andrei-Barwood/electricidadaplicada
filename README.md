@@ -432,7 +432,7 @@ Los 56 tutoriales del mago Vaelithor, con `jsdom`:
 node test_magia.js
 ```
 
-La del patio 3D y el montaje guiado usa un navegador de verdad y necesita `playwright`. Completa tarda unos tres minutos; con nombres corre solo esos casos, como `node test_patio3d.js guia vista`:
+La del patio 3D y el montaje guiado usa un navegador de verdad y necesita `playwright`. Completa tarda entre dos y tres minutos; con nombres corre solo esos casos, como `node test_patio3d.js guia vista`:
 
 ```sh
 npm install --no-save playwright
