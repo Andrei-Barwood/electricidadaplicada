@@ -88,7 +88,7 @@ html[data-theme="day"] .gt-botones .gt-uno { color: #fff; }
 /* Lo que sobra en el patio mientras se monta */
 .patio3d.guiado [data-tapas], .patio3d.guiado [data-criticos], .patio3d.guiado .patio-maniobra { display: none; }
 .patio3d.guiado .patio-leyenda { right: auto; left: 12px; }
-.patio3d.guiado .t3-aviso { left: 50%; transform: translateX(-50%); display: none; }
+.patio3d.guiado .t3-aviso { left: 150px; max-width: min(420px, calc(100% - 510px)); }
 .patio3d .t3-rotulos span.siguiente, html[data-theme="day"] .patio3d .t3-rotulos span.siguiente { border: 2px solid var(--color-accent); background: var(--color-bg-surface); font-weight: 600; }
 [data-modo="guiado"] .en-3d .canvas-floating-controls { display: none; }
 
@@ -107,6 +107,7 @@ html[data-theme="day"] .gt-botones .gt-uno { color: #fff; }
   .canvas-container .canvas-viewport { height: calc(100% - var(--top-nav-height) - var(--guia-alto, 0px)); }
   [data-modo="guiado"] .canvas-nav-bar { display: none; }
   .patio3d.guiado .patio-leyenda { display: none; }
+  .patio3d.guiado .t3-aviso { left: 8px; max-width: calc(100% - 16px); }
   [data-modo="guiado"] .canvas-floating-controls { bottom: calc(var(--guia-alto, 0px) + 8px) !important; }
 }
 

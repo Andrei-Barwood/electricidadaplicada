@@ -40,9 +40,9 @@ async function abrir(caso, opciones = {}, { preparar, sin3d, en: lugar = "#libre
   };
 }
 const cerca = (a, b, d) => Math.hypot(a[0] - b[0], a[1] - b[1]) < d;
-// El montaje guiado: la misma página, con lo que se usa en él
+// El montaje guiado: la misma página, con lo que se usa en él. Con movimiento reducido la cámara llega de inmediato; «guía» lo prueba con las animaciones
 async function guiado(caso, lugar = "", opciones = {}, extra = {}) {
-  const m = await abrir(caso, opciones, { ...extra, en: lugar && `#guiado/${lugar}` }), { pg, en } = m, uno = pg.locator(".gt-uno"), dos = pg.locator(".gt-dos"), enlace = pg.locator(".gt-enlace");
+  const m = await abrir(caso, { viewport: { width: 1220, height: 680 }, reducedMotion: "reduce", ...opciones }, { ...extra, en: lugar && `#guiado/${lugar}` }), { pg, en } = m, uno = pg.locator(".gt-uno"), dos = pg.locator(".gt-dos"), enlace = pg.locator(".gt-enlace");
   return Object.assign(m, {
     uno, dos, enlace, atras: pg.locator(".gt-atras"), titulo: () => pg.locator(".guia-tarjeta h2").textContent(), texto: () => pg.locator(".gt-texto").textContent(),
     paso: () => en((a) => { const { g } = a.guia; return { n: g.n, tipo: g.paso.tipo, id: g.paso.id, omitidas: [...g.omitidas], puestos: a.networkModel.components.size }; }),
@@ -107,7 +107,7 @@ const CASOS = {
     await m.cerrar();
   },
   async guia() {
-    const m = await guiado("guía"), { pg, ok, uno, dos, enlace } = m, lienzo = await pg.locator(".t3-lienzo").boundingBox();
+    const m = await guiado("guía", "", { reducedMotion: "no-preference" }), { pg, ok, uno, dos, enlace } = m, lienzo = await pg.locator(".t3-lienzo").boundingBox();
     ok("la primera vez abre guiada, con la barra simple", await pg.locator(".gp-titulo").textContent() === "Barra Simple" && await pg.evaluate(() => location.hash) === "#guiado/SINGLE_BUS"); ok("el patio parte vacío, sin inspector ni biblioteca", (await m.datos()).equipos === 0 && !(await pg.locator("#panel-der").isVisible()) && !(await pg.locator(".palette-item").first().isVisible()));
     await uno.click(); await m.espera(900); let d = await m.datos(); ok("después de la malla se ven las fundaciones, y la barra translúcida", d.cimentado && d.fantasmas.join() === "BB-1" && d.equipos === 0, d);
     await uno.click(); await m.espera(900); d = await m.datos(); ok("ponerla la deja en el patio y ofrece la siguiente", d.equipos === 1 && d.fantasmas.join() === "DS-SRC", d); ok("dice para qué sirve, qué pasa si falta y dónde está escrito", /Para qué.*Si falta.*RPTD N°10, 5\.1\.4/s.test(await m.texto()), await m.texto());
@@ -167,7 +167,7 @@ const CASOS = {
 // Las 18 guiadas, de la malla a la maniobra, con los botones. En cada paso lo que sigue tiene que estar a la vista. Van en cuatro partes, una por navegador
 const GUIAS = ["SINGLE_BUS", "MAIN_TRANSFER", "SECTIONALIZED_BUS", "DOUBLE_BUS_SINGLE_BREAKER", "DOUBLE_BUS_TRANSFER", "RING_BUS", "RING_BUS_6CB", "BREAKER_AND_A_HALF", "DOUBLE_BUS_DOUBLE_BREAKER", "H_SCHEME_BRIDGE", "LINE_BRIDGE", "DUAL_RADIAL", "OPEN_RING_DISTRIBUTION", "GIS_COMPACT", "SOLAR_PV_COLLECTOR", "WIND_FARM_EVACUATION", "HEAVY_INDUSTRIAL", "MISSION_CRITICAL_DATA_CENTER"];
 [1, 2, 3, 4].forEach((parte) => { CASOS[`guias${parte}`] = async () => {
-  const claves = GUIAS.filter((_, i) => i % 4 === parte - 1), m = await guiado("guías", claves[0], { viewport: { width: 1220, height: 600 }, reducedMotion: "reduce" });
+  const claves = GUIAS.filter((_, i) => i % 4 === parte - 1), m = await guiado("guías", claves[0], { viewport: { width: 1220, height: 600 } });
   for (const k of claves) {
     const r = await m.en(async (a, clave) => {
       a.cambiarModo("guiado", clave); const { g } = a.guia, b = document.querySelector(".gt-uno"), t = document.querySelector(".guia-tarjeta"), l = document.querySelector(".t3-lienzo").getBoundingClientRect(), cuadro = () => new Promise((s) => requestAnimationFrame(() => requestAnimationFrame(s))), fuera = []; let n = 0, llamadas = 0;

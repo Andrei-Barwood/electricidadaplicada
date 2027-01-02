@@ -68,7 +68,7 @@ export class GuiaPanel {
   /* ---------- Lo que se pide ---------- */
 
   hace(que) {
-    const { g } = this, q = g.paso; this.viendo = null;
+    const { g } = this, q = g.paso; this.viendo = null; this.selectionManager.clearSelection();
     if (que === 'atras') { this.aviso = this.pasado = null; g.deshacer(); }
     else if (que === 'despacio') this.despacio = q.etapa;
     else if (que === 'omitir') { this.pasado = null; g.omitir(); }
@@ -88,7 +88,7 @@ export class GuiaPanel {
   contando(hace) {
     const { g } = this, q = g.paso, sin = () => TopologyValidator.analyze(this.networkModel).unsuppliedLoads, antes = new Set(sin().map((c) => c.id)), r = hace(); if (!r.ok || q.tipo !== 'maniobra' || q.omitida) return r;
     const ahora = sin(), caen = ahora.filter((c) => !antes.has(c.id) && c.id !== q.id), vuelven = antes.size > ahora.length, parque = caen.some((c) => c.properties.grid), l = [];
-    if (r.abren) l.push(r.abren.length ? `${r.abren.length > 1 ? 'Abrieron' : 'Abrió'} ${lista(r.abren)}.` : 'No abrió ningún interruptor de esta subestación.');
+    if (r.abren) l.push(r.abren.length ? `${r.abren.length > 1 ? 'Abrieron' : 'Abrió'} ${lista([...r.abren].sort((a, b) => g.orden.get(a.id) - g.orden.get(b.id)))}.` : 'No abrió ningún interruptor de esta subestación.');
     if (q.accion === 'falla' || q.accion === 'pierde') l.push(q.texto);
     if (parque) l.push('El parque dejó de entregar energía.'); else if (caen.length) l.push(`${caen.length > 1 ? 'Se quedaron' : 'Se quedó'} sin servicio ${lista(caen)}.`); else if (vuelven) l.push('Volvió el servicio.'); else if (q.accion === 'abre' && this.networkModel.getComponent(q.id)?.type === T.CIRCUIT_BREAKER) l.push('Nadie se quedó sin servicio.');
     this.pasado = l.length ? { texto: [...new Set(l)].join(' '), malo: Boolean(caen.length) } : null; return r;
@@ -199,7 +199,7 @@ export class GuiaPanel {
 
   /** Los números se sacan de lo que se armó, en servicio normal. */
   verResultados() { this.networkModel.load(this.g.enServicio()); this.alVerResultados(); const b = this.tarjeta.querySelector('.gt-dos'); b.textContent = 'Ocultar los números'; b.dataset.hace = 'ocultar'; }
-  margen() { const t = this.tarjeta.getBoundingClientRect(), c = this.lienzo.getBoundingClientRect(); return { der: this.tarjeta.hidden || this.angosta() ? 0 : Math.max(0, c.right - t.left), abajo: 0 }; }
+  margen() { const t = this.tarjeta.getBoundingClientRect(), c = this.lienzo.getBoundingClientRect(); return { der: this.tarjeta.hidden || this.angosta() ? 0 : Math.max(0, c.right - t.left) }; }
   angosta() { return matchMedia('(max-width: 680px)').matches; }
   /** Si el texto no cabe entero, que se note. */
   avisarMas() { const t = this.tarjeta.querySelector('.gt-texto'); t.classList.toggle('sigue', t.scrollHeight - t.scrollTop - t.clientHeight > 6); }

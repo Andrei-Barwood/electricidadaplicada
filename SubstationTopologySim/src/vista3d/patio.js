@@ -141,7 +141,7 @@ export function crearPatio({ contenedor, boton, networkModel, stateStore, eventB
   const letreroSigue = document.createElement('span'); letreroSigue.className = 'siguiente'; letreroSigue.hidden = true; capa.append(letreroSigue);
   /**
    * Cada pieza queda en el lugar que tendrá con todo puesto, y nada se edita: solo se toca.
-   * @param {{ plantilla: Object, tocar: Function, seguir: Function, margen: Function }|null} g tocar({ id, siguiente, mando }); margen() dice cuánto tapa la tarjeta del paso
+   * @param {{ plantilla: Object, tocar: Function, seguir: Function, margen: () => { der: number } }|null} g tocar({ id, siguiente, mando }); margen() dice cuántos píxeles tapa la tarjeta del paso a la derecha
    */
   function guiar(g) {
     guia = g && { ...g, base: disponer(g.plantilla), fantasmas: [], toca: null, foco: [], notas: {}, malla: false, operando: false }; caja.classList.toggle('guiado', Boolean(guia)); if (desde) cancelar(); sobreId = null;
@@ -157,13 +157,11 @@ export function crearPatio({ contenedor, boton, networkModel, stateStore, eventB
   }
   /** Si lo que toca quedó fuera de la vista o bajo la tarjeta, la cámara se corre lo justo. */
   function asomar(id) {
-    const e = id && guia.base.equipos.get(id); if (!e) return; const { r, u, f } = ejes(ira.yaw, ira.pitch), o = V(e.barra ? clamp(ira.x, e.x - e.w / 2, e.x + e.w / 2) : e.x, 2, e.z).sub(V(ira.x, ira.y, ira.z)), s = Math.max(4, ira.d - o.dot(f)) * tan, { der, abajo } = tapa(), x = o.dot(r) / s / camera.aspect + der, y = o.dot(u) / s - abajo;
-    if (Math.abs(x) > 0.82 * (1 - der) || Math.abs(y) > 0.74 * (1 - abajo)) { ira.x = e.barra ? ira.x : e.x; ira.z = e.z; correr(der, abajo); limitar(); pedirCuadro(); }
+    const e = id && guia.base.equipos.get(id); if (!e) return; const { r, u, f } = ejes(ira.yaw, ira.pitch), o = V(e.barra ? clamp(ira.x, e.x - e.w / 2, e.x + e.w / 2) : e.x, 2, e.z).sub(V(ira.x, ira.y, ira.z)), s = Math.max(4, ira.d - o.dot(f)) * tan, der = tapa(), x = o.dot(r) / s / camera.aspect + der, y = o.dot(u) / s;
+    if (Math.abs(x) < 0.82 * (1 - der) && Math.abs(y) < 0.74) return; const corre = der * ira.d * tan * camera.aspect; if (!e.barra) ira.x = e.x; ira.z = e.z; ira.x += r.x * corre; ira.z += r.z * corre; limitar(); pedirCuadro();
   }
-  /** Parte de la pantalla que tapa la tarjeta, de 0 a 1. */
-  function tapa() { const m = guia && guia.margen ? guia.margen() : null; return { der: m ? clamp((m.der || 0) / W, 0, 0.6) : 0, abajo: m ? clamp((m.abajo || 0) / H, 0, 0.6) : 0 }; }
-  /** Corre la cámara para que lo que está en el centro quede en medio de lo que se ve. */
-  function correr(der, abajo) { const y = ira.yaw * GRADO, dx = der * ira.d * tan * camera.aspect, dz = (abajo * ira.d * tan) / Math.max(0.3, Math.sin(ira.pitch * GRADO)); ira.x += Math.cos(y) * dx + Math.sin(y) * dz; ira.z += -Math.sin(y) * dx + Math.cos(y) * dz; }
+  /** Parte del ancho que tapa la tarjeta, de 0 a 1. */
+  const tapa = () => (guia ? clamp(guia.margen().der / W, 0, 0.6) : 0);
   function fantasmaEn(x, y) { if (!guia || !obra.fantasmas.size) return null; apuntar(x, y); const l = rayo.intersectObjects([...obra.fantasmas.values()].map((f) => f.cuerpo), false)[0]; return l ? [...obra.fantasmas.values()].find((f) => f.cuerpo === l.object).id : null; }
 
   /* ---------- Armar el patio desde el modelo ---------- */
@@ -238,12 +236,12 @@ export function crearPatio({ contenedor, boton, networkModel, stateStore, eventB
     // En el montaje guiado se encuadra la parte que importa, esté puesta o no. De una barra larga, solo el tramo de ese paño
     const cajas = guia ? (guia.foco.length ? guia.foco : [...guia.base.equipos.keys()]).map((id) => ({ ...guia.base.equipos.get(id), alto: obra.alto(id) })) : [...equipos.values()].map((q) => ({ ...q.e, alto: q.pieza.alto })), finos = cajas.filter((e) => !e.barra); if (guia && guia.foco.length && finos.length) { const a = Math.min(...finos.map((e) => e.x - e.w / 2)) - 3, b = Math.max(...finos.map((e) => e.x + e.w / 2)) + 3; cajas.forEach((e) => { if (!e.barra) return; const i = clamp(a, e.x - e.w / 2, e.x + e.w / 2), j = clamp(b, e.x - e.w / 2, e.x + e.w / 2); Object.assign(e, { x: (i + j) / 2, w: j - i }); }); }
     if (guia && !guia.foco.length) { const { x0, x1, z0, z1 } = guia.base.limites; cajas.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0 + 14, d: z1 - z0 + 14, alto: 0.7 }); } // el patio completo, con su cerco
-    const { r, u, f } = ejes(yaw, pitch), { der, abajo } = tapa(), puntos = cajas.flatMap((e) => [-1, 1].flatMap((i) => [-1, 1].flatMap((k) => [0, e.alto + 1].map((y) => V(e.x + (i * e.w) / 2, y, e.z + (k * e.d) / 2))))); let d = 90; if (!puntos.length) return { d, c: V(30, 0, 20) };
+    const { r, u, f } = ejes(yaw, pitch), der = tapa(), puntos = cajas.flatMap((e) => [-1, 1].flatMap((i) => [-1, 1].flatMap((k) => [0, e.alto + 1].map((y) => V(e.x + (i * e.w) / 2, y, e.z + (k * e.d) / 2))))); let d = 90; if (!puntos.length) return { d, c: V(30, 0, 20) };
     const medio = (k) => (Math.min(...puntos.map((p) => p[k])) + Math.max(...puntos.map((p) => p[k]))) / 2, c = V(medio('x'), 0, medio('z'));
     for (let n = 0; n < 8; n++) {
       let [a, b, g, h] = [1e9, -1e9, 1e9, -1e9]; puntos.forEach((p) => { const o = p.clone().sub(c), s = Math.max(4, d - o.dot(f)) * tan, px = o.dot(r) / s / camera.aspect, py = o.dot(u) / s; a = Math.min(a, px); b = Math.max(b, px); g = Math.min(g, py); h = Math.max(h, py); });
       // Abajo van los mandos y arriba la pista: el centro queda un poco más alto que la mitad
-      c.addScaledVector(r, ((a + b) / 2 + der) * d * tan * camera.aspect).addScaledVector(u, ((g + h) / 2 - 0.03 - abajo) * d * tan); d = Math.max(guia ? 42 : 24, d * Math.max((b - a) / (1.86 * (1 - der)), ((h - g) * alto) / (1.52 * (1 - abajo))));
+      c.addScaledVector(r, ((a + b) / 2 + der) * d * tan * camera.aspect).addScaledVector(u, ((g + h) / 2 - 0.03) * d * tan); d = Math.max(guia ? 42 : 24, d * Math.max((b - a) / (1.86 * (1 - der)), ((h - g) * alto) / 1.52));
     }
     return { d, c };
   }
@@ -264,12 +262,13 @@ export function crearPatio({ contenedor, boton, networkModel, stateStore, eventB
 
   /* ---------- Cuadro ---------- */
 
-  let pendiente = false, previo = 0, avisoHasta = 0;
+  let pendiente = false, previo = 0, avisoHasta = 0, cayendo = false, seguido = false;
   const pedirCuadro = () => { if (!pendiente && activa) { pendiente = true; requestAnimationFrame(cuadro); } }, tmp = V(0, 0, 0);
   const proyectar = (x, y, z) => { tmp.set(x, y, z).project(camera); return [((tmp.x + 1) / 2) * W, ((1 - tmp.y) / 2) * H, tmp.z]; };
   function cuadro(ahora) {
     pendiente = false; if (!activa) return; if (sucio) { reconstruir(); if (!tocada) centrar(); }
-    const dt = Math.min(0.05, (ahora - previo) / 1000 || 0.016); previo = ahora; let vivo = false, muevePieza = false; const calma = quieto.matches;
+    // El tiempo que de verdad pasó: en un equipo lento los movimientos duran lo mismo. Al partir de quieto no hay cuadro anterior con que medir
+    const dt = seguido ? Math.min(0.25, (ahora - previo) / 1000) : 0.016; previo = ahora; seguido = false; let vivo = false, muevePieza = false; const calma = quieto.matches;
     const seguir = (o, k, meta, ritmo) => { const d = meta - o[k]; if (calma || asentar || Math.abs(d) < 0.002) { if (o[k] !== meta) muevePieza = true; o[k] = meta; return; } o[k] += d * (1 - Math.exp(-dt * ritmo)); vivo = muevePieza = true; };
     equipos.forEach((q) => {
       const quietoYa = asentar; if (q.nuevo) asentar = true; if (q.pieza.poner) q.pieza.poner({ cerrado: q.comp.operationalState === OperationalState.CLOSED, consignado: q.comp.operationalState === OperationalState.OUT_OF_SERVICE }, seguir); if (q.nuevo) { q.nuevo = false; asentar = quietoYa; muevePieza = true; }
@@ -277,12 +276,14 @@ export function crearPatio({ contenedor, boton, networkModel, stateStore, eventB
       if (q.cae > 0) { q.cae = Math.max(0, q.cae - dt * 2.6); q.grupo.visible = q.cae <= 1; q.grupo.position.y = q.cae <= 1 ? q.cae * q.cae * 6 : 0; vivo = muevePieza = true; } // una pieza que se acaba de poner baja a su lugar
       if (q.golpe > 0) { q.golpe = Math.max(0, q.golpe - dt); q.pieza.grupo.position.x = calma ? 0 : Math.sin(q.golpe * 55) * 0.16 * q.golpe; vivo = true; }
     });
+    // Un conductor aparece cuando sus dos equipos ya están en su lugar
+    const caen = guia && [...equipos.values()].some((q) => q.cae > 0); if (caen || cayendo) { ramas.forEach((r) => { r.o.visible = [r.a.comp, r.b.comp].every((id) => !(equipos.get(id)?.cae > 0)); }); cayendo = caen; muevePieza = true; }
     asentar = false; if (muevePieza) renderer.shadowMap.needsUpdate = true;
     if (hayPulsos && !calma) { reloj.value = (reloj.value + dt * 0.5) % 1000; vivo = true; } if (arcos(dt)) vivo = true;
     Object.keys(cam).forEach((k) => { const d = ira[k] - cam[k]; if (calma || Math.abs(d) < 0.003) cam[k] = ira[k]; else { cam[k] += d * (1 - Math.exp(-dt * 12)); vivo = true; } });
     const { f } = ejes(cam.yaw, cam.pitch); camera.position.set(cam.x + f.x * cam.d, cam.y + f.y * cam.d, cam.z + f.z * cam.d); camera.lookAt(cam.x, cam.y, cam.z); camera.updateMatrixWorld();
     if (avisoHasta && ahora > avisoHasta) { avisoHasta = 0; mTraba.visible = false; decir(''); } else if (avisoHasta) vivo = true;
-    poneLetreros(); renderer.render(scene, camera); if (vivo && visible) pedirCuadro();
+    poneLetreros(); renderer.render(scene, camera); if (vivo && visible) { seguido = true; pedirCuadro(); }
   }
   // Lo que flota sobre el patio también ocupa lugar: un letrero debajo no se leería
   let fijos = null;
