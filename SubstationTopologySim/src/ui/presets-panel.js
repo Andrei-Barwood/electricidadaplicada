@@ -171,6 +171,8 @@ export class PresetsPanel {
   }
 
   selectAndLoadPreset(presetKey) {
+    // En modo guiado, elegir una topología es empezar a montarla
+    if (this.onChoose?.(presetKey)) return;
     try {
       this.activePresetKey = presetKey;
       this.selectionManager.clearSelection();

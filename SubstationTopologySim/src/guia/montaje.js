@@ -136,7 +136,11 @@ export class Montaje {
     else if (estaba.tipo === 'falta' && estaba.id !== id && this.orden.get(id) < this.orden.get(estaba.id)) this.n--;
     this.mostrar();
   }
-  irA(n) { this.n = Math.max(0, Math.min(n, this.total)); this.mostrar(); }
+  /** Salta a un paso. Hacia atrás, lo que se había omitido más adelante vuelve a ofrecerse. */
+  irA(n) {
+    const k = Math.max(0, Math.min(n, this.total)); if (k < this.n) for (const id of [...this.omitidas]) if (this.orden.get(id) + 1 >= k) this.omitidas.delete(id);
+    this.n = Math.min(k, this.total); this.mostrar();
+  }
   reiniciar() { this.omitidas.clear(); this.irA(0); }
   datos() { return { n: this.n, omitidas: [...this.omitidas], terminado: this.terminado }; }
 

@@ -102,12 +102,12 @@ const ve = () => pantalla().map((n) => n.texto).filter(Boolean).slice(0, 14).joi
   anotar(await hasta(10, async () => (await js("return Proyecto.leer().nombre")) === "Casa de prueba"), "Abre un proyecto guardado", detalle);
 
   // El patio 3D de subestaciones. Sin WebGL tiene que quedar el plano 2D
-  await ir("SubstationTopologySim/index.html"); await espera(800);
+  await ir("SubstationTopologySim/index.html#libre/SINGLE_BUS"); await espera(800);
   const patio = await js("const a = window.__substationApp, d = a?.patio?.activa && a.patio.datos(); if (d) return d.equipos > 20 && d.equipos === a.networkModel.components.size && d.ramas === a.networkModel.connections.length ? 'patio' : JSON.stringify(d); const plano = document.querySelector('.canvas-viewport'); return a?.sin3d && plano && getComputedStyle(plano).visibility === 'visible' ? 'queda el plano 2D, ' + a.sin3d : 'ni patio ni plano'");
   anotar(patio === "patio" || String(patio).startsWith("queda el plano 2D"), "Abre el patio de subestaciones", patio === "patio" ? "" : String(patio));
 
   // Las láminas A1: Python escribe el DXF adentro de la página. Si no pudiera, bajaría solo el PDF
-  for (const [pagina, boton, estado, nombre] of [["simulador-solar.html", "#exporta button", "#exporta p", "solar-1-A1.zip"], ["SubstationTopologySim/index.html", "#btn-export-dxf", "#export-estado", "subestacion-single-bus-A1.zip"]]) { // la segunda carga todo desde otra carpeta
+  for (const [pagina, boton, estado, nombre] of [["simulador-solar.html", "#exporta button", "#exporta p", "solar-1-A1.zip"], ["SubstationTopologySim/index.html#libre/SINGLE_BUS", "#btn-export-dxf", "#export-estado", "subestacion-single-bus-A1.zip"]]) { // la segunda carga todo desde otra carpeta
     await ir(pagina); await espera(800);
     const zip = await guardar(`document.getElementById('btn-autocomplete')?.click(); const b = document.querySelector('${boton}'); b.click(); for (let i = 0; i < 100 && b.disabled; i++) await new Promise((r) => setTimeout(r, 500))`, nombre);
     anotar(zip.startsWith("PK"), `Exporta ${nombre}`, zip.startsWith("PK") ? "" : await js(`return document.querySelector('${estado}').textContent`));

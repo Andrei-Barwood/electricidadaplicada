@@ -6,6 +6,7 @@
 
 import { ComponentRenderer } from './component-renderer.js';
 import { ConnectionManager } from './connection-manager.js';
+import { OperationalState, isSwitch } from '../model/components.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -43,7 +44,10 @@ export class SvgEditor {
       this.selectionManager
     );
 
+    /** Montaje guiado en curso, o null si el plano se puede editar. */
+    this.guia = null;
     this.bindEvents();
+    this.bindGuideEvents();
     this.subscribeToModel();
   }
 
@@ -94,6 +98,11 @@ export class SvgEditor {
     this.componentsLayer = document.createElementNS(SVG_NS, 'g');
     this.componentsLayer.setAttribute('id', 'components-layer');
     this.viewportGroup.appendChild(this.componentsLayer);
+
+    // Montaje guiado: la pieza que sigue, tenue en su lugar
+    this.ghostLayer = document.createElementNS(SVG_NS, 'g');
+    this.ghostLayer.setAttribute('id', 'ghost-layer');
+    this.viewportGroup.appendChild(this.ghostLayer);
 
     this.svg.appendChild(this.viewportGroup);
     this.container.prepend(this.svg);
@@ -365,7 +374,7 @@ export class SvgEditor {
 
     // Presión de teclas (Space para Pan, Del para eliminar)
     window.addEventListener('keydown', (e) => {
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA' || this.guia) {
         return;
       }
 
@@ -421,6 +430,7 @@ export class SvgEditor {
 
     // Mousedown para Pan, Cableado o Selección/Arrastre
     this.svg.addEventListener('mousedown', (e) => {
+      if (this.guia) return;
       // Si se hizo clic sobre un terminal (Pin)
       const terminalEl = e.target.closest('.component-terminal');
       if (terminalEl && e.button === 0) {
@@ -560,6 +570,7 @@ export class SvgEditor {
 
     this.container.addEventListener('drop', (e) => {
       e.preventDefault();
+      if (this.guia) return;
       const type = e.dataTransfer.getData('application/substation-component-type');
       if (!type) return;
 
@@ -578,11 +589,80 @@ export class SvgEditor {
 
     // Doble clic sobre interruptor o seccionador para conmutar directamente
     this.svg.addEventListener('dblclick', (e) => {
+      if (this.guia) return;
       const compElement = e.target.closest('.substation-component');
       if (compElement) {
         const compId = compElement.dataset.componentId;
         this.eventBus.emit('editor:component-toggle-requested', { componentId: compId });
       }
+    });
+  }
+
+  /**
+   * En el montaje guiado arrastrar mueve el plano, con el ratón o con el dedo, y un toque sobre un equipo le avisa a la guía.
+   */
+  bindGuideEvents() {
+    let touch = null;
+    this.svg.addEventListener('pointerdown', (e) => {
+      if (!this.guia || e.button > 1) return;
+      this.svg.setPointerCapture(e.pointerId);
+      touch = { id: e.pointerId, x: e.clientX, y: e.clientY, el: e.target.closest('.substation-component'), moved: false };
+    });
+    this.svg.addEventListener('pointermove', (e) => {
+      if (!touch || e.pointerId !== touch.id) return;
+      const dx = e.clientX - touch.x, dy = e.clientY - touch.y;
+      if (!touch.moved && Math.hypot(dx, dy) < 6) return;
+      Object.assign(touch, { moved: true, x: e.clientX, y: e.clientY });
+      const { x, y, zoom } = this.stateStore.viewport;
+      this.stateStore.setViewport(x + dx, y + dy, zoom);
+    });
+    const end = (e) => {
+      if (!touch || e.pointerId !== touch.id) return;
+      const { el, moved } = touch;
+      touch = null;
+      if (this.guia && !moved && e.type === 'pointerup') this.guia.tocar(el ? { id: el.dataset.componentId, siguiente: el.classList.contains('fantasma') } : {});
+    };
+    this.svg.addEventListener('pointerup', end);
+    this.svg.addEventListener('pointercancel', end);
+  }
+
+  /**
+   * Pone el plano en manos del montaje guiado, o lo devuelve a la edición con null.
+   * @param {{ plantilla: import('../model/network-model.js').NetworkModel, tocar: Function, margen: Function }|null} guia
+   */
+  guiar(guia) {
+    this.guia = guia && { ...guia, foco: [], toca: null, notas: {} };
+    this.svg.classList.toggle('guiado', Boolean(guia));
+    this.ghostLayer.innerHTML = '';
+  }
+
+  /**
+   * Lo que muestra un paso: la pieza que sigue, el equipo que hay que operar y en qué parte del plano mirar.
+   * @param {{ fantasmas?: Array<string>, toca?: string|null, foco?: Array<string>, notas?: Object }} paso
+   */
+  mostrarPaso({ fantasmas = [], toca = null, foco = [], notas = {} }) {
+    if (!this.guia) return;
+    const moved = foco.join() !== this.guia.foco.join();
+    Object.assign(this.guia, { toca, foco, notas });
+    this.ghostLayer.innerHTML = '';
+    for (const id of fantasmas) {
+      const comp = this.guia.plantilla.getComponent(id);
+      const node = ComponentRenderer.render({ ...comp, isEnergized: false, operationalState: isSwitch(comp.type) ? OperationalState.OPEN : comp.operationalState });
+      node.removeAttribute('id');
+      node.classList.add('fantasma');
+      this.ghostLayer.appendChild(node);
+    }
+    this.markGuide();
+    if (moved) this.zoomToFit();
+  }
+
+  /** Señala el equipo que toca operar y los que fallaron. */
+  markGuide() {
+    if (!this.guia) return;
+    this.componentsLayer.querySelectorAll('.substation-component').forEach((el) => {
+      const id = el.dataset.componentId;
+      el.classList.toggle('siguiente', id === this.guia.toca);
+      el.classList.toggle('con-falla', this.guia.notas[id]?.[1] === 'malo');
     });
   }
 
@@ -640,6 +720,7 @@ export class SvgEditor {
           });
         }
       }
+      this.markGuide();
     });
 
     this.eventBus.on('grid:toggled', () => {
@@ -702,7 +783,8 @@ export class SvgEditor {
    * Ajusta el zoom para encuadrar todos los componentes en el viewport.
    */
   zoomToFit() {
-    const comps = this.networkModel.getAllComponents();
+    // En el montaje guiado se encuadra el paño en que se está trabajando, aunque todavía no haya nada puesto
+    const comps = this.guia ? this.guiaBoxes() : this.networkModel.getAllComponents();
     if (comps.length === 0) {
       this.stateStore.setViewport(0, 0, 1);
       this.applyViewportTransform();
@@ -722,18 +804,38 @@ export class SvgEditor {
     const boxH = (maxY - minY) + padding * 2;
 
     const rect = this.svg.getBoundingClientRect();
-    const zoomX = rect.width / boxW;
-    const zoomY = rect.height / boxH;
-    const zoom = Math.max(0.3, Math.min(2.0, Math.min(zoomX, zoomY)));
+    // La tarjeta de la guía tapa la derecha: el plano se centra en lo que queda a la vista
+    const width = rect.width - (this.guia?.margen?.().der || 0);
+    const height = rect.height;
+    const zoomX = width / boxW;
+    const zoomY = height / boxH;
+    const zoom = Math.max(0.3, Math.min(this.guia ? 1.4 : 2.0, Math.min(zoomX, zoomY)));
 
     const centerX = (minX + maxX) / 2;
     const centerY = (minY + maxY) / 2;
 
-    const newX = (rect.width / 2) - centerX * zoom;
-    const newY = (rect.height / 2) - centerY * zoom;
+    const newX = (width / 2) - centerX * zoom;
+    const newY = (height / 2) - centerY * zoom;
 
     this.stateStore.setViewport(newX, newY, zoom);
     this.applyViewportTransform();
+  }
+
+  /** Cajas de lo que importa en el paso actual. De una barra larga, solo el tramo que toca el paño. */
+  guiaBoxes() {
+    const { plantilla, foco } = this.guia;
+    const all = plantilla.getAllComponents();
+    const comps = foco.length ? all.filter((c) => foco.includes(c.id)) : all;
+    const bays = comps.filter((c) => c.type !== 'BUSBAR');
+    if (!foco.length || !bays.length) return comps;
+    const x0 = Math.min(...bays.map((c) => c.position.x)) - 40;
+    const x1 = Math.max(...bays.map((c) => c.position.x + c.dimensions.width)) + 40;
+    return comps.map((c) => {
+      if (c.type !== 'BUSBAR') return c;
+      const from = Math.max(x0, c.position.x);
+      const to = Math.min(x1, c.position.x + c.dimensions.width);
+      return to > from ? { position: { x: from, y: c.position.y }, dimensions: { width: to - from, height: c.dimensions.height } } : bays[0];
+    });
   }
 
   /**

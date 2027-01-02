@@ -23,9 +23,10 @@
   <link rel="stylesheet" href="./src/styles/components.css">
   <link rel="stylesheet" href="../tablero3d.css">
   <link rel="stylesheet" href="./src/styles/patio.css">
+  <link rel="stylesheet" href="./src/styles/guia.css">
 </head>
 <body>
-  <div class="app-container">
+  <div class="app-container" data-modo="guiado">
     <!-- Header Superior -->
     <header class="app-header">
       <div class="header-brand">
@@ -43,7 +44,7 @@
           <span id="theme-btn-label">Modo Día</span>
         </button>
         <div style="width: 1px; height: 24px; background: var(--color-border-subtle); margin: 0 4px;"></div>
-        <button id="btn-save-project" class="btn" title="Guardar proyecto localmente">
+        <button id="btn-save-project" class="btn solo-libre" title="Guardar proyecto localmente">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
             <polyline points="17 21 17 13 7 13 7 21"/>
@@ -51,7 +52,7 @@
           </svg>
           Guardar
         </button>
-        <button id="btn-load-project" class="btn" title="Recuperar proyecto de almacenamiento local">
+        <button id="btn-load-project" class="btn solo-libre" title="Recuperar proyecto de almacenamiento local">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
             <polyline points="7 10 12 15 17 10"/>
@@ -59,7 +60,7 @@
           </svg>
           Cargar
         </button>
-        <div style="width: 1px; height: 24px; background: var(--color-border-subtle); margin: 0 4px;"></div>
+        <div class="solo-libre" style="width: 1px; height: 24px; background: var(--color-border-subtle); margin: 0 4px;"></div>
         <button id="btn-export-dxf" class="btn btn-primary" title="Exportar el proyecto completo en láminas A1: DXF para AutoCAD, PDF y planilla de conexionado">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <polyline points="16 16 12 12 8 16"/>
@@ -74,9 +75,13 @@
 
     <!-- Espacio Principal de Trabajo -->
     <main class="app-workspace">
-      <!-- Panel Lateral Izquierdo: Biblioteca y Presets -->
-      <aside class="sidebar-left" id="panel-izq" aria-label="Biblioteca de equipos y topologías">
-        <div class="panel-section">
+      <!-- Panel Lateral Izquierdo: montaje guiado, o biblioteca y topologías en modo libre -->
+      <aside class="sidebar-left" id="panel-izq" aria-label="Montaje guiado o biblioteca de equipos">
+        <div class="modo-nav" id="modo-nav" role="group" aria-label="Modo">
+          <button type="button" data-modo-ir="guiado" aria-pressed="true">Guiado</button><button type="button" data-modo-ir="libre" aria-pressed="false">Libre</button>
+        </div>
+        <div class="guia-panel solo-guiado" id="guia-panel"></div>
+        <div class="panel-section solo-libre">
           <div class="panel-header">
             <span class="panel-title">Biblioteca de Equipos</span>
           </div>
@@ -212,7 +217,7 @@
         </div>
 
         <!-- Selector de Topologías Predefinidas (Fase 3) -->
-        <div class="panel-section presets-section" id="presets-panel-container">
+        <div class="panel-section presets-section solo-libre" id="presets-panel-container">
           <!-- Renderizado dinámicamente por PresetsPanel -->
         </div>
       </aside>
@@ -271,7 +276,7 @@
 
         <!-- Controles flotantes en la esquina inferior derecha -->
         <div class="canvas-floating-controls">
-          <div class="btn-group solo-2d">
+          <div class="btn-group solo-2d solo-libre">
             <button id="btn-tool-select" class="btn btn-icon active" title="Herramienta Selección (V)">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M3 3l7 18 3-7 7-3L3 3z" />
@@ -287,7 +292,7 @@
             </button>
           </div>
 
-          <div class="solo-2d" style="width: 1px; height: 20px; background: var(--color-border-subtle); margin: 0 2px;"></div>
+          <div class="solo-2d solo-libre" style="width: 1px; height: 20px; background: var(--color-border-subtle); margin: 0 2px;"></div>
 
           <button id="btn-zoom-in" class="solo-2d btn btn-icon" title="Acercar (+)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -312,16 +317,16 @@
               <line x1="3" y1="21" x2="10" y2="14"/>
             </svg>
           </button>
-          <button id="btn-zoom-reset" class="solo-2d btn btn-icon" title="Restablecer 100%">
+          <button id="btn-zoom-reset" class="solo-2d solo-libre btn btn-icon" title="Restablecer 100%">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="12" cy="12" r="10"/>
               <text x="12" y="16" font-size="10" text-anchor="middle" fill="currentColor" font-weight="bold">1:1</text>
             </svg>
           </button>
 
-          <div class="solo-2d" style="width: 1px; height: 20px; background: var(--color-border-subtle); margin: 0 2px;"></div>
+          <div class="solo-2d solo-libre" style="width: 1px; height: 20px; background: var(--color-border-subtle); margin: 0 2px;"></div>
 
-          <button id="btn-toggle-grid" class="solo-2d btn btn-icon active" title="Alternar Cuadrícula">
+          <button id="btn-toggle-grid" class="solo-2d solo-libre btn btn-icon active" title="Alternar Cuadrícula">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <rect x="3" y="3" width="18" height="18" rx="2"/>
               <line x1="3" y1="9" x2="21" y2="9"/>
@@ -330,22 +335,22 @@
               <line x1="15" y1="3" x2="15" y2="21"/>
             </svg>
           </button>
-          <button id="btn-toggle-snap" class="btn btn-icon active" title="Ajuste a Cuadrícula (Snap)">
+          <button id="btn-toggle-snap" class="solo-libre btn btn-icon active" title="Ajuste a Cuadrícula (Snap)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="12" cy="12" r="2"/>
               <path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>
             </svg>
           </button>
 
-          <div style="width: 1px; height: 20px; background: var(--color-border-subtle); margin: 0 2px;"></div>
+          <div class="solo-libre" style="width: 1px; height: 20px; background: var(--color-border-subtle); margin: 0 2px;"></div>
 
-          <button id="btn-duplicate-selected" class="btn btn-icon" disabled title="Duplicar elemento (Ctrl+D)">
+          <button id="btn-duplicate-selected" class="solo-libre btn btn-icon" disabled title="Duplicar elemento (Ctrl+D)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <rect x="9" y="9" width="13" height="13" rx="2"/>
               <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
             </svg>
           </button>
-          <button id="btn-delete-selected" class="btn btn-icon btn-danger" disabled title="Eliminar elemento (Supr)">
+          <button id="btn-delete-selected" class="solo-libre btn btn-icon btn-danger" disabled title="Eliminar elemento (Supr)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="3 6 5 6 21 6"/>
               <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
@@ -402,8 +407,8 @@
 
       <div class="statusbar-section">
         <span id="status-component-count">0 componentes</span>
-        <span>Escala: <strong id="status-zoom-level">100%</strong></span>
-        <span>Rejilla: <strong>20px (Snap ON)</strong></span>
+        <span class="solo-libre">Escala: <strong id="status-zoom-level">100%</strong></span>
+        <span class="solo-libre">Rejilla: <strong>20px (Snap ON)</strong></span>
       </div>
     </footer>
   </div>

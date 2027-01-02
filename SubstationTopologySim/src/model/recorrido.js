@@ -84,15 +84,15 @@ const pisa = (l, { x0, x1, y0, y1 }) => tramos(l).some((t) => (t.v ? t.en > x0 &
 /** Un tramo a lo ancho que pasa justo por donde otra rama baja de su barra. */
 const tocaBajada = (l, puntas, m) => m && puntas.some(([x, y]) => tramos(l).some((t) => !t.v && Math.abs(t.en - y) < m + 14 && t.de < x + m + 14 && t.a > x - m - 14));
 
-/** Recorrido de todas las ramas. Primero las cortas, que tienen menos por dónde pasar. */
-export function trazarRamas(networkModel, alturas = separar(networkModel.getAllComponents()), medidas = MEDIDAS) {
+/** Recorrido de todas las ramas. Primero las cortas, que tienen menos por dónde pasar. Las que ya están trazadas no se mueven: las demás las esquivan. */
+export function trazarRamas(networkModel, alturas = separar(networkModel.getAllComponents()), medidas = MEDIDAS, trazadas = []) {
   const terminal = (id, terminalId) => {
     const comp = networkModel.getComponent(id), t = comp?.terminals.find((q) => q.id === terminalId);
     return t && { id: terminalId, comp: id, x: comp.position.x + comp.dimensions.width * t.relX, y: alturas.get(id) + comp.dimensions.height * t.relY, lado: t.relY === 0 ? -1 : t.relY === 1 ? 1 : 0, desde: comp.position.x + medidas.borde, hasta: comp.position.x + comp.dimensions.width - medidas.borde };
   };
   const cajas = networkModel.getAllComponents().filter((c) => c.terminals.some((t) => t.relY !== 0.5)).map((c) => ({ id: c.id, x0: c.position.x, x1: c.position.x + c.dimensions.width, y0: alturas.get(c.id), y1: alturas.get(c.id) + c.dimensions.height }));
-  const ramas = networkModel.getAllConnections().map((conn) => ({ conn, a: terminal(conn.fromComponentId, conn.fromTerminalId), b: terminal(conn.toComponentId, conn.toTerminalId) })).filter((r) => r.a && r.b);
-  const largo = (r) => Math.abs(r.a.x - r.b.x) + Math.abs(r.a.y - r.b.y), hechas = [];
+  const ya = new Set(trazadas.map((r) => r.id)), ramas = networkModel.getAllConnections().filter((conn) => !ya.has(conn.id)).map((conn) => ({ conn, a: terminal(conn.fromComponentId, conn.fromTerminalId), b: terminal(conn.toComponentId, conn.toTerminalId) })).filter((r) => r.a && r.b);
+  const largo = (r) => Math.abs(r.a.x - r.b.x) + Math.abs(r.a.y - r.b.y), hechas = [...trazadas];
   for (const r of [...ramas].sort((p, q) => largo(p) - largo(q))) {
     const ajenas = hechas.filter((h) => ![h.a.id, h.b.id].some((id) => id === r.a.id || id === r.b.id));
     const bajadas = (h, l) => [[h.a, l[0]], [h.b, l[l.length - 1]]].filter(([t]) => !t.lado).map(([, p]) => p), sola = (l) => !ajenas.some((h) => seMontan(l, h.puntos, medidas.holgura) || tocaBajada(l, bajadas(h, h.puntos), medidas.bajada) || tocaBajada(h.puntos, bajadas(r, l), medidas.bajada)), limpia = (l) => sola(l) && !cajas.some((c) => pisa(l, c));

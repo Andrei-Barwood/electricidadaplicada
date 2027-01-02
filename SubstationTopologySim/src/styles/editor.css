@@ -382,3 +382,18 @@
   z-index: 1000;
   transform: translate(-50%, -50%);
 }
+
+/* Montaje guiado: el plano se mueve y se toca, pero no se edita */
+.canvas-viewport.guiado { cursor: grab; touch-action: none; }
+.canvas-viewport.guiado:active { cursor: grabbing; }
+.canvas-viewport.guiado .component-terminal { pointer-events: none; }
+.canvas-viewport.guiado .electrical-connection { pointer-events: none; }
+.substation-component.fantasma { opacity: 0.5; cursor: pointer; }
+.substation-component.fantasma .component-selection-bbox,
+.substation-component.siguiente .component-selection-bbox {
+  display: block;
+  stroke: var(--color-accent);
+  stroke-width: 2;
+}
+.substation-component.fantasma:hover { opacity: 0.8; }
+.substation-component.con-falla .component-selection-bbox { display: block; stroke: var(--color-danger); stroke-width: 2; }

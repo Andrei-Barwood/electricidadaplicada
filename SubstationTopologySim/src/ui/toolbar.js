@@ -136,6 +136,7 @@ export class Toolbar {
     });
 
     const updateCounts = () => {
+      if (this.summary?.()) return;
       const countEl = document.getElementById('status-component-count');
       if (countEl) {
         const cCount = this.networkModel.getAllComponents().length;
@@ -153,6 +154,7 @@ export class Toolbar {
 
     this.eventBus.on('topology:updated', ({ analysis }) => {
       updateCounts();
+      if (this.summary?.()) return;
       const statusPill = document.getElementById('status-topology-summary');
       if (statusPill) {
         const liveComps = analysis.energizedComponentIds.size;

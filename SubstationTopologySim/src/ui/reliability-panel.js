@@ -287,8 +287,8 @@ export class ReliabilityPanel {
     });
 
     this.eventBus.on('model:component-updated', () => {
-      // Si se actualizan componentes y ya teníamos un análisis, refrescar
-      if (this.lastAnalysis && !this.simulatedAssetId) {
+      // Si se actualizan componentes y ya teníamos un análisis, refrescar. Con el panel a la vista: la pestaña lo recalcula al abrirse
+      if (this.lastAnalysis && !this.simulatedAssetId && this.container.offsetParent) {
         this.runAnalysis();
       }
     });
