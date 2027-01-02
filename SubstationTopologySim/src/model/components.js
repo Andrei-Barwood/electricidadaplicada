@@ -39,6 +39,9 @@ export const isPassThrough = (type) => [ComponentType.CURRENT_TRANSFORMER, Compo
 /** MW de un consumo. Un banco de reactivos se mide en MVAr: no consume ni deja energía sin suministrar. */
 export const activePower = (load) => (load.properties?.reactive ? 0 : load.properties?.ratedPower || 0);
 
+/** ¿Trae tensión al patio? Una fuente, o la red a la que un parque entrega: recibe la energía, pero está viva aunque el parque no genere. */
+export const isLiveEnd = (comp) => (comp.type === ComponentType.SOURCE || Boolean(comp.properties?.grid)) && comp.operationalState === OperationalState.CLOSED;
+
 /** Lo que se abre y se cierra con un mando. */
 export const isSwitch = (type) => [ComponentType.CIRCUIT_BREAKER, ComponentType.DISCONNECTOR, ComponentType.EARTH_SWITCH].includes(type);
 

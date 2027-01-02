@@ -4,7 +4,7 @@
  * Determina el estado eléctrico real (energizado vs desenergizado) a partir de fuentes activas.
  */
 
-import { ComponentType, OperationalState, isPassThrough } from './components.js';
+import { ComponentType, OperationalState, isLiveEnd, isPassThrough } from './components.js';
 
 export class TopologyValidator {
   /**
@@ -88,53 +88,59 @@ export class TopologyValidator {
     const energizedComponentIds = new Set();
     const energizedConnectionIds = new Set();
 
-    const queue = [];
-
-    // Localizar fuentes activas (conectadas y en servicio)
-    for (const comp of components) {
-      if (comp.type === ComponentType.SOURCE) {
-        if (comp.operationalState === OperationalState.CLOSED) {
-          energizedComponentIds.add(comp.id);
-          for (const term of comp.terminals) {
-            energizedTerminalIds.add(term.id);
-            queue.push(term.id);
-          }
-        } else {
-          warnings.push({
-            type: 'SOURCE_INACTIVE',
-            componentId: comp.id,
-            message: `La fuente '${comp.name}' está abierta o fuera de servicio.`
-          });
-        }
-      }
-    }
-
     // Algoritmo BFS para recorrer el grafo galvánico
-    while (queue.length > 0) {
-      const currentTerminalId = queue.shift();
-      const currentData = terminalToComponent.get(currentTerminalId);
-      if (!currentData) continue;
-
-      const currentComp = currentData.component;
-      energizedComponentIds.add(currentComp.id);
-
-      // A. Propagación interna dentro del mismo componente
-      const internalNeighbors = this.getInternalConnectedTerminals(currentComp, currentTerminalId);
-      for (const nextInternalTerm of internalNeighbors) {
-        if (!energizedTerminalIds.has(nextInternalTerm.id)) {
-          energizedTerminalIds.add(nextInternalTerm.id);
-          queue.push(nextInternalTerm.id);
+    const energizeFrom = (ends) => {
+      const queue = [];
+      for (const comp of ends) {
+        energizedComponentIds.add(comp.id);
+        for (const term of comp.terminals) {
+          energizedTerminalIds.add(term.id);
+          queue.push(term.id);
         }
       }
 
-      // B. Propagación externa a través de las ramas/conexiones
-      const externalNeighbors = adjacency.get(currentTerminalId) || [];
-      for (const { toTerminalId, connectionId } of externalNeighbors) {
-        energizedConnectionIds.add(connectionId);
-        if (!energizedTerminalIds.has(toTerminalId)) {
-          energizedTerminalIds.add(toTerminalId);
-          queue.push(toTerminalId);
+      while (queue.length > 0) {
+        const currentTerminalId = queue.shift();
+        const currentData = terminalToComponent.get(currentTerminalId);
+        if (!currentData) continue;
+
+        const currentComp = currentData.component;
+        energizedComponentIds.add(currentComp.id);
+
+        // A. Propagación interna dentro del mismo componente
+        const internalNeighbors = this.getInternalConnectedTerminals(currentComp, currentTerminalId);
+        for (const nextInternalTerm of internalNeighbors) {
+          if (!energizedTerminalIds.has(nextInternalTerm.id)) {
+            energizedTerminalIds.add(nextInternalTerm.id);
+            queue.push(nextInternalTerm.id);
+          }
         }
+
+        // B. Propagación externa a través de las ramas/conexiones
+        const externalNeighbors = adjacency.get(currentTerminalId) || [];
+        for (const { toTerminalId, connectionId } of externalNeighbors) {
+          energizedConnectionIds.add(connectionId);
+          if (!energizedTerminalIds.has(toTerminalId)) {
+            energizedTerminalIds.add(toTerminalId);
+            queue.push(toTerminalId);
+          }
+        }
+      }
+    };
+
+    // Primero las fuentes en servicio. Después la red a la que se entrega, que da tensión pero no cuenta como energía recibida
+    const live = components.filter(isLiveEnd);
+    energizeFrom(live.filter(c => c.type === ComponentType.SOURCE));
+    const generatedTerminalIds = new Set(energizedTerminalIds);
+    energizeFrom(live.filter(c => c.type !== ComponentType.SOURCE));
+
+    for (const comp of components) {
+      if (comp.type === ComponentType.SOURCE && comp.operationalState !== OperationalState.CLOSED) {
+        warnings.push({
+          type: 'SOURCE_INACTIVE',
+          componentId: comp.id,
+          message: `La fuente '${comp.name}' está abierta o fuera de servicio.`
+        });
       }
     }
 
@@ -144,7 +150,7 @@ export class TopologyValidator {
 
     for (const comp of components) {
       if (comp.type === ComponentType.FEEDER_LOAD) {
-        const isSupplied = comp.terminals.some(t => energizedTerminalIds.has(t.id));
+        const isSupplied = comp.terminals.some(t => (comp.properties?.grid ? generatedTerminalIds : energizedTerminalIds).has(t.id));
         if (isSupplied) {
           suppliedLoads.push(comp);
         } else {

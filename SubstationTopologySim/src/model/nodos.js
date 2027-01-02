@@ -4,7 +4,7 @@
  * Lo usan los enclavamientos y el montaje guiado. Solo lee el modelo.
  */
 
-import { ComponentType, OperationalState, isPassThrough } from './components.js';
+import { ComponentType, OperationalState, isLiveEnd, isPassThrough } from './components.js';
 import { TopologyValidator } from './topology-validator.js';
 
 /** Mapas de la red: de quién es cada borne y con qué otros bornes lo une una rama. */
@@ -24,13 +24,13 @@ export function enNodo({ dueno, ramas }, terminalId) {
 
 /**
  * Equipos en serie con uno: los que llevan exactamente su misma corriente. Cruza seccionadores, TC, TP, pararrayos y cuchillas, y se detiene donde el
- * nodo se reparte, porque lo que hay más allá es de otro paño. Dos selectores que llegan al mismo interruptor no lo reparten: solo uno lleva la carga.
+ * nodo se reparte, porque lo que hay más allá es de otro paño. Varios seccionadores que llegan al mismo aparato no lo reparten, porque solo uno lleva
+ * la carga: la corriente sigue por el único que no es un seccionador.
  */
 export function enSerie(networkModel, comp, mapa = mapaDe(networkModel)) {
   const l = new Set(), vistos = new Set([comp.id]), cola = comp.terminals.map((t) => t.id);
   while (cola.length) {
-    const vecinos = enNodo(mapa, cola.shift()).filter((v) => !vistos.has(v.comp.id)); let sigue = vecinos.length === 1 ? vecinos[0] : null;
-    if (vecinos.length > 1 && vecinos.every((v) => [ComponentType.DISCONNECTOR, ComponentType.CIRCUIT_BREAKER].includes(v.comp.type))) { const cb = vecinos.filter((v) => v.comp.type === ComponentType.CIRCUIT_BREAKER); if (cb.length === 1) { l.add(cb[0].comp); vistos.add(cb[0].comp.id); } continue; }
+    const vecinos = enNodo(mapa, cola.shift()).filter((v) => !vistos.has(v.comp.id)), demas = vecinos.filter((v) => v.comp.type !== ComponentType.DISCONNECTOR), sigue = vecinos.length === 1 ? vecinos[0] : demas.length === 1 ? demas[0] : null;
     if (!sigue) continue; vistos.add(sigue.comp.id); l.add(sigue.comp);
     if (sigue.comp.type === ComponentType.DISCONNECTOR || isPassThrough(sigue.comp.type)) cola.push(...sigue.comp.terminals.filter((t) => t.id !== sigue.terminalId).map((t) => t.id));
   }
@@ -64,7 +64,7 @@ export function alcance(networkModel, comp, terminalId, { salvo = new Set(), map
 }
 
 /** ¿Este equipo está puesto en servicio y manda tensión? */
-export const esFuenteViva = (c) => c.type === ComponentType.SOURCE && c.operationalState === OperationalState.CLOSED;
+export const esFuenteViva = isLiveEnd;
 
 /**
  * Un equipo está aislado cuando no le queda ningún borne con tensión y, hacia cada fuente, hay un corte a la vista. El corte lo da un seccionador
@@ -94,17 +94,30 @@ export function aislamiento(networkModel, id) {
 /**
  * Qué interruptores abren para despejar una falla en un equipo: los primeros que encuentra la corriente en cada dirección. Uno cuya protección está
  * ciega, porque le falta su TC, no abre, y la falla sigue hasta el siguiente.
+ *
+ * La diferencial de una barra de alta o de un transformador abre todo lo que lo rodea. Las demás protecciones solo ven lo que pasa por ellas: un
+ * interruptor que no tiene una fuente detrás no aporta a la falla, y no abre.
  * @param {Set<string>} ciegos Interruptores que no se enteran
- * @returns {{ abren: Array<Object>, ciegos: Array<Object>, sinDespejar: Array<Object> }} sinDespejar: fuentes que siguen alimentando la falla
+ * @returns {{ abren: Array<Object>, aportan: Array<Object>, ciegos: Array<Object>, sinDespejar: Array<Object> }} aportan: los que de verdad cortan la
+ * corriente de la falla; sinDespejar: fuentes que la siguen alimentando
  */
 export function despeje(networkModel, id, ciegos = new Set()) {
-  const comp = networkModel.getComponent(id), mapa = mapaDe(networkModel), abren = new Map(), fallan = new Map(), siguen = new Map(), vistos = new Set(comp.terminals.map((t) => t.id)), cola = [...vistos];
-  while (cola.length) {
-    const t = cola.shift(), c = mapa.dueno.get(t); if (!c) continue;
-    if (esFuenteViva(c)) { siguen.set(c.id, c); continue; }
-    if (c.id !== comp.id && c.type === ComponentType.CIRCUIT_BREAKER && c.operationalState === OperationalState.CLOSED) { if (ciegos.has(c.id)) fallan.set(c.id, c); else { abren.set(c.id, c); continue; } }
-    const dentro = c.id === comp.id ? c.terminals.map((x) => x.id) : TopologyValidator.getInternalConnectedTerminals(c, t).map((x) => x.id);
-    for (const x of [...dentro, ...(mapa.ramas.get(t) || [])]) if (!vistos.has(x)) { vistos.add(x); cola.push(x); }
+  const comp = networkModel.getComponent(id), mapa = mapaDe(networkModel), tocados = new Map(), fallan = new Map(), siguen = new Map(), zona = new Set([id]), vistos = new Set(comp.terminals.map((t) => t.id));
+  let cola = [...vistos], tras = [], diferencial = comp.type === ComponentType.TRANSFORMER || (comp.type === ComponentType.BUSBAR && comp.properties?.voltageLevel > 36);
+  while (cola.length || tras.length) {
+    // Lo que hay después de un interruptor ciego se mira al final: ya está fuera de la zona de la diferencial
+    if (!cola.length) { cola = tras; tras = []; diferencial = false; }
+    const t = cola.shift(), c = mapa.dueno.get(t); if (!c) continue; let sigue = cola;
+    if (c.id !== id) {
+      if (esFuenteViva(c)) { siguen.set(c.id, c); continue; }
+      if (c.type === ComponentType.CIRCUIT_BREAKER && c.operationalState === OperationalState.CLOSED) { if (!ciegos.has(c.id)) { if (!tocados.has(c.id)) tocados.set(c.id, { comp: c, t, seguro: diferencial }); continue; } fallan.set(c.id, c); sigue = tras; }
+      zona.add(c.id);
+    }
+    const dentro = c.id === id ? c.terminals.map((x) => x.id) : TopologyValidator.getInternalConnectedTerminals(c, t).map((x) => x.id);
+    for (const x of dentro) if (!vistos.has(x)) { vistos.add(x); sigue.push(x); }
+    for (const x of mapa.ramas.get(t) || []) if (!vistos.has(x)) { vistos.add(x); cola.push(x); }
   }
-  return { abren: [...abren.values()], ciegos: [...fallan.values()], sinDespejar: [...siguen.values()] };
+  const aporta = ({ comp: cb, t }) => cb.terminals.some((x) => x.id !== t && alcance(networkModel, cb, x.id, { salvo: zona, mapa }).equipos.some(esFuenteViva));
+  const l = [...tocados.values()].map((q) => ({ ...q, corta: aporta(q) }));
+  return { abren: l.filter((q) => q.seguro || q.corta).map((q) => q.comp), aportan: l.filter((q) => q.corta).map((q) => q.comp), ciegos: [...fallan.values()], sinDespejar: [...siguen.values()] };
 }

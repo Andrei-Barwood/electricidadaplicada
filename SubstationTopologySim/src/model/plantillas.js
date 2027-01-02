@@ -248,7 +248,7 @@ function gis() {
 /* ---------- Generación e industria ---------- */
 
 /** Lado de alta de un parque: lo que va entre el transformador elevador y la red, que tiene tensión aunque el parque esté detenido. */
-const evacuacion = (s, kv, name, mw) => [pr('GSU', 'elevador', 'pararrayos-trafo'), cb(`CB-${s}`, 'Interruptor de inyección', 'int-inyeccion'), tc(s, 'inyección'), ...puntaLinea(s, 'línea de evacuación', carga('LD-GRID', name, mw, 'inyeccion'))];
+const evacuacion = (s, kv, name, mw) => [pr('GSU', 'elevador', 'pararrayos-trafo'), cb(`CB-${s}`, 'Interruptor de inyección', 'int-inyeccion'), tc(s, 'inyección'), ...puntaLinea(s, 'línea de evacuación', carga('LD-GRID', name, mw, 'inyeccion', { properties: { grid: true } }))];
 
 function colectoraSolar() {
   const p = new Plano({ kv: 23 });

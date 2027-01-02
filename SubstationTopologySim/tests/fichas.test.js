@@ -144,7 +144,9 @@ describe('Lo que promete cada ficha', () => {
 describe('Nodos, aislamiento y despeje', () => {
   it('debe reconocer solo los equipos en serie, sin cruzar al paño vecino', () => {
     const m = modelo(K.MAIN_TRANSFER), serie = (id) => enSerie(m, m.getComponent(id)).map((c) => c.id).sort();
-    assert.ok(serie('DS-OUT1').includes('CB-OUT1') && serie('DS-OUT1-L').includes('CB-OUT1')); assert.deepEqual(serie('DS-BYPASS1'), ['BB-TRANSF'], 'el bypass no tiene interruptor propio');
+    assert.ok(serie('DS-OUT1').includes('CB-OUT1') && serie('DS-OUT1-L').includes('CB-OUT1')); assert.ok(!serie('DS-BYPASS1').some((id) => id.startsWith('CB-')), 'el bypass no tiene interruptor propio');
+    // Dos seccionadores que llegan al mismo TC: los dos son del acoplador
+    const d = modelo(K.DOUBLE_BUS_TRANSFER); for (const id of ['DS-TIE-B1', 'DS-TIE-B2', 'DS-TIE-T']) assert.ok(enSerie(d, d.getComponent(id)).some((c) => c.id === 'CB-TIE'), id);
   });
 
   it('debe decir qué borne sigue vivo cuando falta el corte a la vista', () => {
@@ -158,6 +160,14 @@ describe('Nodos, aislamiento y despeje', () => {
 
   it('un interruptor sin TC no se entera de la falla, y la despeja el siguiente', () => {
     const m = modelo(K.SINGLE_BUS), abren = (ciegos) => despeje(m, 'TR-1', new Set(ciegos)).abren.map((c) => c.id).sort();
-    assert.deepEqual(abren([]), ['CB-OUT1']); assert.deepEqual(abren(['CB-OUT1']), ['CB-OUT2', 'CB-OUT3', 'CB-SRC']);
+    assert.deepEqual(abren([]), ['CB-OUT1']); assert.deepEqual(abren(['CB-OUT1']), ['CB-SRC'], 'los otros paños no tienen fuente detrás: no ven la corriente');
+  });
+
+  it('la diferencial de una barra abre todo lo que llega a ella; fuera de ella, solo abre el que aporta', () => {
+    const m = modelo(K.SINGLE_BUS), q = despeje(m, 'BB-1'), ids = (l) => l.map((c) => c.id).sort(); assert.deepEqual(ids(q.abren), ['CB-OUT1', 'CB-OUT2', 'CB-OUT3', 'CB-SRC']); assert.deepEqual(ids(q.aportan), ['CB-SRC']);
+    // El cable de un bucle: el interruptor del transformador del centro no tiene nada detrás
+    assert.deepEqual(ids(despeje(modelo(K.OPEN_RING_DISTRIBUTION), 'TC-MAIN').abren), ['CB-MAIN']);
+    // En un parque, la red también alimenta la falla
+    assert.deepEqual(ids(despeje(modelo(K.SOLAR_PV_COLLECTOR), 'BB-COL').aportan), ['CB-GSU', 'CB-PV1', 'CB-PV2', 'CB-PV3']);
   });
 });
